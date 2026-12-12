@@ -30,7 +30,6 @@ from vocal_analyzer.pipeline import (
     resolve_analysis_config,
     run_analysis_pipeline,
 )
-from vocal_analyzer.summaries.presentation import present_report, presented_profile
 
 
 def _overrides(preferences):
@@ -58,16 +57,6 @@ def _provenance(value, preferences, edited):
         profile_overrides=_overrides(preferences),
         rerun_of=value["rerun_of"],
         edited_word_count=None if edited is None else edited.changed_word_count,
-    )
-
-
-def present_json(encoded):
-    """Present a saved report against the current goal profile and bands (ADR 0010)."""
-    request = json.loads(encoded)
-    profile = _profile(request["config"]["goal_profile"], request["preferences"])
-    report = present_report(request["report"], profile=profile, show_classification=True)
-    return json.dumps(
-        {"report": {**report, "presented_profile": presented_profile(profile)}}, allow_nan=False
     )
 
 

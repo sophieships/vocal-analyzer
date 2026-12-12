@@ -91,7 +91,7 @@ test('the worker saves words with the Python edit entry and answers a refused ed
     context.onmessage({
       data: {
         request: {
-          version: 1,
+          version: 2,
           requestId: id,
           jobId: id,
           generation: 0,

@@ -873,7 +873,7 @@ export type WorkerEvent =
       jobId: string;
       requestId: string;
       type: "ready";
-      version: 1;
+      version: 2;
     }
   | {
       generation: number;
@@ -881,7 +881,7 @@ export type WorkerEvent =
       progress: JobProgress;
       requestId: string;
       type: "progress";
-      version: 1;
+      version: 2;
     }
   | {
       artifacts: {
@@ -896,7 +896,7 @@ export type WorkerEvent =
       requestId: string;
       result: AnalysisReport;
       type: "result";
-      version: 1;
+      version: 2;
     }
   | {
       generation: number;
@@ -905,14 +905,14 @@ export type WorkerEvent =
       requestId: string;
       result: EditedTranscript;
       type: "edit-transcript-result";
-      version: 1;
+      version: 2;
     }
   | {
       generation: number;
       jobId: string;
       requestId: string;
       type: "cancelled";
-      version: 1;
+      version: 2;
     }
   | {
       error: OperationError;
@@ -920,7 +920,7 @@ export type WorkerEvent =
       jobId: string;
       requestId: string;
       type: "error";
-      version: 1;
+      version: 2;
     };
 export type WorkerRequest =
   | {
@@ -1482,17 +1482,7 @@ export type WorkerRequest =
       ];
       speakerUnavailableReason?: string;
       type: "analyze";
-      version: 1;
-    }
-  | {
-      config: AppConfigView;
-      generation: number;
-      jobId: string;
-      preferences: Preferences;
-      report: AnalysisReport;
-      requestId: string;
-      type: "present";
-      version: 1;
+      version: 2;
     }
   | {
       generation: number;
@@ -1501,7 +1491,7 @@ export type WorkerRequest =
       requestId: string;
       result: AnalysisReport | null;
       type: "edit-transcript";
-      version: 1;
+      version: 2;
       words: Words;
     }
   | {
@@ -1509,7 +1499,7 @@ export type WorkerRequest =
       jobId: string;
       requestId: string;
       type: "cancel";
-      version: 1;
+      version: 2;
     }
   | {
       artifacts: {
@@ -1522,7 +1512,7 @@ export type WorkerRequest =
       jobId: string;
       requestId: string;
       type: "release";
-      version: 1;
+      version: 2;
     };
 export type End7 = number | null;
 export type Start7 = number | null;

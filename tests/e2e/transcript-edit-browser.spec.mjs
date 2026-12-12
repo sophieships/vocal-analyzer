@@ -1,6 +1,5 @@
 // Editing the reading's words in the browser build (TRANSCRIPT-EDITING.md), the counterpart of
-// transcript-edit-installed.spec.mjs: a recording restored from a backup opens once the runtime is
-// downloaded, a word clicked and corrected stays underlined after a reload, and "Re-analyze with
+// transcript-edit-installed.spec.mjs: a recording restored from a backup opens offline, a word clicked and corrected stays underlined after a reload, and "Re-analyze with
 // your words", which hides the head's Re-analyze until an analysis has used the saved words,
 // analyzes the recording with the edited words. The release's fixture runtime
 // stands in for the runtime's Python (release-fixture.mjs, `analysis`): it times the words one for
@@ -48,10 +47,11 @@ test('a corrected word stays underlined after a reload, and Re-analyze with your
       location.hash = '#recordings/take-1';
     });
     const row = page.locator('.va-trow').filter({ hasText: 'Philip Steels,' });
-    await agreeToRuntimeDownload(page, row);
+    await expect(row).toBeVisible();
 
     await row.locator('.va-trow__word').getByText('Steels,', { exact: true }).click();
     const words = page.getByRole('textbox', { name: /^Words/ });
+    await agreeToRuntimeDownload(page, words);
     await expect(words).toHaveValue('Author of The Danger Trail, Philip Steels, etc.');
     await words.fill('Author of The Danger Trail, Philip Steele, etc.');
     await words.press('Escape');

@@ -50,13 +50,11 @@ export async function runtimeUsableWithoutAsking(): Promise<boolean> {
  * the promise resolves true once the runtime is installed. On a device where an earlier release's
  * runtime is installed the visitor has agreed already, so the update downloads behind the same notice
  * without the sheet. "Not now", in the sheet or on a failed download, resolves false. Only the
- * runtime manifest, which gives the size, is downloaded first. `waitForPrompt` returns undefined
- * when the sheet can open, or a promise to resume the check when the page returns.
+ * runtime manifest, which gives the size, is downloaded first.
  */
 export async function confirmRuntimeDownload(
   place: (notice: HTMLElement) => void,
-  signal?: AbortSignal,
-  waitForPrompt?: () => Promise<void> | undefined
+  signal?: AbortSignal
 ): Promise<boolean> {
   if (signal?.aborted) return false;
   if (!device) return true;
@@ -82,12 +80,6 @@ export async function confirmRuntimeDownload(
   if (signal?.aborted) return false;
   if (installed) return true;
   if (pending) return joined(pending, place);
-  const wait = !update && waitForPrompt?.();
-  if (wait) {
-    await wait;
-    // Settings may have installed the analyzer while the reading waited for Recordings.
-    return confirmRuntimeDownload(place, signal, waitForPrompt);
-  }
   const question: Pending = { answered: Promise.resolve(false), notice: null, place };
   question.answered = ask(operations, bytes, opener, question, update).finally(() => {
     pending = null;

@@ -53,10 +53,11 @@ test('Re-analyze with your words analyzes the recording with the edited words', 
     location.hash = '#recordings/take-1';
   });
   const row = page.locator('.va-trow').filter({ hasText: 'Philip Steels,' });
-  await agreeToRuntimeDownload(page, row);
+  await expect(row).toBeVisible();
 
   await row.locator('.va-trow__word').getByText('Steels,', { exact: true }).click();
   const words = page.getByRole('textbox', { name: /^Words/ });
+  await agreeToRuntimeDownload(page, words);
   await words.fill('Author of The Danger Trail, Philip Steele, etc.');
   await words.press('Escape');
   await expect(page.locator('.va-trow__word.is-changed')).toHaveText(['Steele,']);

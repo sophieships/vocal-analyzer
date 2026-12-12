@@ -2,7 +2,7 @@
 // recovered from an assembled release. The runtime fixture has the shape
 // and checksums that assembly and the package installer verify but no Pyodide, so a release
 // assembles in seconds and its runtime installs, but analysis cannot start. Its `pyodide`
-// option adds a loader that is enough for opening saved reports. Live capture needs no loader:
+// option adds a loader that answers the version check. Live capture needs no loader:
 // its analyzer is the application's WebAssembly core.
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
@@ -22,13 +22,6 @@ async function write(path, contents) {
   await writeFile(path, contents);
 }
 
-// A stand-in for the Pyodide loader that answers the Python the acoustic worker runs for opening
-// a saved report: the version check and presenting a report, which returns it unchanged. With
-// `analysis` (a report), it also saves
-// a transcript edit and analyses (editingAnswers). Any other Python, such as the practice targets,
-// fails. Its WebAssembly memory is one 64 KiB page, well under the size at which the scheduler
-// retires a worker.
-//
 // The edit rule and an analysis, as the runtime's Python answers them for the transcript tests: an
 // edit gives each typed word the time of the Whisper word in its place, so a test changes words one
 // for one; an analysis returns `report`, with the edited words as its transcript when it has them,
@@ -72,7 +65,6 @@ const fakePyodide = (analysis, analysisGate) => `export async function loadPyodi
     unpackArchive() {},
     async runPythonAsync(code) {
       if (code.includes('platform.python_version()')) return JSON.stringify(['3.13.2', '2.2.5', '0.4.7', '6.1.38']);
-      if (code.includes('present_json(')) return JSON.stringify({ report: JSON.parse(globals.get('_browser_input')).report });
       ${analysis ? editingAnswers(analysis, analysisGate) : ''}
       if (code.includes('gc.collect()')) return undefined;
       throw new Error('The fixture runtime cannot run this Python');

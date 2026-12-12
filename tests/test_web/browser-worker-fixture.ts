@@ -17,7 +17,7 @@ export class FakeWorker implements WorkerPort {
     const { request } = this.messages.at(-1);
     this.onmessage?.({
       data: {
-        version: 1,
+        version: 2,
         jobId: request.jobId,
         requestId: request.requestId,
         generation: request.generation,

@@ -41,6 +41,11 @@ pub extern "C" fn exercise_library_run() -> *const u8 {
     run(exercise_library_json)
 }
 
+#[unsafe(no_mangle)]
+pub extern "C" fn presentation_run() -> *const u8 {
+    run(vocal_core::presentation::presentation_json)
+}
+
 fn run(operation: fn(&str) -> Result<String, WireError>) -> *const u8 {
     let mut bytes = buffer();
     let request = std::str::from_utf8(&bytes).map_err(|error| WireError(error.to_string()));

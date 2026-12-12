@@ -1,8 +1,4 @@
-// jsdom cases for the question before the analyzer downloads in the Studio: an upload, a re-run,
-// a saved report, a compare and a click on a transcript row's words open the consent sheet, Not now leaves the page as it was (a
-// saved reading says it opens with the analyzer and keeps Play and Download), and after Download
-// and continue the download's notice stands until the waiting work goes ahead. Driven through
-// the booted shell; studio_app_states.mjs has the Studio's other working and failure states.
+// The browser asks before uploads, reruns and edits. Reading and Compare work without a download.
 //
 // Usage: node studio_runtime_consent.mjs <case>   (prints "OK" on success)
 
@@ -119,152 +115,20 @@ async function runtimeDownloadAsksFirst() {
   assert.strictEqual(window.location.hash, '#recordings', 'the upload replaces the open report');
 }
 
-// Showing a saved report needs the runtime too. With it not installed, opening a report or a
-// compare asks before the report is fetched. Not now leaves the library usable and the pane
-// saying the report opens with the analyzer, with Download and open, and the recording can
-// still be played and downloaded. With the runtime installed nothing asks.
-async function reportAsksBeforeRuntimeDownload() {
+async function readingAndCompareOffline() {
   const server = new FakeServer(TWO);
-  server.handlers.push(async (method, path) => {
-    if (method === 'HEAD' && path === '/api/v1/sessions/s1/audio')
-      return new Response(null, { status: 200 });
-    return undefined;
-  });
   const { window, doc } = await boot(server);
   const runtime = absentRuntime();
   window.vaTestModules.installDevice(runtime.device);
-  const pane = doc.getElementById('dashboard-main');
-  const declined = () =>
-    [...doc.querySelectorAll('.va-notice')].find(
-      (n) =>
-        n.querySelector('.va-notice__title').textContent === 'This reading opens with the analyzer'
-    ) ?? null;
-  const button = (node, label) =>
-    [...node.querySelectorAll('button')].find((b) => b.textContent === label);
-  const downloaded = [];
-  window.HTMLAnchorElement.prototype.click = function () {
-    downloaded.push([this.getAttribute('href'), this.download]);
-  };
-
   libRow(doc, 's1').querySelector('.va-row__main').click();
   await drain();
-  assert.strictEqual(
-    readConsent(doc).focused,
-    'Download and continue',
-    'opening a report asks, focused on Download and continue'
-  );
-  assert.strictEqual(
-    server.count('GET', '/api/v1/sessions/s1'),
-    0,
-    'the report is not fetched before the answer'
-  );
-
-  consentButton(doc, 'Not now').click();
-  await drain();
-  assert.strictEqual(readConsent(doc), null);
-  assert.ok(pane.contains(declined()), 'the pane says the report is not open');
-  assert.strictEqual(
-    declined().querySelector('.va-notice__caption').textContent,
-    'The analyzer downloads into this browser and stays there for later visits.'
-  );
-  assert.deepStrictEqual(
-    [...declined().querySelectorAll('button')].map((b) => b.textContent),
-    ['Play', 'Download', 'Download and open'],
-    'the recording still plays and downloads'
-  );
-  assert.strictEqual(
-    doc.activeElement.textContent,
-    'Download and open',
-    'focus moves from the row that asked to Download and open'
-  );
-  button(declined(), 'Download').click();
-  assert.deepStrictEqual(downloaded, [['/api/v1/sessions/s1/audio', 's1.wav']]);
-  assert.strictEqual(
-    server.count('GET', '/api/v1/sessions/s1'),
-    0,
-    'a declined open fetches nothing'
-  );
-  assert.ok(doc.getElementById('studio-player').classList.contains('hidden'));
-  assert.ok(libRow(doc, 's2'), 'the library stays');
-
-  // Another row asks again, in place of the declined message; a recording without audio has no controls.
-  libRow(doc, 's2').querySelector('.va-row__main').click();
-  await drain();
-  assert.strictEqual(window.location.hash, '#recordings/s2');
-  assert.strictEqual(declined(), null);
-  assert.ok(readConsent(doc));
-  consentButton(doc, 'Not now').click();
-  await drain();
-  assert.deepStrictEqual(
-    [...declined().querySelectorAll('button')].map((b) => b.textContent),
-    ['Download and open']
-  );
-
-  button(declined(), 'Download and open').click();
-  await drain();
-  consentButton(doc, 'Download and continue').click();
-  await drain();
-  assert.deepStrictEqual(
-    downloadNotices(pane),
-    [['progress', 'Downloading the analyzer', '0 of 22 MB', []]],
-    "the download's notice stands in the pane"
-  );
-  assert.strictEqual(
-    server.count('GET', '/api/v1/sessions/s2'),
-    0,
-    'the report waits for the download'
-  );
-  runtime.downloads[0].finish();
-  await drain();
-  assert.strictEqual(server.count('GET', '/api/v1/sessions/s2'), 1, 'the agreed report is fetched');
-  assert.strictEqual(declined(), null);
-  assert.deepStrictEqual(downloadNotices(doc), []);
-  assert.ok(!doc.getElementById('studio-player').classList.contains('hidden'), 'the report shows');
-  assert.deepStrictEqual(openSessions(doc), ['s2']);
-
-  // The runtime installed: opening a report asks nothing.
-  await setHash(window, 'recordings/s1');
-  assert.strictEqual(readConsent(doc), null);
   assert.strictEqual(server.count('GET', '/api/v1/sessions/s1'), 1);
-}
-
-// A compare shows two saved reports, so it asks the same way; Download and open asks again.
-async function compareAsksBeforeRuntimeDownload() {
-  const server = new FakeServer(TWO);
-  const { window, doc } = await boot(server);
-  const runtime = absentRuntime();
-  window.vaTestModules.installDevice(runtime.device);
-  const declined = () =>
-    [...doc.querySelectorAll('.va-notice')].find(
-      (n) =>
-        n.querySelector('.va-notice__title').textContent === 'This reading opens with the analyzer'
-    ) ?? null;
-
+  assert.strictEqual(readConsent(doc), null);
   await setHash(window, compareLogic.compareArg('s1', 's2'));
-  assert.ok(readConsent(doc), 'a compare asks first');
-  consentButton(doc, 'Not now').click();
-  await drain();
-  assert.strictEqual(
-    server.count('GET', '/api/v1/sessions/s1') + server.count('GET', '/api/v1/sessions/s2'),
-    0
-  );
-  assert.deepStrictEqual(
-    [...declined().querySelectorAll('button')].map((b) => b.textContent),
-    ['Download and open']
-  );
-  [...declined().querySelectorAll('button')]
-    .find((b) => b.textContent === 'Download and open')
-    .click();
-  await drain();
-  consentButton(doc, 'Download and continue').click();
-  await drain();
-  runtime.downloads[0].finish();
-  await drain();
-  assert.strictEqual(server.count('GET', '/api/v1/sessions/s1'), 1);
   assert.strictEqual(server.count('GET', '/api/v1/sessions/s2'), 1);
-  assert.strictEqual(declined(), null);
-  assert.ok(doc.getElementById('studio-compare'), 'the agreed compare opens');
-  assert.deepStrictEqual(notices(doc), []);
+  assert.ok(doc.getElementById('studio-compare'));
+  assert.strictEqual(readConsent(doc), null);
+  assert.strictEqual(runtime.downloads.length, 0);
 }
 
 // The browser build times edited words with the runtime, so the first click on a row's words asks
@@ -438,8 +302,7 @@ async function asksAgainAfterRuntimeRemoved() {
 
 const CASES = {
   'runtime-download-asks-first': runtimeDownloadAsksFirst,
-  'report-asks-before-runtime-download': reportAsksBeforeRuntimeDownload,
-  'compare-asks-before-runtime-download': compareAsksBeforeRuntimeDownload,
+  'reading-and-compare-offline': readingAndCompareOffline,
   'words-ask-before-runtime-download': wordsAskBeforeRuntimeDownload,
   'reanalyze-declined-leaves-words-editable': reanalyzeDeclinedLeavesWordsEditable,
   'asks-again-after-runtime-removed': asksAgainAfterRuntimeRemoved,

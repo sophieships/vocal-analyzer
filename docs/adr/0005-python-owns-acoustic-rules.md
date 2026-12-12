@@ -1,6 +1,6 @@
 # ADR-0005: Python owns acoustic rules; TypeScript consumes generated constants and parity fixtures
 
-**Status:** Accepted (point 4 superseded for the live path by [ADR 0012](0012-rust-estimator-core.md))
+**Status:** Accepted (point 4 superseded for the live path and report presentation by [ADR 0012](0012-rust-estimator-core.md))
 
 ## Problem
 
@@ -11,7 +11,7 @@ Duplicating acoustic formulas and constants by hand in both Python and TypeScrip
 1. **Single Python conversion:** `src/vocal_analyzer/models/acoustics.py:vtl_cm_from_dispersion(d)` is the sole apparent-tract-length conversion (`35000 / (2 * d)`, rounded to two decimal places with Python round-half-even, uncapped). `engine/formants.py` applies `MAX_CREDIBLE_VTL_CM` (25 cm) only when storing whole-recording values; model validation and UI displays use the uncapped conversion.
 2. **Uncapped TypeScript display with Python rounding:** TypeScript's `vtlCm` implements the uncapped conversion using Python round-half-even semantics (`roundLikePython2`), then display sites round to one decimal place. Leaving the display conversion uncapped is required because per-frame timeline contours regularly drop below 700 Hz (> 25 cm); returning `null` there would collapse timeline lane bounds.
 3. **Generated constants and parity fixtures:** `scripts/generate_acoustics_ts.py` generates `web/app/application/acoustics.generated.ts` from Python definitions and is checked in CI by `make check-contracts`. `tests/test_models/test_vtl_parity_fixture.py` generates a 202-row parity fixture (`tests/fixtures/web/vtl-parity.json`, including exact half-even ties and 700 Hz boundary neighbors) asserted by `tests/test_web/vtl-parity.test.ts`.
-4. **Saved analysis in Pyodide worker only:** Batch acoustic computation (pitch, formants, voice quality, per-vowel analysis, report presentation) runs in Python—inside the Pyodide Web Worker in the browser, never on the UI thread. Live estimators and Practice exercise rules follow [ADR 0012](0012-rust-estimator-core.md) in the shared Rust core.
+4. **Saved analysis in Pyodide worker only:** Batch acoustic computation (pitch, formants, voice quality, per-vowel analysis) runs in Python—inside the Pyodide Web Worker in the browser, never on the UI thread. Saved report presentation, live estimators and Practice exercise rules follow [ADR 0012](0012-rust-estimator-core.md) in the shared Rust core.
 
 ## Rejected options
 

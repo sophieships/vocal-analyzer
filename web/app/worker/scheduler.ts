@@ -47,9 +47,6 @@ export interface AnalysisTask {
   /** The job's input hashes and runtime identity, which the pipeline writes into the report's provenance block. */
   provenance: AnalyzeRequest['provenance'];
 }
-type PresentationTask = Omit<AnalysisTask, 'file' | 'settings' | 'provenance'> & {
-  report: AnalysisReport;
-};
 type EditTask = Pick<AnalysisTask, 'jobId' | 'requestId' | 'generation'> & TranscriptEditInput;
 type Result = AnalysisReport | Contracts['EditedTranscript'];
 export interface LiveLease {
@@ -63,7 +60,7 @@ export interface LiveLease {
 }
 type Progress = (progress: Contracts['JobProgress']) => void;
 type Pending = {
-  task: AnalysisTask | PresentationTask | EditTask;
+  task: AnalysisTask | EditTask;
   progress?: Progress;
   resolve: (result: Result) => void;
   reject: (error: unknown) => void;
@@ -103,24 +100,6 @@ export class BrowserAnalysisRuntime {
   private inactivity?: ReturnType<typeof setTimeout>;
 
   constructor(private readonly options: RuntimeOptions) {}
-
-  presentReport(
-    report: AnalysisReport,
-    context: Pick<AnalysisTask, 'config' | 'preferences'>
-  ): Promise<AnalysisReport> {
-    if (this.closed)
-      return Promise.reject(new ApplicationError('WORKER_CLOSED', 'Runtime is closed.'));
-    const id = crypto.randomUUID();
-    return new Promise((resolve, reject) => {
-      this.queue.push({
-        task: { ...context, report, jobId: id, requestId: id, generation: 0 },
-        resolve: (result) => resolve(result as AnalysisReport),
-        reject,
-        detach: () => {},
-      });
-      void this.pump();
-    });
-  }
 
   /** The edited transcript the Python rule makes of `input.words`; queued behind analyses, after live capture. */
   editTranscript(input: TranscriptEditInput): Promise<Contracts['EditedTranscript']> {
@@ -387,21 +366,13 @@ export class BrowserAnalysisRuntime {
                 ? { editedTranscript: pending.task.editedTranscript }
                 : {}),
             }
-          : 'report' in pending.task
-            ? {
-                ...identity,
-                config: pending.task.config,
-                preferences: pending.task.preferences,
-                type: 'present',
-                report: pending.task.report,
-              }
-            : {
-                ...identity,
-                type: 'edit-transcript',
-                previous: pending.task.previous,
-                result: pending.task.result,
-                words: pending.task.words,
-              };
+          : {
+              ...identity,
+              type: 'edit-transcript',
+              previous: pending.task.previous,
+              result: pending.task.result,
+              words: pending.task.words,
+            };
       worker.postMessage(
         {
           request: parseWorkerRequest(request),

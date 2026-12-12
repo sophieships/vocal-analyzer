@@ -89,38 +89,19 @@ async function handle(data: unknown): Promise<void> {
       envelope.expectedApplicationSha256 as string | undefined,
       (message) => notifyProgress(message, 'loading', 0)
     );
-    if (request.type !== 'edit-transcript') {
-      const core = await liveCore();
-      py.globals.set('_goal_profile_json', core.goalProfileJson);
-    }
     emit({ ...identity, type: 'ready', capabilities: ['analysis', 'wav', 'mp3', 'aiff'] });
-    if (request.type === 'present' || request.type === 'edit-transcript') {
+    if (request.type === 'edit-transcript') {
       try {
-        const input =
-          request.type === 'present'
-            ? { report: request.report, config: request.config, preferences: request.preferences }
-            : { previous: request.previous, result: request.result, words: request.words };
-        const operation = {
-          present: 'present_json',
-          'edit-transcript': 'edit_transcript_json',
-        }[request.type];
-        py.globals.set('_browser_input', JSON.stringify(input));
+        const { previous, result: stored, words } = request;
+        py.globals.set('_browser_input', JSON.stringify({ previous, result: stored, words }));
         const encoded = await py.runPythonAsync(
-          `from browser_entry import ${operation}\n${operation}(_browser_input)`
+          'from browser_entry import edit_transcript_json\nedit_transcript_json(_browser_input)'
         );
         if (typeof encoded !== 'string')
           throw new ApplicationError('CONTRACT_INVALID', 'Python report must be JSON.');
         const result = JSON.parse(encoded) as Record<string, unknown>;
         const heapBytes = py._module.HEAP8.length;
-        if (request.type === 'present')
-          terminal = {
-            ...identity,
-            type: 'result',
-            result: validate('AnalysisReport', result.report),
-            artifacts: [],
-            heapBytes,
-          };
-        else if ('error' in result) {
+        if ('error' in result) {
           const error = validate('OperationError', result.error);
           throw new ApplicationError(error.code, error.message);
         } else
@@ -132,7 +113,6 @@ async function handle(data: unknown): Promise<void> {
           };
       } finally {
         py.globals.delete('_browser_input');
-        if (request.type !== 'edit-transcript') py.globals.delete('_goal_profile_json');
         await py.runPythonAsync('import gc; gc.collect(); None');
       }
       return;
@@ -141,6 +121,9 @@ async function handle(data: unknown): Promise<void> {
     const path = `/tmp/${crypto.randomUUID()}-${filename}`;
     let written = false;
     try {
+      const core = await liveCore();
+      py.globals.set('_goal_profile_json', core.goalProfileJson);
+      py.globals.set('_presentation_json', core.presentationJson);
       py.FS.writeFile(path, new Uint8Array(envelope.bytes as ArrayBuffer));
       written = true;
       envelope.bytes = undefined;
@@ -192,6 +175,7 @@ analyze_json(_browser_input, _browser_progress, _browser_cancelled)
     } finally {
       py.globals.delete('_browser_input');
       py.globals.delete('_goal_profile_json');
+      py.globals.delete('_presentation_json');
       py.globals.delete('_browser_progress');
       py.globals.delete('_browser_cancelled');
       if (written) py.FS.unlink(path);

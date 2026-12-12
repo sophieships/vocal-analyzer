@@ -195,14 +195,7 @@ const retryErroredJob = erroredRetry({
   follow,
 });
 
-const reportStandIn = createReportStandIn({
-  pane: dashboardMain,
-  runtimeAgreed: (place, signal) => runtimeAgreed(place, signal, () => waitForRecordings(signal)),
-  recording: async (sessionId) => ({
-    artifact: await application.sessionAudio(sessionId),
-    filename: studioLibrary.fileOf(sessionId) || 'recording',
-  }),
-});
+const reportStandIn = createReportStandIn(dashboardMain);
 // A Practice take still analyzing opens its panel, which becomes the reading when it finishes.
 const pending = pendingReading({
   show: (node) => reportStandIn.show(node),
@@ -232,13 +225,6 @@ const reading = readingMachine({
   async pending(id) {
     await studioLibrary.activeJobs;
     return pending.has(id);
-  },
-  // The sample's reading is stored presented, so it opens without the analyzer.
-  async agreed(id, signal, again) {
-    if (isSample(id)) return true;
-    const agreed = await reportStandIn.runtimeAgreed(signal, again, id);
-    if (!agreed && !signal.aborted) focusRenderedRoute('recordings', id, dashboardMain);
-    return agreed;
   },
   async getSession(id) {
     const presented = bands.presentedNow();
@@ -379,21 +365,6 @@ function showRecording(data: Parameters<typeof recordingOf>[0]) {
 
 // The route applyRoute last showed; null until the boot route is applied.
 let shownRoute: ReturnType<typeof parseRoute> | null = null;
-const waitingForRecordings = new Set<() => void>();
-
-function waitForRecordings(signal: AbortSignal) {
-  if (signal.aborted || (shownRoute?.route === 'recordings' && onRecordings())) return;
-  return new Promise<void>((resolve) => {
-    const listener = new AbortController();
-    const finish = () => {
-      waitingForRecordings.delete(finish);
-      listener.abort();
-      resolve();
-    };
-    waitingForRecordings.add(finish);
-    signal.addEventListener('abort', finish, { signal: listener.signal });
-  });
-}
 
 function routeChanged({ route, arg }: ReturnType<typeof parseRoute>) {
   return shownRoute?.route !== route || shownRoute.arg !== arg;
@@ -429,7 +400,6 @@ function applyRoute(destination: ReturnType<typeof parseRoute>) {
     dispatch(
       pair ? { type: 'route', id: pair.aId, vs: pair.bId } : { type: 'route', id: arg, vs: null }
     );
-    for (const finish of waitingForRecordings) finish();
     if (!arg) {
       if (libraryReady) void libraryReady.then(() => focusRenderedRoute('recordings'));
       else focusRenderedRoute('recordings');

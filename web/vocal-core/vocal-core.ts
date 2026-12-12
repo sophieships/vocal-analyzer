@@ -137,6 +137,7 @@ export interface VocalCore {
   /** Smoothed cepstral peak prominence in dB, or null for an undefined measurement. */
   extractCpps(samples: Mono, sampleRateHz: number): number | null;
   goalProfileJson(this: void, request: string): string;
+  presentationJson(this: void, request: string): string;
   hnrDb(samples: Mono, rate: number, minPitch?: number): number | null;
   intensity(
     samples: Mono,
@@ -279,6 +280,7 @@ export async function loadVocalCore(
             };
       return { standard: band(0), wide: band(8) };
     },
+    presentationJson: (request) => profileJson(request, () => core.presentation_run()),
     goalProfileJson: (request) => profileJson(request, () => core.goal_profile_run()),
     exerciseLibraryJson: (request) => profileJson(request, () => core.exercise_library_run()),
     extractCpps(samples, sampleRateHz) {

@@ -1,7 +1,4 @@
-"""The question before the analyzer downloads in the Studio: an upload, a re-run, a saved
-report, a compare and a click on a transcript row's words open the consent sheet, and an upload
-after Settings removed the runtime asks again; Not now and Download and continue, driven
-through the booted shell by ``tests/web_golden/studio_runtime_consent.mjs``."""
+"""Reading and Compare work offline. Uploads, reruns and transcript edits ask for consent."""
 
 from __future__ import annotations
 
@@ -13,8 +10,7 @@ HARNESS = REPO_ROOT / "tests" / "web_golden" / "studio_runtime_consent.mjs"
 
 CASES = [
     "runtime-download-asks-first",
-    "report-asks-before-runtime-download",
-    "compare-asks-before-runtime-download",
+    "reading-and-compare-offline",
     "words-ask-before-runtime-download",
     "reanalyze-declined-leaves-words-editable",
     "asks-again-after-runtime-removed",

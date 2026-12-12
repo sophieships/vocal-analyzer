@@ -10,6 +10,8 @@ Changes a learner would notice, newest first: something new you can do, a number
 
 ## December 2026
 
+- In the browser version, you can open [saved readings](/docs/first-result), compare recordings and change your bands offline without downloading the analyzer.
+
 - When the recording setup changes, **Compare** leaves out direction labels and **steady**. **Progress** marks each detected change and estimates how much readings can vary even with the same setup ([Track progress](/docs/progress#the-progress-trend)).
 
 - Choose your own **Reading passage** under **Settings → Analysis defaults**. **Phrase, read a line** shows it one sentence at a time, and Compare pairs reading takes that used the same passage. [Read a passage](/docs/practice#read-a-passage).

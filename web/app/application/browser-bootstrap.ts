@@ -271,8 +271,6 @@ export async function openBrowserContext(
     runtime: {
       analyze: (task, progress, signal) =>
         withRuntime((runtime) => runtime.analyze(task, progress, signal)),
-      presentReport: (report, context) =>
-        withRuntime((runtime) => runtime.presentReport(report, context)),
       cancel: (id) => engine?.cancel(id),
       dispose: () => {
         disposed = true;
