@@ -28,12 +28,7 @@ async function handle(data: unknown): Promise<void> {
     await handleLiveRequest(data, (message) => scope.postMessage(message));
     return;
   }
-  if (
-    data &&
-    typeof data === 'object' &&
-    'kind' in data &&
-    (data.kind === 'speaker-features' || data.kind === 'speaker-compare')
-  ) {
+  if (data && typeof data === 'object' && 'kind' in data && data.kind === 'speaker-features') {
     await handleSpeakerFeatures(data as SpeakerFeatureRequest);
     return;
   }

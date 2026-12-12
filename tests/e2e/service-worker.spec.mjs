@@ -216,3 +216,63 @@ test('Chart.js loads only when the benchmark route opens', async ({ page }) => {
   expect((await loaded).ok()).toBe(true);
   expect(chartRequests).toHaveLength(1);
 });
+
+test('a fresh worker times edits and extracts speaker features offline without the analyzer', async ({
+  page,
+  context,
+}) => {
+  await openInstalledApplication(page);
+  const delivery = JSON.parse(await readFile(releaseFile('delivery.json'), 'utf8'));
+  const path = delivery.files.find((file) =>
+    /^assets\/pyodide-worker\/acoustic\.worker-[^/]+\.js$/.test(file.path)
+  ).path;
+  const requests = [];
+  context.on('request', (req) => {
+    if (/\/(runtime-packages|runtime|pyodide)\//.test(req.url())) requests.push(req.url());
+  });
+  await context.setOffline(true);
+  const result = await page.evaluate(async (path) => {
+    const worker = new Worker('/' + path, { type: 'module' });
+    const run = (input) =>
+      new Promise((resolve, reject) => {
+        worker.onmessage = ({ data }) => resolve(data);
+        worker.onerror = (event) => reject(new Error(event.message));
+        worker.postMessage(input);
+      });
+    try {
+      const edit = await run({
+        request: {
+          version: 1,
+          type: 'edit-transcript',
+          requestId: 'edit',
+          jobId: 'one',
+          generation: 0,
+          previous: null,
+          result: null,
+          words: [{ text: 'hello', start: 0, end: 1 }],
+        },
+      });
+      const samples = new Float32Array(16000);
+      const tensor = await run({
+        kind: 'speaker-features',
+        id: 'features',
+        audio: { samples, sampleRate: 16000 },
+        byteLength: samples.byteLength,
+        name: 'take.wav',
+      });
+      return {
+        words: edit.result?.words,
+        frames: tensor.frames,
+        features: tensor.features?.length,
+      };
+    } finally {
+      worker.terminate();
+    }
+  }, path);
+  expect(result).toEqual({
+    words: [{ text: 'hello', start: 0, end: 1, changed: true }],
+    frames: 98,
+    features: 7840,
+  });
+  expect(requests).toEqual([]);
+});

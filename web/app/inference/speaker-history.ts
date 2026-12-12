@@ -1,3 +1,4 @@
+import { roundLikePython } from '../shared/round';
 import { ApplicationError } from '../application/contracts';
 import { asPipelineEmbedding, compatibleSpeakerEmbedding } from './speaker-identity';
 import type { SpeakerEmbedding } from './speaker-identity';
@@ -113,11 +114,8 @@ export class BrowserSpeakerHistory {
         ? compatible[0]
         : (await this.references()).find((item) => item.name === referenceName);
     if (!reference) return { reference: null, points: [], unavailable_session_count };
-    asPipelineEmbedding(reference.speaker);
-    const scores = await this.inference.compare(
-      reference.speaker,
-      compatible.map((item) => item.speaker)
-    );
+    const a = asPipelineEmbedding(reference.speaker)[0];
+    const norm = Math.hypot(...a);
     return {
       reference: {
         kind:
@@ -132,12 +130,17 @@ export class BrowserSpeakerHistory {
         artifact_sha256: reference.speaker.artifact_sha256,
         preprocessing_id: reference.speaker.preprocessing_id,
       },
-      points: compatible.map((item, index) => ({
-        session_id: item.session_id,
-        label: item.label,
-        timestamp: item.timestamp,
-        similarity: scores[index],
-      })),
+      points: compatible.map((item) => {
+        const b = item.speaker.embedding;
+        const dot = a.reduce((sum, value, i) => sum + value * b[i], 0);
+        const cosine = dot / (norm * Math.hypot(...b));
+        return {
+          session_id: item.session_id,
+          label: item.label,
+          timestamp: item.timestamp,
+          similarity: roundLikePython(Math.max(-1, Math.min(1, cosine)), 6),
+        };
+      }),
       unavailable_session_count,
     };
   }
