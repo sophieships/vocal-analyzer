@@ -1,18 +1,11 @@
 // Editing the reading's words in the browser build (TRANSCRIPT-EDITING.md), the counterpart of
-// transcript-edit-installed.spec.mjs: a recording restored from a backup opens once the runtime is
-// downloaded, a word clicked and corrected stays underlined after a reload, and "Re-analyze with
+// transcript-edit-installed.spec.mjs: a recording restored from a backup opens offline, a word clicked and corrected stays underlined after a reload, and "Re-analyze with
 // your words", which hides the head's Re-analyze until an analysis has used the saved words,
 // analyzes the recording with the edited words. The release's fixture runtime
 // returns SPEECH_REPORT with the edited words as its transcript.
 // The flow does not depend on the engine, so it runs in Chromium only.
 import { expect, test } from './fixtures.mjs';
-import {
-  agreeToRuntimeDownload,
-  assembleRelease,
-  site,
-  watchRuntimeRequests,
-  applicationCaches,
-} from './releases.mjs';
+import { assembleRelease, site, watchRuntimeRequests, applicationCaches } from './releases.mjs';
 import { removeRuntime, runtimePackage } from './runtime/studio.mjs';
 import { SPEECH_REPORT, reportBackup, restoreBackup } from './seed.mjs';
 
@@ -63,6 +56,7 @@ test('a corrected word stays underlined after a reload, and Re-analyze with your
     const rerunButton = card.getByRole('button', { name: 'Re-analyze with your words' });
     await expect(head).toBeHidden();
     await rerunButton.click();
+    await page.getByRole('button', { name: 'Download and continue' }).click();
     // The re-analysis replaces take-1 with a new recording analyzed with the edited words, which
     // carries the edit marked as used by its job.
     await expect
@@ -99,7 +93,7 @@ async function openTranscript(page, url) {
     location.hash = '#recordings/take-1';
   });
   const row = page.locator('.va-trow').filter({ hasText: 'Philip Steels,' });
-  await agreeToRuntimeDownload(page, row);
+  await expect(row).toBeVisible();
   return row;
 }
 
@@ -114,9 +108,11 @@ test('an open transcript saves edits offline after removing the analyzer', async
   const server = await site({ dir });
   try {
     const row = await openTranscript(page, server.url);
-    // Reopening a report needs presentation, so remove the analyzer in a second tab.
     const settings = await context.newPage();
     await settings.goto(server.url + '#settings');
+    const runtime = runtimePackage(settings);
+    await runtime.getByRole('button', { name: 'Install' }).click();
+    await expect(runtime.getByRole('status')).toHaveText(/^Installed\. /);
     await removeRuntime(settings);
     await expect(runtimePackage(settings).getByRole('status')).toHaveText('Ready to install');
     await settings.close();

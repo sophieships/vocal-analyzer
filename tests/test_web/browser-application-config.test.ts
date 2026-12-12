@@ -344,16 +344,11 @@ test('restored reading medians and goal date reach presentation without an align
   assert.equal(await terminal(writer, job_id), 'done');
   const dest = await setup();
   await restoreArchive(dest.context.store, await source.context.store.exportArchive());
-  let presented = false;
-  dest.context.runtime.presentReport = async (report, context) => {
-    assert.equal(context.config.goal_set_at, started);
-    assert.deepEqual(context.readingContext?.history[0].reading, reading);
-    presented = true;
-    return report;
-  };
   const app = createBrowserApplication(dest.context);
-  await app.getSession(job_id);
-  assert.ok(presented);
+  assert.equal((await app.getConfig()).goal_set_at, started);
+  const { result } = await app.getSession(job_id);
+  assert.deepEqual(result?.reading_vowels, reading);
+  assert.equal(result?.vowel_baseline?.status, 'building');
   app.dispose();
   writer.dispose();
   source.context.store.close();

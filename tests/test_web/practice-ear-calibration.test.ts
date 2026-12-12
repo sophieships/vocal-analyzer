@@ -62,10 +62,10 @@ test('a higher rating tracks pitch more often recently, regardless of input orde
     earCalibration(takes.slice().reverse())!,
     /In 3 of your last 3 .*in 0 of the previous 3/
   );
-  const recent = earCalibration(takes, Date.parse(takes[3].timestamp))!;
+  const recent = earCalibration(takes.slice(3))!;
   assert.match(recent, /In 3 of your last 3/);
   assert.doesNotMatch(recent, /previous/);
-  assert.equal(earCalibration(takes, Date.parse(takes[4].timestamp)), null);
+  assert.equal(earCalibration(takes.slice(4)), null);
 });
 
 test('interleaved exercises rank comparisons by the day the newer take completed them', () => {

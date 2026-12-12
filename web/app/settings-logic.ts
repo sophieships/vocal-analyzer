@@ -1,4 +1,4 @@
-import { roundLikePython } from './shared/round';
+import { tractLengthCm } from './application/tract-length';
 import { VTL_SPEED_OF_SOUND_CM_S } from './application/acoustics.generated';
 import * as validators from './application/validators.js';
 import { validateSettings, type Contracts } from './application/contracts';
@@ -89,7 +89,7 @@ export function pitchRangeError(floor: unknown, ceiling: unknown) {
 // is not a positive finite number.
 export function vtlCm(dispersionHz: unknown) {
   if (!isNum(dispersionHz) || dispersionHz <= 0) return null;
-  return roundLikePython(VTL_SPEED_OF_SOUND_CM_S / (2 * dispersionHz), 2);
+  return tractLengthCm(dispersionHz);
 }
 
 // A dispersion series (Hz) in cm, frame by frame; a missing frame stays missing.

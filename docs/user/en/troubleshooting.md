@@ -33,7 +33,6 @@ A notice at the top of **Recordings** says what went wrong, with **Try again** w
 | **This page is out of date. Reload it, then retry the analysis.** | The page and the analyzer belong to different versions of the app, for example after an update in another tab. Reload the page. |
 | **Lost connection to the analyzer. Reload the page to see the result.** (installed app) | Check that the server is still running, then reload. The analysis may have finished in the meantime. |
 | **The saved recording could not be read, so it cannot be analyzed.** | The stored copy is damaged. Upload the original file again if you have it. |
-| **This reading opens with the analyzer** | You chose **Not now** when asked to download the analyzer. **Play** and **Download** still work for the recording. To see the reading, press **Download and open**, then **Download and continue**. |
 | **Couldn't get the analyzer's download size. Try again.** (browser version) | Repeat the action that asked for the analyzer. |
 | **This browser has no room for the analyzer. Free some space, then try again.** (browser version) | Free space and press **Try again**. |
 | **The download stopped at …** with **Check the connection, then try again.** (browser version) | Check the connection and press **Try again**. The download continues from where it stopped, or starts over if a new release came out meanwhile or the browser cleared the partial download. |

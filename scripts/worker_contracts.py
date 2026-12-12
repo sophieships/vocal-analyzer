@@ -73,21 +73,6 @@ def worker_definitions(
                     "editedTranscript",
                 ),
             ),
-            message(
-                "present",
-                {
-                    "report": report_ref,
-                    "readingContext": obj({
-                        "id": string, "timestamp": string,
-                        "history": array(obj({
-                            "id": string, "timestamp": string, "reading": {"$ref": "#/$defs/ReadingVowels"},
-                        })),
-                    }),
-                    "config": {"$ref": "#/$defs/AppConfig"},
-                    "preferences": {"$ref": "#/$defs/Preferences"},
-                },
-                ("readingContext",),
-            ),
             # Saving the person's words: the recording's stored edit and report, and the words
             # as the PUT /sessions/{id}/transcript body carries them.
             message(

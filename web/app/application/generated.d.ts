@@ -897,7 +897,7 @@ export type WorkerEvent =
       jobId: string;
       requestId: string;
       type: "ready";
-      version: 1;
+      version: 2;
     }
   | {
       generation: number;
@@ -905,7 +905,7 @@ export type WorkerEvent =
       progress: JobProgress;
       requestId: string;
       type: "progress";
-      version: 1;
+      version: 2;
     }
   | {
       artifacts: {
@@ -920,7 +920,7 @@ export type WorkerEvent =
       requestId: string;
       result: AnalysisReport;
       type: "result";
-      version: 1;
+      version: 2;
     }
   | {
       generation: number;
@@ -929,14 +929,14 @@ export type WorkerEvent =
       requestId: string;
       result: EditedTranscript;
       type: "edit-transcript-result";
-      version: 1;
+      version: 2;
     }
   | {
       generation: number;
       jobId: string;
       requestId: string;
       type: "cancelled";
-      version: 1;
+      version: 2;
     }
   | {
       error: OperationError;
@@ -944,7 +944,7 @@ export type WorkerEvent =
       jobId: string;
       requestId: string;
       type: "error";
-      version: 1;
+      version: 2;
     };
 export type WorkerRequest =
   | {
@@ -1506,26 +1506,7 @@ export type WorkerRequest =
       ];
       speakerUnavailableReason?: string;
       type: "analyze";
-      version: 1;
-    }
-  | {
-      config: AppConfigView;
-      generation: number;
-      jobId: string;
-      preferences: Preferences;
-      readingContext?: {
-        history: {
-          id: string;
-          reading: ReadingVowels;
-          timestamp: string;
-        }[];
-        id: string;
-        timestamp: string;
-      };
-      report: AnalysisReport;
-      requestId: string;
-      type: "present";
-      version: 1;
+      version: 2;
     }
   | {
       generation: number;
@@ -1534,7 +1515,7 @@ export type WorkerRequest =
       requestId: string;
       result: AnalysisReport | null;
       type: "edit-transcript";
-      version: 1;
+      version: 2;
       words: Words;
     }
   | {
@@ -1542,7 +1523,7 @@ export type WorkerRequest =
       jobId: string;
       requestId: string;
       type: "cancel";
-      version: 1;
+      version: 2;
     }
   | {
       artifacts: {
@@ -1555,7 +1536,7 @@ export type WorkerRequest =
       jobId: string;
       requestId: string;
       type: "release";
-      version: 1;
+      version: 2;
     };
 export type End7 = number | null;
 export type Start7 = number | null;
@@ -3093,8 +3074,11 @@ export interface SessionSummary {
   id: string;
   label?: string | null;
   method_versions?: HeadlineMethodVersions;
+  pitch_iqr_hz?: number;
   record_id?: string | null;
   resonance_scale_voiced_s?: number;
+  sibilant_cog_hz?: number;
+  sibilant_duration_s?: number;
   timestamp: string;
 }
 export interface SimilarityTrajectoryView {

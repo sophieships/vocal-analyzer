@@ -10,7 +10,7 @@ import sys
 from pathlib import Path
 
 from vocal_analyzer.engine import constants
-from vocal_analyzer.models import acoustics
+from vocal_analyzer.models import acoustics, results
 
 OUTPUT = Path(__file__).resolve().parent.parent / "web/app/application/acoustics.generated.ts"
 
@@ -19,6 +19,8 @@ CONSTANTS = (
     (constants, "LOW_SAMPLE_RATE_SKIP_HZ", "Minimum sample rate for formants."),
     (constants, "NARROWBAND_MAX_HZ", "Upper edge of narrowband speech."),
     (constants, "CAPTURE_LEVEL_GAP_DB", "Minimum noise floor or signal-to-noise gap."),
+    (acoustics, "MAX_CREDIBLE_VTL_CM", "Maximum apparent tract length in a saved result."),
+    (results, "VTL_CONSISTENCY_TOLERANCE_CM", "Tolerance for a saved dispersion and length pair."),
     (
         acoustics,
         "VTL_SPEED_OF_SOUND_CM_S",

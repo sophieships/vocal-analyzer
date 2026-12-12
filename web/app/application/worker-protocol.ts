@@ -1,6 +1,6 @@
 import { validate } from './contracts';
 import type { Contracts } from './contracts';
-export const WORKER_PROTOCOL_VERSION = 1;
+export const WORKER_PROTOCOL_VERSION = 2;
 export type WorkerRequest = Contracts['WorkerRequest'];
 export type WorkerEvent = Contracts['WorkerEvent'];
 export const parseWorkerRequest = (value: unknown): WorkerRequest =>

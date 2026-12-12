@@ -98,7 +98,6 @@ export const GOAL_CASES = {
           identity: { id: 'absent-runtime', version: '1' },
           runtime: {
             analyze: absent('analyze'),
-            presentReport: absent('presentReport'),
             cancel() {},
             dispose() {},
           },
@@ -108,7 +107,7 @@ export const GOAL_CASES = {
     await drain();
     const practice = {
       targetText: text(bandLine(ctx.ui, 'value')),
-      exercises: ctx.ui.exerciseSelect.options.length - 1,
+      exercises: Array.from(ctx.ui.exerciseSelect.options, (option) => option.value).slice(1),
     };
     return { practice, runtimeCalls };
   },

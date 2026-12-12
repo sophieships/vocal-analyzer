@@ -1,13 +1,19 @@
 // A new device downloads the analysis runtime only for an action that needs it, once the user
-// agrees: saving a Practice take or opening a saved report. Practice shows its targets and exercises
+// agrees: saving a Practice take or analyzing a file. Practice shows its targets and exercises
 // from the shared core, and a live take reads no runtime file: its analyzer is the
 // application's WebAssembly module, which hears a steady 200 Hz tone (playTone in browsers.mjs).
 import { expect, test } from './fixtures.mjs';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fakeMicrophone, playTone } from './browsers.mjs';
-import { assembleRelease, site, takeLogged, watchRuntimeRequests } from './releases.mjs';
-import { runtimePackage } from './runtime/studio.mjs';
+import {
+  assembleRelease,
+  controlled,
+  site,
+  takeLogged,
+  watchRuntimeRequests,
+} from './releases.mjs';
+import { removeRuntime, runtimePackage } from './runtime/studio.mjs';
 import { backupFile, restoreBackup, reportBackup, SPEECH_REPORT } from './seed.mjs';
 
 test.use({ launchOptions: fakeMicrophone() });
@@ -177,123 +183,66 @@ test('opening Practice and a live take request no runtime file, and Save downloa
   }
 });
 
-test('a saved report on a device without the runtime opens only after the user agrees, and not again once it is installed', async ({
+test('saved readings follow profile and band edits offline after removing the analyzer', async ({
   context,
   page,
   browserName,
 }) => {
-  test.skip(
-    browserName === 'webkit',
-    'Playwright WebKit cannot open the application store and package cache together'
-  );
+  test.skip(browserName !== 'chromium', 'Offline package removal runs in Chromium');
   const { release, dir } = assembled;
   const server = await site({ dir });
-  const runtimeRequests = watchRuntimeRequests(context, release);
   try {
-    // Recordings imported from a backup, as on a new device.
     await restoreBackup(
       page,
       server.url,
       reportBackup(['2026-09-01T00:00:00Z', '2026-09-10T00:00:00Z'])
     );
-    await page.evaluate(() => {
-      location.hash = '#recordings';
-    });
-    const row = (name) =>
-      page
-        .getByRole('region', { name: 'Recordings' })
-        .getByRole('button', { name: new RegExp(`^${name.replace('.', '\\.')} `) });
-    await row('take-1').click();
-    const notice = page.getByRole('dialog', { name: 'Download the analyzer to this browser?' });
-    await expect(notice.getByRole('button', { name: 'Download and continue' })).toBeFocused();
-    expect(runtimeRequests.list()).toEqual([release.runtimeManifestUrl]);
-
-    // Not now leaves the page saying so, with a way to ask again, and Back returns to the library.
-    await notice.getByRole('button', { name: 'Not now' }).click();
-    const declined = page
-      .locator('#dashboard-main .va-notice')
-      .filter({ hasText: 'This reading opens with the analyzer' });
-    await expect(declined).toContainText(
-      'The analyzer downloads into this browser and stays there for later visits.'
-    );
-    await expect(declined.getByRole('button', { name: 'Download and open' })).toBeFocused();
-    await expect(notice).toHaveCount(0);
-    await expect(page.getByRole('region', { name: 'Player' })).toBeHidden();
-    expect(runtimeRequests.list()).toEqual([release.runtimeManifestUrl]);
-
-    await page.goBack();
-    await expect(page).toHaveURL(/#recordings$/);
-    await row('take-2').click();
-    await expect(declined).toHaveCount(0);
-    await notice.getByRole('button', { name: 'Download and continue' }).click();
-    await expect(page.locator('#studio-top .va-reading__title')).toContainText('take-2');
-    await expect(page.locator('#reading-name')).toHaveText('take-2');
-    expect(
-      runtimeRequests.list().filter((path) => path !== release.runtimeManifestUrl)
-    ).not.toEqual([]);
-
-    // Installed, the runtime opens a report after a reload without asking.
-    await page.reload();
-    await page.evaluate(() => {
-      location.hash = '#recordings/take-1';
-    });
-    await expect(page.locator('#studio-top .va-reading__title')).toContainText('take-1');
-    await expect(notice).toHaveCount(0);
-  } finally {
-    await server.close();
-  }
-});
-
-async function whileReadingWaitsInSettings(page, browserName, check) {
-  test.skip(browserName !== 'chromium', 'The delayed consent regression runs in Chromium');
-  const server = await site(assembled);
-  const manifest = new URL(assembled.release.runtimeManifestUrl, server.url).href;
-  const requested = Promise.withResolvers();
-  const resume = Promise.withResolvers();
-  await page.context().route(manifest, async (route) => {
-    requested.resolve();
-    await resume.promise;
-    await route.continue();
-  });
-  try {
-    await restoreBackup(page, server.url, reportBackup(['2026-09-01T00:00:00Z']));
-    await page.goto(server.url + '#recordings/take-1');
-    await requested.promise;
-    await page.getByRole('link', { name: 'Settings', exact: true }).click();
-    await expect(page.getByRole('group', { name: 'Resonance unit' })).toBeVisible();
-    const response = page.waitForResponse(manifest);
-    resume.resolve();
-    await (await response).finished();
-    const sheet = page.getByRole('dialog', { name: 'Download the analyzer to this browser?' });
-    await expect(sheet.waitFor({ state: 'attached', timeout: 1000 })).rejects.toThrow('Timeout');
-    await expect(page.locator('#settings-view')).not.toHaveAttribute('inert', '');
-    await check(sheet);
-  } finally {
-    resume.resolve();
-    await server.close();
-  }
-}
-
-test('delayed reading consent cannot interrupt Settings after navigation', async ({
-  page,
-  browserName,
-}) => {
-  await whileReadingWaitsInSettings(page, browserName, async (sheet) => {
-    await page.goBack();
-    await expect(sheet).toBeVisible();
-  });
-});
-
-test('Back opens the saved reading without consent after installing the analyzer in Settings', async ({
-  page,
-  browserName,
-}) => {
-  await whileReadingWaitsInSettings(page, browserName, async (sheet) => {
+    await controlled(page);
     const runtime = runtimePackage(page);
     await runtime.getByRole('button', { name: 'Install' }).click();
     await expect(runtime.getByRole('status')).toHaveText(/^Installed\. /);
-    await page.goBack();
+    await removeRuntime(page);
+    await expect(runtime.getByRole('status')).toHaveText('Ready to install');
+
+    const requests = watchRuntimeRequests(context, release);
+    const sheet = page.getByRole('dialog', { name: 'Download the analyzer to this browser?' });
+    const edges = page.locator('#studio-top .va-band-scale[data-metric="pitch"] .bs-edge');
+    const sidebar = page.locator('body > aside.va-sidebar');
+    const recordings = sidebar.getByRole('link', { name: 'Recordings', exact: true });
+    const settings = sidebar.getByRole('link', { name: 'Settings', exact: true });
+    await context.setOffline(true);
+    await page.goto(server.url + '#recordings/take-1');
+    await page.reload();
     await expect(page.locator('#reading-name')).toHaveText('take-1');
     await expect(sheet).toHaveCount(0);
-  });
+    for (const [name, low, high] of [
+      ['Feminine reference', '165 Hz', '255 Hz'],
+      ['Androgynous reference', '145 Hz', '175 Hz'],
+    ]) {
+      await settings.click();
+      await page.getByRole('radio', { name, exact: true }).click();
+      await expect(
+        page.locator('.va-settings-profile .va-settings__section-head [role="status"]')
+      ).toHaveText('Saved');
+      await recordings.click();
+      await expect(edges).toHaveText([low, high]);
+      await expect(sheet).toHaveCount(0);
+    }
+    await settings.click();
+    const editor = page.locator('.va-band-editor[data-metric="pitch"]');
+    await expect(editor.locator('.va-band-editor__last')).toBeVisible();
+    const high = editor.getByRole('spinbutton', { name: 'Pitch band, high edge' });
+    await high.fill('200');
+    await high.press('Tab');
+    await expect(editor.getByRole('status')).toHaveText('Saved');
+    await recordings.click();
+    await expect(edges).toHaveText(['145 Hz', '200 Hz']);
+    await page.getByRole('button', { name: /^take-2 / }).click();
+    await expect(page.locator('#reading-name')).toHaveText('take-2');
+    await expect(edges).toHaveText(['145 Hz', '200 Hz']);
+    await expect(sheet).toHaveCount(0);
+    expect(requests.list()).toEqual([]);
+  } finally {
+    await server.close();
+  }
 });

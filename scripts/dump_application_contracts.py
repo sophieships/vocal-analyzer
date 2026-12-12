@@ -346,6 +346,9 @@ def build_schema() -> dict:
                 ["sample_rate"],
             ),
             "resonance_scale_voiced_s": number,
+            "pitch_iqr_hz": number,
+            "sibilant_cog_hz": number,
+            "sibilant_duration_s": number,
             "headlines": {
                 "type": "object",
                 "propertyNames": {"enum": list(SESSION_HEADLINE_KEYS)},
@@ -388,7 +391,7 @@ def build_schema() -> dict:
         ["id", "kind"],
     )
     envelope = {
-        "version": {"const": 1},
+        "version": {"const": 2},
         "requestId": {"type": "string", "minLength": 1},
         "jobId": {"type": "string", "minLength": 1},
         "generation": {"type": "integer", "minimum": 0},

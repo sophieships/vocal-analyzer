@@ -77,10 +77,7 @@ test('after Remove, reloading and browsing the library does not download the run
   );
   await openSettings(page);
   await expect(runtime.getByRole('status')).toHaveText('Ready to install');
-  // Recordings opened the latest recording before the reload and put it in the URL, so the reload
-  // opens it again. With the runtime removed the reading asks before downloading it, and the
-  // question reads the download size from the runtime's manifest. No other runtime file is fetched.
-  expect(downloads.filter((url) => !url.endsWith('/manifest.json'))).toEqual([]);
+  expect(downloads).toEqual([]);
   expect(await applicationCaches(page, /^vocal-package-/)).toEqual([]);
 
   expectSpeechMedian(await analyze(page, SPEECH_WAV));

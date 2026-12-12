@@ -38,7 +38,7 @@ During a take, **Switch to free practice** stops the take and opens its recap. S
 - **Glance** hides the number and dims the gauge, but keeps the band zone at full strength, so you can tell at a look whether you are inside your band. Press and hold the gauge or **Hold to peek**, or hold down **Space**, to see it clearly for a moment.
 - **Blind** hides the gauges and says what to listen for.
 
-The recap is the same in every mode. **Carryover, say it like you'd say it** always uses Blind.
+Every mode asks for your ear rating before showing measurements. **Carryover, say it like you'd say it** always uses Blind.
 
 ## The gauges
 
@@ -58,6 +58,14 @@ In the browser version, the live numbers are computed in the browser tab. In the
 
 ## The recap
 
+In Blind, you can pick a saved Practice take as a personal reference and press
+**Compare by ear**. Play **Clip A** and **Clip B**. The order is random, and
+the player matches their levels when possible. If it says **Original levels**,
+one may sound louder. Choose the clip that sounded closer to your goal or
+**About the same**. Your choice is final for this recap. You’ll see which was
+your new take, then you can rate it as usual. **Skip comparison** returns to
+the rating without identifying the clips.
+
 After **Stop**, the **Take recap** takes the gauges' place:
 
 1. **Play** plays the take.
@@ -71,6 +79,18 @@ Then choose **Save and analyze** or **Discard**:
 - **Discard** asks first, because an unsaved take is kept nowhere else. If the take was mostly silence or the microphone clipped, the recap notes that under the player; you can still save it.
 
 Until you save or discard a take, Practice keeps a copy of it in the browser, so it survives a closed tab: the next time the app opens, a notice offers it with **Save and analyze**, **Download** and **Discard**. **Discard** there shows **Undo** for 8 seconds; the take is deleted when that ends or when you leave the page. If the browser blocks site storage, the installed app warns that an unsaved take is lost if the page closes, and the browser version doesn't start a take.
+
+### Pitch movement and sibilants
+
+After rating or skipping, look for **Pitch range** and the span of the middle
+half of your pitch. Both use pitch readings from the whole take. The range
+leaves out the lowest and highest 5% of those readings.
+
+Try a sentence with several “s” sounds and listen for their
+brightness. The centroid tells you where the detected sound energy is centered
+in Hz. The time beside it tells you how much of that sound was detected.
+Practice uses the stretch of up to two seconds with the most sibilant sound.
+A clear, sustained “s” can register even without a pitch reading.
 
 ## Practice safely
 

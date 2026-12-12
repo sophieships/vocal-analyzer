@@ -48,6 +48,7 @@ import {
 const PRACTICE_METRICS: NonNullable<Contracts['RealtimeConfig']['enabled_metrics']> = [
   'levels',
   'pitch',
+  'sibilants',
   'resonance',
   'resonance_scale',
 ];
@@ -362,8 +363,7 @@ async function arm(surface: PracticeSurface, take: Take, { signal, dispatch }: E
       : (state.exercisesById[state.exercise] ?? null);
     if (exercise) config.exercise = exercise;
     if (passage) config.passage_text = passage;
-    // Practice reads frame pitch, levels, resonance and the exercise score from each packet
-    // (handlePacket); the rolling, sibilant and quality estimates are not computed for a take.
+    // The recap uses the same gated pitch samples as the summary.
     config.enabled_metrics = PRACTICE_METRICS;
     // Hold the finalized WAV for the Save decision instead of auto-running analysis; the label
     // pre-names the eventual session after the exercise.

@@ -41,8 +41,6 @@ export function compareFlow(host: CompareFlowHost) {
       },
       { once: true }
     );
-    if (!(await reportStandIn.runtimeAgreed(signal, () => void open(aId, bId, signal, events))))
-      return;
     reportStandIn.show(readingSkeleton('the comparison'));
 
     let a;

@@ -8,6 +8,7 @@ test('navigation closes stacked sheets once, cancels decisions and focuses the l
   page,
 }) => {
   await openProbe(page);
+  await page.setViewportSize({ width: 800, height: 900 });
   await page.evaluate(() => {
     const { openSheet, confirmSheet, installDevice, confirmRuntimeDownload } = window.sheetProbe;
     const opener = document.querySelector('#studio-top .va-explain');

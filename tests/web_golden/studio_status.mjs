@@ -25,7 +25,7 @@ const bundle = (
   await bundleModule(
     {
       contents: [
-        "export {studioNotices, readingSkeleton, readingDeclined} from './web/app/studio/studio-notices';",
+        "export {studioNotices, readingSkeleton} from './web/app/studio/studio-notices';",
         "export {ApplicationError} from './web/app/application/contracts';",
       ].join('\n'),
     },
@@ -356,27 +356,10 @@ function orderDismissFocus() {
   );
 }
 
-async function loadingAndDeclined() {
+function loading() {
   const { doc, modules } = fresh();
   const sk = modules.readingSkeleton('s1.wav');
   assert.strictEqual(sk.querySelector('.va-visually-hidden').textContent, 'Loading s1.wav');
-  let asked = 0;
-  const declined = modules.readingDeclined(() => {
-    asked += 1;
-  });
-  doc.body.append(declined);
-  await flush();
-  assert.deepStrictEqual(read(doc.body).slice(-1), [
-    [
-      'warning',
-      'This reading opens with the analyzer',
-      'The analyzer downloads into this browser and stays there for later visits.',
-      ['Download and open'],
-    ],
-  ]);
-  assert.strictEqual(doc.activeElement.textContent, 'Download and open');
-  doc.activeElement.click();
-  assert.strictEqual(asked, 1);
 }
 
 try {
@@ -384,7 +367,7 @@ try {
   failedJob();
   await openReading();
   orderDismissFocus();
-  await loadingAndDeclined();
+  loading();
   process.stdout.write('OK\n');
 } catch (err) {
   process.stderr.write(`harness failed: ${err.stack || err.message}\n`);

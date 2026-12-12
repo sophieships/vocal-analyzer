@@ -104,7 +104,6 @@ function page({ editingMachine, settle }: EditingModule) {
     ({ id: sid, filename: sid + '.wav', has_audio: true, result: {} }) as unknown as Session;
   const host: ReadingHost = {
     pending: () => request('pending', () => false),
-    agreed: () => Promise.resolve(true),
     getSession: (sid) => request('session ' + sid, () => session(sid)),
     sessionAudio: (sid) => request('audio ' + sid, () => ({ url: sid, release() {} }) as never),
     view: {

@@ -29,11 +29,11 @@ Rules for notices, undo bars, confirmation sheets, analyzer consent, microphone/
 
 ### Analyzer download consent (browser build)
 
-- Triggered only by actions requiring the analyzer: opening a saved reading, adding a file in Recordings, or **Save and analyze** in Practice recap or take recovery. Live Practice never triggers it on open or Start.
-- **Returning to a saved reading:** Before showing a delayed consent sheet, Recordings checks the download size again. If the user installed the analyzer in Settings, the reading opens without a prompt.
+- Adding a file, re-analyzing a recording and choosing **Save and analyze** in Practice recap or take recovery require the analyzer.
+- Opening saved readings, editing transcript words, comparing recordings and changing profiles or bands work offline without the analyzer, including after restoring a backup. Live Practice also opens and starts without a download.
 - **Sheet:** `"Download the analyzer to this browser?"` with facts for **Size** (actual compressed transfer bytes from the release manifest, e.g., `"<N> MB; updates download only the parts that change"`), **Kept** (`"In this browser, for later visits and offline use, until this site's data is cleared"`), **Privacy** ([Voice and copy](DESIGN-VOICE.md#where-audio-goes)), and **For** (`"Analyzing the takes you save and the files you add"`). Actions: **Download and continue** / **Not now**. One prompt at a time across surfaces.
 - **After consent:** Transitions to progress notice `"Downloading the analyzer"` (`"5.0 of <N> MB"`), automatically resuming the waiting analysis or save on completion. Failed downloads display `"The download stopped at <X> of <N> MB"` with **Try again** (resumes without re-asking) or **Not now**; insufficient quota shows `"This browser has no room for the analyzer. Free some space, then try again."`
-- **After "Not now":** Saved readings show warning `"This reading opens with the analyzer"` with **Download and open**, Play, and Download; Practice keeps the recap with Save focused. If reading the download size fails, announces `"Couldn't get the analyzer's download size. Try again."`
+- **After "Not now":** Practice keeps the recap with Save focused. If reading the download size fails, announces `"Couldn't get the analyzer's download size. Try again."`
 - **Upgrades:** Devices that previously completed an analyzer install update silently on new releases (copying unchanged parts and removing the previous version); removing the analyzer in Settings revokes that consent.
 - The Practice picker and guided session load without the analyzer. If the list fails to load, show "Couldn't load exercises." and **Try again**.
 
@@ -44,7 +44,7 @@ Rules for notices, undo bars, confirmation sheets, analyzer consent, microphone/
   - *Prompting:* Progress notice `"Waiting for your browser"` explaining permission, level monitoring, recording window, and privacy.
   - *Denied / missing:* Warning + recovery instructions in place of the gauge, **Try again**, and `"Add a recording instead"`.
   - *Mid-take disconnect or hidden tab:* Error (disconnect) or warning (hidden tab) preserving captured audio, offering **Discard** / **Review the take**.
-  - *No voice:* Warning `"No voice was heard in this take"` with **Back to exercises** and **Try again** circle.
+  - *No pitch samples or [sustained audible sibilants](PRACTICE.md#speech-details-after-the-rating):* Warning `"No voice was heard in this take"` with **Back to exercises** and **Try again** circle.
 - **Offline (browser):** Single `"You're offline"` notice listing available vs. online-only features; after `"Got it"`, a persistent `"Offline"` header/sidebar chip reopens it. Uploads without an installed analyzer queue as `"waits for a connection"`.
 - **Server unreachable / refused key (installed):** Auto-retrying error notice with **Try now** (last view remains readable at reduced opacity; server-dependent actions disable with `"needs the server"`). Refused access key shows `"Your access key wasn't accepted"` with **Open Remote access**.
 

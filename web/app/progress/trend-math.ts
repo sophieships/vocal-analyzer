@@ -99,7 +99,7 @@ export function median(values: number[]) {
 
 // Local calendar day key ("2026-5-9"), so "one practice session" means one day the same way
 // everywhere.
-function dayKeyOf(ms: number) {
+export function dayKeyOf(ms: number) {
   const d = new Date(ms);
   return d.getFullYear() + '-' + d.getMonth() + '-' + d.getDate();
 }

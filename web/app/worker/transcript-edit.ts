@@ -1,6 +1,6 @@
 import { ApplicationError, type Contracts } from '../application/contracts';
 import { reportWords } from '../application/report-words';
-import { roundLikePython } from '../shared/round';
+import { roundLikePython } from '../application/round';
 import type { TranscriptEditInput } from './scheduler';
 
 type Edit = Contracts['EditedTranscript'];

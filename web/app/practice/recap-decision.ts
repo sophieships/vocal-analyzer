@@ -65,6 +65,7 @@ export function createRecapDecision(host: RecapDecisionHost) {
     writer: host.writer,
     practice,
     revealed: () => {
+      ui.closeComparison?.();
       setButtonKind(ui.saveBtn, 'primary');
       host.showTakeNumbers();
       registry.call('onReveal', state);
@@ -318,5 +319,5 @@ export function createRecapDecision(host: RecapDecisionHost) {
       });
   });
 
-  return { resetRatingGate, save: saveSummary, discard: discardSummary };
+  return { resetRatingGate, revealed: rating.shown, save: saveSummary, discard: discardSummary };
 }
