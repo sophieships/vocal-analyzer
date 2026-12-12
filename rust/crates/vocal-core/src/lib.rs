@@ -14,6 +14,7 @@ pub mod config;
 pub mod exercise_config;
 mod exercise_parsing;
 pub mod exercise_scoring;
+pub mod exercise_targets;
 pub mod fft;
 pub mod formant_peaks;
 pub mod goal_profiles;

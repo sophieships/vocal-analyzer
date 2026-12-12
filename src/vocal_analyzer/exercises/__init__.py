@@ -25,14 +25,9 @@ from vocal_analyzer.exercises.scoring import (
     score_exercise_frame,
     target_value_at,
 )
-from vocal_analyzer.exercises.targets import (
-    DEFAULT_PITCH_ANCHOR_HZ,
-    ExerciseTargetProfile,
-    derive_exercise_target_profile,
-)
+from vocal_analyzer.exercises.targets import ExerciseTargetProfile, exercise_target_profile
 
 __all__ = [
-    "DEFAULT_PITCH_ANCHOR_HZ",
     "EXERCISE_LIBRARY_SCHEMA_VERSION",
     "EXERCISE_SCHEMA_VERSION",
     "EXERCISE_SCORE_SCHEMA_VERSION",
@@ -51,7 +46,7 @@ __all__ = [
     "StageKind",
     "build_exercise_library",
     "build_session_plan",
-    "derive_exercise_target_profile",
+    "exercise_target_profile",
     "score_exercise_frame",
     "target_value_at",
 ]

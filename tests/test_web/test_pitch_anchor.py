@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from vocal_analyzer.exercises.targets import derive_exercise_target_profile
+from vocal_analyzer.exercises.targets import exercise_target_profile
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
@@ -18,7 +18,7 @@ def _items(library: dict) -> dict:
 
 
 def test_saved_anchor_replaces_the_default_and_carries_its_source():
-    profile = derive_exercise_target_profile([], saved_pitch_anchor_hz=185.3)
+    profile = exercise_target_profile([], saved_pitch_anchor_hz=185.3)
 
     assert profile.pitch_anchor_hz == 185.3
     assert profile.pitch_anchor_source == "saved"
@@ -27,7 +27,7 @@ def test_saved_anchor_replaces_the_default_and_carries_its_source():
 
 @pytest.mark.parametrize(("stored", "read"), [(58.3, 60.0), (720.5, 700.0)])
 def test_a_stored_anchor_outside_the_range_keeps_its_bounded_read(stored, read):
-    assert derive_exercise_target_profile([], saved_pitch_anchor_hz=stored).pitch_anchor_hz == read
+    assert exercise_target_profile([], saved_pitch_anchor_hz=stored).pitch_anchor_hz == read
 
 
 @pytest.mark.parametrize("anchor", [58.3, 720.5])
