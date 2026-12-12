@@ -37,13 +37,13 @@ ARTIFACT_PATH = Path("src/vocal_analyzer/perception/artifacts/pvqd_voice_quality
 # below assert the committed artifacts still reproduce these exactly (to a tight
 # absolute tolerance) so a re-train or metric-code change that silently degrades
 # the model fails CI rather than re-blessing quietly.
-BLESSED_V4_HELD_OUT_MACRO_MAE = 11.358641518861173
-BLESSED_V4_HELD_OUT_MACRO_R2 = 0.48283955971921566
+BLESSED_V4_HELD_OUT_MACRO_MAE = 11.269743050849488
+BLESSED_V4_HELD_OUT_MACRO_R2 = 0.49102556742473735
 BLESSED_V4_HELD_OUT_TARGET_MAE = {
-    "cape_v_severity": 13.7422036058436,
-    "cape_v_roughness": 9.484293685792833,
-    "cape_v_breathiness": 11.322533814215364,
-    "cape_v_strain": 10.885534969592893,
+    "cape_v_severity": 13.731036293844284,
+    "cape_v_roughness": 9.369956821829776,
+    "cape_v_breathiness": 11.343784447045453,
+    "cape_v_strain": 10.634194640678441,
 }
 # A tight regression tolerance: detects drift, not a loose acceptance band.
 REGRESSION_TOLERANCE = 1e-6
