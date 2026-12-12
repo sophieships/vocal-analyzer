@@ -68,6 +68,7 @@ export function syncTakeSettings(surface: PracticeSurface) {
   ui.takeSettings.mark.hidden =
     !!state.exercisesById[state.exercise]?.guardrail ||
     !state.gauges.some((gauge) => gauge.def.key === 'formant_dispersion');
+  ui.transport.root.toggleAttribute('data-mark', !ui.takeSettings.mark.hidden);
 }
 
 export function openTakeSettings(surface: PracticeSurface, opener: HTMLElement) {

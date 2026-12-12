@@ -46,7 +46,7 @@ Every mode asks for your ear rating before showing measurements. **Carryover, sa
 
 **Resonance (F1–F3)** shows half the distance from F1 to F3 over the last 3 seconds, with a ribbon for how much it varied. It has no band and no score, because the live estimate is rougher than the saved analysis (see the next section).
 
-**Your mark** in **Take settings** draws a gray reference line on the resonance gauge: **Snapshot** freezes the current reading, and **Pin matching take** uses your newest saved take of the same vowel chain step. The live reading moves with pitch and with the sounds around the vowel as well as with resonance, so compare the same vowel at a similar pitch. The reference is experimental, lasts until you leave the page and isn't saved.
+**Your mark** in **Take settings** draws a gray reference line on the resonance gauge. **Snapshot** freezes the current reading in **Guide**. On an upright phone, tap the gear beside **Stop** during the take. **Pin matching take** uses your newest saved take of the same vowel chain step. The live reading moves with pitch and with the sounds around the vowel as well as with resonance, so compare the same vowel at a similar pitch. The reference is experimental, lasts until you leave the page and isn't saved.
 
 ## Live numbers are not the saved analysis
 

@@ -173,15 +173,32 @@
   .va-transport__gear {
     display: inline-flex;
   }
-  /* A phone's right end at rest is the Settings button alone, its word under a 44 px square; while
-     a take runs it gives way to the level and Recording, and the Running header's Feedback chip is
-     the control. */
+  /* The running header can change feedback, but only Take settings can capture a live mark. */
   @media (max-width: 639px) {
     .va-transport:not([data-running]) :is(.va-transport__device, .va-transport__level) {
       display: none;
     }
-    .va-transport[data-running] .va-transport__settings {
+    .va-transport[data-running]:not([data-mark]) .va-transport__settings,
+    .va-transport[data-running] .va-transport__settings > :last-child {
       display: none;
+    }
+    .va-transport[data-running][data-mark] .va-transport__right {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: var(--space-1);
+      justify-items: end;
+    }
+    .va-transport[data-running][data-mark] .va-transport__settings {
+      grid-area: 1 / 2 / 3 / 3;
+    }
+    .va-transport[data-running][data-mark] .va-transport__level {
+      grid-row: 1;
+      max-width: 100%;
+      align-self: end;
+    }
+    .va-transport[data-running][data-mark] .va-transport__word {
+      max-width: 100%;
+      align-self: start;
     }
     .va-transport__right .va-transport__settings {
       flex-direction: column;

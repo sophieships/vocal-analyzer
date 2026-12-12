@@ -5,7 +5,13 @@
 // placeholder, idle and armed: the number waits for a voice, and the plot shows from Start.
 import { expect, test } from './fixtures.mjs';
 import { fakeMicrophone, playTone } from './browsers.mjs';
-import { assembleRelease, chooseFeminineReference, chooseTakeSetting, site } from './releases.mjs';
+import {
+  assembleRelease,
+  chooseFeminineReference,
+  chooseTakeSetting,
+  openTakeSettings,
+  site,
+} from './releases.mjs';
 
 test.use({ launchOptions: fakeMicrophone(), viewport: { width: 390, height: 844 } });
 
@@ -96,6 +102,26 @@ for (const size of [100, 200]) {
     });
   }
 }
+
+test('a phone can calibrate a vowel during a take and keeps live readings hidden in Blind', async ({
+  page,
+  browserName,
+}) => {
+  test.skip(browserName === 'webkit', 'Playwright WebKit has no fake microphone');
+  await openChainStep(page, 100, 'light');
+  await page.getByRole('button', { name: 'Start', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Stop', exact: true })).toBeVisible();
+  const sheet = await openTakeSettings(page);
+  const control = (name) => sheet.getByRole('button', { name, exact: true });
+  await control('Calibrate vowel').click();
+  await expect(control('Lock vowel baseline')).toBeEnabled();
+  await control('Blind').click();
+  await expect(sheet.getByText('Live resonance hidden in Blind mode.')).toBeVisible();
+  await expect(control('Snapshot')).toBeDisabled();
+  await expect(control('Lock vowel baseline')).toBeDisabled();
+  await control('Close').click();
+  await page.getByRole('button', { name: 'Stop', exact: true }).click();
+});
 
 test('Glance dims the trace and marker to 30% but not the in-band zone until hovered, and Blind shows the Blind card with the step text kept', async ({
   page,
