@@ -39,7 +39,7 @@ test('Practice offers the picker and guided plan with analyzer requests blocked'
     const picker = page.getByRole('combobox', { name: 'Exercise', exact: true });
     const plan = page.getByRole('button', { name: /^Today's session is ready/ });
     await page.goto(server.url + '#practice');
-    await expect(picker.locator('option')).toHaveCount(10);
+    await expect(picker.locator('option')).toHaveCount(11);
     await expect(plan).toHaveText("Today's session is ready: Balanced");
     const { config } = JSON.parse(
       await readFile(new URL('../../web/app/application/catalog.json', import.meta.url), 'utf8')
