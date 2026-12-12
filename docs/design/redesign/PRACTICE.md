@@ -2,35 +2,35 @@
 
 Core interaction, gauge, contour, guided-session, and recap rules for Practice (`#practice`). Screen-by-screen layouts live in [Practice screens](PRACTICE-SCREENS.md), component states in [Practice components](PRACTICE-COMPONENTS.md), resonance cues and the saved-take card in [Practice resonance](PRACTICE-RESONANCE.md), and rollout tracking in [Practice implementation](PRACTICE-IMPLEMENTATION.md).
 
-## Live gauge and capture rules
+## Rules
 
-1. **Vertical live gauge:** Pitch rises upward. The active band renders as a full-width zone that fills sage while inside; outside the band, the nearest edge highlights as a 4 px line (stone when near, dusk when outside) so direction reads at arm's length. Light mode places the gauge on a `surface.1` bed (16 px radius) with a 1.5 px `status.in.ink` in-zone edge.
+Code comments cite these as `PRACTICE.md decision N`, so keep the numbers when you edit the list.
+
+1. **Vertical live gauge:** Pitch rises upward. Light mode places the gauge on a `surface.1` bed (16 px radius) with a 1.5 px `status.in.ink` in-zone edge.
 2. **Unified trace and gauge:** Time runs left to right over the last 8 s (`Now` sits at 86% width in free practice, or 62% in contour exercises to preview the next 3 s). Outside the band, a 3 px connector links the marker to the nearest edge.
 3. **Readout and anti-flicker rules:** Numeric readout sits above the plot (96 px phone, 128 px desktop, tabular figures) beside a 38 px status pill (`"inside your band"`, `"near your band, 8 Hz under"`, `"46 Hz under your band"`, 160 ms background cross-fade; 30 px compact in landscape Both).
    - Marker and trace update at the packet rate (~20 ms).
    - Displayed number updates at most every 200 ms and only on moves ≥ 2 Hz (canonical Hz, even when displaying cm).
    - Pill and zone fill change only after a state holds for 150 ms; pill text always matches the displayed number.
    - Unvoiced frames draw a hollow marker and dim the readout/pill to 40% without dropping to `0`.
-4. **Glance mode:** Hides the number and pill and dims trace/marker/ticks to 30% while keeping zone fill and edge full-strength. Press and hold the gauge (touch) or hover / hold `Space` (desktop) to peek; during a take, `"Hold to peek"` names the affordance.
-5. **Blind mode:** Opens with `"Just you and your ear."` above a `"Listen for"` card or supplied text (Carryover reads `"This stage is ear-first. Talk the way you would to a friend, and listen to how it lands."`). Uses only the transport input level and `"Recording"`.
+4. **Band:** The active band renders as a full-width zone that fills sage while inside; outside the band, the nearest edge highlights as a 4 px line (stone when near, dusk when outside) so direction reads at arm's length.
+5. **Glance mode:** Hides the number and pill and dims trace/marker/ticks to 30% while keeping zone fill and edge full-strength. Press and hold the gauge (touch) or hover / hold `Space` (desktop) to peek; during a take, `"Hold to peek"` names the affordance.
 6. **Voice-started clock:** Pressing **Start** arms the take (`"Ready when you are"`); the first voiced frame starts the clock and exercise contour. Audio is recorded from Start onward.
 7. **Start/Stop transport:** At Idle, Start sits in the page below the gauge; from Start until the recap resolves, the transport docks in place of the phone tab bar (or at the bottom of the desktop viewport), showing the 72 px Stop circle while running. `Space` starts (when idle) and peeks (in Glance while running); `Esc` stops. While running, the exercise name is a non-interactive header label; feedback mode is the sole header control.
-8. **Sidebar behavior (≥ 640 px):** The sidebar collapses to its icon rail while a take is running (from **Start** until **Stop**); the recap keeps the sidebar expanded ([App shell §6](DESIGN-SHELL.md)).
-9. **Running duration:** Guide displays growing in-band duration (`"0:58 inside your band"`, never a running percentage); Glance and Blind show `"Recording"`. Percentages wait for the recap.
-10. **Landscape phone:** Gauge fills left height, readout sits in a top strip, transport forms a right vertical rail with Stop centered, window widens to 12 s, and the header hides while running.
-11. **Live resonance (`Resonance (F1–F3)`):** Displayed with no band, no status color, and excluded from time-in-band. Draws a 3 s voiced rolling median with a soft straw spread ribbon, captioned once: `"Live resonance is a rougher estimate, so it has no band."` In Both mode at ≥ 900 px, pitch takes two thirds of width and resonance one third.
+   - **Sidebar behavior (≥ 640 px):** The sidebar collapses to its icon rail while a take is running (from **Start** until **Stop**); the recap keeps the sidebar expanded ([App shell §6](DESIGN-SHELL.md)).
+8. **Running duration:** Guide displays growing in-band duration (`"0:58 inside your band"`, never a running percentage); Glance and Blind show `"Recording"`. Percentages wait for the recap.
+9. **Landscape phone:** Gauge fills left height, readout sits in a top strip, transport forms a right vertical rail with Stop centered, window widens to 12 s, and the header hides while running.
+10. **Live resonance (`Resonance (F1–F3)`):** Displayed with no band, no status color, and excluded from time-in-band. Draws a 3 s voiced rolling median with a soft straw spread ribbon, captioned once: `"Live resonance is a rougher estimate, so it has no band."` In Both mode at ≥ 900 px, pitch takes two thirds of width and resonance one third.
+11. **Recap order (listen → rate → numbers):**
+    - Before rating, **Play** is the sole filled primary action and **Save and analyze** is Secondary; no numbers appear (`"Rate it by ear before you see the numbers."`, with quiet `"Skip to the numbers"`).
+    - Rating highlights the selected option raised (`surface.2` + 2 px `text.1` ring), reveals the numbers and last three ear ratings (`"You heard your last three takes as 3, 3 and 4."`), and promotes **Save and analyze** to Primary.
+    - Discarding an unsaved, undownloaded take asks first via Confirm sheet (`"Keep it"` / `"Discard the take"`).
+12. **Guided sessions:** Three stages (`warmup`, `drill`, `carryover`, per [Practice implementation](PRACTICE-IMPLEMENTATION.md)) rendered as a static header stepper (done in ink, current in `text.3`, upcoming in `surface.2`, neutral check markers; time shows as `"0:48 of 2:00"`). Tapping the stepper opens the session sheet (`"Switch to free practice"`). Carryover locks Blind (`"Blind for this stage"`). **Only Save advances** to the next stage; Discard keeps the current stage.
+13. **Blind mode:** Opens with `"Just you and your ear."` above a `"Listen for"` card with the exercise's cue, or `"Where the sound sits, and whether it feels easy"` when it has none. Uses only the transport input level and `"Recording"`.
 
 ## Contour exercises
 
-Exercise contours render as a neutral ribbon (`text.1` at ~9%, ±12 Hz tolerance) with a dashed center line, filling sage when the voice is on target while the user's band becomes a dashed reference outline. Status text reads `"on the contour"`, `"near the contour"`, `"N Hz under the contour"`, and running duration reads `"0:33 on the contour"`.
-
-## Guided sessions and recap
-
-- **Guided sessions:** Three stages (`warmup`, `drill`, `carryover`, per [Practice implementation](PRACTICE-IMPLEMENTATION.md)) rendered as a static header stepper (done in ink, current in `text.3`, upcoming in `surface.2`, neutral check markers; time shows as `"0:48 of 2:00"`). Tapping the stepper opens the session sheet (`"Switch to free practice"`). Carryover locks Blind (`"Blind for this stage"`). **Only Save advances** to the next stage; Discard keeps the current stage.
-- **Recap order (listen → rate → numbers):**
-  - Before rating, **Play** is the sole filled primary action and **Save and analyze** is Secondary; no numbers appear (`"Rate it by ear before you see the numbers."`, with quiet `"Skip to the numbers"`).
-  - Rating highlights the selected option raised (`surface.2` + 2 px `text.1` ring), reveals the numbers and last three ear ratings (`"You heard your last three takes as 3, 3 and 4."`), and promotes **Save and analyze** to Primary.
-  - Discarding an unsaved, undownloaded take asks first via Confirm sheet (`"Keep it"` / `"Discard the take"`).
+Exercise contours render as a neutral ribbon (`text.1` at ~9%, as wide as the exercise's tolerance) with a dashed center line, filling sage when the voice is on target while the user's band becomes a dashed reference outline. Status text reads `"on the contour"`, `"near the contour"`, `"N Hz under the contour"`, and running duration reads `"0:33 on the contour"`.
 
 ## One primary action per screen
 

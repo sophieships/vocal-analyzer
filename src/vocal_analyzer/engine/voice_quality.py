@@ -53,13 +53,15 @@ logger = logging.getLogger(__name__)
 # ── CPPS (smoothed cepstral peak prominence) ─────────────────────────
 #
 # Praat's "Get CPPS" parameters (Hillenbrand & Houde 1996, smoothed
-# variant by Heman-Ackah et al. 2003; parameter standardization per the
-# 2026 audit §3 citing Buckley, Abur & Stepp 2023):
-#   pitch_floor/ceiling:        quefrency search band for the cepstral peak
-#   time_averaging_window:      0.01 s  — audit recommendation (was 0.02)
-#   quefrency_averaging_window: 0.001 s — audit recommendation (was 0.0005)
+# variant by Heman-Ackah et al. 2003; smoothing windows and peak-search
+# settings match Buckley, Abur & Stepp 2023, Method — Data Analysis: Praat):
+#   pitch_floor/ceiling:        60-330 Hz quefrency search band
+#   time_averaging_window:      0.01 s  (Buckley, Abur & Stepp 2023)
+#   quefrency_averaging_window: 0.001 s (Buckley, Abur & Stepp 2023)
 #   tolerance:                  0.05 (fraction around the peak)
-#   trend_line:                 "Exponential decay" with "Robust" fit
+#   trend_line:                 0.001-0.0 s with "Robust" fit and this
+#                               project's "Exponential decay" line type
+#                               (Buckley, Abur & Stepp 2023 used "Straight")
 #
 # The audit warns that CPPS values range roughly 6-19 dB depending on
 # these windows, so aligning with the literature-standard settings keeps
