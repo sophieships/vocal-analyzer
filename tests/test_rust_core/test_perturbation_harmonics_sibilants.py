@@ -61,8 +61,8 @@ def test_shimmer_of_fractional_period_pulses(std: float, expected: float) -> Non
     ("speech", "jitter_bound", "shimmer_bound"),
     [
         pytest.param(False, 0.01, 0.02, id="modulated-vowel"),
-        # On speech, the midpoint windows omit run endpoints. Across 29 runs
-        # jitter differs by 0.074 points and shimmer by 0.589 points.
+        # On speech, clean-room peak-to-peak cycle amplitude differs from
+        # Praat's windowed RMS by 0.589 points (jitter differs by 0.074 points).
         pytest.param(True, 0.1, 0.6, id="speech"),
     ],
 )

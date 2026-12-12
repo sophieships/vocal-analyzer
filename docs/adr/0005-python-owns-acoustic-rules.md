@@ -1,6 +1,6 @@
 # ADR-0005: Python owns acoustic rules; TypeScript consumes generated constants and parity fixtures
 
-**Status:** Accepted (point 4 superseded for estimators, presentation and Practice rules and report presentation by [ADR 0012](0012-rust-estimator-core.md))
+**Status:** Accepted (point 4 superseded for estimators, Practice rules, and report presentation by [ADR 0012](0012-rust-estimator-core.md))
 
 ## Problem
 
