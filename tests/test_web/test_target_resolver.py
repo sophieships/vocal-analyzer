@@ -88,4 +88,5 @@ def test_the_digest_fixture_is_a_definition_the_server_serves():
     payload = json.loads((REPO_ROOT / "tests/fixtures/web/digest_definition.json").read_text())
     served = ExerciseDefinition.from_dict(payload).to_dict()
     assert served.pop("separation_policy") is None
+    assert served.pop("guardrail") is None
     assert served == payload

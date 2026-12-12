@@ -23,10 +23,55 @@ Code comments cite these as `PRACTICE.md decision N`, so keep the numbers when y
 10. **Live resonance (`Resonance (F1–F3)`):** Displayed with no band, no status color, and excluded from time-in-band. Draws a 3 s voiced rolling median with a soft straw spread ribbon, captioned once: `"Live resonance is a rougher estimate, so it has no band."` In Both mode at ≥ 900 px, pitch takes two thirds of width and resonance one third.
 11. **Recap order (listen → rate → numbers):**
     - Before rating, **Play** is the sole filled primary action and **Save and analyze** is Secondary; no numbers appear (`"Rate it by ear before you see the numbers."`, with quiet `"Skip to the numbers"`).
-    - Rating highlights the selected option raised (`surface.2` + 2 px `text.1` ring), reveals the numbers and last three ear ratings (`"You heard your last three takes as 3, 3 and 4."`), and promotes **Save and analyze** to Primary.
+    - Rating highlights the selected option raised (`surface.2` + 2 px `text.1` ring), reveals the numbers and last three ear ratings (`"You heard your last three takes as 3, 3 and 4."`), and promotes **Save and analyze** to Primary. In Blind, revealing the numbers locks the rating for that take. Skip or Save without a rating leaves it unrated.
     - Discarding an unsaved, undownloaded take asks first via Confirm sheet (`"Keep it"` / `"Discard the take"`).
 12. **Guided sessions:** Three stages (`warmup`, `drill`, `carryover`, per [Practice implementation](PRACTICE-IMPLEMENTATION.md)) rendered as a static header stepper (done in ink, current in `text.3`, upcoming in `surface.2`, neutral check markers; time shows as `"0:48 of 2:00"`). Tapping the stepper opens the session sheet (`"Switch to free practice"`). Carryover locks Blind (`"Blind for this stage"`). **Only Save advances** to the next stage; Discard keeps the current stage.
 13. **Blind mode:** Opens with `"Just you and your ear."` above a `"Listen for"` card with the exercise's cue, or `"Where the sound sits, and whether it feels easy"` when it has none. Uses only the transport input level and `"Recording"`.
+
+## Blind ear ratings
+
+After a Blind rating is stored, the rating caption can show agreement with pitch
+on earlier saved takes. Skip omits this caption. The same summary appears on
+[Progress](PROGRESS.md#blind-ear-ratings) within the selected date range.
+
+Use only saved Blind takes with a rating from 1 to 5 and a measured pitch outcome.
+Exclude mixed feedback, unscored contours and resonance exercises. Use exercise
+adherence when available and time in the band for band-only or free practice.
+Compare consecutive eligible takes within each matching take context, exercise,
+band and outcome type. Older records without a context compare only with other
+such records by exercise and band.
+
+Count a match when the higher rating goes with a greater share of time on pitch.
+Omit equal ratings and pitch shares within one percentage point of each other
+(“About the same”). Order comparisons across tasks by the newer take in each
+pair. Show the latest three, then the preceding three when available. Fewer
+than three comparisons show nothing.
+The rating concerns the whole voice, so the count describes association only.
+
+## Same pitch, darker then brighter
+
+Each take starts at **A · Darker**. Say “ah”, press **Switch to B**, then repeat
+the vowel on the same note with a brighter sound. Both parts use the same
+feedback choice. The switch records a segment boundary on the capture clock.
+Focus moves to the B instruction so holding Enter cannot stop the take.
+Stop ends the take from either part.
+
+A drill can pair one primary cue with one optional guardrail. This drill uses
+only **Resonance (F1–F3)**, with no score, band or snapshot, at every width.
+It leaves the saved free practice layout unchanged. In Guide and Glance,
+**Pitch outside your band** appears after 150 ms of clear pitch outside the
+band frozen at Start. The flag stays at full opacity in Glance. It clears on
+reentry, silence or ambiguous pitch. On a landscape phone, the plot fills
+the space left by the A/B instruction, flag, readout and peek control.
+There is no pitch gauge, direction or running time in the band. Tracking only
+omits the flag. Blind hides both the flag and gauge, keeping the A/B instructions.
+
+After rating or Skip, the recap shows median live resonance and pitch for each
+part alongside the whole take's pitch standing and trace. Frames crossing a
+segment boundary count toward neither part. Exclude the first 300 ms of B
+from its resonance median because the trailing window can still contain A.
+Pitch counts immediately. Missing readings stay empty.
+The A/B medians last only for this recap.
 
 ## Contour exercises
 

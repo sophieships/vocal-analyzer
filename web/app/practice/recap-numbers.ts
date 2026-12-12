@@ -75,7 +75,7 @@ export function recapNumbers(
   const voiced = clock(state.voicedS) ?? '0:00';
   const { takeTrace, audioS } = state;
   return function render() {
-    const cells = [
+    const cells = state.contrast?.cells(state.resonanceUnit) ?? [
       summary.percentInTarget != null
         ? statCell({
             label: 'Time in your band',
@@ -94,7 +94,7 @@ export function recapNumbers(
         : null;
     if (exercise) cells.push(exercise.cell);
     // Live resonance has no band outside a resonance exercise; the saved analysis measures it.
-    if (!resonanceBand)
+    if (!resonanceBand && !state.contrast)
       cells.push(
         statCell({
           label: 'Resonance',
@@ -107,12 +107,14 @@ export function recapNumbers(
     ui.recapDelta.replaceChildren(
       ...recapDeltas(state, bands.target, exercise?.where ?? 'on the contour').map(delta)
     );
-    const caption = standingCaption(
-      state,
-      takeExercise,
-      takeExercise?.metric === 'formant_dispersion_hz' ? resonanceBand : bands.target,
-      loadFailed
-    );
+    const caption =
+      state.contrast?.caption ??
+      standingCaption(
+        state,
+        takeExercise,
+        takeExercise?.metric === 'formant_dispersion_hz' ? resonanceBand : bands.target,
+        loadFailed
+      );
     ui.recapScales.replaceChildren(
       ...recapScales({
         ...summary,

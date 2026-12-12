@@ -17,6 +17,7 @@ Pick an exercise from the card at the top of [Practice](/docs/practice). [How ex
 | **Chant** | Chant on one note, close to your recent pitch. | Yes |
 | **Intonation arc** | Follow a small rise and fall, as in a question. | Yes |
 | **Resonance target** | Watch your live resonance move. | No |
+| **Same pitch, darker then brighter** | Change the sound of “ah” while holding the same note. | No |
 | **Phrase, read a line** | Read your chosen passage one sentence at a time. | Yes, against the exercise's pitch band |
 | **Carryover, say it like you'd say it** | Speak freely, as in conversation, with the gauges hidden. | Yes, reviewed in the recap |
 
@@ -29,6 +30,17 @@ The **Focus** card under the exercise gives a cue for how to do it. For **Pitch 
 **Scored** means the app checks, moment by moment, whether your live pitch is close enough to the exercise's target line, and the recap reports the share of time that was as **On the contour**, or **On the target** for an exercise that holds one note. Close enough is measured in cents, a musical distance that means the same at any pitch ([Cents tolerance](/docs/exercises#cents-tolerance)). Moments without voice, and moments where the pitch is uncertain, are not counted. When the low and high targets of **Pitch stair**, **Pitch glide** or **Intonation arc** sit so close that one steady pitch would fit them all, the exercise still runs but reads "steps too close to score" instead of a percentage. For the scored drills, a strip under the gauges draws your live pitch over the target line in Guide and Glance.
 
 **Resonance target** is not scored and has no target line, because the live resonance estimate is not calibrated against the saved analysis (see [Live numbers are not the saved analysis](/docs/practice#live-numbers-are-not-the-saved-analysis)). Your own **Snapshot** under **Your mark** in **Take settings** is its reference. It and the live resonance gauge are labeled **Experimental**.
+
+## Same pitch, darker then brighter
+
+Start with a darker “ah”. Press **Switch to B**, then try a brighter “ah” on the same note.
+Watch **Resonance (F1–F3)** if you want a visual cue. **Pitch outside your band** appears
+only if your pitch drifts out of your band. With **Tracking only** or no pitch band
+set, this warning stays hidden. **Blind** hides both cues.
+
+After you rate or skip, compare the pitch and live resonance of A and B.
+Did the sound change while your pitch stayed about the same? A dash means the app
+couldn't measure resonance for that part.
 
 ## Vowel chains
 

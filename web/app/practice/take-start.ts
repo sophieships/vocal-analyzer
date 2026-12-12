@@ -14,6 +14,7 @@ import { errorMessage, recordingDownloadButton } from '../shared/dom-helpers';
 import type { TakeWriter } from '../application/take-log';
 import type { Effects } from '../shared/machine';
 import { app } from '../studio/app';
+import { contrastTake } from './contrast';
 import { savedFeedbackMode } from './feedback-fading';
 import { renderGoalBand } from './goal-bands';
 import { handlePacket } from './live-feed';
@@ -38,6 +39,7 @@ import {
 import {
   clearSessionPanel,
   deleteHeldJob,
+  segmentAction,
   resetTransport,
   showGauges,
   syncTransport,
@@ -63,13 +65,14 @@ export async function freezeTake(surface: PracticeSurface) {
   const generation = ++run.takeGeneration;
   const exercise = structuredClone(selectedExercise(state, P.get()?.reading_passage));
   state.takeDefinition = exercise;
+  state.contrast = contrastTake(exercise);
   state.takeResonanceTarget = structuredClone(state.resonanceTarget);
   state.takeTargetLoadFailed = state.targetLoadFailed;
   const selected = segmentMachine(
     exercise,
     {
       savedMode: SP.resolveFeedbackMode(savedFeedbackMode(P.get()), effectiveStageKind(state)),
-      cursors: state.segmentCursors,
+      cursors: state.contrast ? new Map() : state.segmentCursors,
     },
     state.sequenceId
   );
@@ -77,7 +80,8 @@ export async function freezeTake(surface: PracticeSurface) {
   run.takeExposure = selected.exposure;
   selected.exposure.startTake();
   if (run.sequenceControls)
-    run.sequenceControls.hidden = !selected.machine || registry.hidesSequenceControls(state);
+    run.sequenceControls.hidden =
+      !!state.contrast || !selected.machine || registry.hidesSequenceControls(state);
   const context = await createTakeContext(
     exercise,
     structuredClone(state.libraryProfile),
@@ -197,6 +201,18 @@ function enter(
       return;
     case 'running':
       state.startMs = Date.now();
+      if (state.contrast && surface.run.takeSegmentMachine) {
+        const machine = surface.run.takeSegmentMachine;
+        ui.contrast.show(machine.current(), true);
+        ui.contrast.next.addEventListener(
+          'click',
+          () => {
+            segmentAction(surface, 'next');
+            ui.contrast.show(machine.current(), false);
+          },
+          { signal, once: true }
+        );
+      }
       syncTransport(surface);
       ui.exerciseSelect.disabled = true;
       void surface.microphone.refresh();

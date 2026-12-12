@@ -220,6 +220,7 @@ EXERCISES = [
                 "tolerance": [_MISSING, 0.0, -5, 25, [25], *NON_FINITE],
                 "tolerance_unit": [_MISSING, "hz", "Hz", 5, None, ["cents"]],
                 "scoring_enabled": [False, 1, None, "true"],
+                "guardrail": [_MISSING, None, "pitch_band", ["pitch_band"], "other"],
                 "summary": [
                     _MISSING,
                     None,

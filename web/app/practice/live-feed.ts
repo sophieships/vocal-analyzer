@@ -4,6 +4,7 @@
  */
 import type { Contracts } from '../application/contracts';
 import * as L from '../practice-logic';
+import { pitchDrift } from './contrast';
 import { ingestExerciseScore, renderExerciseContour } from './exercise-contour';
 import { pitchReading, takeBands } from './goal-bands';
 import { announceReadout, liveOpts, rollingOpts, TRACE_LEN } from './live-gauges';
@@ -141,6 +142,9 @@ export function handlePacket(surface: PracticeSurface, packet: Contracts['Realti
   // accumulated session state. The realtime frame carries rms_dbfs (level_dbfs
   // never existed — the old fallback chain read a phantom field first).
   state.live = {
+    driftS: state.takeDefinition?.guardrail
+      ? pitchDrift(state.live?.driftS ?? 0, frameS, scoredPitchF0, scoringBands.target)
+      : 0,
     pitchView: pitchView,
     centerView: centerView,
     dispView: dispShown,
@@ -158,6 +162,11 @@ export function handlePacket(surface: PracticeSurface, packet: Contracts['Realti
         (sequence) => sequence.id === interval.sequence_id
       )!;
       segmentIndex = sequence.segments.findIndex((segment) => segment.id === interval.segment_id);
+      // Wait out the trailing resonance window after switching to B. Changing feedback
+      // starts another exposure interval, but leaves the segment boundary intact.
+      const overlapsA =
+        segmentIndex === 1 && frame.timestamp_s < run.takeSegmentMachine.visitStart() + 0.3 - 1e-9;
+      state.contrast?.add(segmentIndex, scoredPitchF0, overlapsA ? null : disp);
     }
     if (state.take) copyExposure(state.take, run.takeSegmentMachine);
     if (before !== JSON.stringify(run.takeSegmentMachine.intervals())) persistExposure(surface);
@@ -189,7 +198,11 @@ export function renderLive(surface: PracticeSurface) {
   // carries audio from before it arrived, so the band's count can run ahead of the clock; it
   // never reads more than the clock.
   const nowMs = Date.now();
-  const guide = ui.main.getAttribute('data-fb') === 'guide' && !!takeBands(state).target;
+  const feedback = surface.fading.effectiveMode();
+  const guide =
+    !state.takeDefinition?.guardrail && feedback === 'guide' && !!takeBands(state).target;
+  const quiet = live.driftS < 0.15 || feedback === 'blind';
+  if (ui.guardrail.hidden !== quiet) ui.guardrail.hidden = quiet;
   const elapsedS = L.takeElapsedS(state.voiceStartMs, nowMs);
   ui.transport.render({
     elapsedS: state.voiceStartMs ? elapsedS : null,
@@ -197,6 +210,7 @@ export function renderLive(surface: PracticeSurface) {
     level: live.level,
   });
   state.gauges.forEach(function (g) {
+    if (feedback === 'blind' && state.takeDefinition?.guardrail) return;
     const o =
       g.def.key === 'f0' ? liveOpts(live.pitchView, live.centerView) : rollingOpts(live.dispView);
     g.render(o);

@@ -162,6 +162,7 @@ export function createSegmentMachine(sequence: SegmentSequenceView, options: Seg
   }
   return {
     current,
+    visitStart: () => visitStart,
     textIds: () => (textIds.length ? [...textIds] : null),
     intervals: () => rows.map(snapshot),
     excludedFrames: () => excluded,

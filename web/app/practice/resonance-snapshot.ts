@@ -255,7 +255,11 @@ function sync() {
   const feedbackMode = mainEl?.getAttribute('data-fb');
   const hideLiveNumbers = running && (feedbackMode === 'blind' || feedbackMode === 'glance');
   const engineUnavailable = vowelEngine.isUnavailable();
-  gauge.view.setReference(mark(reference, live_resonance_estimator));
+  gauge.view.setReference(
+    state.exercisesById[state.exercise]?.guardrail
+      ? { variant: 'none' }
+      : mark(reference, live_resonance_estimator)
+  );
   setText(calibrateBtn, vowel.kind === 'calibrating' ? 'Lock vowel baseline' : 'Calibrate vowel');
 
   if (hideLiveNumbers) {
@@ -332,7 +336,11 @@ registerPracticeModule({
   // A pin of the task the take starts on names the take's reference; the take context freezes it.
   takeContext: () => ({
     snapshot_source_record_id:
-      reference.source === 'saved' && sameTask(reference.task, task()) ? reference.recordId : null,
+      !state.takeDefinition?.guardrail &&
+      reference.source === 'saved' &&
+      sameTask(reference.task, task())
+        ? reference.recordId
+        : null,
   }),
   onTakeStart: () => {
     if (vowelMachine.get().kind === 'calibrating') vowelEngine.clear();

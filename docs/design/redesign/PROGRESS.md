@@ -36,6 +36,12 @@ Specification for the Progress trend page (`#progress`).
 - **Method-version boundaries:** When a metric's measurement method version changes between adjacent recordings, the line breaks at the boundary and labels it (`"Pitch measurement corrected: …"`).
 - **Layout:** On desktop (≥ 640 px), Progress fills the content width between the sidebar and its outer margin (48 px at ≥ 1280 px, 64 px at ≥ 1600 px) and one viewport height, with the chart taking the remaining vertical space (minimum 320 px). On phones, the chart is 208 px tall in one column.
 
+## Blind ear ratings
+
+The Pitch view includes the [Blind ear ratings](PRACTICE.md#blind-ear-ratings)
+summary under the chart. Both takes in each comparison must fall in the selected
+range. Omit the note on other metrics or without three eligible comparisons.
+
 ## Open
 
 - Future additions (monthly counts, standings over time, practice summary) wait on a dedicated Progress design pass; nothing here assumes them.
