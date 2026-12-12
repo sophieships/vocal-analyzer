@@ -26,9 +26,10 @@ export async function decodeSession({
 }: SessionRow): Promise<StoredSession> {
   const blob = session?.result;
   if (!(blob instanceof Blob)) return { ...row, session: validate('Session', session) };
+  const text = await blob.text();
   let result: unknown;
   try {
-    result = JSON.parse(await blob.text());
+    result = JSON.parse(text);
   } catch {
     throw new ApplicationError('CONTRACT_INVALID', 'The saved report could not be decoded.');
   }

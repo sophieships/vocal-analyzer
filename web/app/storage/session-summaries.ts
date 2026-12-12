@@ -1,54 +1,47 @@
-import { validate } from '../application/contracts';
+import { ApplicationError, validate } from '../application/contracts';
 import { request, transaction } from './database';
 import { decodeSession } from './session-reports';
 import { isCurrentSummary, readableSummaryOf, unreadableSummaryOf } from './types';
 import type { SessionRow, StoredSessionSummary } from './types';
 
-async function rebuild(
-  id: string,
-  row: SessionRow | null | undefined
-): Promise<StoredSessionSummary> {
-  if (row?.session?.result instanceof Blob) {
-    try {
-      row = await decodeSession(row);
-    } catch {
-      return unreadableSummaryOf(id, row);
-    }
-  }
-  return readableSummaryOf(row) ?? unreadableSummaryOf(id, row);
-}
-
 /** Newest first. Only open reports whose summary is missing or uses obsolete headline keys. */
 export async function listSummaries(database: IDBDatabase): Promise<StoredSessionSummary[]> {
-  const { rows, stale } = await transaction(
-    database,
-    ['sessions', 'session_summaries'],
-    'readonly',
-    async (tx) => {
-      const sessions = tx.objectStore('sessions');
-      const summaries = tx.objectStore('session_summaries');
-      const [ids, keys, stored] = await Promise.all([
-        request(sessions.getAllKeys()),
-        request(summaries.getAllKeys()),
-        request(summaries.getAll()),
-      ]);
-      const byId = new Map(keys.map(String).map((key, index) => [key, stored[index]]));
-      const rows: StoredSessionSummary[] = [];
-      const stale = new Map<string, SessionRow | null | undefined>();
-      for (const id of ids.map(String)) {
-        const row = byId.get(id);
-        if (row && isCurrentSummary(row)) rows.push(row);
-        else stale.set(id, await request(sessions.get(id)));
-      }
-      return { rows, stale };
-    }
-  );
+  const rows: StoredSessionSummary[] = [];
   const repairs = new Map<string, StoredSessionSummary>();
-  for (const [id, row] of stale) {
-    const summary = await rebuild(id, row);
-    rows.push(summary);
-    repairs.set(id, summary);
+  const blobs = new Map<string, SessionRow>();
+  await transaction(database, ['sessions', 'session_summaries'], 'readonly', async (tx) => {
+    const sessions = tx.objectStore('sessions');
+    const summaries = tx.objectStore('session_summaries');
+    const [ids, keys, stored] = await Promise.all([
+      request(sessions.getAllKeys()),
+      request(summaries.getAllKeys()),
+      request(summaries.getAll()),
+    ]);
+    const byId = new Map(keys.map(String).map((key, index) => [key, stored[index]]));
+    for (const id of ids.map(String)) {
+      const stored = byId.get(id);
+      if (stored && isCurrentSummary(stored)) {
+        rows.push(stored);
+        continue;
+      }
+      // Reduce each legacy report before fetching the next. Only Blob I/O must wait.
+      const row = await request(sessions.get(id));
+      if (row?.session?.result instanceof Blob) blobs.set(id, row);
+      else repairs.set(id, readableSummaryOf(row) ?? unreadableSummaryOf(id, row));
+    }
+  });
+  for (const [id, row] of blobs) {
+    try {
+      const decoded = await decodeSession(row);
+      repairs.set(id, readableSummaryOf(decoded) ?? unreadableSummaryOf(id, row));
+    } catch (error) {
+      const fallback = unreadableSummaryOf(id, row);
+      if (error instanceof ApplicationError && error.code === 'CONTRACT_INVALID')
+        repairs.set(id, fallback);
+      else rows.push(fallback); // Leave the summary stale so the next listing retries the read.
+    }
   }
+  for (const summary of repairs.values()) rows.push(summary);
   validate('SessionList', { items: rows.map((row) => row.summary), next_cursor: null });
   for (const row of rows) if (row.analysis) validate('AnalysisReport', { analysis: row.analysis });
   // A failed repair (e.g. storage quota) must not prevent listing. The next list retries it.
