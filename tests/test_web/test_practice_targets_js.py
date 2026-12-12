@@ -58,7 +58,7 @@ def test_practice_and_home_paint_the_profile_targets_without_the_runtime(flow) -
 
     pitch = bands["pitch"]
     assert case["practice"]["targetText"] == f"{pitch['low']}\u2013{pitch['high']} Hz"
-    assert case["practice"]["exercises"] == 9
+    assert case["practice"]["exercises"] == 10
     assert case["runtimeCalls"] == []
 
 

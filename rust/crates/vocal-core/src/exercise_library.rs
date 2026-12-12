@@ -7,7 +7,7 @@ use crate::exercise_scoring::{
     ErrorUnit, ExerciseDefinition, ExerciseKind, ExerciseMetric, ExerciseTargetPoint,
 };
 use crate::exercise_targets::{ExerciseTargetProfile, targets_from_request};
-use crate::exercise_texts::{stair_phrases, standard_passage, vowel_chains};
+use crate::exercise_texts::{darker_brighter, stair_phrases, standard_passage, vowel_chains};
 use crate::goal_profiles::profile_from_request;
 use crate::json::{Json, object, parse};
 
@@ -54,6 +54,7 @@ fn exercise(
         title: title.into(),
         summary: summary.into(),
         cue: cue.into(),
+        guardrail: None,
         stage_kind: match kind {
             ExerciseKind::SovteWarmup => "warmup",
             ExerciseKind::PhraseRead => "phrase",
@@ -63,18 +64,33 @@ fn exercise(
         sequences: match kind {
             ExerciseKind::PitchStair => vec![stair_phrases()],
             ExerciseKind::PhraseRead => vec![standard_passage()],
-            ExerciseKind::ResonanceTarget => vowel_chains(),
             _ => vec![],
         },
         syllable_points: vec![],
     }
 }
 
+fn resonance_contrast() -> ExerciseConfig {
+    let mut contrast = exercise(
+        ExerciseKind::ResonanceTarget,
+        "Same pitch, darker then brighter",
+        10.0,
+        LIVE_RESONANCE_TOLERANCE_HZ,
+        vec![],
+        "Say 'ah' twice on the same note. Change only how bright it sounds.",
+        "Listen for a change in brightness while the note stays steady.",
+    );
+    contrast.definition.id = "resonance-contrast".into();
+    contrast.guardrail = Some("pitch_band");
+    contrast.sequences = vec![darker_brighter()];
+    contrast
+}
+
 fn exercises(
     profile: ExerciseTargetProfile,
     pitch: Direction,
     resonance: Direction,
-) -> [ExerciseConfig; 9] {
+) -> [ExerciseConfig; 10] {
     use ExerciseKind::*;
     let anchor = profile.pitch_anchor_hz;
     let low = profile.pitch_low_hz;
@@ -170,25 +186,29 @@ fn exercises(
             "Follow a small rise and fall, as in a question.",
             "Rise toward the end, as when you ask 'right?'.",
         ),
-        exercise(
-            ResonanceTarget,
-            "Resonance target",
-            10.0,
-            LIVE_RESONANCE_TOLERANCE_HZ,
-            vec![],
-            "Watch your live resonance move. It is not scored.",
-            match resonance {
-                Direction::Raise => {
-                    "Keep the sound bright and forward, as if the tone lands behind your top teeth."
-                }
-                Direction::Lower => {
-                    "Let the sound open and settle back, as if it fills the space behind your tongue."
-                }
-                Direction::Neutral => {
-                    "Try a brighter vowel, then a darker one, and listen to the difference."
-                }
-            },
-        ),
+        ExerciseConfig {
+            sequences: vowel_chains(),
+            ..exercise(
+                ResonanceTarget,
+                "Resonance target",
+                10.0,
+                LIVE_RESONANCE_TOLERANCE_HZ,
+                vec![],
+                "Watch your live resonance move. It is not scored.",
+                match resonance {
+                    Direction::Raise => {
+                        "Keep the sound bright and forward, as if the tone lands behind your top teeth."
+                    }
+                    Direction::Lower => {
+                        "Let the sound open and settle back, as if it fills the space behind your tongue."
+                    }
+                    Direction::Neutral => {
+                        "Try a brighter vowel, then a darker one, and listen to the difference."
+                    }
+                },
+            )
+        },
+        resonance_contrast(),
         exercise(
             PhraseRead,
             "Phrase, read a line",

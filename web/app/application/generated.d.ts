@@ -272,6 +272,7 @@ export type WhisperBackend1 = string | null;
 export type WhisperModel1 = string | null;
 export type Cue = string;
 export type DurationS = number;
+export type Guardrail = "pitch_band" | null;
 export type Id1 = string;
 export type Kind =
   | "constant_pitch"
@@ -561,6 +562,7 @@ export type EnabledMetrics = (
 )[];
 export type Cue1 = string;
 export type DurationS2 = number;
+export type Guardrail1 = "pitch_band" | null;
 export type Id9 = string;
 export type Kind1 =
   | "constant_pitch"
@@ -2331,6 +2333,7 @@ export interface ExerciseLibraryView {
 export interface ExerciseDefinitionView {
   cue: Cue;
   duration_s: DurationS;
+  guardrail?: Guardrail;
   id: Id1;
   kind: Kind;
   metric: Metric;
@@ -2735,6 +2738,7 @@ export interface RealtimeConfig {
 export interface ExerciseDefinition {
   cue?: Cue1;
   duration_s: DurationS2;
+  guardrail?: Guardrail1;
   id: Id9;
   kind: Kind1;
   metric: Metric1;

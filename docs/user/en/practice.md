@@ -61,8 +61,8 @@ In the browser version, the live numbers are computed in the browser tab. In the
 After **Stop**, the **Take recap** takes the gauges' place:
 
 1. **Play** plays the take.
-2. "How close did that sound to the voice you're building?": rate it from 1 (**Far from it**) to 5 (**Very close**) by ear, or press **Skip to the numbers**. Once you have rated earlier takes of the same exercise, the line under the question gives your last three ratings.
-3. The numbers appear only once you rate or skip, so that you listen first. **Pitch** is the take's median against your band, with how it moved since your last take with the same exercise, band, starting target and feedback. **Time in your band** is the share of voiced time inside your band, and **Pitch through the take** draws your pitch across the take. A pitch exercise adds the lines in [What the recap says](/docs/exercises#what-the-recap-says). Resonance is measured when you save.
+2. "How close did that sound to the voice you're building?": rate it from 1 (**Far from it**) to 5 (**Very close**) by ear, or press **Skip to the numbers**. In **Blind**, your choice is final once the numbers appear. Once you have rated earlier takes of the same exercise, the line under the question gives your last three ratings.
+3. The numbers appear only once you rate or skip, so that you listen first. **Pitch** is the take's median against your band, with how it moved since your last take with the same exercise, band, starting target and feedback. **Time in your band** is the share of voiced time inside your band, and **Pitch through the take** draws your pitch across the take. A pitch exercise adds the lines in [What the recap says](/docs/exercises#what-the-recap-says). The [darker and brighter exercise](/docs/practice-exercises#same-pitch-darker-then-brighter) also shows each part’s live resonance. The full reading measures resonance when you save.
 
 Then choose **Save and analyze** or **Discard**:
 

@@ -17,6 +17,7 @@ import {
   SIMILARITY_CHANNEL,
   channelBand,
 } from '../metric-channels';
+import { earCalibration } from '../practice/ear-calibration';
 import { phoneLayout } from '../phone-layout';
 import { icon } from '../components/icons';
 import * as M from './trend-math';
@@ -153,6 +154,13 @@ export function trendSection(input: TrendInput): HTMLElement | null {
   });
 
   const notes: string[] = [];
+  if (channel.key === 'f0') {
+    const calibration = earCalibration(
+      input.practiceRecords,
+      days == null ? undefined : input.now - days * DAY_MS
+    );
+    if (calibration) notes.push(calibration);
+  }
   let body: Element;
   const drawn: TrendPoint[] = [...recordings, ...practice];
   if (!drawn.length) {

@@ -23,6 +23,7 @@ def test_exercises_endpoint_returns_default_adaptive_library(client):
         "chant",
         "intonation-arc",
         "resonance-target",
+        "resonance-contrast",
         "phrase-read",
         "carryover-prompt",
     ]

@@ -11,6 +11,8 @@ Changes a learner would notice, newest first: something new you can do, a number
 ## December 2026
 
 - In the browser version, you can open [saved readings](/docs/first-result), compare recordings and change your bands offline without downloading the analyzer.
+- [Blind ear ratings](/docs/progress#listening-in-blind) in Practice and Progress show how often a higher rating went with more time on pitch.
+- Try [Same pitch, darker then brighter](/docs/practice-exercises#same-pitch-darker-then-brighter) in Practice. Compare the pitch and live resonance of both sounds after you listen and rate.
 
 - When the recording setup changes, **Compare** leaves out direction labels and **steady**. **Progress** marks each detected change and estimates how much readings can vary even with the same setup ([Track progress](/docs/progress#the-progress-trend)).
 
