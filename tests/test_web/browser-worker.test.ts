@@ -291,3 +291,41 @@ test('speaker inputs cross the validated request boundary and malformed vectors 
   assert.equal(workers[0].messages.length, 1);
   runtime.dispose();
 });
+
+test('Save retries after background preparation failed', async () => {
+  const { runtime, workers } = setup();
+  runtime.prepare(task('take'));
+  await flush();
+  workers[0].onerror!({ message: 'worker crashed' } as ErrorEvent);
+  await flush();
+  const result = runtime.analyze(task('take'));
+  await flush();
+  assert.equal(workers.length, 2);
+  workers[1].event({ type: 'result', result: report, artifacts: [], heapBytes });
+  assert.deepEqual(await result, report);
+  runtime.dispose();
+});
+
+test('Save subscribes to progress and cancels the running preparation', async () => {
+  const { runtime, workers } = setup();
+  const abort = new AbortController();
+  const received: string[] = [];
+  runtime.prepare(task('take'));
+  await flush();
+  const result = runtime.analyze(task('take'), (p) => received.push(p.message), abort.signal);
+  workers[0].event({
+    type: 'progress',
+    progress: {
+      phase: 'analyzing',
+      message: 'Measuring pitch',
+      fraction: 0.25,
+      filename: 'take.wav',
+    },
+  });
+  assert.deepEqual(received, ['Measuring pitch']);
+  assert.equal(workers[0].messages.length, 1);
+  abort.abort();
+  await assert.rejects(result, cancelled);
+  assert.ok(workers[0].terminated);
+  runtime.dispose();
+});

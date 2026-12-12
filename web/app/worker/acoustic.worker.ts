@@ -7,7 +7,7 @@ import { savedAnalysis } from './saved-analysis';
 import { applyTranscriptEdit } from './transcript-edit';
 import { decodeAudio, type AudioInput } from '../application/audio-decode';
 import { mappedError } from './errors';
-import { discardLiveCore, liveCore, newCore } from './live-core';
+import { newCore } from './live-core';
 import { handleLiveRequest } from './live-worker';
 import { handleSpeakerFeatures } from './speaker-feature-worker';
 import type { SpeakerFeatureRequest } from './speaker-feature-worker';
@@ -89,8 +89,7 @@ async function handle(data: unknown): Promise<void> {
       envelope.audio as AudioInput,
       request.filename,
       request.audio.byteLength ?? -1,
-      liveCore,
-      discardLiveCore
+      newCore
     );
     envelope.audio = undefined;
     emit({ ...identity, type: 'ready', capabilities: ['analysis', 'wav', 'mp3', 'aiff'] });
@@ -120,7 +119,7 @@ async function handle(data: unknown): Promise<void> {
         report,
         envelope.previousReading as AnalysisReport['reading_vowels']
       ),
-      heapBytes,
+      heapBytes: Math.max(pcm.decoderHeap ?? 0, heapBytes),
     };
   } catch (error) {
     if (request)

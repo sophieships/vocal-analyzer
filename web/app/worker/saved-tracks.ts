@@ -7,16 +7,11 @@ import { roundLikePython as round } from '../application/round';
 
 export const empty = new Float64Array();
 const optional = (n: number) => (Number.isFinite(n) ? n : null);
-type Values = number[] | Float64Array;
+type Values = number[] | Float64Array | Float32Array;
 const measurements =
   (core: VocalCore) =>
   (name: Measurement, x: Values = empty, y = empty as Float64Array, ...args: number[]) =>
-    core.savedMeasure(
-      name,
-      x instanceof Float64Array ? x : new Float64Array(x),
-      y,
-      new Float64Array(args)
-    );
+    core.savedMeasure(name, Array.isArray(x) ? new Float64Array(x) : x, y, new Float64Array(args));
 type Measure = ReturnType<typeof measurements>;
 
 // Same 10 ms grid as BurgTrack. Missing poles never interpolate across a gap.
@@ -101,15 +96,8 @@ function vowels(m: Measure, intervals: Float64Array, rows: Float64Array, ceiling
   };
 }
 
-function fit(
-  core: VocalCore,
-  x: Float64Array,
-  rate: number,
-  times: Float64Array,
-  median: number,
-  s: AnalysisSettings,
-  progress: (msg: string) => void
-) {
+function fit(core: VocalCore, batch: Batch, times: Float64Array, median: number) {
+  const { x, rate, s, progress } = batch;
   const m = measurements(core);
   const scores: number[] = [];
   let decision: Float64Array = empty;
@@ -187,25 +175,18 @@ export interface Batch {
   progress: (msg: string) => void;
 }
 export function tracks(core: VocalCore, batch: Batch) {
-  const { x, rate, source, sourceRate, s, progress } = batch;
+  const { x, rate, source, sourceRate, s } = batch;
   const m = measurements(core);
   const decode = (lo: number, hi: number) =>
     core.pitchTrack(x, rate, lo, hi, 0.01, Math.max(0.05, (Math.ceil((2 * rate) / lo) + 4) / rate));
   let floor = s.pitch_floor ?? 75,
     ceiling = s.pitch_ceiling ?? 600;
   if (s.adaptive_pitch && floor === 75 && ceiling === 600) {
-    const f = decode(60, 700)
-      .filter((v, i) => i % 2 === 1 && v > 0)
-      .sort();
+    const f = decode(60, 700).filter((v, i) => i % 2 === 1 && v > 0);
     if (f.length >= 4) {
-      const q = (p: number) => {
-        const i = (f.length - 1) * p,
-          j = Math.floor(i),
-          r = i - j;
-        return r < 0.5 ? f[j] + (f[j + 1] - f[j]) * r : f[j + 1] - (f[j + 1] - f[j]) * (1 - r);
-      };
-      floor = round(Math.max(60, 0.75 * q(0.25)), 1);
-      ceiling = round(Math.min(700, 1.5 * q(0.75)), 1);
+      const [low, high] = m('quartiles', f);
+      floor = round(Math.max(60, 0.75 * low), 1);
+      ceiling = round(Math.min(700, 1.5 * high), 1);
     }
   }
   const frames = decode(floor, ceiling);
@@ -237,15 +218,20 @@ export function tracks(core: VocalCore, batch: Batch) {
     pitch_dynamism_quotient: summary[13],
   };
   const [snr, noise, level] = m('levels', x, voiced, rate);
-  const clipping = m(
-    'clipping',
-    sourceRate === rate ? x : Float64Array.from(source),
-    empty,
-    sourceRate
-  )[0];
+  let lo = Infinity,
+    hi = -Infinity;
+  for (const v of source) {
+    lo = Math.min(lo, v);
+    hi = Math.max(hi, v);
+  }
+  const step = 1 << 18;
+  let state: Float64Array = new Float64Array(4);
+  for (let i = 0; i < source.length; i += step)
+    state = m('clipping', source.subarray(i, i + step), state, sourceRate, lo, hi);
+  const clipping = round(state[0] / source.length, 6);
   const { rows, formants } =
     rate >= 16000
-      ? fit(core, x, rate, voiced, pitch.median, s, progress)
+      ? fit(core, batch, voiced, pitch.median)
       : { rows: empty, formants: { available_modes: [] } as FormantResult };
   return {
     pitch,

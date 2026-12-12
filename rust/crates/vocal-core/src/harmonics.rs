@@ -1,9 +1,55 @@
 //! Harmonic differences for one frame or a whole recording with voiced-track medians.
 
+use crate::memo::{Caches, with_caches};
 use crate::{fft, rounding::python_round};
-use core::f64::consts::PI;
+use core::f64::consts::{PI, TAU};
+use fft::Complex;
 
-#[derive(Debug, Default)]
+type Bands = [std::ops::Range<usize>; 3];
+
+fn peaks(samples: &[f64], n: usize, bands: Bands) -> [f64; 3] {
+    let peak = |bins: &[Complex]| {
+        bins.iter()
+            .map(|z| libm::hypot(z.re, z.im))
+            .fold(0., f64::max)
+    };
+    if n <= 1 << 20 {
+        let spectrum = fft::rfft(samples, n).unwrap();
+        return bands.map(|range| peak(&spectrum[range]));
+    }
+    // Decimate in time. Each row contributes to just the requested bins on the original grid.
+    const C: usize = 1 << 16;
+    let rows = n / C;
+    let mut sums = bands.each_ref().map(|b| vec![Complex::default(); b.len()]);
+    let mut row = vec![0.; C];
+    with_caches(&mut Caches::default(), || {
+        for r in 0..rows {
+            for (c, x) in row.iter_mut().enumerate() {
+                *x = samples.get(r + rows * c).copied().unwrap_or_default();
+            }
+            let y = fft::rfft(&row, C).unwrap();
+            let phase = |k: usize| {
+                let (sin, cos) = libm::sincos(-TAU * (r.wrapping_mul(k) % n) as f64 / n as f64);
+                Complex::new(cos, sin)
+            };
+            let step = phase(1);
+            for (range, sum) in bands.iter().zip(&mut sums) {
+                let mut w = Complex::default();
+                for (i, (k, z)) in range.clone().zip(sum).enumerate() {
+                    if i % 256 == 0 {
+                        w = phase(k);
+                    }
+                    let j = k % C;
+                    *z = *z + w * if j <= C / 2 { y[j] } else { y[C - j].conj() };
+                    w = w * step;
+                }
+            }
+        }
+    });
+    sums.map(|bins| peak(&bins))
+}
+
+#[derive(Debug, Default, PartialEq)]
 pub struct Harmonics {
     pub raw_h1_h2_db: Option<f64>,
     pub corrected_h1_h2_db: Option<f64>,
@@ -35,37 +81,36 @@ pub fn harmonics(
     formants: &[f64],
     bandwidths: &[f64],
 ) -> Harmonics {
+    measure(samples, rate, f0, formants, bandwidths, peaks)
+}
+
+fn measure(
+    samples: &[f64],
+    rate: f64,
+    f0: f64,
+    formants: &[f64],
+    bandwidths: &[f64],
+    spectrum: fn(&[f64], usize, Bands) -> [f64; 3],
+) -> Harmonics {
     if samples.len() < 2 || !rate.is_finite() || !(f0 > 0.0 && 2.0 * f0 < rate / 2.0) {
         return Harmonics::default();
     }
-    // Preserve the original FFT grid and hypot rounding for ordinary recordings.
-    // For long imports the LTAS tapers conserve power across overlapping blocks.
-    let long = samples.len() > 1 << 22;
-    let n = if long {
-        1 << 18
-    } else {
-        samples.len().next_power_of_two()
-    };
-    let spectrum = (!long).then(|| fft::rfft(samples, n).expect("nonempty spectrum"));
-    let power = long.then(|| crate::ltas::spectrum(samples, n));
+    let n = samples.len().next_power_of_two();
     let radius = (0.25 * f0).max(20.0);
     // Spectrum bin numbers are one-based when ties round to even.
     let bin = |hz: f64| {
         (1.0 + hz.clamp(0.0, rate / 2.0) / (rate / n as f64)).round_ties_even() as usize - 1
     };
-    let peak = |hz: f64| {
-        let bins = bin(hz - radius)..=bin(hz + radius);
-        let amplitude = if let Some(power) = &power {
-            let max = power[bins].iter().copied().fold(0.0, f64::max);
-            libm::sqrt(max * n as f64 / samples.len() as f64)
-        } else {
-            spectrum.as_ref().expect("short spectrum")[bins]
-                .iter()
-                .map(|z| libm::hypot(z.re, z.im))
-                .fold(0.0, f64::max)
-        } / rate;
-        (amplitude > 1e-12 && amplitude.is_finite()).then(|| 20.0 * libm::log10(amplitude))
-    };
+    let a3 = formants
+        .get(2)
+        .map(|f| (f / f0).round_ties_even().max(1.) * f0)
+        .filter(|&f| f < rate / 2.);
+    let bands = [Some(f0), Some(2. * f0), a3]
+        .map(|hz| hz.map_or(0..0, |f| bin(f - radius)..bin(f + radius) + 1));
+    let [h1, h2, h3] = spectrum(samples, n, bands).map(|v| {
+        let amplitude = v / rate;
+        (amplitude > 1e-12 && amplitude.is_finite()).then(|| 20. * libm::log10(amplitude))
+    });
     let corrected = |raw: Option<f64>, hz, count| {
         let mut boost = 0.0;
         for i in 0..count {
@@ -74,17 +119,10 @@ pub fn harmonics(
         Some(python_round(raw? - boost, 2))
     };
     let difference = |a: Option<f64>, b: Option<f64>| Some(python_round(a? - b?, 2));
-    let (h1, h2) = (peak(f0), peak(2.0 * f0));
     let raw_h1_h2_db = difference(h1, h2);
     let h1_star = corrected(h1, f0, 2);
     let corrected_h1_h2_db = difference(h1_star, corrected(h2, 2.0 * f0, 2));
-    let h1_a3_db = formants.get(2).and_then(|f3| {
-        let a3 = (f3 / f0).round_ties_even().max(1.0) * f0;
-        if a3 >= rate / 2.0 {
-            return None;
-        }
-        difference(h1_star, corrected(peak(a3), a3, 3))
-    });
+    let h1_a3_db = a3.and_then(|hz| difference(h1_star, corrected(h3, hz, 3)));
     Harmonics {
         raw_h1_h2_db,
         corrected_h1_h2_db,
@@ -95,3 +133,6 @@ pub fn harmonics(
             && h1_a3_db.is_none(),
     }
 }
+
+#[cfg(test)]
+mod tests;

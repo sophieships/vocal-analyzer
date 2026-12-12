@@ -10,6 +10,8 @@ Changes a learner would notice, newest first: something new you can do, a number
 
 ## December 2026
 
+- The browser version includes the analyzer. You can save a take offline and [add recordings up to 30 minutes long](/docs/recording#accepted-files) within the file size limit.
+
 - Compare passage vowels with [your vowel baseline](/docs/resonance#your-vowel-baseline) in **All measurements** after three aligned readings for your goal.
 
 - In the browser version, you can open [saved readings](/docs/first-result), compare recordings and change your bands offline without downloading the analyzer.

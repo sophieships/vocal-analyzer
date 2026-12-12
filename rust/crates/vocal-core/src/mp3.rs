@@ -6,7 +6,7 @@ use crate::InvalidArgument;
 use nanomp3_core::{__private::Header, Decoder, MAX_SAMPLES_PER_FRAME};
 
 const DELAY: usize = 625;
-const INVALID: InvalidArgument = InvalidArgument("Invalid MPEG audio data.");
+pub const INVALID: InvalidArgument = InvalidArgument("Invalid MPEG audio data.");
 
 pub fn decode(mut bytes: &[u8], max_samples: usize) -> Result<(Vec<f32>, u32), InvalidArgument> {
     if bytes.starts_with(b"ID3") && bytes.len() >= 10 {

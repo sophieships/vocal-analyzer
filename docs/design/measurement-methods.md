@@ -229,10 +229,11 @@ records an adopted refit as `formants.f4_refit_adopted`.
 
 ## Stored provenance
 
-The browser runtime runs the same Python engine, so its results carry the same
-stamps. Its reports also carry `runtime_sha256`, the SHA-256 of the application
-package that produced them; native reports have no such field, so browser and
-native results stay distinguishable.
+The browser and installed app share Rust estimators and method versions.
+Browser reports identify `vocal-core-wasm` in `provenance.runtime.runtime_id`.
+The pinned module’s SHA-256 is stored in `runtime_manifest_sha256` and the
+release digest in `application_sha256`. A change to either invalidates the
+browser’s saved first-stage checkpoint. See [ADR 0004](../adr/0004-provenance-stamp.md).
 
 Persistence retains the original version. Session headline indexes cache it with the
 values. Python resolves it once per headline metric

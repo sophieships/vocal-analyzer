@@ -14,7 +14,7 @@ Choose **Free practice** or an exercise ([The exercises](/docs/practice-exercise
 
 **Settings** beside **Start** opens **Take settings**: **Feedback** (below), **Show** to choose the pitch gauge, the resonance gauge or both in free practice, and **Microphone** to choose which microphone this browser uses.
 
-Free practice shows your band from [Set your goal](/docs/goal); with **Tracking only** it shows no band. A scored exercise measures against its own target line, with any profile. In the browser version, you can use every exercise and **Today's session** before you download the analyzer, even after you restore a backup. **Save and analyze** shows the download size and asks before downloading the analyzer. [Where your voice goes](/docs/privacy) says where each version keeps your voice.
+Free practice shows your band from [Set your goal](/docs/goal); with **Tracking only** it shows no band. A scored exercise measures against its own target line, with any profile. In the browser version, exercises, **Today's session** and **Save and analyze** work offline after the app loads. [Where your voice goes](/docs/privacy) says where each version keeps your voice.
 
 ## Read a passage
 
@@ -74,7 +74,7 @@ After **Stop**, the **Take recap** takes the gauges' place:
 
 Then choose **Save and analyze** or **Discard**:
 
-- **Save and analyze** runs the full analysis, adds the take to **Recordings** at once and keeps your rating with it. In the browser version, if the analyzer isn't downloaded yet, **Save and analyze** asks to download it first (**Not now** keeps the take in the recap; **Download and continue** saves it once the download finishes).
+- **Save and analyze** runs the full analysis, adds the take to **Recordings** at once and keeps your rating with it.
 - **When analysis finishes**, Practice's notice shows the take's **Resonance (F1–F3)** in your chosen unit, how much voiced speech it measured (or dashes if there was too little voice), a player for the saved recording (**No audio** if audio wasn't kept) and **Open in Recordings**. Playback stops when you leave Practice, dismiss the card or press **Start**. An analysis that finishes while you record the next take doesn't interrupt Practice.
 - **Discard** asks first, because an unsaved take is kept nowhere else. If the take was mostly silence or the microphone clipped, the recap notes that under the player; you can still save it.
 

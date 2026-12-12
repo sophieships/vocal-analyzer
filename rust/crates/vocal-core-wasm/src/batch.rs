@@ -7,6 +7,7 @@ use vocal_core::{perturbation, prob_pitch, sibilant_batch};
 #[derive(Debug, Default)]
 pub struct Batch {
     inputs: [Vec<f64>; 4],
+    detector: sibilant_batch::Detector,
     output: [f64; 16],
 }
 
@@ -65,10 +66,16 @@ pub unsafe extern "C" fn batch_perturbation(
 /// # Safety
 /// `handle` is a live pointer from [`batch_new`].
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn batch_sibilants(handle: *mut Batch, rate: f64) -> *const f64 {
+pub unsafe extern "C" fn batch_sibilants(
+    handle: *mut Batch,
+    rate: f64,
+    offset: usize,
+    end: usize,
+) -> *const f64 {
     let b = unsafe { &mut *handle };
-    let [pcm, voiced, source, windows] = &b.inputs;
-    let bands = sibilant_batch::sibilant_batch(pcm, voiced, source, rate, windows);
+    let bands = b
+        .detector
+        .block(b.inputs.each_ref().map(Vec::as_slice), rate, offset, end);
     for (out, band) in b.output.as_chunks_mut::<8>().0.iter_mut().zip(bands) {
         *out = band.map_or([f64::NAN; 8], |band| {
             let m = band.moments;
@@ -138,6 +145,6 @@ macro_rules! measurements {
         }
     )*}
 }
-measurements!(pitch_summary, clipping, levels);
+measurements!(pitch_summary, quartiles, clipping, levels);
 measurements!(score, ceilings, corridor, medians, dispersion, vtl);
 measurements!(nuclei, stable, merge, classify, aggregate);

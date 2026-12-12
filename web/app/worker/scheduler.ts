@@ -110,7 +110,9 @@ export class BrowserAnalysisRuntime {
   prepare(task: AnalysisTask) {
     const result = this.analyze(task);
     // A discarded take may never get a subscriber.
-    void result.catch(() => {});
+    void result.catch(() => {
+      if (this.prepared?.result === result) this.prepared = undefined;
+    });
     this.prepared = { id: task.jobId, result };
   }
 
@@ -135,26 +137,32 @@ export class BrowserAnalysisRuntime {
       return Promise.reject(new ApplicationError('WORKER_CLOSED', 'Runtime is closed.'));
     if (signal?.aborted) return Promise.reject(cancelled());
     validateSettings(task.settings);
+    const pending =
+      this.active?.task.jobId === task.jobId
+        ? this.active
+        : this.queue.find((item) => item.task.jobId === task.jobId);
+    const abort = () => this.cancel(task.jobId);
+    const detach = () => signal?.removeEventListener('abort', abort);
     if (this.prepared?.id === task.jobId) {
+      if (pending) {
+        signal?.addEventListener('abort', abort, { once: true });
+        Object.assign(pending, { progress, detach });
+      }
       const { result } = this.prepared;
       this.prepared = undefined;
       return result;
     }
-    if (
-      this.active?.task.jobId === task.jobId ||
-      this.queue.some((item) => item.task.jobId === task.jobId)
-    ) {
+    if (pending) {
       return Promise.reject(new ApplicationError('JOB_CONFLICT', 'Job is already queued.'));
     }
     return new Promise((resolve, reject) => {
-      const abort = () => this.cancel(task.jobId);
       signal?.addEventListener('abort', abort, { once: true });
       this.queue.push({
         task,
         progress,
         resolve: (result) => resolve(result as AnalysisResult),
         reject,
-        detach: () => signal?.removeEventListener('abort', abort),
+        detach,
       });
       progress?.({
         phase: 'queued',

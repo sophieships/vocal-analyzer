@@ -35,6 +35,7 @@ test('a WAV and a FLAC upload each save a report whose provenance names the uplo
   await analyze(page, SPEECH_FLAC);
   await expect.poll(async () => (await savedProvenance(page)).length).toBe(2);
   const saved = await savedProvenance(page);
+  const release = await page.evaluate(async () => (await fetch('/release.json')).json());
   const wav = saved.find((row) => row.provenance.input_sha256 === sha256(SPEECH_WAV))?.provenance;
   const flac = saved.find((row) => row.provenance.input_sha256 === sha256(SPEECH_FLAC))?.provenance;
   for (const block of [wav, flac]) {
@@ -47,7 +48,7 @@ test('a WAV and a FLAC upload each save a report whose provenance names the uplo
       'stored_sha256',
     ]);
     expect(block.runtime.kind).toBe('browser');
-    expect(block.runtime.application_sha256).toMatch(/^[0-9a-f]{64}$/);
+    expect(block.runtime.application_sha256).toBe(release.releaseId);
     expect(block.runtime.runtime_manifest_sha256).toMatch(/^[0-9a-f]{64}$/);
     // Every versioned field has an explicit entry, including those at method 1.
     expect(block.method_versions.spread_hz).toBe('5');

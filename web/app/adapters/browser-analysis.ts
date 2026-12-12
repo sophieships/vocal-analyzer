@@ -1,3 +1,4 @@
+import { VOCAL_CORE_MODULE } from '../../vocal-core/module-pin';
 import { decodeSession } from '../storage/session-reports';
 import { analysisJournal, type AnalysisJournal } from '../storage/analysis-journal';
 import { carryReading } from '../application/analysis-report-payload';
@@ -74,7 +75,7 @@ export function createBrowserAnalysis(
         // Older recordings with no input hash always run the stage afresh.
         const journal = input_sha256
           ? analysisJournal(store, id, generation, owner, {
-              runtimeVersion: ctx.identity.version,
+              runtimeVersion: `${ctx.identity.version}:${VOCAL_CORE_MODULE.sha256}`,
               inputSha256: input_sha256,
               settingsDigest: await sha256Hex(
                 new TextEncoder().encode(

@@ -1,6 +1,5 @@
 """Representative acoustic inputs built from the existing deterministic test helpers."""
 
-import re
 import shutil
 import struct
 from pathlib import Path
@@ -18,17 +17,7 @@ from tests.helpers.streaming_audio import (
 )
 
 WAVE_FORMAT_IEEE_FLOAT = 3
-AUDIO_LENGTH_SOURCE = Path(__file__).resolve().parents[2] / "web/app/application/audio-length.ts"
 SPEECH_GAP_SECONDS = 0.5
-
-
-def analysis_max_seconds() -> int:
-    """Return the browser's analysis cap, read from the TypeScript source that sets it."""
-    pattern = r"^export const ANALYSIS_MAX_SECONDS = (\d+);$"
-    match = re.search(pattern, AUDIO_LENGTH_SOURCE.read_text(), re.MULTILINE)
-    if match is None:
-        raise ValueError(f"ANALYSIS_MAX_SECONDS is not an integer literal in {AUDIO_LENGTH_SOURCE}")
-    return int(match[1])
 
 
 def repeated_speech(speech: parselmouth.Sound, *, duration_s: float) -> AudioFixture:
@@ -101,7 +90,7 @@ def write_fixtures(output: Path, fixtures: Path) -> list[dict]:
         "short.wav": vowel_like_harmonic(duration_s=0.25),
         "silence.wav": silence(),
         "speech-60s.wav": repeated_speech(speech, duration_s=60),
-        "speech-cap.wav": repeated_speech(speech, duration_s=analysis_max_seconds()),
+        "speech-cap.wav": repeated_speech(speech, duration_s=300),
     }
     for name, fixture in audio.items():
         samples = fixture.samples

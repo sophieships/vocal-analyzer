@@ -9,7 +9,7 @@ Vocal Analyzer measures acoustic properties of voice recordings using Rust estim
 The same Python engine runs in two hosts:
 
 - **Installed app:** CLI and local FastAPI server on the user's machine (optionally reachable from another device on the user's tailnet). Uses SQLite (`jobs.db`), JSON/audio sidecars, `config.toml`, and `preferences.json`.
-- **Browser version:** Static site on Cloudflare Pages running the same TypeScript UI (`web/app/`) against a Pyodide Web Worker bundling Parselmouth/Praat WebAssembly (`web/browser-runtime/`). Keeps all recordings and settings in IndexedDB and OPFS on the user's device; works offline after one hash-verified analyzer download.
+- **Browser version:** A static site on Cloudflare Pages runs the TypeScript UI and a Web Worker with the bundled Rust WebAssembly core. The browser caches the app for offline use and stores recordings and settings locally in IndexedDB and OPFS.
 
 Saved reading presentation, live feedback, Practice exercises and guided plans in both hosts use one Rust core (`rust/crates/vocal-core`), compiled as a PyO3 binding for the server and bare WebAssembly for the browser ([ADR 0012](adr/0012-rust-estimator-core.md)).
 
@@ -18,17 +18,18 @@ flowchart LR
     User[User] --> CLI[vocal-analyzer CLI]
     User --> UI[TypeScript UI]
     UI <-->|installed: HTTP, SSE, WebSocket| Web[FastAPI server]
-    UI <-->|browser: worker messages| Worker[Pyodide Web Worker]
+    UI <-->|browser: worker messages| Worker[Acoustic Web Worker]
     CLI --> Engine[Python analysis engine]
     Web --> Engine
-    Worker --> Engine
+    Worker --> Core
     Web --> Realtime[Rust live core via PyO3]
     Worker --> RealtimeWasm[Rust live core via WASM]
     Realtime -->|Stop: WAV job| Engine
-    RealtimeWasm -->|Stop: WAV job| Engine
+    RealtimeWasm -->|Stop: WAV job| Worker
     Engine --> Praat[Parselmouth audio I/O]
     Engine --> Core[Saved Rust estimators]
     Engine --> Result[AnalysisResult]
+    Worker --> Result
     Result --> Registry[Metric display registry]
     Result --> Storage[(SQLite + sidecars or IndexedDB + OPFS)]
     Bench[benchmarks/] --> Engine
@@ -38,13 +39,13 @@ flowchart LR
 
 ## 2. Containers and runtime parity
 
-The CLI, FastAPI server, and browser worker are thin entrypoints over one shared library core (`engine`, `pipeline`, `realtime`, `models`, `summaries`). None owns analysis semantics: a recording analyzed with the same settings yields the same acoustic numbers on every path. Adapter-supplied inputs (transcription, alignment, speaker inference) and per-run timestamps can differ; the browser release gate (`spikes/praat_browser/compare.py`) compares installed and browser outputs within declared tolerances ([ADR 0007](adr/0007-runtime-parity.md)).
+The installed Python pipeline and the browser worker call the same Rust estimators. For identical mono PCM and settings, `tests/test_web/test_browser_saved_analysis.py` checks the serialized reports for equality apart from timestamps and runtime identity ([ADR 0007](adr/0007-runtime-parity.md)).
 
 A stopped live session never persists its preview packets as an `AnalysisResult`. It writes a WAV and submits a normal analysis job (or a held job started on Save) so history, Compare, and benchmarks stay anchored on the batch engine. The benchmark API router is strictly read-only.
 
-The browser worker times transcript edits against stored Whisper words without loading the analyzer. It reads WAV and AIFF samples in chunks. Web Audio decodes compressed formats on the page, where the browser exposes its codecs. Saved analysis receives mono PCM and its sample rate, with the original and stored file hashes kept separately.
+The browser worker times transcript edits against stored Whisper words without loading the analyzer. It reads WAV and AIFF samples in chunks. A disposable WebAssembly instance decodes MP3. Web Audio decodes FLAC, M4A and WebM on the page, where the browser exposes its codecs. Saved analysis receives mono PCM and its sample rate, with the original and stored file hashes kept separately.
 
-**Browser constraints accepted:** analysis and live capture cap at 5 minutes (lower if device RAM/storage constrains it); closing the tab can interrupt active work; shipped code and models are public; one acoustic worker avoids duplicating interpreter memory (live capture takes priority over queued analysis); service workers cache assets only and never run analysis; native-only features (Whisper transcription, forced alignment, CLI) remain in the installed app.
+**Browser limits.** Imports are limited to 30 minutes and 128 MiB of stored audio. Live capture stops at five minutes. Closing the tab can interrupt analysis. One acoustic worker gives live capture priority over queued analysis. The service worker caches assets. Whisper transcription, forced alignment and the CLI require the installed app.
 
 ## 3. Package layout
 
@@ -54,7 +55,7 @@ Layering is enforced in CI by `.importlinter` (Python) and `web/.dependency-crui
 | --- | --- |
 | `src/vocal_analyzer/cli/` | Typer CLI (`analyze`, `history`, `compare`, `config`, `transcribe`, `serve`, `doctor`, `warm-whisper`, `enroll-reference`, `list-references`, `migrate`) and Rich/JSON/Markdown/HTML renderers |
 | `src/vocal_analyzer/web/` | FastAPI app factory, routers, DTOs, error envelope, SSE job events, preferences, UI catalog, practice-record store, user-guide router, and static mount ([`design/web-application.md`](design/web-application.md)) |
-| `src/vocal_analyzer/pipeline.py` | `run_analysis_pipeline`: builds a complete report (analysis, timeline, alignment, metric presentation, provenance, charts) shared by server and browser worker |
+| `src/vocal_analyzer/pipeline.py` | `run_analysis_pipeline`: builds a complete report (analysis, timeline, alignment, metric presentation, provenance, charts) for the installed app |
 | `src/vocal_analyzer/storage/` | `JobStore` (SQLite index + `jobs/<id>/{job,result}.json` and audio), speaker `enrollments`, edited transcripts, and path resolution honoring `VOCAL_ANALYZER_DATA_DIR` / `VOCAL_ANALYZER_CONFIG_DIR` |
 | `src/vocal_analyzer/summaries/` | `metric_registry.build_metric_displays` (single profile-aware display contract for reports), `timeline_resonance.py` (binding for the shared `Resonance (F1–F3)` track rule), `evidence_tiers.py`, `tooltips.py`, and `interpreter.py` |
 | `src/vocal_analyzer/realtime/` | Live-preview packet models (`realtime-packet-v2`), PCM transport, `PcmRecorder`, and `core_analyzer.py` (server adapter to Rust core) |
@@ -67,7 +68,7 @@ Layering is enforced in CI by `.importlinter` (Python) and `web/.dependency-crui
 | `src/vocal_analyzer/benchmark_reader/` | Wheel-bundled benchmark artifact reader, tolerances, and public baselines ([ADR 0009](adr/0009-benchmarks-outside-the-product.md)) |
 | `rust/crates/` | `vocal-core` (pure scalar float64 + `libm` estimators), `vocal-core-py` (PyO3 binding), `vocal-core-wasm` (bare WASM C ABI) |
 | `web/app/` | Strict TypeScript UI, `ApplicationOperations` interface and installed/browser adapters, worker host, IndexedDB/OPFS storage, and package installer |
-| `web/browser-runtime/`, `web/deploy/` | Reproducible Pyodide/Parselmouth WASM build and Cloudflare Pages release assembly (splits archives under Pages' 25 MiB file limit) |
+| `web/browser-runtime/`, `web/deploy/` | Legacy Pyodide/Parselmouth build and Cloudflare Pages release assembly (splits archives under Pages' 25 MiB file limit) |
 | `benchmarks/` | Checkout-only regression and validation harness importing `vocal_analyzer` ([`BENCHMARKS.md`](../BENCHMARKS.md)) |
 
 Optional Python extras: `web`, `transcribe` (`faster-whisper`; `mlx-whisper` on macOS arm64), `neural` (`onnxruntime`), `perception` (training only), and `validation-comparators`.
@@ -129,7 +130,7 @@ erDiagram
 
 | Invariant | Reason |
 | --- | --- |
-| `prepare_analysis_workspace()` + `analyze_workspace()` are the computation boundary | Keeps engine testable without I/O and guarantees identical computation across CLI, server, browser, and benchmarks |
+| `prepare_analysis_workspace()` + `analyze_workspace()` are the computation boundary | Keeps engine testable without I/O and shares computation across CLI, server and benchmarks |
 | Whole-recording formants are the continuity baseline; per-vowel formants are additive | Preserves comparability across history, flat payload fields, and benchmark baselines |
 | Benchmark comparisons strip raw `vowel_segments` and `vowel_summaries` | Stability checks evaluate aggregates rather than noisy segment lists |
 | Realtime preview packets are never persisted as `AnalysisResult` | Keeps stored readings anchored on the canonical batch analysis |

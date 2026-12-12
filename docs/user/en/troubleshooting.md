@@ -15,7 +15,7 @@ Find the message you see, or the symptom, and what to do about it.
 | **… cannot be analyzed** with "Use WAV, MP3, AIFF, M4A, FLAC or WebM." (browser version) or "Use WAV, MP3, AIFF, M4A or FLAC." (installed app) | Convert the file to one of those formats first. See [Accepted files](/docs/recording#accepted-files). |
 | **This recording cannot be analyzed. This browser could not read the .m4a file.** | The browser could not decode the file. Open it in another browser, or convert it to WAV. |
 | **Reading .m4a files needs ffmpeg. Install ffmpeg, or convert the file to WAV.** (installed app) | Install [ffmpeg](https://ffmpeg.org) with your package manager (`brew install ffmpeg` on macOS), or convert the file to WAV. |
-| **This recording is … long. The browser analyzes up to 5 minutes of audio.** | The browser version offers to analyze the first 5 minutes and keep only that part. To keep a longer recording whole, split it before uploading. |
+| **This recording is … long. The browser analyzes up to … of audio.** | Accept the shorter length to keep only the beginning, or split the recording into [smaller files](/docs/recording#accepted-files) to keep all of it. |
 | **This recording is too short to analyze. Record at least one second.** | Record at least one second of speech. |
 | **Upload exceeds 500 MB limit** (installed app) | Trim the recording or save it in a compressed format such as MP3. |
 
@@ -25,7 +25,6 @@ A notice at the top of **Recordings** says what went wrong, with **Try again** w
 
 | Message | What to do |
 |---|---|
-| **The analyzer could not be downloaded or started. Check the connection, then retry.** | The browser version downloads the analyzer into the browser before its first analysis, and again after the site's data is cleared. Connect to the internet and press **Try again**. |
 | **The analysis was interrupted. …** or **Analysis canceled. …** | Press **Try again**. In the browser version, keep the tab open until the analysis finishes. |
 | **This recording cannot be analyzed. It may be empty, silent, shorter than one second, or in a format the analyzer cannot read.** | Play the file to check it has speech in it, then upload it again or record again. |
 | **This recording needs more memory than the browser allows. Trim it or split it into shorter recordings.** | Close other tabs, then upload a shorter recording. |
@@ -33,9 +32,6 @@ A notice at the top of **Recordings** says what went wrong, with **Try again** w
 | **This page is out of date. Reload it, then retry the analysis.** | The page and the analyzer belong to different versions of the app, for example after an update in another tab. Reload the page. |
 | **Lost connection to the analyzer. Reload the page to see the result.** (installed app) | Check that the server is still running, then reload. The analysis may have finished in the meantime. |
 | **The saved recording could not be read, so it cannot be analyzed.** | The stored copy is damaged. Upload the original file again if you have it. |
-| **Couldn't get the analyzer's download size. Try again.** (browser version) | Repeat the action that asked for the analyzer. |
-| **This browser has no room for the analyzer. Free some space, then try again.** (browser version) | Free space and press **Try again**. |
-| **The download stopped at …** with **Check the connection, then try again.** (browser version) | Check the connection and press **Try again**. The download continues from where it stopped, or starts over if a new release came out meanwhile or the browser cleared the partial download. |
 | **The analysis failed. The recording is saved, so you can retry the analysis.** | Press **Try again**. If it fails again, see [If you report a bug](#if-you-report-a-bug). |
 
 In the installed app, an analysis that makes no progress for 30 minutes is stopped. The library row then reads **Analysis stalled after 30 minutes with no progress. Try a shorter recording or a smaller whisper model, then re-run.** Long recordings with transcription on a slow computer are the usual cause; choose a smaller Whisper model in Settings and retry.

@@ -86,35 +86,78 @@ fn detect(
     form_sibilant_segments(&frames)
 }
 
-fn remeasure(segments: &mut Vec<SibilantSegment>, source: &[f64], rate: f64, peaks: &mut [f64]) {
-    let size = (0.025 * rate).round_ties_even() as usize;
-    for segment in segments.iter_mut() {
-        segment.frames.retain_mut(|frame| {
-            let start = (frame.start_time * rate).round_ties_even() as usize;
-            let samples =
-                &source[start.min(source.len())..start.saturating_add(size).min(source.len())];
-            let Some((hz, power)) = sibilant_frame_frequency_view(samples, rate) else {
-                return false;
-            };
-            let Some(moments) = sibilant_spectral_moments(&hz, &power, MOMENT_BAND_LOW_HZ, 11000.0)
-            else {
-                return false;
-            };
-            (
-                frame.center_of_gravity_hz,
-                frame.spread_hz,
-                frame.skewness,
-                frame.kurtosis,
-            ) = moments;
-            peaks[frame_index(frame)] = peak(&hz, &power, 11000.0);
-            true
-        });
-    }
-    segments.retain(|s| !s.frames.is_empty());
+#[derive(Debug, Default)]
+pub struct Detector {
+    segments: Vec<SibilantSegment>,
+    peaks: Vec<f64>,
+    standard: Option<Band>,
 }
 
-/// Optional flattened start/end pairs gate candidate centers before segment formation. `voiced` holds sorted voiced frame centers in seconds. The two bands are
-/// 1–8 and 1–11 kHz. Peak frequency follows the same median hierarchy as CoG.
+impl Detector {
+    /// Blocks overlap by a frame. Only starts in the non-overlapping prefix belong to this block.
+    fn remeasure(&mut self, source: &[f64], rate: f64, offset: usize, end: usize) {
+        let segments = &mut self.segments;
+        let peaks = &mut self.peaks;
+        let size = (0.025 * rate).round_ties_even() as usize;
+        for segment in segments.iter_mut() {
+            segment.frames.retain_mut(|frame| {
+                let start = (frame.start_time * rate).round_ties_even() as usize;
+                if start < offset || (end != 0 && start >= end) {
+                    return true;
+                }
+                let start = start - offset;
+                let samples =
+                    &source[start.min(source.len())..start.saturating_add(size).min(source.len())];
+                let Some((hz, power)) = sibilant_frame_frequency_view(samples, rate) else {
+                    return false;
+                };
+                let Some(moments) =
+                    sibilant_spectral_moments(&hz, &power, MOMENT_BAND_LOW_HZ, 11000.0)
+                else {
+                    return false;
+                };
+                (
+                    frame.center_of_gravity_hz,
+                    frame.spread_hz,
+                    frame.skewness,
+                    frame.kurtosis,
+                ) = moments;
+                peaks[frame_index(frame)] = peak(&hz, &power, 11000.0);
+                true
+            });
+        }
+        segments.retain(|s| !s.frames.is_empty());
+    }
+
+    pub fn block(
+        &mut self,
+        inputs: [&[f64]; 4],
+        rate: f64,
+        offset: usize,
+        end: usize,
+    ) -> [Option<Band>; 2] {
+        let [pcm, voiced, source, windows] = inputs;
+        with_caches(&mut Caches::default(), || {
+            if !rate.is_finite() || rate < f64::from(MIN_SAMPLE_RATE_HZ) {
+                return [None, None];
+            }
+            if offset == 0 {
+                self.segments = detect(pcm, voiced, &mut self.peaks, windows);
+                self.standard = summarize(&self.segments, &self.peaks);
+            }
+            if rate < 22050.0 {
+                return [self.standard.take(), None];
+            }
+            self.remeasure(source, rate, offset, end);
+            if end != 0 {
+                return [None, None];
+            }
+            [self.standard.take(), summarize(&self.segments, &self.peaks)]
+        })
+    }
+}
+
+/// Optional flattened start/end pairs gate candidate centers before segment formation.
 pub fn sibilant_batch(
     pcm: &[f64],
     voiced: &[f64],
@@ -122,17 +165,5 @@ pub fn sibilant_batch(
     rate: f64,
     windows: &[f64],
 ) -> [Option<Band>; 2] {
-    with_caches(&mut Caches::default(), || {
-        if !rate.is_finite() || rate < f64::from(MIN_SAMPLE_RATE_HZ) {
-            return [None, None];
-        }
-        let mut peaks = Vec::new();
-        let mut segments = detect(pcm, voiced, &mut peaks, windows);
-        let standard = summarize(&segments, &peaks);
-        if rate < 22050.0 {
-            return [standard, None];
-        }
-        remeasure(&mut segments, source, rate, &mut peaks);
-        [standard, summarize(&segments, &peaks)]
-    })
+    Detector::default().block([pcm, voiced, source, windows], rate, 0, 0)
 }

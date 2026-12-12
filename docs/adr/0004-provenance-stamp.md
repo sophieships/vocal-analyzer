@@ -8,14 +8,14 @@ Determining why a stored reading shows a given number requires knowing which est
 
 ## Decision
 
-Every stored report (installed `jobs/<id>/result.json`, browser `session.result`) and CLI `--format json` output carries a top-level `provenance` object beside `analysis`, written by the services layer (`src/vocal_analyzer/pipeline.py:provenance_block`) and never by `engine/`:
+Every stored report (installed `jobs/<id>/result.json`, browser `session.result`) and CLI `--format json` output carries a top-level `provenance` object beside `analysis`, written by the services layer (`src/vocal_analyzer/pipeline.py:provenance_block` or `web/app/worker/saved-analysis.ts`) and never by `engine/`:
 
 - **`method_versions`:** Explicit map of every key in `engine/method_versions.py` (no implicit omissions on new writes; pre-provenance browser sessions upgraded in IndexedDB v5 copy their legacy `analysis_method_version` map where absent keys mean `"1"`). `analysis.analysis_method_version` continues to be written for backward compatibility.
 - **`analysis_settings`:** Effective settings dictionary (`max_formant_hz`, `optimize_formant_ceiling`, `formant_mode`, and related flags). Compare checks stored formant settings alongside method versions ([ADR 0013](0013-one-method-version-per-estimator.md)), falling back to top-level `analysis_settings` on older reports.
 - **`input_sha256` and `stored_sha256`:** `input_sha256` hashes the original bytes supplied by the user **before** any browser decoding (FLAC/M4A → WAV) or over-length trim, so installed and browser runtimes agree for the same file. When analyzed bytes differ from input bytes, `stored_sha256` records the analyzed file's hash; otherwise it is `null`.
 - **`runtime`:**
   - Installed: `{kind: "installed", package_version, revision, revision_source}` where `revision_source` is `build` (stamped into `vocal_analyzer/_build.py` by `scripts/hatch_build.py` or Docker build-arg), `git` (read once per process from `git rev-parse HEAD` in editable checkouts), or `none` (`revision: null`).
-  - Browser: `{kind: "browser", runtime_id, runtime_manifest_sha256, application_sha256}`.
+  - Browser reports use `kind: "browser"` and `runtime_id: "vocal-core-wasm"`. The existing `runtime_manifest_sha256` field holds the pinned WebAssembly module hash. `application_sha256` holds the release digest (`releaseId`), which includes the worker code. Both digests identify the analysis checkpoint.
 - **`profile`:** The resolved `VoiceGoalProfile` at analysis time (key, effective bands after overrides, target directions, and raw overrides). Saved reports present under the *current* profile ([ADR 0010](0010-saved-reports-use-current-bands.md)), while `provenance.profile` preserves what was active during analysis.
 
 ### Rerun, date, and edited-transcript semantics

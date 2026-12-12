@@ -167,8 +167,36 @@ test('an import within the duration limit cannot make the library unexportable',
   const header = recordingFile([], 64 * 2 ** 20, 48000, 'large.wav');
   const block = new Blob([new Uint8Array(2 ** 20)]);
   const file = new File([header, ...Array(128).fill(block)], header.name);
-  await assert.rejects(app.startAnalysis(file, {}), /too large to back up/);
+  await assert.rejects(app.startAnalysis(file, {}), { code: 'AUDIO_TOO_LONG' });
   assert.deepEqual(await context.store.listJobs(), []);
   app.dispose();
   context.store.close();
 });
+
+for (const minutes of [25, 40]) {
+  test(`a ${minutes}-minute mono 48 kHz WAV trims to a backup-safe duration`, async () => {
+    const { checkAnalysisLength } = await import('../../web/app/application/audio-length');
+    const { ARCHIVE_LIMITS } = await import('../../web/app/storage/archive-format');
+    const frames = minutes * 60 * 48000;
+    const file = recordingFile([new ArrayBuffer(frames * 2)], frames, 48000, 'speech.wav');
+    const result = await startAnalysisWithinCap(
+      {
+        async startAnalysis(input, _settings, original) {
+          await checkAnalysisLength(input, ARCHIVE_LIMITS.artifactBytes);
+          assert.equal(original, file);
+          assert.ok(input.size <= ARCHIVE_LIMITS.artifactBytes);
+          assert.equal(await audioDurationSeconds(input), 1398);
+          return { job_id: 'trimmed' };
+        },
+      },
+      file,
+      {},
+      async (message, max) => {
+        assert.equal(max, 1398);
+        assert.match(message, /Analyze the first 23 min 18 s/);
+        return true;
+      }
+    );
+    assert.equal(result?.job_id, 'trimmed');
+  });
+}

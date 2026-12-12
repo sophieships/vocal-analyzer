@@ -6,7 +6,6 @@ import { BrowserAnalysisRuntime } from '../worker/scheduler';
 import { createBrowserLiveRuntime } from '../worker/live-capture';
 import { openTakeLog } from '../storage/takes';
 import { PackageInstaller } from '../packages/installer';
-import { VOCAL_CORE_MODULE } from '../../vocal-core/module-pin';
 import { BrowserSpeakerInference } from '../inference/speaker';
 import { recomputeFailedSpeakerVectors, speakerAnalysisHooks } from '../inference/speaker-analysis';
 import { BrowserSpeakerHistory } from '../inference/speaker-history';
@@ -116,12 +115,15 @@ export async function openBrowserContext(
   if (!releaseLinks) throw new Error('The page has no place for the source and license links.');
   showReleaseLinks(releaseLinks, release);
   const packages = new PackageInstaller();
+  void packages
+    .removeUnusedRuntimes('')
+    .catch((error) => console.warn('Runtime cleanup failed', error));
   const runtime = new BrowserAnalysisRuntime();
   const speaker = new BrowserSpeakerInference({ packages, runtime });
   const history = new BrowserSpeakerHistory(store, speaker);
   return {
     store,
-    identity: { id: 'vocal-core-wasm', version: VOCAL_CORE_MODULE.sha256 },
+    identity: { id: 'vocal-core-wasm', version: release.releaseId },
     core: () => import('../worker/live-core').then((module) => module.liveCore()),
     runtime: {
       analyze: (task, progress, signal) => runtime.analyze(task, progress, signal),

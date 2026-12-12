@@ -26,14 +26,24 @@ export function liveLimitMessage(maxSeconds: number): string {
 }
 
 /** Rejects a recording longer than the browser analyzes, before anything is stored. */
-export async function checkAnalysisLength(file: Blob): Promise<void> {
-  const seconds = await audioDurationSeconds(file);
-  if (seconds === null || seconds < ANALYSIS_MAX_SECONDS + CAP_TOLERANCE_SECONDS) return;
+export async function checkAnalysisLength(file: Blob, limit: number): Promise<void> {
+  const reader = new ByteReader(file);
+  const pcm = await pcmLayout(reader);
+  const mp3 = pcm ? null : await mp3Layout(reader);
+  const seconds = pcm ? pcm.frames / pcm.sampleRate : mp3?.ends.at(-1)?.seconds;
+  if (file.size <= limit && (!seconds || seconds < ANALYSIS_MAX_SECONDS + CAP_TOLERANCE_SECONDS))
+    return;
+  const capacity = pcm
+    ? (limit - (file.size - pcm.frames * pcm.frameBytes) - 1) / (pcm.frameBytes * pcm.sampleRate)
+    : mp3?.ends.filter((e) => e.offset <= limit).at(-1)?.seconds;
+  if (!seconds || !capacity || capacity < 1)
+    throw new ApplicationError('INVALID_AUDIO', 'This recording is too large to back up.');
+  const max = Math.min(ANALYSIS_MAX_SECONDS, Math.floor(capacity));
   throw new ApplicationError(
     'AUDIO_TOO_LONG',
-    `This recording is ${durationText(seconds)} long. The browser analyzes up to ${durationText(ANALYSIS_MAX_SECONDS)} of audio.`,
+    `This recording is ${durationText(seconds)} long. The browser analyzes up to ${durationText(max)} of audio.`,
     undefined,
-    { duration_seconds: seconds, max_seconds: ANALYSIS_MAX_SECONDS }
+    { duration_seconds: seconds, max_seconds: max }
   );
 }
 

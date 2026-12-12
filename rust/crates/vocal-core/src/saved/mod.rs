@@ -94,8 +94,17 @@ fn rows<const N: usize>(x: &[f64]) -> Result<&[[f64; N]], InvalidArgument> {
 
 pub fn measure(name: &str, x: &[f64], y: &[f64], args: &[f64]) -> Output {
     Ok(match (name, args) {
+        ("quartiles", []) => return percentile(x, &[25., 75.]),
         ("pitch_summary", []) => return pitch::summarize_pitch_frame_track(x, y),
         ("clipping", [rate]) => vec![quality::estimate_clipping_fraction(x, *rate)],
+        ("clipping", [rate, lo, hi]) => {
+            let &[state] = rows::<4>(y)? else {
+                return Err(InvalidArgument("invalid rail state"));
+            };
+            quality::clipping_block(x, *rate, [*lo, *hi], state.map(|v| v as usize))
+                .map(|v| v as f64)
+                .to_vec()
+        }
         ("levels", [rate]) => return quality::estimate_snr_and_levels(x, y, *rate),
         ("ceilings", []) => formants::CEILINGS_HZ.to_vec(),
         ("corridor", [order]) => formants::corridor(rows(x)?, *order),

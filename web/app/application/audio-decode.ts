@@ -3,6 +3,7 @@ import { audioFormat, ByteReader, pcmLayout, storedFileExtension } from './audio
 import { ApplicationError } from './contracts';
 
 interface Mono {
+  decoderHeap?: number;
   samples: Float32Array;
   sampleRate: number;
 }
@@ -106,7 +107,7 @@ function expandLaw(byte: number, law: 'a' | 'mu'): number {
   return code & 128 ? magnitude : -magnitude;
 }
 
-type LoadCore = () => Promise<Pick<VocalCore, 'decodeMp3'>>;
+type LoadCore = () => Promise<Pick<VocalCore, 'decodeMp3' | 'memoryBytes'>>;
 
 async function decodeBlob(
   file: Blob,
@@ -118,20 +119,21 @@ async function decodeBlob(
   const failed = () => invalid(`Failed to load '${name}': invalid or unsupported audio data.`);
   const header = await reader.bytes(0, 4);
   if (header && storedFileExtension(header) === '.mp3') {
-    let mono: Mono | null;
     try {
-      mono = (await loadCore()).decodeMp3(new Uint8Array(await file.arrayBuffer()));
+      const decoder = await loadCore();
+      const mono = decoder.decodeMp3(new Uint8Array(await file.arrayBuffer()));
+      if (!mono) throw failed();
+      return { ...mono, decoderHeap: decoder.memoryBytes() };
     } catch (error) {
       if (error instanceof WebAssembly.RuntimeError) {
         onTrap?.();
-        throw failed();
+        if (!/memory|allocat/i.test(error.message)) throw failed();
+        throw error;
       }
       if (error instanceof RangeError)
         throw new ApplicationError('RESOURCE_EXHAUSTED', 'Recording exceeds browser memory.');
       throw error;
     }
-    if (!mono) throw failed();
-    return mono;
   }
   const layout = await pcmLayout(reader);
   if (!layout) throw failed();

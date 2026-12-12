@@ -21,24 +21,19 @@ To see a result without recording anything, open the sample recording at
 To record or upload your own voice, open <https://app.vocal-analyzer.com>. The browser
 version needs no account and installs nothing on your computer, and it analyzes recordings
 on your device: recordings, results and settings stay in the browser's storage and are not
-uploaded. Live practice works right away. Before the first analysis, including saving a
-practice take, it asks to download the analyzer into the browser and shows its size; while
-the analyzer is there, analysis also works offline. A new release downloads only the parts
-of the analyzer that changed, and removing the analyzer in Settings or clearing the site's
-data means downloading it again.
+uploaded. The app includes the analyzer. Once the browser caches the app, you can
+practice, save and analyze recordings offline. Imports can be up to 30 minutes
+and 128 MiB each. Live takes can be up to five minutes.
 
 ## How it is built
 
-- **One analysis engine.** `src/vocal_analyzer/engine/` measures a recording with
-  Rust estimators and NumPy and returns one `AnalysisResult`. The web UI, the
-  command line and the benchmark harness all call it, so a recording analyzed with the
-  same settings gives the same numbers on every path. The benchmark harness turns the
-  formant-ceiling search off by default, where the app keeps it on.
+- **Shared measurements.** The installed app, CLI and benchmarks call the Rust
+  estimators through Python. The browser runs those estimators as WebAssembly.
+  The benchmark harness turns the formant-ceiling search off by default, where the
+  app keeps it on.
 - **Two ways to run the web UI.** The TypeScript UI in `web/app/` talks either to a local
-  FastAPI server (the installed app) or to a Web Worker that runs the same Python engine
-  compiled with Pyodide (the browser version, a static site). The browser version
-  analyzes on the user's device; the installed app analyzes on the computer that runs its
-  server, which can be another machine.
+  FastAPI server (the installed app) or to a Web Worker on the user's device (the
+  browser version, a static site).
 - **Live feedback in Rust.** The estimators behind live practice are a Rust crate
   (`rust/crates/vocal-core`) built as a Python binding for the server and as WebAssembly
   for the browser, so both give the same numbers
@@ -171,7 +166,7 @@ Setup, the checks to run before a pull request and the repository conventions ar
 
 ## License
 
-MIT; see [LICENSE](LICENSE). The browser version's analyzer bundles Parselmouth
+MIT; see [LICENSE](LICENSE). The separate legacy browser runtime bundles Parselmouth
 (GPL-3.0-or-later) and the Praat code it includes (GPL-2.0-or-later). The combined analyzer
 is distributed under GPL-3.0-or-later; see
 [`web/browser-runtime/NOTICES.md`](web/browser-runtime/NOTICES.md). Files derived from

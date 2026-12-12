@@ -119,6 +119,5 @@ Exercise contours render as a neutral ribbon (`text.1` at ~9%, as wide as the ex
 | No voice detected | Try again |
 | Microphone lost mid-take | Review the take |
 | Server refused (installed) | Open Settings (in notice); Start disabled |
-| Analyzer download consent | Download and continue |
 | Between guided stages | Start stage N circle |
 | Session complete | Free practice circle (See it in Recordings is Secondary) |

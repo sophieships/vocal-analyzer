@@ -47,6 +47,9 @@ export function acoustics(core: VocalCore, t: Tracks, batch: Batch, req: Request
   const duration = x.length / rate,
     floor = pitch.effective_floor_hz;
   const hz = pitch.median;
+  progress('Measuring voice quality');
+  // Allocate the power-of-two CPPS workspace first so later measurements can reuse it.
+  const cpps_db = core.extractCpps(x, rate);
   const skip = run<string | null>('skip', { pitch: hz, rate });
   const columns = (k: number) =>
     [k, k + 1, k + 2].map((col) => Array.from(voiced, (time) => sample(rows, time, col)));
@@ -61,11 +64,10 @@ export function acoustics(core: VocalCore, t: Tracks, batch: Batch, req: Request
   const ltas = core.ltas(x, rate);
   const bandwidth = ltas && run<number | null>('bandwidth', { rate, duration }, ltas.bandPower);
   const perturbation = core.perturbation(x, rate, f0, times[0], times[1] - times[0]);
-  progress('Measuring voice quality');
   const quality = run<Wire.VoiceQualityResult | null>('complements', {
     harmonic,
     perturbation,
-    cpps: { cpps_db: core.extractCpps(x, rate) },
+    cpps: { cpps_db },
     ltas: ltas && {
       alpha_ratio_db: ltas.alphaRatioDb,
       hammarberg_index_db: ltas.hammarbergIndexDb,
@@ -102,7 +104,7 @@ export function acoustics(core: VocalCore, t: Tracks, batch: Batch, req: Request
     const { standard, wide } = core.sibilantBatch(
       mono,
       voiced,
-      sample_rate >= 22050 ? Float64Array.from(source) : empty,
+      sample_rate >= 22050 ? source : empty,
       sample_rate,
       new Float64Array(windows ?? [])
     );

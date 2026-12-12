@@ -7,7 +7,6 @@ States for a single recording's reading. Notices render in one slot at the top o
 - **Loading:** Static skeleton matching the top of the reading (three standing rows and a chart), announced as `"Loading <name>"`, replaced when the reading arrives.
 - **Analyzing (new upload / row retry / older-entry Re-analyze):** Progress Notice `"Analyzing <filename>"` with phase caption (`"Waiting for the analyzer to start…"`, `"Analyzing the recording…"`) and **Cancel** where supported (browser build). Closes any open reading while running; on completion opens `#recordings/<id>` with a new history entry so Back returns to the library.
 - **Re-analyzing open reading:** Progress Notice `"Re-analyzing <name>"` above the open reading, which stays visible and playable while **Re-analyze** is disabled. On completion the new recording replaces the reading in place (`#recordings/<new id>`, no new history entry) and selects its row in the rail. Navigating away stops following the re-analysis (its row continues tracking status).
-- **Analyzer download:** While no job is followed, an active analyzer download renders `"Downloading the analyzer"` in the notice slot.
 - **Pending Practice take:** See [Pending reading](PENDING-READING.md).
 
 ## Errors and empty states

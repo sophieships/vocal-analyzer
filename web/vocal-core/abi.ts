@@ -6,6 +6,7 @@
 
 const measurements = [
   'pitch_summary',
+  'quartiles',
   'clipping',
   'levels',
   'ceilings',
@@ -56,7 +57,7 @@ export interface CoreExports extends Measurements {
   batch_pitch_len(this: void, handle: number): number;
   batch_free(handle: number): void;
   batch_perturbation(handle: number, rate: number, firstS: number, hopS: number): number;
-  batch_sibilants(handle: number, sourceRate: number): number;
+  batch_sibilants(handle: number, sourceRate: number, offset: number, end: number): number;
   profile_input(length: number): number;
   saved_stage2_run(recording: number): number;
   presentation_run(): number;

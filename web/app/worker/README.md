@@ -27,12 +27,12 @@ preprocesses the input, measures pitch and signal quality, scores formant ceilin
 and extracts the selected tracks and vowels. Its checkpoint contains JSON summaries
 and binary float64 tracks. The scheduler acknowledges the IndexedDB write before
 the second stage starts. The journal checks the owner, generation, input digest,
-settings and core version. Retry rebuilds PCM from the durable source and resumes
+settings, release digest and core hash. Retry rebuilds PCM from the durable source and resumes
 with the saved tracks. A completed job clears its journal entry.
 
 The second stage computes acoustics, evidence, voice quality, timeline and presentation.
-Long harmonics transforms use overlapping blocks. PCM and tracks still grow with
-duration. Imports stop at thirty minutes. The scheduler retires workers above
+Long harmonics transforms combine strided FFTs on the full recording’s frequency grid. PCM and tracks still grow with
+duration. Imports stop at thirty minutes or 128 MiB of stored audio. The scheduler retires workers above
 384 MiB of WASM memory and terminates active computation on cancellation.
 
 For held Practice takes up to fifteen seconds without a speaker reference, capture

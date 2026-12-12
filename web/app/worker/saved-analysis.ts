@@ -62,13 +62,14 @@ export async function savedAnalysis(
   const s = settings(req);
   const { samples, sampleRate } = pcm;
   let first: VocalCore | undefined = await newCore();
-  let filtered;
-  try {
-    filtered = first.preprocessSavedAudio(samples, sampleRate, !!s.preprocess);
-  } catch (e) {
-    if (e instanceof RangeError) throw new ApplicationError('INVALID_AUDIO', e.message);
-    throw e;
+  if (samples.length && samples.length < sampleRate) {
+    const shown = Math.floor((samples.length / sampleRate) * 10) / 10;
+    throw new ApplicationError(
+      'INVALID_AUDIO',
+      `Recording is ${shown.toFixed(1)}s — too short to analyze. Minimum is 1.0s.`
+    );
   }
+  const filtered = first.preprocessSavedAudio(samples, sampleRate, !!s.preprocess);
   const rate = filtered.length ? 16000 : sampleRate;
   const x = filtered.length ? filtered : Float64Array.from(samples);
   progress(checkpoint ? 'Restoring pitch and formants' : 'Measuring pitch');
@@ -96,7 +97,11 @@ export async function savedAnalysis(
   const provenance = {
     ...hashes,
     ...(rerun_of && { rerun_of }),
-    runtime: { ...runtime, application_sha256: VOCAL_CORE_MODULE.sha256 },
+    runtime: {
+      ...runtime,
+      application_sha256: runtime.runtime_manifest_sha256,
+      runtime_manifest_sha256: VOCAL_CORE_MODULE.sha256,
+    },
     analysis_settings: s,
     method_versions: { ...analysis_method_version, ...(edit && { transcript_edit: saved.edit }) },
     profile: {

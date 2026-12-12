@@ -36,6 +36,13 @@ def test_saved_report_matches_native(case, tmp_path):
     x, rate = vowel_like_harmonic(
         f0_hz=330 if case == "high" else 180, sample_rate_hz=48000 if case == "resampled" else 16000
     )
+    if case == "resampled":
+        # A rail plateau and unvoiced frication cross the source block boundary.
+        x = np.tile(x, 6)
+        edge = 1 << 18
+        noise = np.random.default_rng(5).normal(0, 0.03, 16001)
+        x[edge - 8000 : edge + 8000] = np.diff(noise)
+        x[edge - 1 : edge + 1] = 1
     if case == "speech":
         x = parselmouth.Sound("web/app/sample/sample.wav").values[0][:80000]
         request["preferences"] = {"target_overrides": {"pitch": {"low": 170.5, "high": 240}}}
