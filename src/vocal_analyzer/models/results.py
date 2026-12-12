@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 import logging
+import re
 from collections.abc import Callable
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field, fields, replace
 from datetime import UTC, datetime
 from math import isfinite
 from typing import Any, Literal, TypeAlias, TypeVar, cast
@@ -377,6 +378,9 @@ class PerVowelFormantAnalysis:
         )
 
 
+SETUP_FINGERPRINT_PATTERN = r"^[0-9a-f]{32}$"
+
+
 @dataclass
 class AudioInfo:
     """Metadata about the analyzed audio file."""
@@ -386,36 +390,38 @@ class AudioInfo:
     num_channels: int
     file_path: str
     recording_date: str | None = None
-    # Approximate signal-to-noise ratio in dB, computed by
-    # ``vocal_analyzer.engine.quality.estimate_snr_db``. Optional
-    # because (a) older stored payloads don't have it, and (b) the
-    # estimator returns None for degenerate inputs (silent / very
-    # short / single-frame). Used to drive the ≥30 dB warning in
-    # ``build_measurement_warnings``; never gates any metric.
     estimated_snr_db: float | None = None
+    effective_bandwidth_hz: float | None = None
+    noise_floor_dbfs: float | None = None
+    spl_stability_db: float | None = None
+    setup_fingerprint: str | None = None
+
+    def __post_init__(self) -> None:
+        if self.setup_fingerprint is not None and not re.fullmatch(
+            SETUP_FINGERPRINT_PATTERN, self.setup_fingerprint
+        ):
+            raise ValueError("Expected a 32-digit hexadecimal setup fingerprint")
 
     def to_dict(self) -> _Payload:
-        result = {
+        optional = {
+            "estimated_snr_db": self.estimated_snr_db,
+            "effective_bandwidth_hz": self.effective_bandwidth_hz,
+            "noise_floor_dbfs": self.noise_floor_dbfs,
+            "spl_stability_db": self.spl_stability_db,
+            "setup_fingerprint": self.setup_fingerprint,
+        }
+        return {
             "duration_seconds": self.duration_seconds,
             "sample_rate": self.sample_rate,
             "num_channels": self.num_channels,
             "file_path": self.file_path,
             "recording_date": self.recording_date,
+            **{k: v for k, v in optional.items() if v is not None},
         }
-        if self.estimated_snr_db is not None:
-            result["estimated_snr_db"] = self.estimated_snr_db
-        return result
 
     @classmethod
     def from_dict(cls, data: _Payload) -> AudioInfo:
-        return cls(
-            duration_seconds=data["duration_seconds"],
-            sample_rate=data["sample_rate"],
-            num_channels=data["num_channels"],
-            file_path=data["file_path"],
-            recording_date=data.get("recording_date"),
-            estimated_snr_db=data.get("estimated_snr_db"),
-        )
+        return cls(**{f.name: data[f.name] for f in fields(cls) if f.name in data})
 
 
 @dataclass
