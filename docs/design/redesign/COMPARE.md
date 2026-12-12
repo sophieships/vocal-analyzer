@@ -3,8 +3,10 @@
 Compare is part of the Recordings reading. These decisions date to 4 Nov 2026.
 
 When the two recordings use different pitch-range methods, What moved shows
-a Method changed note explaining the percentile span and offers to re-analyze
-the recording measured with the older method.
+a Method changed note and offers to re-analyze the recording with the lower
+method version. Only a comparison of version 1 with version 2 or later
+explains the change from extrema to percentiles. Versions 2 and 3 both
+use the 5th and 95th percentiles but estimate pitch differently.
 
 - Person picks both recordings (`#recordings/<older>/vs/<newer>`). The Figma App file has no Compare frame; this section is the spec.
 - When both recordings are reading takes, Compare requires the same saved passage. Earlier reading takes count as Standard. A mismatch returns to the library with the notice "Reading passages differ" and asks for two takes of the same passage. The rule also applies to a direct link.

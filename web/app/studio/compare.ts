@@ -393,6 +393,19 @@ function movedRow(model: CompareModel, key: string, durationSeconds: number, mis
   });
 }
 
+function pitchRangeNote(model: CompareModel) {
+  const a = Number(model.a.method_versions?.pitch_range);
+  const b = Number(model.b.method_versions?.pitch_range);
+  if (!(a >= 1 && b >= 1) || a === b) return null;
+  return methodNote(
+    model,
+    a < b ? 'a' : 'b',
+    Math.min(a, b) === 1 && Math.max(a, b) >= 2
+      ? 'Pitch range now measures the gap between the 5th and 95th percentiles of voiced pitch. The earlier method used the lowest and highest frames.'
+      : 'The two recordings were measured with different pitch range methods.'
+  );
+}
+
 function methodNote(model: CompareModel, take: TakeKey, text: string) {
   return el('div', {
     class: 'va-compare__method',
@@ -498,13 +511,7 @@ function movedSection(model: CompareModel) {
               text: 'These recordings share no measurement to compare.',
             }),
           ]),
-      C.methodChanged(model.a, model.b, 'pitch_range')
-        ? methodNote(
-            model,
-            model.a.method_versions?.pitch_range === '1' ? 'a' : 'b',
-            'Pitch range now measures the gap between the 5th and 95th percentiles of voiced pitch. The earlier method used the lowest and highest frames.'
-          )
-        : null,
+      pitchRangeNote(model),
     ],
   });
 }
