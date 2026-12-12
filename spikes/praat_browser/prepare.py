@@ -48,7 +48,7 @@ subprocess.run(
           entryPoints: [
             'web/vocal-core/vocal-core.ts',
             'web/app/application/audio-decode.ts',
-            'web/app/application/upload-formats.ts',
+            'web/app/application/audio-length.ts',
           ],
           bundle: true, format: 'esm', splitting: true, entryNames: '[name]',
           define: { 'import.meta.env': '{"VITE_APPLICATION_MODE":"browser"}' },

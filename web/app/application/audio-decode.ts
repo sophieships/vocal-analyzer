@@ -14,14 +14,17 @@ const invalid = (message: string) => new ApplicationError('INVALID_AUDIO', messa
 // decodeAudioData resamples to the context's rate. Use the encoded rate when
 // present, and the Opus playback rate for WebM and untagged voice memos.
 async function encodedFormat(file: File, extension: string) {
-  const reader = new ByteReader(file);
   if (extension === '.flac') {
-    const head = await reader.bytes(0, 22);
-    if (!head) throw invalid('Incomplete FLAC stream header.');
-    const stream = new DataView(head.buffer).getUint32(18);
-    return { rate: stream >>> 12, bits: ((stream >>> 4) & 31) + 1 };
+    const head = new DataView(await file.slice(0, 42).arrayBuffer());
+    if (head.byteLength < 42 || (head.getUint32(4) & 0x7fffffff) !== 34)
+      throw invalid('Incomplete FLAC stream header.');
+    const stream = head.getUint32(18);
+    // STREAMINFO ends this field with a 36-bit sample count per channel. Zero means unknown.
+    const frames = (stream & 15) * 2 ** 32 + head.getUint32(22);
+    return { rate: stream >>> 12, bits: ((stream >>> 4) & 31) + 1, frames };
   }
   if (extension === '.m4a') {
+    const reader = new ByteReader(file);
     // An MP4 audio sample entry stores the rate as a 16.16 fixed-point number.
     const size = Math.min(file.size, 1 << 20);
     for (const offset of new Set([0, file.size - size])) {
@@ -42,8 +45,15 @@ async function encodedFormat(file: File, extension: string) {
   return { rate: 48000 };
 }
 
-async function decodeCompressed(file: File, extension: '.flac' | '.m4a' | '.webm') {
-  const { rate, bits } = await encodedFormat(file, extension);
+type CheckFlac = (frames: number, rate: number) => void;
+
+async function decodeCompressed(
+  file: File,
+  extension: '.flac' | '.m4a' | '.webm',
+  checkFlac?: CheckFlac
+) {
+  const { rate, bits, frames } = await encodedFormat(file, extension);
+  if (frames && rate) checkFlac?.(frames, rate);
   let audio: AudioBuffer;
   try {
     audio = await new OfflineAudioContext(1, 1, rate).decodeAudioData(await file.arrayBuffer());
@@ -77,10 +87,10 @@ async function decodeCompressed(file: File, extension: '.flac' | '.m4a' | '.webm
 }
 
 /** Workers lack Web Audio. PCM and MPEG files can cross as blobs without a full read. */
-export async function prepareAudio(file: File) {
+export async function prepareAudio(file: File, checkFlac?: CheckFlac) {
   const format = await audioFormat(file);
   if (format === '.flac' || format === '.m4a' || format === '.webm')
-    return decodeCompressed(file, format);
+    return decodeCompressed(file, format, checkFlac);
   if (format === '.wav' || format === '.aiff' || format === '.mp3') return file;
   const dot = file.name.lastIndexOf('.');
   if (dot < 0) throw invalid('Unsupported audio format. The file has no extension.');

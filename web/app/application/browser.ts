@@ -1,7 +1,7 @@
 import { APP_CANCELED } from '../shared/cancellation';
 import { captureSummary } from './headlines';
 import catalogData from './catalog.json';
-import { ANALYSIS_MAX_SECONDS, LIVE_MAX_SECONDS, checkAnalysisLength } from './audio-length';
+import { ANALYSIS_MAX_SECONDS, LIVE_MAX_SECONDS, analyzableFile } from './audio-length';
 import { ApplicationError, validate, validateSettings } from './contracts';
 import { catalogDefaults as defaults } from './catalog-defaults';
 import type { AnalysisSettings, Contracts } from './contracts';
@@ -14,7 +14,6 @@ import { presentReport } from './presentation';
 import { resolveTargets } from './targets';
 import type { VocalCore } from '../../vocal-core/vocal-core';
 import { audioArtifact } from './operations';
-import { analyzableFile } from './upload-formats';
 import { browserPracticeRecords } from '../adapters/browser-practice-records';
 import type { ApplicationOperations, JobEvent, LiveCapture, TranscriptSource } from './operations';
 import { validatePreferencesPatch } from '../storage/preferences';
@@ -143,8 +142,7 @@ export function createBrowserApplication(
     validateSettings(settings);
     if (recordId !== undefined) validate('RecordId', recordId);
     const { store, identity, models, requestPersistence } = await contextForUse();
-    const file = await analyzableFile(upload);
-    await checkAnalysisLength(file, ARCHIVE_LIMITS.artifactBytes);
+    const file = await analyzableFile(upload, ARCHIVE_LIMITS.artifactBytes);
     const provenance = jobProvenance(
       defaults.profiles,
       settings,
