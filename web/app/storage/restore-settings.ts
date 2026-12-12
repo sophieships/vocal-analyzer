@@ -72,7 +72,9 @@ export function restoredConfig(
     ...current,
     goal_profile: backup.goal_profile,
     goal_profile_chosen: true,
-    goal_set_at: backup.goal_set_at ?? null,
+    goal_set_at:
+      backup.goal_set_at ??
+      (backup.goal_profile === current.goal_profile ? current.goal_set_at : null),
     goal_profile_origin: backup.goal_profile_origin ?? null,
     show_classification: backup.show_classification,
     analysis_settings: {

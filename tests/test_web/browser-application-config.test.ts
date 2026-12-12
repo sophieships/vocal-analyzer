@@ -354,3 +354,21 @@ test('restored reading medians and goal date reach presentation without an align
   source.context.store.close();
   dest.context.store.close();
 });
+
+test('an existing goal gets one start date that survives an older same-goal backup', async () => {
+  const { context } = await setup();
+  const { goal_set_at: _, ...old } = { ...catalog.config, goal_profile_chosen: true };
+  await context.store.putSetting('app-config', old);
+  const app = createBrowserApplication(context);
+  const started = (await app.getConfig()).goal_set_at;
+  assert.ok(started);
+  const persisted = await context.store.getSetting<{ goal_set_at: number }>('app-config');
+  assert.equal(persisted?.goal_set_at, started);
+  const source = await setup();
+  await source.context.store.putSetting('app-config', old);
+  await restoreArchive(context.store, await source.context.store.exportArchive());
+  assert.equal((await app.getConfig()).goal_set_at, started);
+  source.context.store.close();
+  app.dispose();
+  context.store.close();
+});

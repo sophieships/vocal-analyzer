@@ -56,12 +56,15 @@ def restored_config(current: UserConfig, value: object) -> tuple[UserConfig, lis
 
     profile = value.get("goal_profile")
     if value.get("goal_profile_chosen") is True and profile in builtin_goal_profiles():
+        started = value.get("goal_set_at")
+        if started is None and profile == current.goal_profile:
+            started = current.goal_set_at
         attempt(
             "goal_profile",
             profile,
             True,
             value.get("goal_profile_origin"),
-            value.get("goal_set_at"),
+            started,
         )
     if isinstance(value.get("show_classification"), bool):
         attempt("show_classification", value["show_classification"])

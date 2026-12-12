@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import time
 from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
@@ -28,13 +29,16 @@ def settle_unchosen_goal_profile(
     config_path = path or config_file.get_config_path()
     with locked_file(config_path):
         current = load_config(config_path)
-        if current.goal_profile_chosen or current.goal_profile_origin is not None:
+        if current.goal_profile_chosen and current.goal_set_at is None:
+            settled = replace(current, goal_set_at=time.time())
+        elif current.goal_profile_chosen or current.goal_profile_origin is not None:
             return current
-        if has_saved_sessions():
+        elif has_saved_sessions():
             settled = replace(
                 current,
                 goal_profile=LEGACY_RESULT_PROFILE_KEY,
                 goal_profile_chosen=True,
+                goal_set_at=time.time(),
                 goal_profile_origin="legacy_default",
             )
         else:

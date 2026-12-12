@@ -110,3 +110,15 @@ def test_saved_passage_adds_to_whole_formants(client, monkeypatch, phones):
     reset = client.put("/api/v1/config", json={"goal_profile": GOAL}).json()
     assert reset["goal_set_at"] > goal["goal_set_at"]
     assert upload(passage_text=prompt)["vowel_baseline"]["count"] == 1
+
+
+@pytest.mark.parametrize("extra", [{}, {"goal_set_at": None}])
+def test_same_goal_restore_keeps_the_current_date(extra):
+    from vocal_analyzer.config import UserConfig
+    from vocal_analyzer.web.backup_config import restored_config
+
+    current = UserConfig(goal_profile=GOAL, goal_profile_chosen=True, goal_set_at=100)
+    backup = {"goal_profile": GOAL, "goal_profile_chosen": True, **extra}
+    assert restored_config(current, backup) == (current, [])
+    restored, _ = restored_config(current, {**backup, "goal_set_at": 90})
+    assert restored.goal_set_at == 90
