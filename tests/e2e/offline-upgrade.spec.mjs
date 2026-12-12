@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { mkdtemp, readFile, symlink } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { expect, test } from './fixtures.mjs';
+import { expect, skipFirstRun, test } from './fixtures.mjs';
 import { ROOT } from './release-fixture.mjs';
 import {
   applicationCaches,
@@ -72,16 +72,24 @@ const storeVersion = (page) =>
 
 if (process.env.VOCAL_ANALYZER_RUN_UPGRADE === '1') {
   test('a recording saved in the version-6 store reopens offline after the WebAssembly update', async ({
+    browser,
     browserName,
-    context,
-    page,
+    headless,
   }) => {
-    test.skip(browserName === 'webkit', 'The old analyzer needs both OPFS and package storage');
     test.setTimeout(120_000);
     const first = await previousRelease();
     const second = await assembleRelease({ runtimeId: 'current' }, { previous: first.dir });
+    // A temporary persistent profile gives WebKit access to the origin private file system.
+    const context =
+      browserName === 'webkit'
+        ? await browser
+            .browserType()
+            .launchPersistentContext('', { headless, reducedMotion: 'reduce' })
+        : await browser.newContext({ reducedMotion: 'reduce' });
     const server = await site(first);
     try {
+      await context.addInitScript(skipFirstRun);
+      const page = await context.newPage();
       await openInstalledApplication(page, server.url);
       await upload(page, SPEECH_WAV);
       await page
@@ -93,6 +101,9 @@ if (process.env.VOCAL_ANALYZER_RUN_UPGRADE === '1') {
       expect(await storeVersion(page)).toBe(6);
       expect(await applicationCaches(page)).toContain('vocal-package-v1:v6');
       const [saved] = await storedSessions(page);
+      expect(saved.session.result.provenance.runtime.runtime_manifest_sha256).toBe(
+        first.release.runtimeManifestSha256
+      );
       const audio = await storedAudio(page);
       expect(audio.sha256).toBe(
         createHash('sha256')
@@ -135,7 +146,7 @@ if (process.env.VOCAL_ANALYZER_RUN_UPGRADE === '1') {
         note.getByRole('button', { name: /^Re-analyze .* the same way$/ })
       ).toBeEnabled();
     } finally {
-      await server.close();
+      await Promise.all([server.close(), context.close()]);
     }
   });
 }
