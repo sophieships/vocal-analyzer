@@ -9,7 +9,6 @@ import time
 from collections.abc import Mapping
 from typing import Any, Final, cast
 
-from anyio import BrokenResourceError, ClosedResourceError
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 from pydantic import ValidationError
 
@@ -52,9 +51,13 @@ from vocal_analyzer.web.realtime_start import (
     settings_from_start_message,
 )
 from vocal_analyzer.web.realtime_streaming import (
+    REALTIME_WRITE_TIMEOUT_S,
+    WEBSOCKET_WRITE_ERRORS,
     RealtimeReceiveTimeoutError,
     RealtimeSenderClosedError,
+    close_realtime_socket,
     receive_realtime_message,
+    send_realtime_json,
     send_session_packets,
 )
 from vocal_analyzer.web.security import is_same_origin, websocket_secret_matches
@@ -89,12 +92,20 @@ async def realtime_websocket(websocket: WebSocket) -> None:
     # `vocal-realtime` when offered (a browser fails the handshake when the
     # server picks none of the offered subprotocols) and never the credential
     # subprotocol; nothing is allocated or read until the check below passes.
-    await websocket.accept(subprotocol="vocal-realtime" if "vocal-realtime" in protocols else None)
+    try:
+        await asyncio.wait_for(
+            websocket.accept(
+                subprotocol="vocal-realtime" if "vocal-realtime" in protocols else None
+            ),
+            timeout=REALTIME_WRITE_TIMEOUT_S,
+        )
+    except WEBSOCKET_WRITE_ERRORS:
+        return
     secret = getattr(websocket.app.state, "shared_secret", None)
     if not is_same_origin(websocket.headers.get("origin"), websocket.headers.get("host")) or (
         secret is not None and not websocket_secret_matches(protocols, secret)
     ):
-        await websocket.close(code=1008)
+        await close_realtime_socket(websocket, code=1008)
         return
     connection: RealtimeConnection | None = None
     sender_task: asyncio.Task[None] | None = None
@@ -142,6 +153,16 @@ async def realtime_websocket(websocket: WebSocket) -> None:
                         websocket, connection, sender_task, sender_stop
                     )
                     return
+                if (
+                    connection is not None
+                    and sender_task is not None
+                    and not sender_task.cancelled()
+                    and isinstance(sender_task.exception(), TimeoutError)
+                ):
+                    await finalize_and_send_stop(
+                        websocket, connection, sender_task, sender_stop, on_too_short="discard"
+                    )
+                    return
                 if sender_task is not None:
                     await finish_sender_task(sender_task)
                     sender_task = None
@@ -156,7 +177,19 @@ async def realtime_websocket(websocket: WebSocket) -> None:
                     sender_task,
                     sender_stop,
                 )
+                if should_close:
+                    return
                 if connection is not None and sender_task is None:
+                    started_message = {
+                        "type": "started",
+                        "config": connection.session.config.to_dict(),
+                    }
+                    try:
+                        await send_realtime_json(
+                            websocket, started_message, wall_deadline_s=wall_deadline_s
+                        )
+                    except WEBSOCKET_WRITE_ERRORS:
+                        return
                     sender_task = asyncio.create_task(
                         send_session_packets(
                             websocket,
@@ -164,8 +197,6 @@ async def realtime_websocket(websocket: WebSocket) -> None:
                             sender_stop,
                         )
                     )
-                if should_close:
-                    return
                 continue
             if "bytes" in message:
                 if connection is None:
@@ -307,6 +338,7 @@ async def _handle_text_message(
             config = config_from_start_message(payload)
             settings = settings_from_start_message(payload)
             record_id = record_id_from_start_message(payload)
+            hold, final_label = finalize_intent_from_start_message(payload)
             recorder = PcmRecorder(
                 sample_rate_hz=config.sample_rate_hz,
                 channel_count=config.channel_count,
@@ -316,7 +348,6 @@ async def _handle_text_message(
             except Exception:
                 recorder.discard()
                 raise
-            hold, final_label = finalize_intent_from_start_message(payload)
             connection = RealtimeConnection(
                 session=session,
                 recorder=recorder,
@@ -359,30 +390,6 @@ async def _handle_text_message(
                 close_code=1013,
             )
             return True, connection
-        # Build the ack outside the try so a payload bug (e.g. in to_dict())
-        # surfaces loudly instead of being misread as a client disconnect.
-        started_message = {
-            "type": "started",
-            "config": connection.session.config.to_dict(),
-        }
-        try:
-            await websocket.send_json(started_message)
-        except (BrokenResourceError, ClosedResourceError, RuntimeError, WebSocketDisconnect):
-            # The client vanished in the window between a successful
-            # create_session() and this acknowledgment. Every other send in
-            # this module is guarded; this one was not, so the raise used to
-            # propagate before ``connection`` was returned to the caller — its
-            # ``finally`` then tore down ``None`` and permanently leaked the
-            # manager slot (capped at 2), the daemon worker thread, and the
-            # recorder's temp .pcm file. Tear the just-created session down here
-            # and report it as already handled (connection=None) so the caller
-            # closes without double cleanup.
-            logger.debug(
-                "Client disconnected during the realtime started ack; "
-                "tearing down the just-created session."
-            )
-            await discard_connection(connection)
-            return True, None
         return False, connection
 
     if message_type == "discard":
@@ -391,8 +398,11 @@ async def _handle_text_message(
             await discard_connection(connection)
         if sender_task is not None:
             await finish_sender_task(sender_task, cancel=True)
-        await websocket.send_json({"type": "discarded"})
-        await websocket.close(code=1000)
+        try:
+            await send_realtime_json(websocket, {"type": "discarded"})
+        except WEBSOCKET_WRITE_ERRORS:
+            return True, connection
+        await close_realtime_socket(websocket, code=1000)
         return True, connection
 
     await finalize_and_send_stop(
