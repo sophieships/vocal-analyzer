@@ -88,6 +88,15 @@ from its resonance median because the trailing window can still contain A.
 Pitch counts immediately. Missing readings stay empty.
 The A/B medians last only for this recap.
 
+## Speech details after the rating
+
+Use the most recent usable two-second window for each live estimate. Show
+the 5th–95th percentile pitch range and middle-half span in Hz. Independently
+show estimated sibilant brightness (spectral centroid in Hz) with the total
+detected duration in its window. Keep these neutral, with no new live cue or
+band. Omit missing estimates. A detected sibilant alone can open the recap
+without a pitch reading or a percentage in the band.
+
 ## Contour exercises
 
 Exercise contours render as a neutral ribbon (`text.1` at ~9%, as wide as the exercise's tolerance) with a dashed center line, filling sage when the voice is on target while the user's band becomes a dashed reference outline. Status text reads `"on the contour"`, `"near the contour"`, `"N Hz under the contour"`, and running duration reads `"0:33 on the contour"`.

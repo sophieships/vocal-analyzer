@@ -134,10 +134,10 @@ def _rows_dump(db: Path) -> bytes:
     return "\n".join(repr(row) for row in rows).encode()
 
 
-def test_a_new_store_is_created_at_version_6_with_22_columns(tmp_path: Path) -> None:
+def test_a_new_store_is_created_at_version_7_with_22_columns(tmp_path: Path) -> None:
     JobStore(tmp_path)
 
-    assert _version(tmp_path / "jobs.db") == 6
+    assert _version(tmp_path / "jobs.db") == 7
     assert _columns(tmp_path / "jobs.db") == COLUMNS_AFTER_MIGRATION_6
 
 
@@ -149,7 +149,7 @@ def test_the_migrations_complete_the_12_column_table_and_keep_every_value(
 
     JobStore(tmp_path)
 
-    assert _version(db) == 6
+    assert _version(db) == 7
     assert _columns(db) == COLUMNS_AFTER_MIGRATION_6
     assert _read(db, "SELECT * FROM deleted_jobs") == []
     assert _read(db, "SELECT * FROM jobs ORDER BY id") == [
@@ -283,7 +283,7 @@ def test_opening_a_migrated_store_again_changes_nothing(tmp_path: Path) -> None:
 
     JobStore(tmp_path)
 
-    assert _version(db) == 6
+    assert _version(db) == 7
     assert _dump(db) == after_first_open
 
 
@@ -394,16 +394,16 @@ def test_a_failing_migration_leaves_the_database_at_its_old_version(
 def test_a_database_from_a_newer_build_is_refused_untouched(tmp_path: Path) -> None:
     db = _pre_alter_db(tmp_path)
     conn = sqlite3.connect(db)
-    conn.execute("PRAGMA user_version = 7")
+    conn.execute("PRAGMA user_version = 8")
     conn.close()
     before = _dump(db)
 
     with pytest.raises(UnsupportedDatabaseVersionError) as raised:
         JobStore(tmp_path)
 
-    assert (raised.value.found, raised.value.supported) == (7, 6)
-    assert "schema version 7" in str(raised.value)
-    assert _version(db) == 7
+    assert (raised.value.found, raised.value.supported) == (8, 7)
+    assert "schema version 8" in str(raised.value)
+    assert _version(db) == 8
     assert _dump(db) == before
 
 
@@ -427,10 +427,36 @@ def test_the_snapshot_database_migrates_with_byte_identical_rows(tmp_path: Path)
 
     JobStore(tmp_path)
 
-    assert _version(db) == 6
+    assert _version(db) == 7
     assert _rows_dump(db) == before
     assert _read(db, "SELECT count(*) FROM jobs") == [(43,)]
     assert _read(db, "SELECT count(*) FROM jobs WHERE audio_path LIKE '%/sessions/%'") == [(11,)]
     after_first_open = _dump(db)
     JobStore(tmp_path)
     assert _dump(db) == after_first_open
+
+
+def test_version_seven_refreshes_existing_progress_details(tmp_path: Path) -> None:
+    store = JobStore(tmp_path)
+    store.create(Job.new(id="speech", input={}, label="speech.wav"))
+    finish(
+        store,
+        "speech",
+        result={
+            "analysis": {
+                "pitch": {"iqr_hz": 0},
+                "sibilants": {"center_of_gravity_hz": 6050, "total_duration_s": 0.5},
+            },
+            "metrics": [{"key": "f0", "value": 200}],
+        },
+    )
+    conn = store._connect()
+    conn.execute("UPDATE jobs SET capture = '{}'")
+    conn.execute("PRAGMA user_version = 6")
+    conn.commit()
+    sessions, _ = JobStore(tmp_path).list_session_headlines()
+    assert sessions[0].capture == {
+        "pitch_iqr_hz": 0,
+        "sibilant_cog_hz": 6050,
+        "sibilant_duration_s": 0.5,
+    }

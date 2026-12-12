@@ -5,6 +5,7 @@
  */
 import { delta } from '../components/delta';
 import { PLACEHOLDER } from '../components/live-gauge';
+import { speechDetails } from '../speech-details';
 import { statCell } from '../components/stat-cell';
 import type * as L from '../practice-logic';
 import { clock } from '../recordings-format';
@@ -127,6 +128,25 @@ export function recapNumbers(
       el('p', { class: 'va-caption', text: caption })
     );
     ui.summaryStats.replaceChildren(...cells);
+    const pitch = state.rollingPitch;
+    const s = state.sibilants;
+    const details = speechDetails(pitch?.iqr_f0_hz, s?.center_of_gravity_hz, s?.total_duration_s);
+    if (details) {
+      const range =
+        pitch?.p5_f0_hz != null && pitch.p95_f0_hz != null
+          ? 'Pitch range (5th–95th percentile) ' +
+            Math.round(pitch.p5_f0_hz) +
+            '–' +
+            Math.round(pitch.p95_f0_hz) +
+            ' Hz. '
+          : '';
+      ui.recapAfterNumbers.append(
+        el('p', {
+          class: 'va-caption',
+          text: 'Last usable live windows (up to 2 s each) · ' + range + details,
+        })
+      );
+    }
     const lane = recapLane(takeTrace, bands.target, audioS, ui.numbersBlock.clientWidth || 640);
     ui.recapLane.replaceChildren(...(lane ? [lane] : []));
   };

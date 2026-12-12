@@ -110,6 +110,7 @@ export function clearSessionPanel(surface: PracticeSurface) {
   ui.closeComparison?.();
   ui.closeComparison = undefined;
   ui.recapPlayer?.clear();
+  state.rollingPitch = state.sibilants = null;
   state.pitchSamples = [];
   state.dispersionSamples = [];
   state.trace = [];

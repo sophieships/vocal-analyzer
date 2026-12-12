@@ -34,6 +34,9 @@ export function captureSummary(analysis: AnalysisReport['analysis'] | null) {
       estimated_snr_db,
       noise_floor_dbfs,
     },
+    pitch_iqr_hz: analysis.pitch?.iqr_hz ?? undefined,
+    sibilant_cog_hz: analysis.sibilants?.center_of_gravity_hz,
+    sibilant_duration_s: analysis.sibilants?.total_duration_s,
     resonance_scale_voiced_s: analysis.resonance_scale?.voiced_s,
   };
 }

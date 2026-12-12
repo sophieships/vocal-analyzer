@@ -63,6 +63,8 @@ export async function finishSession(
       takeTarget.high
     ).percentInTarget;
   }
+  // An unvoiced sibilant can be measurable without any pitch samples.
+  if (!summary.sampleCount) summary.percentInTarget = null;
   // Snapshot the exercise label now — resetTransport re-enables the select
   // while the recap is up, and a save must record what was practiced, not
   // whatever the dropdown says by the time Save is clicked. The record's
@@ -126,7 +128,7 @@ export async function finishSession(
   }
   run.endingFeedback = null;
   resetTransport(surface, writeError ? errorMessage(writeError) : end.message);
-  if (!summary.sampleCount) {
+  if (!summary.sampleCount && !state.sibilants) {
     await endWithoutVoice(surface);
     return;
   }
@@ -231,7 +233,8 @@ function fillRecap(
     clippingFraction: state.audioS > 0 ? state.clippedS / state.audioS : 0,
   });
   ui.takeQualityNote.textContent = quality.reason || '';
-  ui.takeQualityNote.hidden = !quality.reason;
+  ui.takeQualityNote.hidden =
+    !quality.reason || (!!state.sibilants && quality.kind === 'little-voice');
   ui.saveError.style.display = 'none';
   for (const nodes of registry.collect('recapNodes', recap, state.take)) {
     surface.slots.recapHeadline.append(...(nodes?.headline || []));

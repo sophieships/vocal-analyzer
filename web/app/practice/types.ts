@@ -100,6 +100,8 @@ export interface PracticeState {
   exercisesLoading: boolean;
   exercisesStale: boolean;
   exercisesKeepPlan: boolean;
+  rollingPitch?: Contracts['RealtimePacket']['rolling'];
+  sibilants?: Contracts['RealtimePacket']['sibilants'];
   pitchSamples: number[];
   dispersionSamples: number[];
   trace: Array<number | null>;

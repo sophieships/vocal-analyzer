@@ -34,6 +34,12 @@ For **Pitch**, **Resonance** and **Resonance scale**, a note estimates how much 
 
 When an app update changes how a number is measured, the line is not joined across the change and the trend reads **Pitch measurement corrected** or **Resonance measurement corrected**. A step across that break is a change of method, not of your voice.
 
+Under **Pitch**, a dated saved reading can show the span of the middle half
+of your pitch and estimated sibilant brightness. These use the whole recording.
+A higher centroid means the energy of sounds such as “s” was centered at a
+higher frequency. The microphone and the words you chose can affect it.
+There’s no preferred number.
+
 ## Listening in Blind
 
 After you rate a **Blind** take, Practice can show how often the take you rated

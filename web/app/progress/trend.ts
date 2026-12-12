@@ -17,6 +17,7 @@ import {
   SIMILARITY_CHANNEL,
   channelBand,
 } from '../metric-channels';
+import { speechDetails } from '../speech-details';
 import { earCalibration } from '../practice/ear-calibration';
 import { phoneLayout } from '../phone-layout';
 import { icon } from '../components/icons';
@@ -170,6 +171,18 @@ export function trendSection(input: TrendInput): HTMLElement | null {
     const calibration = earCalibration(records);
     if (calibration) notes.push(calibration);
     notes.push(...transferNotes(records));
+    const latest = input.sessions.find(
+      (s) =>
+        Date.parse(s.timestamp) >= since && (s.pitch_iqr_hz != null || s.sibilant_cog_hz != null)
+    );
+    if (latest) {
+      const details = speechDetails(
+        latest.pitch_iqr_hz,
+        latest.sibilant_cog_hz,
+        latest.sibilant_duration_s
+      );
+      if (details) notes.push('Saved reading · ' + F.dateLabel(latest.timestamp) + ' · ' + details);
+    }
   }
   let body: Element;
   const drawn: TrendPoint[] = [...recordings, ...practice];

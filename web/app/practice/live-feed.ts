@@ -71,6 +71,8 @@ export function createLiveReadouts(state: PracticeState): LiveReadouts {
 export function handlePacket(surface: PracticeSurface, packet: Contracts['RealtimePacket']) {
   const { state, run, readouts } = surface;
   const frame = packet.frame;
+  if (packet.rolling?.iqr_f0_hz != null) state.rollingPitch = packet.rolling;
+  if (packet.sibilants?.center_of_gravity_hz != null) state.sibilants = packet.sibilants;
   const resonance = (packet && packet.resonance) || null;
   const nowMs = Date.now();
   // Onset-gated voicing: the first voiced packet after silence straddles

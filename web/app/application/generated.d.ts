@@ -3032,8 +3032,11 @@ export interface SessionSummary {
   id: string;
   label?: string | null;
   method_versions?: HeadlineMethodVersions;
+  pitch_iqr_hz?: number;
   record_id?: string | null;
   resonance_scale_voiced_s?: number;
+  sibilant_cog_hz?: number;
+  sibilant_duration_s?: number;
   timestamp: string;
 }
 export interface SimilarityTrajectoryView {

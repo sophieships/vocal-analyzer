@@ -38,7 +38,7 @@ During a take, **Switch to free practice** stops the take and opens its recap. S
 - **Glance** hides the number and dims the gauge, but keeps the band zone at full strength, so you can tell at a look whether you are inside your band. Press and hold the gauge or **Hold to peek**, or hold down **Space**, to see it clearly for a moment.
 - **Blind** hides the gauges and says what to listen for.
 
-The recap is the same in every mode. **Carryover, say it like you'd say it** always uses Blind.
+Every mode asks for your ear rating before showing measurements. **Carryover, say it like you'd say it** always uses Blind.
 
 ## The gauges
 
@@ -79,6 +79,16 @@ Then choose **Save and analyze** or **Discard**:
 - **Discard** asks first, because an unsaved take is kept nowhere else. If the take was mostly silence or the microphone clipped, the recap notes that under the player; you can still save it.
 
 Until you save or discard a take, Practice keeps a copy of it in the browser, so it survives a closed tab: the next time the app opens, a notice offers it with **Save and analyze**, **Download** and **Discard**. **Discard** there shows **Undo** for 8 seconds; the take is deleted when that ends or when you leave the page. If the browser blocks site storage, the installed app warns that an unsaved take is lost if the page closes, and the browser version doesn't start a take.
+
+### Pitch movement and sibilants
+
+After rating or skipping, look for **Pitch range** and the span of the middle
+half of your pitch. The range leaves out the lowest and highest 5% of voiced
+pitch readings. Try a sentence with several “s” sounds and listen for their
+brightness. The centroid tells you where the detected sound energy is centered
+in Hz. The time beside it tells you how much of that sound was detected.
+Each estimate uses its last usable window of up to two seconds. A clear “s”
+can register even without a pitch reading.
 
 ## Practice safely
 

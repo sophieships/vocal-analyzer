@@ -36,19 +36,18 @@ def test_start_sends_the_full_exercise_definition_and_holds_the_take(flow) -> No
     """The server rejects a bare exercise id, so the start config carries the
     picked exercise's full definition; the finalize request holds the WAV for
     the Save decision and names the session after the exercise. With or
-    without an exercise, the take requests only the levels, pitch and
-    resonance Practice reads, not the full metric set Studio's live config
-    enables."""
+    without an exercise, request the live and recap metrics."""
+    metrics = ["levels", "pitch", "rolling_pitch", "sibilants", "resonance", "resonance_scale"]
     picked = flow["start_request_for_picked_exercise"]
     assert picked["exercise"]["id"] == "phrase-read"
     assert picked["exercise"]["targets"], "the definition's target contour must travel"
     assert picked["finalize"] == {"mode": "hold", "label": "Phrase, read a line"}
-    assert picked["metrics"] == ["levels", "pitch", "resonance", "resonance_scale"]
+    assert picked["metrics"] == metrics
 
     free = flow["start_request_for_free_practice"]
     assert free["hasExercise"] is False
     assert free["finalize"] == {"mode": "hold", "label": "Free practice"}
-    assert free["metrics"] == ["levels", "pitch", "resonance", "resonance_scale"]
+    assert free["metrics"] == metrics
 
 
 def test_start_is_single_shot_and_locks_the_controls_through_startup(flow) -> None:
