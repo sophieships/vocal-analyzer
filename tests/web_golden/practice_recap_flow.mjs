@@ -301,6 +301,9 @@ const CASES = {
       });
       await ctx.takeToRecap({ jobId: 'job-9' });
       await ctx.click(ctx.ui.saveBtn);
+      // Rebuilding an expired job reads its audio in a separate IndexedDB transaction.
+      for (let i = 0; i < 50 && !ctx.watchers.length && snapshot(ctx).saveDisabled; i++)
+        await drain();
       results[name] = {
         after: snapshot(ctx),
         watched: ctx.watchers.map((w) => w.jobId),
