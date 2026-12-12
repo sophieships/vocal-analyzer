@@ -8,6 +8,18 @@ interface ReportPayload {
 }
 export type AnalysisResult = AnalysisReport | ReportPayload;
 
+export function isBlob(value: unknown): value is Blob {
+  return (
+    value instanceof Blob ||
+    (typeof value === 'object' &&
+      value !== null &&
+      typeof (value as Blob).size === 'number' &&
+      typeof (value as Blob).type === 'string' &&
+      typeof (value as Blob).text === 'function' &&
+      typeof (value as Blob).arrayBuffer === 'function')
+  );
+}
+
 export function reportBlob(report: AnalysisReport): Blob {
   return new Blob([JSON.stringify(report)], { type: 'application/json' });
 }

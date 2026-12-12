@@ -1,4 +1,4 @@
-import { reportBlob, type AnalysisResult } from '../application/analysis-report-payload';
+import { isBlob, reportBlob, type AnalysisResult } from '../application/analysis-report-payload';
 import { ApplicationError, validate, type Contracts } from '../application/contracts';
 import type { SessionRow, StoredSession } from './types';
 
@@ -25,7 +25,7 @@ export async function decodeSession({
   ...row
 }: SessionRow): Promise<StoredSession> {
   const blob = session?.result;
-  if (!(blob instanceof Blob)) return { ...row, session: validate('Session', session) };
+  if (!isBlob(blob)) return { ...row, session: validate('Session', session) };
   const text = await blob.text();
   let result: unknown;
   try {

@@ -2,6 +2,7 @@
  * Practice records in the browser store: one settings row per record, keyed by id, so two tabs
  * saving different takes never rewrite each other's rows.
  */
+import { isBlob } from '../application/analysis-report-payload';
 import { ApplicationError, validate } from '../application/contracts';
 import { canonicalDefinition } from '../application/targets';
 import type { Contracts } from '../application/contracts';
@@ -58,9 +59,7 @@ async function analysesByRecord(tx: StoreTransaction): Promise<Map<string, strin
         row.recordId,
         row.session.id,
         row.session.timestamp,
-        (row.session.result instanceof Blob
-          ? row.analyzedAt
-          : row.session.result?.analysis.timestamp) ?? ''
+        (isBlob(row.session.result) ? row.analyzedAt : row.session.result?.analysis.timestamp) ?? ''
       );
   return new Map([...newest].map(([recordId, { id }]) => [recordId, id]));
 }

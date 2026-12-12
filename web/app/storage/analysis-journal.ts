@@ -1,3 +1,4 @@
+import { isBlob } from '../application/analysis-report-payload';
 import { jobFailure } from '../application/job-failure';
 import type { ErrorInfo } from '../application/contracts';
 import { validateJson } from './archive-format';
@@ -16,7 +17,7 @@ export function keepsCheckpoint(error: ErrorInfo): boolean {
 }
 
 function byteLength(value: Checkpoint['payload']): number {
-  if (value instanceof Blob) return value.size;
+  if (isBlob(value)) return value.size;
   if (value instanceof Uint8Array) return value.byteLength;
   validateJson(value);
   return new Blob([JSON.stringify(value)]).size;

@@ -1,3 +1,4 @@
+import { isBlob } from './analysis-report-payload';
 import { ApplicationError, validate } from './contracts';
 import type { Contracts } from './contracts';
 export const WORKER_PROTOCOL_VERSION = 2;
@@ -20,7 +21,7 @@ export function parseWorkerEvent(value: unknown): WorkerEvent {
   if (
     event.type !== 'result' ||
     !artifact ||
-    !(reportBlob instanceof Blob) ||
+    !isBlob(reportBlob) ||
     reportBlob.type !== 'application/json' ||
     artifact.mediaType !== reportBlob.type ||
     !reportBlob.size ||

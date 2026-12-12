@@ -1,5 +1,5 @@
 import { decodeSession } from './session-reports';
-import { reportBlob } from '../application/analysis-report-payload';
+import { isBlob, reportBlob } from '../application/analysis-report-payload';
 import { ApplicationError, validate } from '../application/contracts';
 import { jobRows, request, transaction } from './database';
 import { sha256 } from './blobs';
@@ -104,7 +104,7 @@ export async function exportArchive(store: BrowserStore, ids?: string[]): Promis
     validateJson(result);
     // The legacy provenance conversion may have produced a different report.
     const blob =
-      stored.session.result instanceof Blob && decoded.session.result === result
+      isBlob(stored.session.result) && decoded.session.result === result
         ? stored.session.result
         : reportBlob(result);
     if (blob.size > ARCHIVE_LIMITS.artifactBytes)

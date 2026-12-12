@@ -1,3 +1,4 @@
+import { isBlob } from '../application/analysis-report-payload';
 import { ApplicationError, validate } from '../application/contracts';
 import { request, transaction } from './database';
 import { decodeSession } from './session-reports';
@@ -26,7 +27,7 @@ export async function listSummaries(database: IDBDatabase): Promise<StoredSessio
       }
       // Reduce each legacy report before fetching the next. Only Blob I/O must wait.
       const row = await request(sessions.get(id));
-      if (row?.session?.result instanceof Blob) blobs.set(id, row);
+      if (isBlob(row?.session?.result)) blobs.set(id, row);
       else repairs.set(id, readableSummaryOf(row) ?? unreadableSummaryOf(id, row));
     }
   });
