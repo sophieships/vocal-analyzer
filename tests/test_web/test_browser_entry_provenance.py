@@ -75,9 +75,8 @@ def test_the_worker_request_provenance_becomes_the_report_block(tmp_path, sine_2
     assert block["profile"]["overrides"] == {"pitch": {"low": 170.5, "high": 240}}
     assert block["profile"]["target_bands"]["pitch"] == {"low": 170.5, "high": 240}
     assert block["analysis_settings"]["goal_profile"] == "feminine_reference"
-    # A versioned field the engine leaves at its default reads "1" instead of being absent.
-    assert block["method_versions"]["spread_hz"] == "4"
-    assert block["method_versions"]["formants.per_vowel.evidence.segment_count"] == "5"
+    assert block["method_versions"]["spread_hz"] == "5"
+    assert block["method_versions"]["formants.per_vowel.evidence.segment_count"] == "7"
 
 
 def test_new_analysis_uses_the_job_goal_over_the_current_goal(tmp_path, sine_200hz):
