@@ -14,6 +14,7 @@ import vocal_analyzer_core as core
 
 from benchmarks.archive_cache import archive_path
 from benchmarks.models import CorpusEntry
+from benchmarks.resonance_scale.checks import add_noise
 from benchmarks.transfer import verify_digest
 from benchmarks.validation import (
     arctic_egg,
@@ -123,12 +124,16 @@ def _ptdb(selection: dict[str, str]) -> Iterator[Clip]:
             yield Clip(_sound(mic), Track(times, labels), Track(times[keep], high[keep]))
 
 
-def _arctic() -> Iterator[Clip]:
+def _arctic(snr_db: float | None = None) -> Iterator[Clip]:
+    rng = np.random.default_rng(42)
     for anchor in arctic_egg.ANCHORS:
         wav = CORPUS_DIR / "gold-standard/raw/cmu_arctic" / f"{anchor.entry_id}.wav"
         if wav.is_file():
             ref = arctic_egg.reference_track(anchor.key)
-            yield Clip(_sound(wav), Track(np.arange(ref.size) * arctic_egg.FRAME_STEP_S, ref))
+            sound = _sound(wav)
+            if snr_db is not None:
+                sound.values[0] = add_noise(sound.values[0], snr_db, rng)
+            yield Clip(sound, Track(np.arange(ref.size) * arctic_egg.FRAME_STEP_S, ref))
 
 
 def svd_inputs() -> Iterator[tuple[CorpusEntry, Path]]:
@@ -211,7 +216,11 @@ def _latency(rate: int) -> None:
     """Replay at packet arrival times, accounting for any backlog from slower calls."""
     sample = REPO_ROOT / "web/app/sample/sample.wav"
     audio = load_audio(sample).resample(rate).values[0]
+    # The final partial packet arrives off cadence at end of stream.
+    packet = rate // 50
+    audio = audio[: audio.size // packet * packet]
     first = None
+    packet_delays = set()
     delays = []
     costs = []
     ready = 0.0
@@ -222,11 +231,14 @@ def _latency(rate: int) -> None:
         costs.append(1000 * elapsed)
         if frames and first is None:
             first = ready
-        delays.extend(1000 * (ready - frame["time_s"]) for frame in frames)
+        for frame in frames:
+            packet_delays.add(round(1000 * (arrival - frame["time_s"])))
+            delays.append(1000 * (ready - frame["time_s"]))
     assert first is not None
     print(
         f"{rate} Hz, {len(costs)} packets, first output {1000 * first:.3f} ms, "
-        f"center to output p50/p95 {np.median(delays):.3f}/{np.percentile(delays, 95):.3f} ms, "
+        f"center to packet {' or '.join(map(str, sorted(packet_delays)))} ms, "
+        f"center to output p95 {np.percentile(delays, 95):.3f} ms, "
         f"push p95 {np.percentile(costs, 95):.3f} ms"
     )
 
@@ -293,11 +305,12 @@ def main() -> None:
     _report("PTDB-TUG", _ptdb(PTDB_PROMPTS), 54)
     _report("PTDB-TUG holdout", _ptdb(PTDB_HOLDOUT), 54)
     _report("ARCTIC", _arctic(), len(arctic_egg.ANCHORS))
+    _report("ARCTIC + white noise (5 dB SNR)", _arctic(snr_db=5), len(arctic_egg.ANCHORS))
     _report("SVD", _svd(), 60)
     _report("vocadito", _singing(), 30)
     _report("WORLD", _world(), len(world_resynth.rows()))
     for label in ("creaky", "breathy"):
-        _report(f"OPENGLOT I {label}", _phonation(label), 84)
+        _report(f"OPENGLOT I {label} (noise-free synthetic vowels)", _phonation(label), 84)
 
 
 if __name__ == "__main__":

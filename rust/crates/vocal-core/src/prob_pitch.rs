@@ -49,7 +49,7 @@ impl Default for ProbPitchConfig {
             hop_s: DEFAULT_PROB_PITCH_HOP_S,
             window_s: DEFAULT_PROB_PITCH_WINDOW_S,
             min_rms: 1e-4,
-            voicing_threshold: 0.51,
+            voicing_threshold: 0.50,
             voicing_switch_cost: 0.35,
             jump_weight_per_st2: 0.06,
             max_jump_semitones: 6.0,
