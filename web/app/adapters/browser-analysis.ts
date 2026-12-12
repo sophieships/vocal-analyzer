@@ -84,7 +84,9 @@ export function createBrowserAnalysis(
               ),
             })
           : undefined;
-        const checkpoint = await journal?.load('stage1').catch(() => undefined);
+        // Only an earlier claim can have written a checkpoint for this job.
+        const checkpoint =
+          generation > 1 ? await journal?.load('stage1').catch(() => undefined) : undefined;
         if (checkpoint?.payload instanceof Blob) task.checkpoint = checkpoint.payload;
         if (ctx.beforeAnalysis)
           task = await ctx.beforeAnalysis(

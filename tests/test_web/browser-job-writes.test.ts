@@ -122,7 +122,7 @@ test('quota exhaustion while replacing a report preserves the source and retry a
     (await reopened.getPreferences()).value.reference_recordings?.feminine_reference,
     'source'
   );
-  await reopened.retryJob('rerun');
+  await reopened.submitHeldJob('rerun');
   const retry = await reopened.claimJob('rerun', 'second');
   assert.ok(retry);
   t.after(retry.release);

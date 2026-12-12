@@ -38,7 +38,10 @@ for (const stopped of [false, true])
       runtime: { id: 'test', version: '1' },
       models: [],
     };
-    if (stopped)
+    if (stopped) {
+      t.mock.method(reopened, 'read', async () => {
+        throw new Error('The redundant PCM copy is unavailable.');
+      });
       await store.createJob(
         {
           id: 'held-before-reload',
@@ -48,6 +51,7 @@ for (const stopped of [false, true])
         file,
         provenance
       );
+    }
     const recovery = createTakeRecovery(
       reopened,
       async () => {
@@ -74,6 +78,7 @@ for (const stopped of [false, true])
     const records = await store.listPracticeRecords();
     assert.equal(records.length, 1);
     assert.equal(records[0].id, '0f6c7e2a-3b1d-4c5e-9a8b-7d6e5f4a3b2c');
+    assert.equal(records[0].duration_seconds, 3);
     assert.equal(records[0].chain_vowel, 'oo');
     assert.equal(records[0].chain_index, 2);
     assert.equal(records[0].chain_step, 4);
@@ -166,7 +171,8 @@ test('expired analysis reuploads with identity and label; failed upload keeps au
     analysis = 'expired';
   const recovery = createTakeRecovery(
     log,
-    async (_file, _settings, mode, label, recordId) => {
+    async (file, _settings, mode, label, recordId) => {
+      assert.equal(file.size, 48044);
       calls.push([mode, label, recordId]);
       if (fail) throw new Error('upload offline');
       analysis = 'replacement';

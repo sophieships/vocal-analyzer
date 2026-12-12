@@ -23,6 +23,11 @@ export interface InterruptedTake {
 export const TAKE_RECORD_DELETED = "This take's record was deleted, so it can't be saved again.";
 const recordDeleted = () =>
   new ApplicationError('practice_record_deleted', TAKE_RECORD_DELETED, 409);
+const unreadable = () =>
+  new ApplicationError(
+    'TAKE_UNREADABLE',
+    'This recording was stored by another version of Vocal Analyzer. Download it or discard it.'
+  );
 export interface TakeRecovery {
   list(): Promise<InterruptedTake[]>;
   /** The take in the saved recording format, or the log's raw bytes when it cannot be read. */
@@ -40,7 +45,7 @@ interface RecoveredSave {
 }
 
 export function createTakeRecovery(
-  takes: Pick<TakeLog, 'list' | 'read' | 'remove' | 'withLock' | 'update' | 'forget'>,
+  takes: Pick<TakeLog, 'list' | 'metadata' | 'read' | 'remove' | 'withLock' | 'update' | 'forget'>,
   finalize: BrowserLiveOptions['finalize'],
   application?: Pick<
     ApplicationOperations,
@@ -69,16 +74,17 @@ export function createTakeRecovery(
     };
   }
   async function save(id: string, remove: () => Promise<void>): Promise<RecoveredSave> {
-    const { record, sampleCount, file } = await recording(id);
-    if (!record)
-      throw new ApplicationError(
-        'TAKE_UNREADABLE',
-        'This recording was stored by another version of Vocal Analyzer. Download it or discard it.'
-      );
+    // The log commits its sample count with each batch of audio. A held job already
+    // owns its WAV, so only a new upload needs the logged audio again.
+    const record = await takes.metadata(id);
+    if (!record) throw unreadable();
     if (record.deleted) throw recordDeleted();
     const { exercise, ...settings } = record.settings;
     async function upload(mode: 'hold' | 'analyze') {
-      if (sampleCount! < record!.sampleRate)
+      const { record: source, sampleCount, file } = await recording(id);
+      if (!source || sampleCount === undefined) throw unreadable();
+      if (source.deleted) throw recordDeleted();
+      if (sampleCount < source.sampleRate)
         throw new ApplicationError(
           'AUDIO_TOO_SHORT',
           'Less than one second was recorded, so the take cannot be analyzed. Download it or discard it.'
@@ -105,7 +111,7 @@ export function createTakeRecovery(
       let practice: Contracts['PracticeRecord'];
       try {
         practice = await application!.createPracticeRecord(
-          practiceRecord(context, sampleCount! / record!.sampleRate, {
+          practiceRecord(context, record!.sampleCount / record!.sampleRate, {
             exercise: exercise?.title ?? null,
             ...record!.practice,
           })
@@ -145,7 +151,7 @@ export function createTakeRecovery(
     }
   }
   async function discard(id: string, remove: () => Promise<void>, knownJobId?: string | null) {
-    const { record } = await takes.read(id);
+    const record = await takes.metadata(id);
     const jobId = record?.jobId ?? knownJobId;
     if (jobId) {
       if (!application)

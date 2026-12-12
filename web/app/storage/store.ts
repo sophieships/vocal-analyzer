@@ -243,23 +243,34 @@ export class BrowserStore implements StoreMembers {
     for (const row of rows) if (claimed(row)) this.claims.watch(row.job.id);
     return rows.map((row) => validate('Job', row.job));
   }
-  async retryJob(id: string): Promise<void> {
-    await transaction(this.database, ['jobs', 'tombstones'], 'readwrite', async (tx) => {
-      const jobs = tx.objectStore('jobs');
-      const row: StoredJob = (await request(jobs.get(id))) ?? missing('Job', id);
-      if (!['held', 'error'].includes(row.job.status))
-        throw new ApplicationError('JOB_STATE', 'This recording was already submitted.', 409, {
-          status: row.job.status,
-        });
-      if (await request(tx.objectStore('tombstones').get(row.sessionId)))
-        throw new ApplicationError('SESSION_DELETED', 'This session was deleted.');
-      row.generation += 1;
-      row.owner = null;
-      row.leaseUntil = 0;
-      const { error: _error, ...job } = row.job;
-      row.job = { ...job, status: 'queued' };
-      await request(jobs.put(row, id));
-    });
+  async submitHeldJob(id: string): Promise<void> {
+    await transaction(
+      this.database,
+      ['jobs', 'sessions', 'tombstones'],
+      'readwrite',
+      async (tx) => {
+        const jobs = tx.objectStore('jobs');
+        const row = await request(jobs.get(id));
+        if (row && claimed(row)) this.claims.watch(id);
+        // A finished analysis restored from a backup has only its session.
+        if (!row && (await request(tx.objectStore('sessions').getKey(id))) === undefined)
+          return missing('Job', id);
+        if (!row || !['held', 'error'].includes(validate('Job', row.job).status))
+          throw new ApplicationError('JOB_STATE', 'This recording was already submitted.', 409, {
+            status: row?.job.status ?? 'done',
+          });
+        if (row.job.status === 'error') {
+          if (await request(tx.objectStore('tombstones').get(row.sessionId)))
+            throw new ApplicationError('SESSION_DELETED', 'This session was deleted.');
+          row.generation += 1;
+          row.owner = null;
+          row.leaseUntil = 0;
+        }
+        const { error: _error, ...job } = row.job;
+        row.job = { ...job, status: 'queued' };
+        await request(jobs.put(row, id));
+      }
+    );
     this.changed({ kind: 'jobs', id });
   }
   async getJobRecord(id: string): Promise<StoredJob> {
@@ -267,19 +278,6 @@ export class BrowserStore implements StoreMembers {
     validate('Job', row.job);
     validateProvenance(row.provenance);
     return row;
-  }
-  async submitHeldJob(id: string): Promise<void> {
-    await transaction(this.database, ['jobs'], 'readwrite', async (tx) => {
-      const jobs = tx.objectStore('jobs');
-      const row: StoredJob = (await request(jobs.get(id))) ?? missing('Job', id);
-      if (row.job.status !== 'held')
-        throw new ApplicationError('JOB_STATE', 'This recording was already submitted.', 409, {
-          status: row.job.status,
-        });
-      row.job.status = 'queued';
-      await request(jobs.put(row, id));
-    });
-    this.changed({ kind: 'jobs', id });
   }
   claimJob(id: string, owner: string, leaseMs?: number): ReturnType<typeof claimJob> {
     return claimJob(this, this.locks, id, owner, leaseMs);

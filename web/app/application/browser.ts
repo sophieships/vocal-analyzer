@@ -387,16 +387,7 @@ export function createBrowserApplication(
     },
     async submitHeldJob(id) {
       const { store } = await contextForUse();
-      // A completed analysis restored from a backup keeps only its session; it answers as the server's done job does.
-      const job = await store.getJob(id).catch(async (error: unknown) => {
-        if (await store.hasAnalysis(id))
-          throw new ApplicationError('JOB_STATE', 'This recording was already submitted.', 409, {
-            status: 'done',
-          });
-        throw error;
-      });
-      if (job.status === 'error') await store.retryJob(id);
-      else await store.submitHeldJob(id);
+      await store.submitHeldJob(id);
       void run(id);
       return { job_id: id };
     },

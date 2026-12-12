@@ -79,6 +79,7 @@ export function memoryTakeLog(): TakeLogOperations {
           .sort((a, b) => a.record.startedAt.localeCompare(b.record.startedAt));
         resolve(list);
       }),
+    metadata: (id) => new Promise((resolve) => resolve(structuredClone(entry(id).record))),
     read: (id) =>
       new Promise((resolve) => {
         const take = entry(id);
