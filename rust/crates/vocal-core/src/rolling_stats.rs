@@ -1,6 +1,6 @@
 //! Rolling-window pitch statistics over the live pitch estimates.
 //!
-//! Continuity-prior overrides leave the pitch distribution but stay in the voiced
+//! Ambiguous frames leave the pitch distribution but stay in the voiced
 //! fraction. The percentiles, the mean, the median and the standard deviations follow
 //! NumPy's algorithms (`vocal_core::numeric`), bit for bit. NumPy's `log2` is the
 //! platform's and this crate's is `libm::log2`, so `std_dev_semitones` agrees with the

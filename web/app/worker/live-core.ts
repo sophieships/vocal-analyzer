@@ -14,7 +14,7 @@ let core: Promise<VocalCore> | undefined;
  * next live start.
  */
 export function liveCore(): Promise<VocalCore> {
-  core ??= loadLiveCore().catch((error: unknown) => {
+  core ??= newCore().catch((error: unknown) => {
     core = undefined;
     throw error;
   });
@@ -26,7 +26,8 @@ export function discardLiveCore(): void {
   core = undefined;
 }
 
-async function loadLiveCore(): Promise<VocalCore> {
+/** Saved batches get a separate instance because WASM memory cannot shrink after a take. */
+export async function newCore(): Promise<VocalCore> {
   if (typeof WebAssembly !== 'object')
     throw new ApplicationError('UNSUPPORTED_BROWSER', 'WebAssembly is required for live analysis.');
   const response = await fetch(new URL(moduleUrl, import.meta.url));

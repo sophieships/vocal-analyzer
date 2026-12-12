@@ -54,7 +54,8 @@ and one very high cost elsewhere on the curve lowers every margin.
 
 ## Method versions
 
-The six fields are version `"2"` under exact paths (`resonance_scale.scale` and so on), from
-the second-minimum rule. Version `"1"` (15 Nov 2026) had no such rule, so a stored version 1
+The six fields are version `"3"` under exact paths (`resonance_scale.scale` and so on).
+The probabilistic pitch contour changes the voiced frames and their harmonic frequencies.
+Version 2 introduced the second-minimum rule. Version `"1"` (15 Nov 2026) had no such rule, so a stored version 1
 scale may come from a curve the current engine withholds; a scale the rule keeps has the same
-value under both versions. A new template set changes the numbers and bumps the versions.
+value under versions 1 and 2. A new template set changes the numbers and bumps the versions.

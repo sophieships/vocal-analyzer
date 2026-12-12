@@ -5,13 +5,20 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
+from tests.helpers.exercises import exercises_by_id
 from tests.helpers.streaming_audio import (
+    deterministic_noise,
     fricative_like_noise,
+    harmonic_complex,
     sine_wave,
     vowel_like_harmonic,
 )
 from vocal_analyzer.realtime.core_analyzer import CoreStreamingAnalyzer
 from vocal_analyzer.realtime.models import RealtimeConfig
+
+
+def _exercise():
+    return exercises_by_id()["constant-pitch"]
 
 
 def test_streaming_analyzer_level_gates_quiet_periodic_room_noise() -> None:
@@ -63,8 +70,8 @@ def test_streaming_analyzer_level_gates_quiet_periodic_room_noise() -> None:
     assert gated_packets and permissive_packets
     assert all(packet.frame.voiced is False for packet in gated_packets)
     assert all(packet.frame.f0_hz is None for packet in gated_packets)
-    # Past the bed→hum boundary (80 ms pitch window), the hum reads voiced.
-    hum_packets = [p for p in permissive_packets if p.timestamp_s >= 0.400]
+    # Past the bed→hum boundary (50 ms pitch window), the hum reads voiced.
+    hum_packets = [p for p in permissive_packets if p.frame.timestamp_s >= 0.350]
     assert hum_packets
     assert all(packet.frame.voiced for packet in hum_packets)
 
@@ -105,7 +112,7 @@ def test_streaming_analyzer_noise_floor_gates_room_above_absolute_floor() -> Non
     )
 
     noise_packets = [p for p in packets if p.timestamp_s < 1.0]
-    speech_packets = [p for p in packets if p.timestamp_s >= 1.1]
+    speech_packets = [p for p in packets if p.frame.timestamp_s >= 1.1]
     assert noise_packets and speech_packets
     assert all(packet.frame.voiced is False for packet in noise_packets)
     assert all(packet.frame.f0_hz is None for packet in noise_packets)
@@ -155,7 +162,7 @@ def test_streaming_analyzer_warmup_silence_cannot_anchor_the_noise_floor() -> No
     )
 
     noise_packets = [p for p in packets if 0.5 <= p.timestamp_s < 1.5]
-    speech_packets = [p for p in packets if p.timestamp_s >= 1.6]
+    speech_packets = [p for p in packets if p.frame.timestamp_s >= 1.6]
     assert noise_packets and speech_packets
     assert all(packet.frame.voiced is False for packet in noise_packets)
     assert all(packet.frame.f0_hz is None for packet in noise_packets)
@@ -183,17 +190,12 @@ def test_streaming_analyzer_loud_continuous_input_never_gates_itself() -> None:
     )
 
     assert packets
-    # The very first frame's analysis window is mostly buffer fill (20 ms of
-    # tone in an 80 ms window): its confidence sits under the standalone
-    # voicing bar with no accepted context yet, so it demotes to an honest
-    # gap (PITCH_STANDALONE_CONFIDENCE). The gate under test concerns the
-    # steady state — every frame after the first must stay voiced.
-    assert all(packet.frame.voiced for packet in packets[1:])
+    assert all(packet.frame.voiced for packet in packets[7:])
 
 
 @pytest.mark.parametrize("sample_rate_hz", [16_000, 48_000])
 def test_streaming_analyzer_handles_common_sample_rates(sample_rate_hz: int) -> None:
-    fixture = sine_wave(frequency_hz=180.0, sample_rate_hz=sample_rate_hz, duration_s=0.100)
+    fixture = sine_wave(frequency_hz=180.0, sample_rate_hz=sample_rate_hz, duration_s=0.200)
     analyzer = CoreStreamingAnalyzer(
         RealtimeConfig(
             sample_rate_hz=sample_rate_hz,
@@ -207,9 +209,36 @@ def test_streaming_analyzer_handles_common_sample_rates(sample_rate_hz: int) -> 
         timestamp_s=0.0,
     )
 
-    assert len(packets) == 5
-    assert packets[-1].timestamp_s == pytest.approx(0.080)
+    assert len(packets) == 10
+    assert all("warming_up" in p.frame.reasons for p in packets[:7])
+    assert packets[7].timestamp_s == pytest.approx(0.14)
+    assert packets[7].frame.timestamp_s == pytest.approx(0.035)
+    assert packets[-1].timestamp_s == pytest.approx(0.180)
     assert packets[-1].frame.f0_hz == pytest.approx(180.0, abs=2.0)
+
+
+def test_streaming_analyzer_scores_configured_exercise_frames() -> None:
+    fixture = sine_wave(frequency_hz=180.0, sample_rate_hz=16_000, duration_s=0.200)
+    analyzer = CoreStreamingAnalyzer(
+        RealtimeConfig(
+            sample_rate_hz=fixture.sample_rate_hz,
+            enabled_metrics=("levels", "pitch"),
+            exercise=_exercise(),
+        )
+    )
+
+    packets = analyzer.accept_samples(
+        fixture.samples,
+        sample_rate_hz=fixture.sample_rate_hz,
+        timestamp_s=0.0,
+    )
+
+    scores = [packet.exercise for packet in packets if packet.exercise is not None]
+    assert len(scores) == len(packets)
+    assert scores[-1].exercise_id == "constant-pitch"
+    assert scores[-1].observed_value == pytest.approx(180.0, abs=2.0)
+    assert scores[-1].within_target is True
+    assert "target_met" in scores[-1].reasons
 
 
 def test_streaming_analyzer_windows_multi_hop_chunks_by_frame_position() -> None:
@@ -257,12 +286,26 @@ def test_disabled_metrics_leave_their_packet_fields_empty() -> None:
     assert packets[0].resonance is None
 
 
+def test_streaming_pitch_keeps_breathy_voice_near_its_own_context() -> None:
+    strong = harmonic_complex(frequency_hz=170.0, amplitudes=(0.8, 0.15), duration_s=0.200)
+    tone = sine_wave(frequency_hz=178.0, duration_s=0.160, amplitude=0.12)
+    noise = deterministic_noise(duration_s=0.160, amplitude=0.10, seed=99)
+    analyzer = CoreStreamingAnalyzer(
+        RealtimeConfig(sample_rate_hz=16_000, enabled_metrics=("levels", "pitch"))
+    )
+    analyzer.accept_samples(strong.samples, sample_rate_hz=16_000, timestamp_s=0.0)
+    packets = analyzer.accept_samples(
+        np.concatenate([tone.samples + noise.samples, np.zeros(2560)]),
+        sample_rate_hz=16_000,
+        timestamp_s=0.2,
+    )
+    breathy = [p.frame.f0_hz for p in packets if 0.220 <= p.frame.timestamp_s < 0.360]
+    assert len(breathy) == 7
+    assert all(f0 is not None and 150.0 <= f0 <= 200.0 for f0 in breathy), breathy
+
+
 def test_voiced_frication_is_not_reported_as_sibilant_segments() -> None:
-    """A /z/-like stretch — voice the 80 ms pitch window confidently tracks,
-    plus strong frication — must not surface sibilant segments while the same
-    frames report voiced (batch analysis vetoes voiced frames too). The frame
-    periodicity of this mix (~0.37) sits below the old 0.5 threshold, which
-    admitted it."""
+    """Frication over a voiced vowel should not count as a separate /s/."""
     sample_rate_hz = 44_100
     lead = vowel_like_harmonic(
         f0_hz=180.0, sample_rate_hz=sample_rate_hz, duration_s=0.3, amplitude=0.5
@@ -273,7 +316,7 @@ def test_voiced_frication_is_not_reported_as_sibilant_segments() -> None:
     frication = fricative_like_noise(
         sample_rate_hz=sample_rate_hz, duration_s=0.5, amplitude=0.5
     ).samples.astype(np.float64)
-    samples = np.concatenate([lead, voice + frication])
+    samples = np.concatenate([lead, voice + frication, np.zeros(round(0.16 * sample_rate_hz))])
 
     analyzer = CoreStreamingAnalyzer(
         RealtimeConfig(
@@ -283,15 +326,15 @@ def test_voiced_frication_is_not_reported_as_sibilant_segments() -> None:
     )
     packets = analyzer.accept_samples(samples, sample_rate_hz=sample_rate_hz, timestamp_s=0.0)
 
-    mixed = [p for p in packets if p.frame.timestamp_s >= 0.40]
-    assert mixed and all(p.frame.voiced for p in mixed), "mix must stay voiced"
+    mixed = [p for p in packets if 0.40 <= p.frame.timestamp_s < 0.80]
+    assert len(mixed) == 20
+    assert all(p.frame.voiced for p in mixed), "mix must stay voiced"
     last = next(p.sibilants for p in reversed(packets) if p.sibilants is not None)
     assert last.segment_count == 0, (last.segment_count, last.total_duration_s)
 
 
 def test_sibilant_segments_survive_a_vowel_to_fricative_transition() -> None:
-    """The 80 ms pitch window still reads voiced through a fricative onset;
-    the frame-local periodicity veto must not let that delete /s/ segments.
+    """Allow the last voiced window to clear the fricative onset.
     A short post-vowel fricative therefore yields the same sibilant output
     whether or not the pitch lane is enabled."""
     sample_rate_hz = 44_100
@@ -305,7 +348,7 @@ def test_sibilant_segments_survive_a_vowel_to_fricative_transition() -> None:
         duration_s=0.06,
         amplitude=0.4,
     ).samples
-    samples = np.concatenate([vowel, fricative])
+    samples = np.concatenate([vowel, fricative, np.zeros(round(0.16 * sample_rate_hz))])
 
     results = {}
     for label, metrics in (

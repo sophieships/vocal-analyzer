@@ -543,5 +543,25 @@ for (const [change, reason] of [
   Compare.clear();
 }
 
+for (const [a, b, target] of [
+  ['1', '3', 'sess-a'],
+  ['3', '1', 'sess-b'],
+  ['2', '3', 'sess-a'],
+  ['3', '2', 'sess-b'],
+]) {
+  Compare.render({
+    ...model,
+    a: { ...model.a, method_versions: { pitch_range: a } },
+    b: { ...model.b, method_versions: { pitch_range: b } },
+  });
+  const note = doc.querySelector('.va-compare__moved .va-compare__method');
+  assert.match(note.textContent, /Method changed/);
+  assert.equal(note.textContent.includes('lowest and highest'), a === '1' || b === '1');
+  model._reanalyzed = null;
+  note.querySelector('button').click();
+  assert.strictEqual(model._reanalyzed, target);
+  Compare.clear();
+}
+
 assert.strictEqual(sawError, false, 'no console/jsdom error across the whole run');
 process.stdout.write('OK\n');

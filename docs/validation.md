@@ -100,6 +100,9 @@ Evidence reflects the documented corpus scope, never tolerance membership.
   validation and runtime uncertainty. This tier reflects PVQD-internal
   speaker-grouped held-out and cross-validated scoring against published human
   voice-quality ratings, not cross-corpus validation on a second dataset.
+  Saved analyses using Rust pitch return `incompatible_model` for
+  `pvqd-perception-v3`. CAPE-V predictions for these analyses await the
+  pure-Rust v4 model.
   Predictions for recordings measured with the reduced-order formant retry or
   with F4 from the four-formant refit carry the `experimental` tier
   (see [Method changes that affect evidence](validation-method-changes.md)).

@@ -5,7 +5,7 @@ import { getRuntime, loadedApplicationSha256 } from './runtime';
 import { applyTranscriptEdit } from './transcript-edit';
 import { decodeAudio, type AudioInput } from '../application/audio-decode';
 import { mappedError } from './errors';
-import { discardLiveCore, liveCore } from './live-core';
+import { discardLiveCore, liveCore, newCore } from './live-core';
 import { handleLiveRequest } from './live-worker';
 import { handleSpeakerFeatures } from './speaker-feature-worker';
 import type { SpeakerFeatureRequest } from './speaker-feature-worker';
@@ -103,7 +103,8 @@ async function handle(data: unknown): Promise<void> {
     );
     emit({ ...identity, type: 'ready', capabilities: ['analysis', 'wav', 'mp3', 'aiff'] });
     try {
-      const core = await liveCore();
+      const core = await newCore();
+      py.globals.set('_pitch_track', core.pitchTrack);
       py.globals.set('_goal_profile_json', core.goalProfileJson);
       py.globals.set('_presentation_json', core.presentationJson);
       py.globals.set('_browser_pcm', pcm.samples);
@@ -157,6 +158,7 @@ analyze_json(_browser_input, _browser_pcm.to_py(), _browser_rate, _browser_progr
       py.globals.delete('_browser_input');
       py.globals.delete('_goal_profile_json');
       py.globals.delete('_presentation_json');
+      py.globals.delete('_pitch_track');
       py.globals.delete('_browser_progress');
       py.globals.delete('_browser_cancelled');
       py.globals.delete('_browser_pcm');

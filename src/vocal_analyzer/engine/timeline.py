@@ -10,7 +10,7 @@ import parselmouth
 
 from vocal_analyzer.engine.constants import LOW_SAMPLE_RATE_SKIP_HZ
 from vocal_analyzer.engine.formant_analysis import prepare_formant_analysis
-from vocal_analyzer.engine.pitch import PitchFrameTrack
+from vocal_analyzer.engine.pitch import PitchFrameTrack, extract_pitch_frame_track
 from vocal_analyzer.engine.voicing import (
     DEFAULT_VOICING_TOLERANCE_S,
     is_near_voiced_time,
@@ -44,9 +44,9 @@ def extract_timeline(
     --------------------------
     When the caller has already run a pitch / formant analysis (e.g.
     via :func:`prepare_analysis_workspace`), it can short-circuit the
-    expensive Praat passes by passing them in:
+    analysis passes by passing them in:
 
-    * ``pitch_frame_track`` — replaces the internal ``to_pitch_ac``
+    * ``pitch_frame_track`` — replaces the internal pitch extraction
       call. ``pitch_floor`` / ``pitch_ceiling`` are then ignored for
       the contour but are still used for the intensity pass below.
     * ``voiced_times`` — used directly for formant-track gating;
@@ -71,11 +71,7 @@ def extract_timeline(
 
     * **Pitch contour**: emits one point per pitch frame. The value
       is ``None`` whenever the pitch tracker marks the frame
-      unvoiced — via NaN on the legacy ``to_pitch_ac`` path, or via
-      the ``frequencies_hz <= 0`` zero-sentinel on the
-      ``pitch_frame_track`` path. Both conventions yield the same
-      semantic result; the source just differs by API. Voiced regions
-      report a numeric f0; unvoiced regions are sparse.
+      unvoiced (zero in the pitch track).
     * **Formant tracks**: emit one point per *formant* frame, but the
       value is gated to ``None`` whenever the timestamp is more than
       ``DEFAULT_VOICING_TOLERANCE_S`` away from a voiced frame in
@@ -92,13 +88,12 @@ def extract_timeline(
     duration = sound.get_total_duration()
 
     if pitch_frame_track is None:
-        pitch_contour, voiced_times = _extract_pitch_contour(sound, pitch_floor, pitch_ceiling)
-    else:
-        pitch_contour, track_voiced_times = _extract_pitch_contour_from_track(
-            pitch_frame_track,
+        pitch_frame_track = extract_pitch_frame_track(
+            sound, pitch_floor, pitch_ceiling, adaptive=False
         )
-        if voiced_times is None:
-            voiced_times = track_voiced_times
+    pitch_contour, track_voiced_times = _extract_pitch_contour_from_track(pitch_frame_track)
+    if voiced_times is None:
+        voiced_times = track_voiced_times
     formant_tracks = []
     if sound.sampling_frequency >= LOW_SAMPLE_RATE_SKIP_HZ:
         if formant_obj is None:
@@ -146,29 +141,6 @@ def extract_timeline_from_workspace(workspace: AnalysisWorkspace) -> TimelineDat
             workspace.formant_analysis.formant if workspace.formant_analysis is not None else None
         ),
     )
-
-
-def _extract_pitch_contour(
-    sound: parselmouth.Sound,
-    pitch_floor: float,
-    pitch_ceiling: float,
-) -> tuple[list[tuple[float, float | None]], np.ndarray]:
-    """Extract contour points plus voiced timestamps from the pitch analysis."""
-    pitch = sound.to_pitch_ac(
-        pitch_floor=pitch_floor,
-        pitch_ceiling=pitch_ceiling,
-        very_accurate=True,
-    )
-    contour: list[tuple[float, float | None]] = []
-    voiced_time_list: list[float] = []
-    pitch_values = pitch.selected_array["frequency"]
-    for i in range(pitch.n_frames):
-        t = pitch.get_time_from_frame_number(i + 1)
-        f0 = pitch.get_value_in_frame(i + 1)
-        contour.append((round(t, 4), round(f0, 1) if not math.isnan(f0) else None))
-        if pitch_values[i] > 0:
-            voiced_time_list.append(t)
-    return contour, np.asarray(voiced_time_list, dtype=float)
 
 
 def _extract_pitch_contour_from_track(

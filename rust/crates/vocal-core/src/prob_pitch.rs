@@ -3,6 +3,7 @@
 //!
 //! Pure scalar `f64` + `libm`, zero `unsafe`, bit-identical across native and WebAssembly.
 
+pub(crate) mod high_pass;
 mod viterbi;
 
 use crate::InvalidArgument;
@@ -234,6 +235,37 @@ impl PitchGrid {
             return None;
         }
 
+        let bins_per_hz = self.fft_size as f64 / f64::from(self.sample_rate_hz);
+        // Removing rumble exposes quiet residue close to the default pitch floor.
+        let low_bins = (80.0 * bins_per_hz) as usize;
+        if rms < 0.005 && power[..low_bins].iter().map(|p| p.re).sum::<f64>() > 0.5 * total_power {
+            return None;
+        }
+
+        // Broadband noise and voiced frication dilute periodicity. Apply a second-order
+        // Butterworth power response to the NACF only, retaining full harmonic evidence.
+        let start = ((4000.0 * bins_per_hz) as usize).min(n_spec);
+        let end = ((7500.0 * bins_per_hz) as usize).min(n_spec);
+        let band = &mag[start..end];
+        let sum = band.iter().sum::<f64>();
+        let band_power = power[start..end].iter().map(|p| p.re).sum::<f64>();
+        let diffuse = sum * sum;
+        // Require low-frequency voice energy so an isolated high tone in noise
+        // cannot start a new pitch contour solely because of the low-pass.
+        let voice_bins = (350.0 * bins_per_hz) as usize;
+        let voice = power[..voice_bins].iter().map(|p| p.re).sum::<f64>();
+        if voice > 0.04 * total_power
+            && diffuse > 0.08 * band.len() as f64 * total_power
+            && diffuse > 0.70 * band.len() as f64 * band_power
+        {
+            let cutoff = 2500.0 * bins_per_hz;
+            for (i, p) in power.iter_mut().enumerate() {
+                let ratio = i as f64 / cutoff;
+                let squared = ratio * ratio;
+                p.re /= 1.0 + squared * squared;
+            }
+        }
+
         let mut ac = fft::irfft(&power, self.fft_size).expect("positive FFT size");
         ac.truncate(self.win_len);
         let ac0 = ac[0];
@@ -394,7 +426,7 @@ impl PitchGrid {
 
 /// Offline exact Viterbi pitch tracking over a full mono recording.
 pub fn track_pitch_viterbi(
-    samples: &[f64],
+    mut samples: Vec<f64>,
     sample_rate_hz: u32,
     config: &ProbPitchConfig,
 ) -> Result<Vec<ProbPitchFrame>, InvalidArgument> {
@@ -404,6 +436,10 @@ pub fn track_pitch_viterbi(
     let grid = PitchGrid::new(sample_rate_hz, *config)?;
     if samples.len() < grid.win_len {
         return Ok(Vec::new());
+    }
+    let mut hp = high_pass::HighPass::new(sample_rate_hz);
+    for sample in &mut samples {
+        *sample = hp.filter(*sample);
     }
     let n_frames = (samples.len() - grid.win_len) / grid.hop_len + 1;
     let rate = f64::from(sample_rate_hz);
@@ -477,7 +513,7 @@ mod tests {
     #[test]
     fn sub_floor_drift_does_not_produce_a_voiced_pitch() {
         let audio = sine_wave(20.0, 16000, 0.3);
-        let frames = track_pitch_viterbi(&audio, 16000, &ProbPitchConfig::default()).unwrap();
+        let frames = track_pitch_viterbi(audio, 16000, &ProbPitchConfig::default()).unwrap();
         assert!(!frames.is_empty());
         assert!(frames.iter().all(|frame| !frame.voiced));
     }
@@ -485,7 +521,7 @@ mod tests {
     #[test]
     fn tracks_high_pitch_without_octave_drop() {
         let audio = sine_wave(440.0, 16000, 0.3);
-        let frames = track_pitch_viterbi(&audio, 16000, &ProbPitchConfig::default()).unwrap();
+        let frames = track_pitch_viterbi(audio, 16000, &ProbPitchConfig::default()).unwrap();
         assert!(!frames.is_empty());
         for frame in &frames {
             let f0 = frame.f0_hz.expect("voiced");

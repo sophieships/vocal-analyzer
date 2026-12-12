@@ -82,10 +82,8 @@ export function handlePacket(surface: PracticeSurface, packet: Contracts['Realti
   const voicedF0 = voiced && frame.f0_hz != null ? frame.f0_hz : null;
   const pitchAmbiguous = L.pitchAmbiguous(frame);
   const scoredPitchF0 = !pitchAmbiguous ? voicedF0 : null;
-  // The realtime resonance estimate serializes as `formant_dispersion_hz`
-  // (RealtimeResonanceEstimate.to_dict). It is a median over the server's
-  // trailing 300 ms window, so it keeps arriving for a few hundred ms after
-  // the voice stops; the same voicing gate drops it from silent frames.
+  // The delayed pitch center lies inside the trailing 300 ms LPC window.
+  // Gate its median at the same point on the trace, including at voice offsets.
   const disp = voiced ? (resonance?.formant_dispersion_hz ?? null) : null;
 
   // One trace slot per packet. Silence and pitch-ambiguous frames both show
