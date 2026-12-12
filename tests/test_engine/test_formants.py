@@ -301,6 +301,9 @@ def test_extract_formants_uses_aligned_vowels_when_available():
 
 
 def test_extract_formants_mode_both_reuses_one_burg_analysis(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setattr(
+        "vocal_analyzer.engine.formant_analysis.burg", lambda sound, **kw: sound.fit(**kw)
+    )
     call_count = 0
 
     class _FakeFormant(_NarrowBandFormant):
@@ -309,7 +312,7 @@ def test_extract_formants_mode_both_reuses_one_burg_analysis(monkeypatch: pytest
             return values[formant_index]
 
     class _FakeSound:
-        def to_formant_burg(self, **_kwargs):
+        def fit(self, **_kwargs):
             nonlocal call_count
             call_count += 1
             return _FakeFormant()

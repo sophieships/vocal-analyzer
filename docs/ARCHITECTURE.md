@@ -4,7 +4,7 @@ System boundaries, data flow, persistence, and invariants. Domain terms live in 
 
 ## 1. Overview
 
-Vocal Analyzer measures acoustic properties of voice recordings using Parselmouth (Praat) and NumPy, compares measurements against research-derived reference bands and user targets, and presents results through a four-page web UI and a CLI.
+Vocal Analyzer measures acoustic properties of voice recordings using Rust estimators and Python aggregation, compares measurements against research-derived reference bands and user targets, and presents results through a four-page web UI and a CLI.
 
 The same Python engine runs in two hosts:
 
@@ -26,7 +26,8 @@ flowchart LR
     Worker --> RealtimeWasm[Rust live core via WASM]
     Realtime -->|Stop: WAV job| Engine
     RealtimeWasm -->|Stop: WAV job| Engine
-    Engine --> Praat[Parselmouth / Praat]
+    Engine --> Praat[Parselmouth audio I/O]
+    Engine --> Core[Saved Rust estimators]
     Engine --> Result[AnalysisResult]
     Result --> Registry[Metric display registry]
     Result --> Storage[(SQLite + sidecars or IndexedDB + OPFS)]
@@ -73,7 +74,7 @@ Optional Python extras: `web`, `transcribe` (`faster-whisper`; `mlx-whisper` on 
 
 ## 4. Analysis pipeline and data model
 
-Batch analysis runs in two phases: `prepare_analysis_workspace` builds reusable Praat objects, then `analyze_workspace` runs extractors in sequence.
+Batch analysis runs in two phases: `prepare_analysis_workspace` prepares PCM and reusable Rust pitch and Burg tracks, then `analyze_workspace` runs extractors in sequence.
 
 ```mermaid
 sequenceDiagram

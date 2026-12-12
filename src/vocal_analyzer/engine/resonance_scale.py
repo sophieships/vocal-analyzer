@@ -35,6 +35,7 @@ import parselmouth
 from vocal_analyzer.engine.audio import PREPROCESS_TARGET_HZ, preprocess_audio
 from vocal_analyzer.engine.pitch import PitchFrameTrack, extract_pitch_frame_track
 from vocal_analyzer.engine.resonance_scale_curve import curve_shape
+from vocal_analyzer.engine.saved import core, pcm
 from vocal_analyzer.models.resonance_scale import ResonanceScaleResult
 from vocal_analyzer.models.results import AnalysisResult, MetricEvidence
 
@@ -312,6 +313,18 @@ def scale_from_costs(
     )
 
 
+def _regular_track(sound: parselmouth.Sound, track: PitchFrameTrack) -> PitchFrameTrack:
+    if len(track.times_s) < 2 or not np.isclose(np.diff(track.times_s[:2])[0], HOP_S):
+        return extract_pitch_frame_track(
+            sound,
+            pitch_floor=track.effective_floor_hz,
+            pitch_ceiling=track.effective_ceiling_hz,
+            adaptive=False,
+            time_step=HOP_S,
+        )
+    return track
+
+
 def voiced_harmonic_frames(
     sound: parselmouth.Sound, track: PitchFrameTrack, *, max_frames: int | None = MAX_FRAMES
 ) -> tuple[HarmonicFrames, float]:
@@ -323,14 +336,7 @@ def voiced_harmonic_frames(
     extracted with the same pitch bounds.
     """
     sound = preprocess_audio(sound)
-    if len(track.times_s) < 2 or not np.isclose(np.diff(track.times_s[:2])[0], HOP_S):
-        track = extract_pitch_frame_track(
-            sound,
-            pitch_floor=track.effective_floor_hz,
-            pitch_ceiling=track.effective_ceiling_hz,
-            adaptive=False,
-            time_step=HOP_S,
-        )
+    track = _regular_track(sound, track)
     rate = float(sound.sampling_frequency)
     samples = np.asarray(sound.values, dtype=float).mean(axis=0)
     f0_hz = np.asarray(track.frequencies_hz, dtype=float)
@@ -346,10 +352,11 @@ def measure_resonance_scale(
     sound: parselmouth.Sound, track: PitchFrameTrack
 ) -> ResonanceScaleResult | str:
     """Scale estimate of a sound, or the reason code when there is none."""
-    if sound.sampling_frequency < PREPROCESS_TARGET_HZ:
-        return "sample_rate_below_16khz"
-    frames, voiced_s = voiced_harmonic_frames(sound, track)
-    return fit_resonance_scale(frames, packaged_templates(), voiced_s=voiced_s)
+    track = _regular_track(sound, track)
+    measured = core.resonance_scale_batch(
+        *pcm(sound), track.times_s - sound.xmin, track.frequencies_hz
+    )
+    return measured if isinstance(measured, str) else ResonanceScaleResult(**measured)
 
 
 def attach_resonance_scale(

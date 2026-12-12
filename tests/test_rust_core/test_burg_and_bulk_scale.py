@@ -15,7 +15,11 @@ import vocal_analyzer_core as core
 
 from tests.test_rust_core.replay import REPO
 from vocal_analyzer.engine.pitch import extract_pitch_frame_track
-from vocal_analyzer.engine.resonance_scale import measure_resonance_scale
+from vocal_analyzer.engine.resonance_scale import (
+    fit_resonance_scale,
+    packaged_templates,
+    voiced_harmonic_frames,
+)
 
 SAMPLE = REPO / "web/app/sample/sample.wav"
 
@@ -43,7 +47,8 @@ def test_scale_matches_saved_measurement_and_bootstrap_interval(rate: int) -> No
     track = extract_pitch_frame_track(sound, time_step=0.01)
     if rate != 16000:
         sound = sound.resample(rate, 50)
-    expected = measure_resonance_scale(sound, track)
+    frames, voiced_s = voiced_harmonic_frames(sound, track)
+    expected = fit_resonance_scale(frames, packaged_templates(), voiced_s=voiced_s)
     assert not isinstance(expected, str)
     measured = core.resonance_scale_batch(
         sound.values[0], rate, track.times_s, track.frequencies_hz

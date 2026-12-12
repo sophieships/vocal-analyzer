@@ -3,27 +3,24 @@
 ``word_gated`` prefers phone-aligned segments, falls back to transcript words, and
 reports ``transcript_unavailable`` when there are neither. Each extractor detects on
 the 16 kHz sound; given ``source_sound``, the recording at its own rate, its result
-also carries the 1-11 kHz moments of the same frames (``wide_band_sibilant_moments``).
+also carries the 1-11 kHz moments of the same frames.
 """
 
 from __future__ import annotations
 
 from collections.abc import Sequence
-from dataclasses import replace
 from typing import Final, Literal, NamedTuple
 
+import numpy as np
 import parselmouth
 
 from vocal_analyzer.engine.analysis_types import SibilantAnalysisMethod
+from vocal_analyzer.engine.audio import preprocess_audio
 from vocal_analyzer.engine.constants import LOW_SAMPLE_RATE_SKIP_HZ
 from vocal_analyzer.engine.pitch import VoicedFrameInfo
-from vocal_analyzer.engine.sibilants import (
-    aggregate_sibilant_segments,
-    detect_sibilant_candidate_frames,
-    form_sibilant_segments,
-    wide_band_sibilant_moments,
-)
+from vocal_analyzer.engine.saved import core, pcm
 from vocal_analyzer.models.results import SibilantMethodName, SibilantResult
+from vocal_analyzer.models.sibilant_moments import SibilantBandMoments
 from vocal_analyzer.models.timeline import PhoneSegment
 from vocal_analyzer.models.transcription import TranscriptSegment
 
@@ -36,18 +33,39 @@ def _sibilant_result(
     source_sound: parselmouth.Sound | None,
     windows: Sequence[tuple[float, float]] | None = None,
 ) -> SibilantResult | None:
-    candidates = detect_sibilant_candidate_frames(sound, voiced_info)
-    if windows is not None:
-        candidates = [
-            frame
-            for frame in candidates
-            if any(start <= frame.center_time <= end for start, end in windows)
-        ]
-    segments = form_sibilant_segments(candidates)
-    result = aggregate_sibilant_segments(segments, method=method)
-    if result is None or source_sound is None:
-        return result
-    return replace(result, wide_band=wide_band_sibilant_moments(segments, source_sound))
+    samples, rate = pcm(preprocess_audio(sound))
+    if rate < 16000:
+        return None
+    source, source_rate = pcm(source_sound) if source_sound is not None else (samples, rate)
+    bands = core.sibilant_batch(
+        samples,
+        voiced_info.voiced_times - sound.xmin,
+        source,
+        source_rate,
+        np.asarray(windows or (), dtype=float).ravel(),
+    )
+    standard, wide = bands["standard"], bands["wide"]
+    if standard is None:
+        return None
+    return SibilantResult(
+        center_of_gravity_hz=standard["center_of_gravity_hz"],
+        spread_hz=standard["spread_hz"],
+        skewness=standard["skewness"],
+        kurtosis=standard["kurtosis"],
+        segment_count=standard["segment_count"],
+        total_duration_s=standard["total_duration_s"],
+        method=method,
+        wide_band=SibilantBandMoments(
+            center_of_gravity_hz=wide["center_of_gravity_hz"],
+            spread_hz=wide["spread_hz"],
+            skewness=wide["skewness"],
+            kurtosis=wide["kurtosis"],
+            band_low_hz=1000,
+            band_high_hz=11000,
+        )
+        if wide
+        else None,
+    )
 
 
 def extract_sibilant_moments(

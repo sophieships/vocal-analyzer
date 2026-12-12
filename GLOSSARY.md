@@ -15,7 +15,7 @@ Pitch variability across voiced speech, measured as the standard deviation of vo
 The span between the 5th and 95th percentiles of voiced F0 in Hz (`pitch_range`, method version 3). `pitch.min` and `pitch.max` record the lowest and highest voiced frames.
 
 **Formants (F1–F4)**:
-Resonant frequencies of the vocal tract, ordered from lowest to highest frequency in Hz. Extracted by Burg LPC via Parselmouth (Praat).
+Resonant frequencies of the vocal tract, ordered from lowest to highest frequency in Hz. Extracted by Rust Burg LPC.
 
 **Formant dispersion (D4)**:
 The spacing between adjacent formants, in Hz (`formant_dispersion`): the least-squares slope of formant frequency against formant number. It is fitted to the whole-recording medians of F1–F4 and needs at least three of them. Canonical default metric for resonance across headlines, history, benchmarks, and Compare.
@@ -33,10 +33,10 @@ Medians of F1–F4 across all voiced frames of a recording, and the D4 computed 
 Formant medians grouped by detected or aligned vowel nuclei and weighted by track stability. Additive to whole-recording formants and never a replacement for them.
 
 **Formant-ceiling corridor**:
-The search range of Praat maximum-formant ceilings evaluated to select the most stable formant tracks for a recording (`--corridor on` in benchmarks; enabled by default in the app).
+The search range of Burg maximum-formant ceilings evaluated to select the most stable formant tracks for a recording (`--corridor on` in benchmarks; enabled by default in the app).
 
 **CPPS (smoothed cepstral peak prominence)**:
-Prominence of the fundamental cepstral peak above a regression trend line, in dB (`cpps_db`), using Praat's `Get CPPS`. Higher values indicate stronger periodicity and clearer voicing.
+Prominence of the fundamental cepstral peak above a regression trend line, in dB (`cpps_db`), using the Rust cepstral estimator. Higher values indicate stronger periodicity and clearer voicing.
 
 **HNR (harmonics-to-noise ratio)**:
 Ratio of periodic harmonic energy to aperiodic noise energy in voiced speech, in dB (`hnr_db`).

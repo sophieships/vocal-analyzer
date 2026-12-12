@@ -14,7 +14,7 @@ Running live 20 ms preview estimators through Python/NumPy on the server and Pyo
    - `rust/crates/vocal-core-wasm`: bare `wasm32-unknown-unknown` C ABI instantiated directly via `WebAssembly.instantiate` in `web/vocal-core/vocal-core.ts` (no `wasm-bindgen`). `make rust-wasm-pin` writes the shipped `web/vocal-core/vocal_core_wasm.wasm`, verified byte-for-byte in CI (`make rust-wasm-check`).
 2. **Ownership split (supersedes [ADR 0005](0005-python-owns-acoustic-rules.md) point 4 for live preview and Practice rules):**
    - `rust/crates/vocal-core` owns live preview estimators (`realtime-packet-v2`, `live_lpc_f1_f3_v1`), the shared pitch decoder used for both live preview and saved analysis, built-in goal profiles, band overrides, band status checks, exercise target profiles, exercise definitions, cues, and guided session plans. Each host selects up to 100 recent analyses and sends pitch summaries, the goal, band overrides, and the saved anchor to the core. The browser calls the pinned WebAssembly module directly, even after a backup restore with no analyzer installed.
-   - Python orchestrates saved analysis and runs the shared Rust pitch decoder via PyO3 or a disposable WASM batch in Pyodide. Python retains other saved estimators, classification ranges, and saved-report presentation (running in Pyodide for the browser version). The browser worker times transcript edits in TypeScript with parity tests against the installed Python rule.
+   - Python orchestrates saved analysis via PyO3 or a disposable WASM instance in Pyodide. Rust measures pitch, Burg formants, intensity, HNR, CPPS, LTAS, perturbation, harmonics, sibilants and resonance scale. Python owns the ceiling search, aggregation, classification ranges and saved-report presentation. The browser worker times transcript edits in TypeScript with parity tests against the installed Python rule.
 3. **Bit-identical cross-target reproducibility:** `vocal-core` uses IEEE scalar `f64`, `libm` with default features disabled (pure Rust transcendentals), and its own FFT and polynomial-root solver. `rust/clippy.toml` forbids platform `std` math methods across the workspace. Multithreading and architecture-specific SIMD (NEON/SSE2) are excluded to avoid `unsafe` code, per-architecture code paths, and summation-order divergence.
 4. **Live-path parity gate (extends [ADR 0007](0007-runtime-parity.md)):** Replay tests (`tests/test_rust_core/`) verify bit-for-bit identity between native PyO3 and WebAssembly builds (`test_wasm_bit_identity.py`) and hold every packet field within justified bounds against committed reference fixtures (`tests/fixtures/rust_core/`). Strict threshold decisions must match except at documented rounding ties.
 5. **Practice parity gate.** Before retiring a Python rule, capture its outputs and check both bindings against them. The committed fixtures cover all four goals, empty and saved history, saved anchors, partial and invalid overrides, and band edges. Neither binding reads saved reports or the filesystem.
@@ -26,7 +26,7 @@ Running live 20 ms preview estimators through Python/NumPy on the server and Pyo
 - **C++ with Emscripten:** Rejected in favor of Cargo's lockfile, PyO3/`maturin`, and zero-runtime `wasm32-unknown-unknown`.
 - **`wasm-bindgen` / `wasm-pack`:** Rejected as unnecessary generated glue and toolchain surface for a small C ABI.
 - **Platform `libm` or architecture-specific SIMD:** Rejected because platform `libm` breaks native/WASM bit identity, and NEON/SSE2 added `unsafe` per-architecture code for modest speedup (~1.21× on M2 Max) where headroom was already ample.
-- **Porting batch saved analysis immediately:** Deferred for estimators other than pitch. The [pitch comparison](../../benchmarks/validation/PROB_PITCH.md) covers the shared pitch tracker.
+- **Porting batch saved analysis immediately:** The kernels now run in Rust. Python still coordinates saved reports. The [pitch comparison](../../benchmarks/validation/PROB_PITCH.md) covers the shared pitch tracker.
 
 ## Verification
 
@@ -34,4 +34,4 @@ CI job `Rust core` (triggered by `RUST_CORE_PATHS` in `scripts/ci_changes.py`) r
 
 ## Revisit trigger
 
-Batch saved analysis moving into Rust (which would also eliminate the live-vs-batch sibilant frame-decision duplicate in `rust/crates/vocal-core/src/sibilant_frames.rs`), a workload requiring SIMD or multithreading, or a rule that cannot match Python reference outputs within tolerance.
+Moving saved report orchestration out of Python, a workload requiring SIMD or multithreading, or a rule that cannot match Python reference outputs within tolerance.

@@ -367,7 +367,7 @@ test('worker publishes terminal result only after async Python cleanup permits t
           ? new Promise<void>((resolve) => {
               finishCleanup = resolve;
             })
-          : (trackers.push(globals.get('_pitch_track')),
+          : (trackers.push((globals.get('_saved_core') as { pitchTrack: unknown }).pitchTrack),
             channels.push(globals.get('_browser_pcm') as Float32Array),
             inputs.push(JSON.parse(globals.get('_browser_input') as string)),
             JSON.stringify({ report })),

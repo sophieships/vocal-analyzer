@@ -11,6 +11,7 @@ import numpy as np
 import parselmouth
 
 from vocal_analyzer.engine import formant_scoring
+from vocal_analyzer.engine.saved import BurgTrack, burg
 
 LOW_FORMANT_CEILING_HZ = 5000.0
 MID_FORMANT_CEILING_HZ = 5250.0
@@ -59,7 +60,7 @@ def is_out_of_band_formant(value: float, ceiling_hz: float) -> bool:
 class PreparedFormantAnalysis:
     """An already-computed Burg formant analysis bundled with the ceiling used to produce it."""
 
-    formant: parselmouth.Formant
+    formant: BurgTrack
     formant_ceiling_hz: float
     # True only when the corridor ceiling search chose the ceiling; a fixed
     # ``max_formant`` or the pitch heuristic leaves it False.
@@ -67,7 +68,7 @@ class PreparedFormantAnalysis:
     reduced_order_search_ran: bool = False
     # The four-formant refit at the same ceiling whose F4 replaces ``formant``'s F4;
     # None when the search adopted no refit.
-    f4_formant: parselmouth.Formant | None = None
+    f4_formant: BurgTrack | None = None
 
     def __post_init__(self) -> None:
         if self.formant_ceiling_hz <= 0:
@@ -77,7 +78,7 @@ class PreparedFormantAnalysis:
     def f4_refit_adopted(self) -> bool:
         return self.f4_formant is not None
 
-    def formant_for(self, index: int) -> parselmouth.Formant:
+    def formant_for(self, index: int) -> BurgTrack:
         """The Burg analysis that supplies formant *index*."""
         if index == 4 and self.f4_formant is not None:
             return self.f4_formant
@@ -97,7 +98,7 @@ class _CorridorSelection:
     candidates that were scored without error.
     """
 
-    formant: parselmouth.Formant
+    formant: BurgTrack
     formant_ceiling_hz: float
     score: float
     identity: float = 0.0
@@ -105,7 +106,7 @@ class _CorridorSelection:
     plausible: int = 0
     evaluated: int = 0
     reduced_order_search_ran: bool = False
-    f4_formant: parselmouth.Formant | None = None
+    f4_formant: BurgTrack | None = None
 
 
 def _select_formant_analysis_corridor(
@@ -164,32 +165,13 @@ def _select_formant_analysis_corridor(
 
         ceiling = CORRIDOR_CEILINGS_HZ[index]
         try:
-            formant = sound.to_formant_burg(
+            formant = burg(
+                sound,
                 maximum_formant=float(ceiling),
                 max_number_of_formants=order,
             )
             track = formant_scoring._score_formant_track(formant, voiced_times)
-        except parselmouth.PraatError:
-            # A Praat failure in either ``to_formant_burg`` (analysis) or
-            # ``get_value_at_time`` inside scoring: a per-candidate problem.
-            # Skip this ceiling and try the next.
-            logger.debug(
-                "Corridor candidate %.0f Hz failed during Burg analysis.",
-                float(ceiling),
-                exc_info=True,
-            )
-            scored[key] = None
-            return
         except (TypeError, ValueError, OverflowError):
-            # The numeric/domain failure modes scoring can legitimately raise
-            # (degenerate arrays, overflow). Matches the project's Praat numeric
-            # extraction convention (see ``voice_quality.py`` CPPS handling).
-            # Skip this candidate ceiling and try the next. Anything broader —
-            # a bare ``RuntimeError`` (``PraatError`` is a ``RuntimeError``
-            # subclass and is caught above), ``MemoryError``,
-            # ``KeyboardInterrupt`` — is an unexpected failure and must
-            # propagate rather than be swallowed as a benign "candidate
-            # skipped".
             logger.warning(
                 "Corridor candidate %.0f Hz failed during scoring.",
                 float(ceiling),
@@ -385,7 +367,7 @@ def prepare_formant_analysis(
     heuristic. Falls back to the heuristic when corridor optimization is
     disabled, unavailable, or all candidates fail.
 
-    Raises ``parselmouth.PraatError`` (after logging the ceiling) if Burg
+    Raises ``ValueError`` (after logging the ceiling) if Burg
     analysis fails on the given audio.
     """
     corridor_reason: str | None = None
@@ -425,11 +407,12 @@ def prepare_formant_analysis(
         max_formant=max_formant,
     )
     try:
-        formant = sound.to_formant_burg(
+        formant = burg(
+            sound,
             maximum_formant=formant_ceiling_hz,
             max_number_of_formants=max_number_of_formants,
         )
-    except parselmouth.PraatError:
+    except ValueError:
         logger.warning(
             "Burg formant analysis failed at %.0f Hz ceiling.",
             formant_ceiling_hz,

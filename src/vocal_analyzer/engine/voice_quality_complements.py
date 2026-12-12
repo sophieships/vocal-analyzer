@@ -10,6 +10,7 @@ from dataclasses import replace
 
 import parselmouth
 
+from vocal_analyzer.engine.pitch import PitchFrameTrack
 from vocal_analyzer.engine.voice_quality import (
     extract_cpps,
     extract_ltas_measures,
@@ -23,8 +24,7 @@ def add_complement_measures(
     harmonic: VoiceQualityResult | None,
     *,
     audio_info: AudioInfo,
-    pitch_floor_hz: float,
-    pitch_ceiling_hz: float,
+    track: PitchFrameTrack,
 ) -> VoiceQualityResult | None:
     """Return ``harmonic`` with the complement measures filled in.
 
@@ -44,11 +44,7 @@ def add_complement_measures(
             hammarberg_index_db=ltas_measures.hammarberg_index_db,
             spectral_slope_db_per_oct=ltas_measures.spectral_slope_db_per_oct,
         )
-    perturbation_measures = extract_perturbation_measures(
-        sound,
-        pitch_floor_hz=pitch_floor_hz,
-        pitch_ceiling_hz=pitch_ceiling_hz,
-    )
+    perturbation_measures = extract_perturbation_measures(sound, track)
     if perturbation_measures is not None:
         voice_quality = replace(
             voice_quality,

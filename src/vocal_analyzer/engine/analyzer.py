@@ -108,6 +108,10 @@ VALID_SPEAKER_SIMILARITY_METHODS: Final[tuple[SpeakerSimilarityMethod, ...]] = (
 SpeakerEmbeddingData: TypeAlias = tuple[np.ndarray, str, str]
 
 
+class NoVoicedAudioError(UnusableAudioError):
+    """The recording passed validation but the pitch decoder found no voiced frames."""
+
+
 @dataclass
 class AnalysisConfig:
     """Configuration for analysis parameters."""
@@ -213,7 +217,7 @@ def prepare_analysis_workspace(
     )
     pitch_result, voiced_info = summarize_pitch_frame_track(pitch_frame_track)
     if len(voiced_info.voiced_times) == 0:
-        raise UnusableAudioError(
+        raise NoVoicedAudioError(
             "Recording contains no voiced audio and cannot be analyzed reliably."
         )
     if config.setup_fingerprint is not None:
@@ -313,8 +317,7 @@ def analyze_workspace(
         sound,
         voice_quality,
         audio_info=audio_info,
-        pitch_floor_hz=workspace.effective_pitch_floor_hz,
-        pitch_ceiling_hz=workspace.effective_pitch_ceiling_hz,
+        track=workspace.pitch_frame_track,
     )
     sibilants, sibilant_word_gated_reason = select_sibilants(
         sound,

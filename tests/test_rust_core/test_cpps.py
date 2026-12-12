@@ -12,9 +12,9 @@ import parselmouth
 import pytest
 import vocal_analyzer_core
 
+from benchmarks.praat_cpps import extract_cpps
 from tests.test_rust_core.replay import REPO
 from tests.test_rust_core.test_wasm_bit_identity import WASM, _node
-from vocal_analyzer.engine.voice_quality import extract_cpps
 
 SAMPLE = REPO / "web/app/sample/sample.wav"
 

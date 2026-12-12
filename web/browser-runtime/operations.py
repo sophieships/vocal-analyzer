@@ -10,6 +10,7 @@ import numpy as np
 import parselmouth
 from parselmouth import praat
 
+from vocal_analyzer.engine.pitch import extract_pitch_frame_track
 from vocal_analyzer.engine.voice_quality import extract_cpps
 from vocal_analyzer.engine.voice_quality_perturbation import (
     extract_ltas_measures,
@@ -66,7 +67,9 @@ def run_operations(fixture):
 
     def spectral_commands():
         cpps = extract_cpps(sound)
-        perturbation = extract_perturbation_measures(sound, pitch_floor_hz=75, pitch_ceiling_hz=600)
+        perturbation = extract_perturbation_measures(
+            sound, extract_pitch_frame_track(sound, adaptive=False)
+        )
         ltas = extract_ltas_measures(sound)
         assert cpps is not None and math.isfinite(cpps)
         assert perturbation is not None and ltas is not None

@@ -11,33 +11,46 @@ import numpy as np
 import parselmouth
 import pytest
 import vocal_analyzer_core as core
-
-from vocal_analyzer.engine.harmonicity import extract_hnr
-from vocal_analyzer.engine.intensity import extract_intensity
-from vocal_analyzer.engine.voice_quality import extract_ltas_measures
+from parselmouth import praat
 
 REPO = Path(__file__).resolve().parents[2]
 SAMPLE = REPO / "web/app/sample/sample.wav"
 WASM = Path(os.environ.get("VOCAL_CORE_WASM", REPO / "web/vocal-core/vocal_core_wasm.wasm"))
 
 
+def _praat_hnr(sound):
+    values = sound.to_harmonicity_cc(minimum_pitch=75).values[0]
+    return round(float(values[values != -200].mean()), 1)
+
+
+def _praat_ltas(sound):
+    spectrum = praat.call(sound, "To Ltas", 100)
+    low = praat.call(spectrum, "Get mean", 50, 1000, "energy")
+    high = praat.call(spectrum, "Get mean", 1000, 5000, "energy")
+    peak_low = praat.call(spectrum, "Get maximum", 0, 2000, "Parabolic")
+    peak_high = praat.call(spectrum, "Get maximum", 2000, 5000, "Parabolic")
+    levels = praat.call(spectrum, "To Matrix").values[0, 1:50]
+    slope = np.polyfit(np.log2(np.arange(150, 5000, 100)), levels, 1)[0]
+    return round(high - low, 2), round(peak_low - peak_high, 2), round(slope, 2)
+
+
 def test_sample_matches_saved_measures_and_intensity_grid() -> None:
     sound = parselmouth.Sound(str(SAMPLE)).convert_to_mono()
     rate = round(sound.sampling_frequency)
     samples = sound.values[0]
-    assert core.hnr_db(samples, rate) == pytest.approx(extract_hnr(sound).mean_hnr_db, abs=0.2)
+    assert core.hnr_db(samples, rate) == pytest.approx(_praat_hnr(sound), abs=0.2)
     contour = core.intensity(samples, rate)
-    assert contour["mean_db"] == extract_intensity(sound, min_pitch=75).mean_db
     oracle = sound.to_intensity(minimum_pitch=75)
+    assert contour["mean_db"] == round(float(oracle.values.mean()), 2)
     assert contour["first_time_s"] == pytest.approx(oracle.x1)
     assert contour["step_s"] == pytest.approx(oracle.dx)
     np.testing.assert_allclose(contour["values_db"], oracle.values[0], atol=1e-5)
     result = core.ltas(samples, rate)
-    expected = extract_ltas_measures(sound)
+    expected = _praat_ltas(sound)
     assert result is not None and expected is not None
-    assert result["alpha_ratio_db"] == expected.alpha_ratio_db
-    assert result["hammarberg_index_db"] == expected.hammarberg_index_db
-    assert result["spectral_slope_db_per_oct"] == expected.spectral_slope_db_per_oct
+    assert result["alpha_ratio_db"] == expected[0]
+    assert result["hammarberg_index_db"] == expected[1]
+    assert result["spectral_slope_db_per_oct"] == expected[2]
 
 
 @pytest.mark.parametrize("rate", [8000, 16000, 22050, 44100, 48000])
@@ -46,7 +59,7 @@ def test_clipped_tone_and_added_noise(rate: int) -> None:
     clipped = np.clip(2 * x, -1, 1)
     assert core.hnr_db(clipped, rate) > 50
     noisy = x + np.random.default_rng(0).normal(0, 0.15, len(x))
-    reference = extract_hnr(parselmouth.Sound(noisy, rate)).mean_hnr_db
+    reference = _praat_hnr(parselmouth.Sound(noisy, rate))
     assert core.hnr_db(noisy, rate) == pytest.approx(reference, abs=0.5)
     contour = core.intensity(clipped, rate, min_pitch=100)
     oracle = parselmouth.Sound(clipped, rate).to_intensity(minimum_pitch=100)
@@ -59,13 +72,11 @@ def test_ltas_hammarberg_interpolates_peak_in_band_49() -> None:
     signal = 0.2 * np.sin(2 * np.pi * 500 * t) + 0.4 * np.sin(2 * np.pi * 4985 * t)
     signal += np.random.default_rng(7).normal(0, 0.02, len(t))
     result = core.ltas(signal, rate)
-    expected = extract_ltas_measures(parselmouth.Sound(signal, rate))
+    expected = _praat_ltas(parselmouth.Sound(signal, rate))
     assert result is not None and expected is not None
-    assert result["hammarberg_index_db"] == pytest.approx(expected.hammarberg_index_db, abs=0.05)
-    assert result["alpha_ratio_db"] == pytest.approx(expected.alpha_ratio_db, abs=0.05)
-    assert result["spectral_slope_db_per_oct"] == pytest.approx(
-        expected.spectral_slope_db_per_oct, abs=0.05
-    )
+    assert result["hammarberg_index_db"] == pytest.approx(expected[1], abs=0.05)
+    assert result["alpha_ratio_db"] == pytest.approx(expected[0], abs=0.05)
+    assert result["spectral_slope_db_per_oct"] == pytest.approx(expected[2], abs=0.05)
 
 
 def test_missing_values() -> None:

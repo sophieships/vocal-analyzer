@@ -7,8 +7,8 @@ import parselmouth
 import pytest
 from parselmouth import praat
 
-from vocal_analyzer.engine import voice_quality
-from vocal_analyzer.engine.voice_quality import extract_cpps
+from benchmarks import praat_cpps as voice_quality
+from benchmarks.praat_cpps import extract_cpps
 
 
 def _voiced_signal(sample_rate: int, n_samples: int, seed: int = 0) -> parselmouth.Sound:
