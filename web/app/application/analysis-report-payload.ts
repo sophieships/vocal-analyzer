@@ -25,16 +25,26 @@ export function reportBlob(report: AnalysisReport): Blob {
 }
 
 /** Keep the required wire fields and the aggregates used by captureSummary and Practice.
- * Per-vowel segments, evidence and tracks can grow with the length of the recording. */
+ * Per-vowel segments and tracks can grow with the length of the recording. */
 export function summaryAnalysis({
   audio_info,
   pitch,
+  metric_evidence,
   harmonicity,
   sibilants,
   resonance_scale,
   timestamp,
 }: AnalysisReport['analysis']): AnalysisReport['analysis'] {
-  return { audio_info, pitch, harmonicity, formants: {}, sibilants, resonance_scale, timestamp };
+  return {
+    audio_info,
+    pitch,
+    metric_evidence: metric_evidence?.pitch ? { pitch: metric_evidence.pitch } : undefined,
+    harmonicity,
+    formants: {},
+    sibilants,
+    resonance_scale,
+    timestamp,
+  };
 }
 
 /** A rerun without a new CTC alignment keeps the source's verified passage medians. */

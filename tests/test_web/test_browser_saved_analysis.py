@@ -29,7 +29,18 @@ const samples = new Float32Array(Uint8Array.from(readFileSync(process.argv[1])).
 @pytest.mark.requires_node
 @pytest.mark.parametrize(
     "case",
-    ["speech", "vowel", "high", "clipped", "noise", "edited", "speaker", "reading", "resampled"],
+    [
+        "speech",
+        "vowel",
+        "high",
+        "clipped",
+        "noise",
+        "noisy_clipped",
+        "edited",
+        "speaker",
+        "reading",
+        "resampled",
+    ],
 )
 def test_saved_report_matches_native(case, tmp_path):
     request = dict(settings={}, config=CONFIG, preferences={}, provenance=UNHASHED)
@@ -46,11 +57,13 @@ def test_saved_report_matches_native(case, tmp_path):
     if case == "speech":
         x = parselmouth.Sound("web/app/sample/sample.wav").values[0][:80000]
         request["preferences"] = {"target_overrides": {"pitch": {"low": 170.5, "high": 240}}}
-    if case == "clipped":
+    if case in ("clipped", "noisy_clipped"):
         x = np.clip(x * 6, -1, 1)
-    if case == "noise":
+    if case in ("noise", "noisy_clipped"):
         noise = np.random.default_rng(7).normal(0, 0.04, len(x))
-        x = np.concatenate((noise[:8000], x + noise, noise[-8000:]))
+        if case == "noise":
+            x = x + noise
+        x = np.concatenate((noise[:8000], x, noise[-8000:]))
     if case == "edited":
         request["editedTranscript"] = {
             "schema": 1,
@@ -92,4 +105,9 @@ def test_saved_report_matches_native(case, tmp_path):
         del report["provenance"]["runtime"]
     if case == "noise":
         assert "low_snr" in native["metric_evidence"]["voice_quality"]["reasons"]
+    if case == "noisy_clipped":
+        pitch = next(m for m in browser["metrics"] if m["key"] == "f0")
+        assert pitch["value"] == pytest.approx(180, abs=1)
+        assert pitch["extras"]["confidence"] == "low"
+        assert pitch["extras"]["confidence_reasons"] == ["low_snr", "clipping_detected"]
     assert browser == native

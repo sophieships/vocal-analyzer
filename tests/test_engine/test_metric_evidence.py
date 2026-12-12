@@ -67,7 +67,8 @@ def test_build_metric_evidence_clipping_downgrades_affected_metrics() -> None:
         sibilant_segment_count=4,
     )
 
-    assert evidence["pitch"].confidence == "high"
+    assert evidence["pitch"].confidence == "moderate"
+    assert evidence["pitch"].reasons == ("clipping_detected",)
     assert evidence["resonance"].confidence == "moderate"
     assert evidence["voice_quality"].confidence == "low"
     assert evidence["sibilants"].confidence == "low"
@@ -94,10 +95,17 @@ def test_build_metric_evidence_missing_formant_dispersion_is_unavailable() -> No
     assert evidence["resonance"].reasons == ("insufficient_usable_formants",)
 
 
-def test_build_metric_evidence_low_snr_downgrades_resonance() -> None:
-    evidence = _evidence(estimated_snr_db=20.0)
-    assert evidence["resonance"].confidence == "moderate"
-    assert evidence["resonance"].reasons == ("low_snr",)
+def test_noisy_clipped_pitch_stays_available_with_both_warnings() -> None:
+    evidence = _evidence(estimated_snr_db=20.0, clipping_fraction=0.01, pitch_median_hz=250.0)
+    assert evidence["pitch"].confidence == "low"
+    assert evidence["pitch"].reasons == ("low_snr", "clipping_detected")
+    assert evidence["resonance"].confidence == "unavailable"
+
+
+def test_unknown_snr_and_subthreshold_clipping_do_not_flag_pitch() -> None:
+    evidence = _evidence(estimated_snr_db=None, clipping_fraction=0.00099)
+    assert evidence["pitch"].confidence == "high"
+    assert evidence["pitch"].reasons == ()
 
 
 def test_build_metric_evidence_all_caveats_push_resonance_to_unavailable() -> None:
@@ -261,10 +269,11 @@ def test_build_metric_evidence_pitch_200_boundary_is_high() -> None:
 def test_build_metric_evidence_snr_30_boundary_is_high() -> None:
     at_boundary = _evidence(estimated_snr_db=30.0)
     just_below = _evidence(estimated_snr_db=29.9)
-    assert at_boundary["resonance"].confidence == "high"
-    assert "low_snr" not in at_boundary["resonance"].reasons
-    assert just_below["resonance"].confidence == "moderate"
-    assert "low_snr" in just_below["resonance"].reasons
+    for metric in ("pitch", "resonance"):
+        assert at_boundary[metric].confidence == "high"
+        assert at_boundary[metric].reasons == ()
+        assert just_below[metric].confidence == "moderate"
+        assert just_below[metric].reasons == ("low_snr",)
 
 
 def test_build_metric_evidence_voice_quality_f0_175_boundary_is_high() -> None:
@@ -346,11 +355,25 @@ def test_metric_evidence_f0_tilt_coherence_unions_pitch_and_voice_quality_reason
         pitch_median_hz=180.0,  # > HIGH_F0_SUPPRESSION_HZ (175)
         estimated_snr_db=10.0,  # low_snr triggers
     )
-    coherence_reasons = evidence["f0_tilt_coherence"].reasons
-    # Pitch evidence is currently always "high" with no reasons; voice_quality
-    # contributes both. The union dedupes preserving order.
-    assert "high_f0_suppression" in coherence_reasons
-    assert "low_snr" in coherence_reasons
+    assert evidence["f0_tilt_coherence"].reasons == ("high_f0_suppression", "low_snr")
+
+
+def test_missing_voice_quality_preserves_pitch_warning_in_coherence() -> None:
+    evidence = build_metric_evidence(
+        pitch_median_hz=150.0,
+        f1_median_hz=None,
+        sample_rate_hz=8_000,
+        estimated_snr_db=None,
+        clipping_fraction=0.01,
+        has_voice_quality=False,
+        has_formant_dispersion=False,
+        voice_quality_correction_failed=False,
+    )
+    assert evidence["f0_tilt_coherence"].reasons == (
+        "insufficient_data",
+        "sample_rate_below_16khz",
+        "clipping_detected",
+    )
 
 
 def test_metric_evidence_voice_quality_carries_ltas_unavailable_without_degrading() -> None:

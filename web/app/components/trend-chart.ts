@@ -19,6 +19,7 @@ export interface TrendPoint {
   v: number;
   method?: string | null;
   setup?: 'changed' | 'unknown';
+  lowConfidence?: boolean;
 }
 export interface TrendChartProps {
   /** Sets the line hue. */
@@ -161,6 +162,8 @@ function plot(
       const join =
         i > 0 &&
         !p.setup &&
+        !p.lowConfidence &&
+        !drawn[i - 1].lowConfidence &&
         (kind === 'practice' || (p.method ?? null) === (drawn[i - 1].method ?? null));
       return (join ? 'L' : 'M') + x(Date.parse(p.t)).toFixed(1) + ',' + y(p.v).toFixed(1);
     })

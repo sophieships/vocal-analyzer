@@ -22,15 +22,7 @@ import { clock, pairLabels } from '../recordings-format';
 import * as SL from '../settings-logic';
 import { shell } from '../shell';
 
-/*
- * Studio's Compare (COMPARE.md): two takes the person picked, the older first. One
- * transport with "Hear Oct 9 / Hear Oct 15" that keeps the relative position, the overlay of both
- * takes over recording progress (the newer at full strength, the older in the same hue at
- * --chart-older-take-alpha), and "What moved": per headline metric, the Delta since the older
- * take and an inline band-scale with both dots. The view owns `#studio-compare`, inserted at the
- * top of the Studio main column while app.ts hides the reading.
- */
-
+// Compare owns #studio-compare while app.ts hides the reading. Take A is always older.
 type TakeKey = 'a' | 'b';
 type OverlaySeries = ReturnType<typeof C.sampleOverlay>;
 const KEYS = ['f0', 'formant_dispersion', 'pitch_expressiveness'];
@@ -345,17 +337,21 @@ function movedRow(model: CompareModel, key: string, durationSeconds: number, mis
   const newer = C.headlineValue(model.b, key);
   const older = C.headlineValue(model.a, key);
   if (newer == null && older == null) return null;
+  const lowOlder = key === 'f0' && model.a.pitch_confidence === 'low';
+  const lowNewer = key === 'f0' && model.b.pitch_confidence === 'low';
+  const valuesOnly = mismatch || lowOlder || lowNewer;
   const { read, band, reading } = channelRead(
     key,
     newer,
     older,
     model.targets || {},
     model.margins || {},
-    resonanceUnit()
+    resonanceUnit(),
+    { approx: lowNewer }
   );
   const changed = C.methodChanged(model.a, model.b, key);
   const words =
-    mismatch || changed || older == null || newer == null
+    valuesOnly || changed || older == null || newer == null
       ? null
       : HL.deltaWords(read, Math.abs(newer - older), durationSeconds, dateOf(model, 'a'));
   return el('div', {
@@ -367,6 +363,7 @@ function movedRow(model: CompareModel, key: string, durationSeconds: number, mis
         size: 'inline',
         label: channel.label,
         value: newer,
+        lowConfidence: lowNewer,
         band,
         reading,
         unit: channel.unit,
@@ -375,10 +372,14 @@ function movedRow(model: CompareModel, key: string, durationSeconds: number, mis
         format:
           read.unit === 'cm' ? (hz: number) => HL.valueText(SL.vtlCm(hz) ?? 0, 'cm') : undefined,
       }),
-      mismatch && read.prior != null
+      valuesOnly && read.prior != null
         ? el('p', {
             class: 'va-caption',
-            text: dateOf(model, 'a') + ', ' + HL.valueText(read.prior, read.unit),
+            text:
+              dateOf(model, 'a') +
+              ', ' +
+              HL.valueText(read.prior, read.unit) +
+              (lowOlder ? ' (lower confidence)' : ''),
           })
         : null,
       changed

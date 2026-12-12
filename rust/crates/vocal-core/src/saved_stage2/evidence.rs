@@ -97,10 +97,15 @@ pub(super) fn build(action: &str, d: &Json) -> Json {
             .map(|p| text(p.1))
             .collect::<Vec<_>>()
     };
-    // Pitch already passed the voiced-frame check. Resonance loses one level per
-    // caveat, down to unavailable. Keep measured voice quality visible at low
-    // confidence even when caveats stack. Missing LTAS or perturbation adds a
-    // reason only, since these complement the primary harmonic measurements.
+    // Only the two signal warnings apply to pitch, so it stays measurable
+    // even when resonance has too many caveats to report.
+    let graded = |r: Vec<Json>| {
+        record(
+            ["high", "moderate", "low", "unavailable"][r.len().min(3)],
+            r,
+        )
+    };
+    let pitch_reasons = reasons(&signal);
     let resonance = if low {
         unavailable(RATE)
     } else if !d.flag("has_formant_dispersion") {
@@ -110,11 +115,8 @@ pub(super) fn build(action: &str, d: &Json) -> Json {
             (pitch > 200., "high_f0_burg_instability"),
             (coupling, "source_filter_coupling"),
         ]);
-        r.extend(reasons(&signal));
-        record(
-            ["high", "moderate", "low", "unavailable"][r.len().min(3)],
-            r,
-        )
+        r.extend_from_slice(&pitch_reasons);
+        graded(r)
     };
     let (level, mut voice) = if low {
         ("unavailable", vec![text(RATE)])
@@ -138,6 +140,7 @@ pub(super) fn build(action: &str, d: &Json) -> Json {
             ),
         ]);
         let level = if r.is_empty() { "high" } else { "low" };
+        // Missing complementary measures do not lower confidence in the harmonics.
         for key in ["ltas_unavailable", "perturbation_unavailable"] {
             if d.flag(&format!("voice_quality_{key}")) {
                 r.push(text(key));
@@ -147,6 +150,10 @@ pub(super) fn build(action: &str, d: &Json) -> Json {
     };
     let quality = record(level, voice.clone());
     let coherence = if d.field("coherence") == &Null {
+        // Measured voice quality already includes the signal warnings.
+        if level == "unavailable" {
+            voice.extend_from_slice(&pitch_reasons);
+        }
         voice.insert(0, text("insufficient_data"));
         record("unavailable", voice)
     } else {
@@ -207,7 +214,7 @@ pub(super) fn build(action: &str, d: &Json) -> Json {
         }
     };
     object([
-        ("pitch", record("high", vec![])),
+        ("pitch", graded(pitch_reasons)),
         ("resonance", resonance),
         ("voice_quality", quality),
         ("f0_tilt_coherence", coherence),
