@@ -61,6 +61,10 @@ impl VoicingGate {
         }
     }
 
+    pub(crate) fn needs_seed(&self) -> bool {
+        self.room_rms.is_empty()
+    }
+
     /// The linear RMS a frame must clear to read as voiced.
     pub fn min_voiced_rms(&self) -> f64 {
         let mut room = self.room_rms.iter();

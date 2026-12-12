@@ -20,7 +20,10 @@ Before and after use 16 kHz mono audio, 10 ms hops and the same scoring rules.
 Praat uses two adaptive passes. The Rust comparison fixes both decoders at 60–700 Hz
 and a 0.50 voicing threshold to isolate filtering. Product settings, the saved
 adaptive second pass and live room gating can change these results. Equal counts
-identical filtered offline and streaming F0 values, including two unvoiced decisions.
+identical filtered offline and streaming F0 values, including paired unvoiced decisions.
+
+A separate run of the saved adapter with adaptive bounds on these 16 kHz inputs
+gave 2.172 / 1.319 / 1.471 on PTDB-TUG and 1.804 / 1.177 / 1.390 on the holdout.
 
 | Set | Praat | Offline before | Offline after | Stream before | Stream after | Equal |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -117,13 +120,16 @@ The live packet carries the later frame. Rolling statistics use both.
 
 Replay of the bundled sample on an Apple M2 Max used 515 complete packets per
 rate. Timing includes packet accumulation, queueing and measured PyO3 calls
-through frame return. It excludes device, transport, UI, the final partial
-packet and end-of-stream flush time.
+through frame return. Analyzer timing includes default live metrics and JSON
+decoding. The smoother reports both frames and the analyzer publishes the later
+one. Timings exclude device, transport, UI, partial packets and tail flush.
 
-| Rate | First output | Frame center to return p95 | Push p95 |
-| --- | --- | --- | --- |
-| 16 kHz | 160.194 ms | 135.176 ms | 0.333 ms |
-| 48 kHz | 160.437 ms | 135.426 ms | 0.430 ms |
+| Path | Rate | First output | Frame center to return p95 | Push p95 |
+| --- | --- | --- | --- | --- |
+| Smoother | 16 kHz | 160.166 ms | 135.150 ms | 0.157 ms |
+| Analyzer | 16 kHz | 160.194 ms | 125.238 ms | 0.238 ms |
+| Smoother | 48 kHz | 160.413 ms | 135.434 ms | 0.443 ms |
+| Analyzer | 48 kHz | 160.449 ms | 125.617 ms | 0.617 ms |
 
 Both decoders share observations and transition costs. After flush their timestamps
 and frame counts match. Streaming commits with 100 ms of future context, so later

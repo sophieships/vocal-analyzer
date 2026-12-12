@@ -14,7 +14,7 @@ with their own schema and are never stored as `AnalysisResult` payloads.
 
 | Tier | Cadence | Examples | Contract |
 |------|---------|----------|----------|
-| Live frame | 20 ms audio hop; UI may render at 20-50 Hz | RMS level, peak, clipping, silence, voicing, preview F0 | Direct feedback from the recent input frame or a short analysis window. F0 is a preview estimate and may lag by the estimator window. |
+| Live frame | 20 ms audio hop; UI may render at 20-50 Hz | RMS level, peak, clipping, silence, voicing, preview F0 | Direct feedback from the recent input frame or a short analysis window. The displayed F0 describes audio centered 125 ms before a full packet arrives at the default settings. |
 | Rolling | 100-500 ms publication over a trailing window | F0 percentiles, IQR, semitone SD, percentage voiced, sibilant candidates, proxy quality and resonance cues | Trailing-window estimates with confidence labels and reason codes. They can be unavailable while warming up or when the signal is unsuitable. |
 | Final | After stop, through the batch job | Pitch, formants, resonance proxy, voice quality, HNR, sibilants, transcription/alignment, speaker similarity, summaries, history | Canonical saved report produced by the batch analyzer and stored in normal history. |
 
@@ -37,23 +37,39 @@ prose: clients translate them into copy, and stored packets and tests use the co
 `clipping_detected`, `low_snr`, `queue_backpressure`, `dropped_packets`, `final_only`,
 `experimental`.
 
-## Pitch ambiguity contract
+## Live and saved pitch
 
-Realtime F0 uses a continuity prior to suppress brief octave flips when a higher harmonic
-momentarily dominates. On one frame, autocorrelation cannot tell that transient from a genuine
-octave-up jump, so when the prior displaces the frame's strongest period the packet carries
-`pitch_ambiguous`.
+Both paths run the same causal 55 Hz high-pass, periodicity observations and
+Viterbi transition costs in vocal-core. The default window is 50 ms with a
+10 ms hop. Live analysis uses fixed bounds (75–600 Hz by default) and commits
+each estimate after ten future hops. Saved analysis follows the full recording
+and normally refines a 60–700 Hz first pass with adaptive bounds. With identical
+samples and settings the standalone decoders have identical frame centers and
+counts after streaming flush. Later context can change the saved path. Native
+and WASM outputs for each decoder must match bit for bit.
 
-The contextual `f0_hz` may hold the live gauge steady for at most 100 ms. It is not treated as
-measured pitch: rolling distributions, exercise scores, Practice dwell percentages, trace points
-and recap samples exclude the frame, and the Practice trace draws a labeled gap. At the hold
-limit, a bounded odd-harmonic FFT (under 5 ms at the 80 ms window, run only on release or conflict
-frames) checks whether a dominant H2 still supports the lower candidate. If it does, the free
-estimate is shown but stays `pitch_ambiguous` until the conflict clears; the old octave is never
-held past the time budget. This is conflict detection, not a lower-octave preference: genuine
-high-pitch stretches release to their free reading, and smooth glides follow the continuity rules.
-The tuning evidence is a private replay corpus labeled by wide fixed-range Praat AC∩CC
-agreement; it is diagnostic, not a public benchmark or a general accuracy claim.
+For complete 20 ms packets, the first seven report `warming_up` without adding
+pitch samples. At 160 ms the smoother releases centers at 25 and 35 ms, delayed
+by 135 and 125 ms before computation. Each subsequent packet also delivers two
+frames to rolling pitch and to the resonance scale's time-aligned harmonic
+windows. Only the newer frame appears in the packet. Stopping sends no extra
+preview packets. The saved decoder processes the whole take, including the tail.
+See [measured latency and agreement](../../benchmarks/validation/PROB_PITCH.md).
+
+`timestamp_s` marks the start of the capture hop. Levels, quality and LPC
+resonance follow capture. `frame.timestamp_s` marks the pitch center on the
+source clock, held at the initial timestamp during warmup. Pitch exercises
+use that center, resonance exercises use capture time. Sibilant periodicity
+uses the corresponding delayed audio when preview pitch is enabled.
+
+Live voicing requires both a voiced path and a matching window above the room
+level gate. Confidence uses the selected candidate's periodicity (high from
+0.70, moderate from 0.40, otherwise low). Unvoiced frames have unavailable
+confidence. If the octave above is in range and half-period correlation is
+at least 0.95, the gauge can show the estimate with `pitch_ambiguous`.
+These frames count toward percent voiced. Rolling F0 and its confidence,
+resonance scale harmonics, exercise scores, Practice dwell, trace points
+and recap samples exclude them. The Practice trace draws a labeled gap.
 
 ## Transport And Runtime Boundaries
 

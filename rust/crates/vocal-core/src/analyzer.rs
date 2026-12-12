@@ -1,62 +1,45 @@
-//! The live analyzer: one source chunk in, the packets for its crossed frame boundaries
-//! out.
-//!
-//! The ring buffer and scheduler, the voicing gate, the pitch continuity prior with its
-//! bounded override and spectral-conflict states, the two-tier voicing acceptance with
-//! its trusted anchors, and each metric in a fixed call order (the gate observes a
-//! packet after its frame metrics, before the rolling stats). The constants and the call
-//! order are those of the `StreamingAnalyzer` the committed reference packets were
-//! recorded from (`tests/fixtures/rust_core/`).
-//!
-//! The host supplies the clock, in milliseconds, and a packet's latency is
-//! `round(end - start, 3)`. The estimators read float32 windows widened to float64, as
-//! `widen` does.
+//! Live levels use the capture clock. Pitch-dependent metrics use finalized frame centers.
 
 use std::collections::VecDeque;
 
 use crate::InvalidArgument;
 use crate::config::AnalyzerConfig;
-use crate::exercise_scoring::{ExerciseFrame, ExerciseFrameScore, score_exercise_frame};
+use crate::exercise_scoring::{
+    ExerciseFrame, ExerciseFrameScore, ExerciseMetric, score_exercise_frame,
+};
 use crate::levels::{DEFAULT_CLIPPING_THRESHOLD, DEFAULT_SILENCE_RMS, compute_level_metrics};
 use crate::memo::{Caches, with_caches};
-use crate::numeric::median;
 use crate::packet::{FrameMetrics, InputMetrics, Packet, Status};
 use crate::pitch::{
-    DEFAULT_MIN_CONFIDENCE, FRAME_PERIODICITY_VOICED_THRESHOLD, PitchEstimate, PitchOptions,
-    estimate_f0, frame_periodicity_at, has_lower_octave_spectral_support,
+    FRAME_PERIODICITY_VOICED_THRESHOLD, PITCH_PREVIEW_SOURCE, PitchEstimate, frame_periodicity_at,
 };
+use crate::prob_pitch::{
+    DEFAULT_PROB_PITCH_HOP_S, DEFAULT_PROB_PITCH_LAG_FRAMES, DEFAULT_PROB_PITCH_WINDOW_S,
+    ProbPitchConfig,
+};
+use crate::prob_pitch_stream::FixedLagPitchSmoother;
 use crate::quality::{
     DEFAULT_PERIODICITY_FLOOR, MIN_QUALITY_WINDOW_S, RealtimeQualityEstimate, estimate_live_quality,
 };
 use crate::resampling::{DEFAULT_NUM_TAPS, RESONANCE_ANALYSIS_RATE_HZ, StreamingDecimator};
 use crate::resonance::{RealtimeResonanceEstimate, ResonanceConfig, StreamingResonanceAccumulator};
-use crate::resonance_scale_stream::{RealtimeResonanceScaleEstimate, ResonanceScaleRunner};
-use crate::ring_buffer::{FrameScheduler, MonoRingBuffer};
-use crate::rolling_stats::{DEFAULT_MIN_VOICED_FRAMES, RealtimeRollingMetrics, RollingPitchStats};
+use crate::resonance_scale_stream::ResonanceScaleRunner;
+use crate::ring_buffer::{FramePosition, FrameScheduler, MonoRingBuffer};
+use crate::rolling_stats::{DEFAULT_MIN_VOICED_FRAMES, RollingPitchStats};
 use crate::rounding::python_round;
 use crate::sibilants::{RealtimeSibilantEstimate, StreamingSibilantAccumulator};
 use crate::voicing_gate::{VoicingGate, VoicingGateConfig};
 
-pub const PITCH_WINDOW_S: f64 = 0.080;
 pub const QUALITY_WINDOW_S: f64 = 0.120;
 pub const RESONANCE_WINDOW_S: f64 = 0.300;
 pub const SIBILANT_FRAME_S: f64 = 0.025;
-pub const PITCH_PRIOR_MAX_SILENCE_S: f64 = 0.300;
-pub const PITCH_PRIOR_MAX_OVERRIDE_S: f64 = 0.100;
-pub const PITCH_OCTAVE_RATIO_MIN: f64 = 1.8;
-pub const PITCH_OCTAVE_RATIO_MAX: f64 = 2.2;
-pub const PITCH_SPECTRAL_CONFLICT_MAX_S: f64 = 1.0;
-pub const PITCH_STANDALONE_CONFIDENCE: f64 = 0.75;
-pub const PITCH_CONTEXT_MARGIN: f64 = 1.4;
-pub const PITCH_CONTEXT_ANCHORS: usize = 3;
+
+// A near-repeat at half the selected period also supports the octave above.
+const AMBIGUOUS_HALF_PERIOD: f64 = 0.95;
 
 /// A float32 window as the float64 array NumPy's estimators compute on.
 fn widen(samples: &[f32]) -> Vec<f64> {
     samples.iter().map(|&sample| f64::from(sample)).collect()
-}
-
-fn within(ratio: Option<f64>, low: f64, high: f64) -> bool {
-    ratio.is_some_and(|ratio| low <= ratio && ratio <= high)
 }
 
 /// `StreamingAnalyzer`: single-owner streaming state over mono PCM.
@@ -67,12 +50,11 @@ pub struct StreamingAnalyzer {
     buffer: MonoRingBuffer,
     scheduler: FrameScheduler,
     rolling_pitch: RollingPitchStats,
-    pitch_prior_f0: Option<f64>,
-    pitch_prior_silence_s: f64,
-    pitch_prior_override_s: f64,
-    pitch_spectral_conflict_f0: Option<f64>,
-    pitch_spectral_conflict_s: f64,
-    pitch_trusted_f0s: VecDeque<f64>,
+    pitch: Option<FixedLagPitchSmoother>,
+    pitch_fed_samples: u64,
+    pitch_clock: VecDeque<FramePosition>,
+    last_pitch: Option<(f64, u64, PitchEstimate)>,
+    pitch_window_s: f64,
     sibilants: StreamingSibilantAccumulator,
     resonance: Option<(StreamingDecimator, StreamingResonanceAccumulator)>,
     resonance_scale: Option<ResonanceScaleRunner>,
@@ -104,23 +86,56 @@ impl StreamingAnalyzer {
         } else {
             None
         };
+        let pitch_window_s = DEFAULT_PROB_PITCH_WINDOW_S.max(
+            (libm::ceil(2.0 * f64::from(rate) / config.pitch_floor_hz) + 4.0) / f64::from(rate),
+        );
+        let pitch = if config.enabled("pitch")
+            || config.enabled("rolling_pitch")
+            || resonance_scale.is_some()
+        {
+            if pitch_window_s > 1.0 {
+                return Err(InvalidArgument(
+                    "pitch_floor_hz requires a window longer than one second",
+                ));
+            }
+            let options = ProbPitchConfig {
+                pitch_floor_hz: config.pitch_floor_hz,
+                pitch_ceiling_hz: config.pitch_ceiling_hz,
+                window_s: pitch_window_s,
+                ..Default::default()
+            };
+            Some(FixedLagPitchSmoother::new(
+                rate,
+                options,
+                DEFAULT_PROB_PITCH_LAG_FRAMES,
+            )?)
+        } else {
+            None
+        };
+        // Include the packet containing the center and a split packet that
+        // advances the scheduler before enough samples arrive for another hop.
+        let lag_s = DEFAULT_PROB_PITCH_LAG_FRAMES as f64 * DEFAULT_PROB_PITCH_HOP_S;
+        let clock_slots = if pitch.is_some() {
+            libm::ceil((lag_s + pitch_window_s / 2.0) / config.packet_duration_s) as usize + 2
+        } else {
+            0
+        };
         Ok(Self {
-            voicing_gate: VoicingGate::new(gate_config, PITCH_WINDOW_S)?,
+            voicing_gate: VoicingGate::new(gate_config, DEFAULT_PROB_PITCH_WINDOW_S)?,
             buffer: MonoRingBuffer::new(
                 rate,
-                config.rolling_window_s.max(RESONANCE_WINDOW_S).max(1.0),
+                config.rolling_window_s.max(1.0) + RESONANCE_WINDOW_S,
             )?,
             scheduler: FrameScheduler::new(rate, config.packet_duration_s)?,
             rolling_pitch: RollingPitchStats::new(
                 config.rolling_window_s,
                 DEFAULT_MIN_VOICED_FRAMES,
             )?,
-            pitch_prior_f0: None,
-            pitch_prior_silence_s: 0.0,
-            pitch_prior_override_s: 0.0,
-            pitch_spectral_conflict_f0: None,
-            pitch_spectral_conflict_s: 0.0,
-            pitch_trusted_f0s: VecDeque::with_capacity(PITCH_CONTEXT_ANCHORS),
+            pitch,
+            pitch_fed_samples: 0,
+            pitch_clock: VecDeque::with_capacity(clock_slots),
+            last_pitch: None,
+            pitch_window_s,
             sibilants: StreamingSibilantAccumulator::new(rate, config.rolling_window_s)?,
             resonance,
             resonance_scale,
@@ -166,14 +181,20 @@ impl StreamingAnalyzer {
         timestamp_s: f64,
         clock: &mut dyn FnMut() -> f64,
     ) -> Result<Vec<Packet>, InvalidArgument> {
-        self.buffer.append(samples, timestamp_s)?;
+        let start = self.buffer.total_samples_written();
+        let mut offset = 0;
+        let rate = f64::from(sample_rate_hz);
         let positions = self.scheduler.accept(samples.len() as u64, timestamp_s)?;
 
         let mut packets = Vec::with_capacity(positions.len());
         for position in positions {
             let frame_started = clock();
             let end_sample = (position.sample_index + self.scheduler.hop_samples())
-                .min(self.buffer.total_samples_written());
+                .min(start + samples.len() as u64);
+            // Drain long chunks by hop so future samples cannot evict a pending window.
+            let next = (end_sample - start) as usize;
+            self.buffer.append(&samples[offset..next], timestamp_s)?;
+            offset = next;
             let frame_samples = self
                 .buffer
                 .window_ending_at(end_sample, self.config.packet_duration_s)?;
@@ -192,32 +213,62 @@ impl StreamingAnalyzer {
             };
             let pitch_for_output =
                 self.config.enabled("pitch") || self.config.enabled("rolling_pitch");
-            let pitch = if pitch_for_output || self.resonance_scale.is_some() {
-                Some(self.estimate_pitch_internal(end_sample)?)
-            } else {
-                None
+            let pitch = self.advance_pitch(end_sample, position)?;
+            if pitch.is_some() {
+                self.last_pitch = pitch;
+            }
+            let output = self.last_pitch.filter(|_| pitch_for_output);
+            let frame_time = match output {
+                Some((time, _, _)) => time,
+                None if pitch_for_output => self.pitch_clock[0].timestamp_s,
+                None => position.timestamp_s,
             };
-            let output_pitch = if pitch_for_output {
-                pitch.as_ref()
-            } else {
-                None
-            };
-            let frame = FrameMetrics::from_levels_and_pitch(
-                position.timestamp_s,
+            let estimate = output.as_ref().map(|(_, _, estimate)| estimate);
+            let mut frame = FrameMetrics::from_levels_and_pitch(
+                frame_time,
                 self.config.packet_duration_s,
                 &levels,
-                output_pitch,
+                estimate,
             );
-            self.voicing_gate
-                .observe(levels.rms, frame.voiced, end_sample);
-            let rolling = self.rolling_metrics_if_enabled(position.timestamp_s, output_pitch)?;
-            let sibilants = self.sibilants_if_enabled(end_sample, output_pitch)?;
+            if pitch_for_output && output.is_none() {
+                frame.reasons = vec!["live_preview", "warming_up"];
+            }
+            // Digital silence can last past the seed window while a microphone opens.
+            if self.voicing_gate.needs_seed() {
+                self.voicing_gate.observe(levels.rms, false, end_sample);
+            } else if let Some((_, center, p)) = pitch {
+                let hop = self
+                    .buffer
+                    .window_ending_at(center, self.config.packet_duration_s)?;
+                let rms =
+                    compute_level_metrics(&hop, DEFAULT_SILENCE_RMS, DEFAULT_CLIPPING_THRESHOLD)?
+                        .rms;
+                self.voicing_gate.observe(rms, p.voiced, center);
+            } else if self.pitch.is_none() || end_sample <= (rate * self.pitch_window_s) as u64 {
+                self.voicing_gate.observe(levels.rms, false, end_sample);
+            }
+            let rolling = self
+                .config
+                .enabled("rolling_pitch")
+                .then(|| self.rolling_pitch.rolling_metrics());
+            let sibilants = if pitch_for_output && pitch.is_none() {
+                self.config
+                    .enabled("sibilants")
+                    .then(|| self.sibilants.metrics())
+            } else {
+                let end = output.map_or(end_sample, |(_, center, _)| center);
+                self.sibilants_if_enabled(end, estimate)?
+            };
             let quality = self.quality_if_enabled(end_sample)?;
             let resonance = self.resonance_if_enabled(&frame_samples)?;
-            let resonance_scale = self.step_resonance_scale(end_sample, pitch.as_ref())?;
+            let resonance_scale = self
+                .resonance_scale
+                .as_ref()
+                .map(ResonanceScaleRunner::metrics);
             let exercise = self.exercise_score(position.timestamp_s, &frame, resonance.as_ref());
             let analysis_latency_ms = python_round(clock() - frame_started, 3);
             if analysis_latency_ms < 0.0 {
+                self.buffer.append(&samples[offset..], timestamp_s)?;
                 return Err(InvalidArgument("analysis_latency_ms must be non-negative"));
             }
             packets.push(Packet {
@@ -240,143 +291,82 @@ impl StreamingAnalyzer {
                 },
             });
         }
+        self.buffer.append(&samples[offset..], timestamp_s)?;
         Ok(packets)
     }
 
-    fn free_estimate(
-        &self,
-        window: &[f64],
-        min_rms: f64,
-        previous_f0_hz: Option<f64>,
-    ) -> Result<PitchEstimate, InvalidArgument> {
-        let options = PitchOptions {
-            pitch_floor_hz: self.config.pitch_floor_hz,
-            pitch_ceiling_hz: self.config.pitch_ceiling_hz,
-            min_confidence: DEFAULT_MIN_CONFIDENCE,
-            min_rms,
-            previous_f0_hz,
-        };
-        estimate_f0(window, self.config.sample_rate_hz, &options)
-    }
-
-    fn estimate_pitch_internal(
+    fn advance_pitch(
         &mut self,
         end_sample: u64,
-    ) -> Result<PitchEstimate, InvalidArgument> {
-        let rate = self.config.sample_rate_hz;
-        let packet_duration_s = self.config.packet_duration_s;
-        let window = widen(&self.buffer.window_ending_at(end_sample, PITCH_WINDOW_S)?);
-        let min_rms = self.voicing_gate.min_voiced_rms();
-        let mut spectral_conflict_active = self.pitch_spectral_conflict_f0.is_some();
-        let mut estimate;
-        if let Some(conflict_f0_hz) = self.pitch_spectral_conflict_f0 {
-            let released = self.free_estimate(&window, min_rms, None)?;
-            let released_ratio = match released.f0_hz {
-                Some(f0_hz) if released.voiced => Some(f0_hz / conflict_f0_hz),
-                _ => None,
-            };
-            let still_octave_related = within(
-                released_ratio,
-                PITCH_OCTAVE_RATIO_MIN,
-                PITCH_OCTAVE_RATIO_MAX,
-            );
-            self.pitch_spectral_conflict_s += packet_duration_s;
-            if !still_octave_related
-                || self.pitch_spectral_conflict_s > PITCH_SPECTRAL_CONFLICT_MAX_S
-                || !has_lower_octave_spectral_support(&window, rate, conflict_f0_hz)
-            {
-                self.pitch_spectral_conflict_f0 = None;
-                spectral_conflict_active = false;
-                estimate = released;
-            } else {
-                estimate = PitchEstimate {
-                    prior_override: true,
-                    ..released
-                };
-            }
-        } else {
-            estimate = self.free_estimate(&window, min_rms, self.pitch_prior_f0)?;
-        }
-        if estimate.prior_override && !spectral_conflict_active {
-            self.pitch_prior_override_s += packet_duration_s;
-            if self.pitch_prior_override_s > PITCH_PRIOR_MAX_OVERRIDE_S {
-                let held = estimate;
-                self.pitch_prior_f0 = None;
-                self.pitch_prior_override_s = 0.0;
-                let released = self.free_estimate(&window, min_rms, None)?;
-                estimate = released;
-                if let (Some(held_f0_hz), Some(released_f0_hz)) = (held.f0_hz, released.f0_hz)
-                    && held.voiced
-                    && released.voiced
-                {
-                    let octave_ratio = released_f0_hz / held_f0_hz;
-                    if (PITCH_OCTAVE_RATIO_MIN..=PITCH_OCTAVE_RATIO_MAX).contains(&octave_ratio)
-                        && has_lower_octave_spectral_support(&window, rate, held_f0_hz)
-                    {
-                        self.pitch_spectral_conflict_f0 = Some(held_f0_hz);
-                        self.pitch_spectral_conflict_s = 0.0;
-                        estimate = PitchEstimate {
-                            prior_override: true,
-                            ..released
-                        };
-                    }
-                }
-            }
-        } else if !estimate.prior_override {
-            self.pitch_prior_override_s = 0.0;
-        }
-        if let (true, Some(f0_hz)) = (estimate.voiced, estimate.f0_hz) {
-            let standalone = estimate.confidence >= PITCH_STANDALONE_CONFIDENCE;
-            let anchor = (self.pitch_trusted_f0s.len() == PITCH_CONTEXT_ANCHORS).then(|| {
-                let anchors: Vec<f64> = self.pitch_trusted_f0s.iter().copied().collect();
-                median(&anchors)
-            });
-            let ratio = anchor.map(|anchor| f0_hz / anchor);
-            let accepted =
-                standalone || within(ratio, 1.0 / PITCH_CONTEXT_MARGIN, PITCH_CONTEXT_MARGIN);
-            if accepted && standalone && !estimate.prior_override {
-                if self.pitch_trusted_f0s.len() == PITCH_CONTEXT_ANCHORS {
-                    self.pitch_trusted_f0s.pop_front();
-                }
-                self.pitch_trusted_f0s.push_back(f0_hz);
-            }
-            if !accepted {
-                estimate = PitchEstimate {
-                    f0_hz: None,
-                    voiced: estimate.prior_override,
-                    ..estimate
-                };
-            }
-        }
-        if estimate.voiced {
-            if estimate.f0_hz.is_some() {
-                self.pitch_prior_f0 = estimate.f0_hz;
-            }
-            self.pitch_prior_silence_s = 0.0;
-        } else {
-            self.pitch_prior_silence_s += packet_duration_s;
-            if self.pitch_prior_silence_s > PITCH_PRIOR_MAX_SILENCE_S {
-                self.pitch_prior_f0 = None;
-                self.pitch_prior_override_s = 0.0;
-                self.pitch_spectral_conflict_f0 = None;
-                self.pitch_trusted_f0s.clear();
-            }
-        }
-        Ok(estimate)
-    }
-
-    fn rolling_metrics_if_enabled(
-        &mut self,
-        timestamp_s: f64,
-        pitch: Option<&PitchEstimate>,
-    ) -> Result<Option<RealtimeRollingMetrics>, InvalidArgument> {
-        if !self.config.enabled("rolling_pitch") {
+        position: FramePosition,
+    ) -> Result<Option<(f64, u64, PitchEstimate)>, InvalidArgument> {
+        let Some(smoother) = &mut self.pitch else {
             return Ok(None);
+        };
+        self.pitch_clock.push_back(position);
+        let fresh = self
+            .buffer
+            .samples_range(self.pitch_fed_samples, end_sample);
+        self.pitch_fed_samples = end_sample;
+        let rate = self.config.sample_rate_hz;
+        let hz = f64::from(rate);
+        let mut latest = None;
+        for point in smoother.push_samples(&widen(&fresh))? {
+            let center = libm::round(point.time_s * hz) as u64;
+            let window_end = libm::round((point.time_s + self.pitch_window_s * 0.5) * hz) as u64;
+            let window = self
+                .buffer
+                .window_ending_at(window_end, self.pitch_window_s)?;
+            let rms =
+                compute_level_metrics(&window, DEFAULT_SILENCE_RMS, DEFAULT_CLIPPING_THRESHOLD)?
+                    .rms;
+            let voiced = point.voiced && rms > self.voicing_gate.min_voiced_rms();
+            let f0_hz = point.f0_hz.filter(|_| voiced);
+            let ambiguous = if let Some(f0) = f0_hz {
+                2.0 * f0 <= self.config.pitch_ceiling_hz
+                    && frame_periodicity_at(&widen(&window), rate, 2.0 * f0)?
+                        >= AMBIGUOUS_HALF_PERIOD
+            } else {
+                false
+            };
+            let estimate = PitchEstimate {
+                f0_hz: f0_hz.map(|f0| python_round(f0, 2)),
+                confidence: if voiced { point.confidence } else { 0.0 },
+                voiced,
+                window_duration_s: self.pitch_window_s,
+                source: PITCH_PREVIEW_SOURCE,
+                prior_override: ambiguous,
+            };
+            // The current packet can follow a transport gap that occurred after the
+            // decoded center. Use the clock of the packet containing that center.
+            while self
+                .pitch_clock
+                .get(1)
+                .is_some_and(|p| p.sample_index <= center)
+            {
+                self.pitch_clock.pop_front();
+            }
+            let source = self.pitch_clock[0];
+            let time = source.timestamp_s + (point.time_s - source.sample_index as f64 / hz);
+            if self.config.enabled("rolling_pitch") {
+                self.rolling_pitch.add(time, &estimate)?;
+            }
+            if let Some(runner) = &mut self.resonance_scale {
+                // The scale runner centers its own 50 ms harmonic window on this F0.
+                let harmonic_end = center + libm::round(0.025 * hz) as u64;
+                let audio = self
+                    .buffer
+                    .samples_range(self.resonance_scale_fed_samples, harmonic_end);
+                self.resonance_scale_fed_samples = harmonic_end;
+                runner.step(
+                    &widen(&audio),
+                    f0_hz.filter(|_| !ambiguous),
+                    audio.len() as f64 / hz,
+                )?;
+            }
+            latest = Some((time, center, estimate));
         }
-        if let Some(pitch) = pitch {
-            self.rolling_pitch.add(timestamp_s, pitch)?;
-        }
-        Ok(Some(self.rolling_pitch.rolling_metrics()))
+        Ok(latest)
     }
 
     fn sibilants_if_enabled(
@@ -434,28 +424,6 @@ impl StreamingAnalyzer {
         Ok(Some(accumulator.metrics()))
     }
 
-    fn step_resonance_scale(
-        &mut self,
-        end_sample: u64,
-        pitch: Option<&PitchEstimate>,
-    ) -> Result<Option<RealtimeResonanceScaleEstimate>, InvalidArgument> {
-        if self.resonance_scale.is_none() {
-            return Ok(None);
-        }
-        let f0 = pitch
-            .filter(|p| p.voiced && !p.prior_override)
-            .and_then(|p| p.f0_hz);
-        let fresh = self
-            .buffer
-            .samples_range(self.resonance_scale_fed_samples, end_sample);
-        self.resonance_scale_fed_samples = end_sample;
-        let dt = self.config.packet_duration_s;
-        self.resonance_scale
-            .as_mut()
-            .map(|r| r.step(&widen(&fresh), f0, dt))
-            .transpose()
-    }
-
     fn exercise_score(
         &self,
         timestamp_s: f64,
@@ -466,7 +434,11 @@ impl StreamingAnalyzer {
         Some(score_exercise_frame(
             &exercise.definition,
             &ExerciseFrame {
-                timestamp_s,
+                timestamp_s: if exercise.definition.metric == ExerciseMetric::PitchHz {
+                    frame.timestamp_s
+                } else {
+                    timestamp_s
+                },
                 voiced: frame.voiced,
                 pitch_ambiguous: frame.reasons.contains(&"pitch_ambiguous"),
                 f0_hz: frame.f0_hz,

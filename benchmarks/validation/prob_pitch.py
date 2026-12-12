@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
@@ -212,6 +213,22 @@ def _packets(audio: np.ndarray, rate: int) -> Iterator[tuple[float, float | None
     yield audio.size / rate, None, smoother.flush()
 
 
+def _live_packets(audio: np.ndarray, rate: int) -> Iterator[tuple[float, float, list[dict]]]:
+    config = {"schema_version": "realtime-config-v1", "sample_rate_hz": rate}
+    analyzer = core.StreamingAnalyzer(json.dumps(config))
+    packet = rate // 50
+    for start in range(0, audio.size, packet):
+        chunk = audio[start : start + packet]
+        called = perf_counter()
+        [result] = json.loads(
+            analyzer.accept_samples(chunk, sample_rate_hz=rate, timestamp_s=start / rate)
+        )
+        elapsed = perf_counter() - called
+        frame = result["frame"]
+        frames = [] if "warming_up" in frame["reasons"] else [{"time_s": frame["timestamp_s"]}]
+        yield (start + chunk.size) / rate, elapsed, frames
+
+
 def _latency(rate: int) -> None:
     """Replay at packet arrival times, accounting for any backlog from slower calls."""
     sample = REPO_ROOT / "web/app/sample/sample.wav"
@@ -219,12 +236,18 @@ def _latency(rate: int) -> None:
     # The final partial packet arrives off cadence at end of stream.
     packet = rate // 50
     audio = audio[: audio.size // packet * packet]
+    for name, replay in (("Smoother", _packets), ("Analyzer", _live_packets)):
+        print(name, end=" ")
+        _timing(rate, replay(audio, rate))
+
+
+def _timing(rate: int, packets: Iterator[tuple[float, float | None, list[dict]]]) -> None:
     first = None
     packet_delays = set()
     delays = []
     costs = []
     ready = 0.0
-    for arrival, elapsed, frames in _packets(audio, rate):
+    for arrival, elapsed, frames in packets:
         if elapsed is None:
             break
         ready = max(ready, arrival) + elapsed
