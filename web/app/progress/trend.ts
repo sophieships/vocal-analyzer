@@ -23,7 +23,7 @@ import * as M from './trend-math';
 import * as F from '../recordings-format';
 import * as SL from '../settings-logic';
 import { el } from '../shared/dom-helpers';
-import { compareArg } from '../studio/compare-logic';
+import { compareArg, setupReason } from '../studio/compare-logic';
 import type { Contracts } from '../application/contracts';
 
 type Session = Contracts['SessionList']['items'][number];
@@ -99,7 +99,26 @@ export function trendSection(input: TrendInput): HTMLElement | null {
             : [{ t: s.timestamp, v: value, method: s.method_versions?.[channel.key], id: s.id }];
         })
         .sort((a, b) => Date.parse(a.t) - Date.parse(b.t));
-  const recordings = inRange(everyRecording);
+  const sessions = new Map(input.sessions.map((s) => [s.id, s]));
+  const segment: NonNullable<Session['audio_info']>[] = [];
+  const recordings = inRange(everyRecording).map((point) => {
+    const capture = sessions.get(point.id)?.audio_info;
+    let setupChange = '';
+    if (capture) {
+      // An untagged upload can match two microphones that differ from each other.
+      for (const earlier of segment) {
+        setupChange = setupReason(earlier, capture);
+        if (setupChange) {
+          segment.length = 0;
+          break;
+        }
+      }
+      segment.push(capture);
+    }
+    return { ...point, setupChange };
+  });
+  const transitions = recordings.filter((p) => p.setupChange);
+  const selected = recordings.flatMap((p) => sessions.get(p.id) ?? []);
   const practice = inRange(M.practiceSeries(M.clusterPractice(input.practiceRecords), channel.key));
   const rawBand = similarity || resonanceScale ? null : channelBand(channel, input.targets);
   const band = rawBand ? { low: rawBand[0], high: rawBand[1] } : null;
@@ -113,7 +132,7 @@ export function trendSection(input: TrendInput): HTMLElement | null {
   const unit = cm ? 'cm' : channel.unit;
 
   const header = sectionHeader({
-    title: 'How your ' + noun + ' has moved',
+    title: transitions.length ? channel.label + ' over time' : 'How your ' + noun + ' has moved',
     id: 'progress-trend-title',
     controls: [
       segmented({
@@ -184,6 +203,20 @@ export function trendSection(input: TrendInput): HTMLElement | null {
   }
   if (everyRecording.length === 1 && !similarity)
     notes.push('Your trend starts with your next recording.');
+  const last = transitions.at(-1);
+  if (last) {
+    notes.push(
+      'Recording setup changed ' +
+        (transitions.length > 1 ? 'most recently ' : '') +
+        'on ' +
+        F.dateLabel(last.t) +
+        '. ' +
+        last.setupChange +
+        ' The line breaks at each change because it can affect the readings.'
+    );
+  }
+  const variation = M.uncertainty(channel.key, selected);
+  if (variation) notes.push(variation);
   if (methodBreaks(recordings)) {
     notes.push(
       channel.label +
@@ -200,7 +233,7 @@ export function trendSection(input: TrendInput): HTMLElement | null {
   if (similarity) notes.push(similarityNote(input.similarity));
   if (resonanceScale) {
     notes.push(
-      'Dimensionless ratio (1.00× is the training mean; higher is brighter), with no target band. ' +
+      'The training average is 1.00×. Resonance scale has no band. ' +
         'Recordings under 3 s voiced, below 16 kHz, or on a single vowel withhold this reading.'
     );
   }
@@ -210,13 +243,7 @@ export function trendSection(input: TrendInput): HTMLElement | null {
     { sample: 'dashed', label: 'Practice' },
   ];
   if (band) legend.push({ sample: 'lane', label: 'Your band' });
-  const recordIds = new Map(input.sessions.map((s) => [s.id, s.record_id]));
-  const pair = M.compareEligible(
-    recordings
-      .filter((p) => p.id)
-      .map((p) => ({ id: p.id, timestamp: p.t, record_id: recordIds.get(p.id) })),
-    input.practiceRecords
-  );
+  const pair = M.compareEligible(selected, input.practiceRecords);
   const footer = [
     recordings.length && practice.length ? chartLegend(metric, legend) : null,
     pair ? compareLink(pair.aId, pair.bId, recordings) : null,

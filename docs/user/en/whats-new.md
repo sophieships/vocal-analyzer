@@ -10,6 +10,8 @@ Changes a learner would notice, newest first: something new you can do, a number
 
 ## December 2026
 
+- When the recording setup changes, **Compare** leaves out direction labels and **steady**. **Progress** marks each detected change and estimates how much readings can vary even with the same setup ([Track progress](/docs/progress#the-progress-trend)).
+
 - Choose your own **Reading passage** under **Settings → Analysis defaults**. **Phrase, read a line** shows it one sentence at a time, and Compare pairs reading takes that used the same passage. [Read a passage](/docs/practice#read-a-passage).
 - In the browser version, [Practice](/docs/practice) uses your saved recordings and pitch anchor for exercises and **Today's session** before you download the analyzer. **Save and analyze** asks before downloading it.
 - **Phrase, read a line** in Practice now gives you the standard passage one sentence at a time. **Pitch stair** shows a syllable to say on each step ([The exercises](/docs/practice-exercises)).

@@ -1,13 +1,14 @@
 """Type stubs for the compiled binding; rust/crates/vocal-core-py/src/ defines it."""
 
 from collections.abc import Callable, Sequence
-from typing import Protocol
+from typing import Protocol, TypedDict
 
 import numpy as np
 import numpy.typing as npt
 
 def exercise_library_json(request: str) -> str: ...
 def exercise_target_profile_json(request: str) -> str: ...
+def extract_cpps(samples: npt.ArrayLike, sample_rate_hz: int) -> float | None: ...
 def goal_profile_json(request: str) -> str: ...
 
 class StreamingDecimator:
@@ -477,3 +478,53 @@ class StreamingAnalyzer:
         self, samples: npt.ArrayLike, *, sample_rate_hz: float, timestamp_s: float
     ) -> str: ...
     def accept_pcm_json(self, pcm: bytes | bytearray | memoryview, meta_json: str) -> str: ...
+
+class Intensity(TypedDict):
+    mean_db: float | None
+    first_time_s: float
+    step_s: float
+    values_db: npt.NDArray[np.float64]
+
+class Ltas(TypedDict):
+    alpha_ratio_db: float | None
+    hammarberg_index_db: float | None
+    spectral_slope_db_per_oct: float | None
+    band_power: npt.NDArray[np.float64]
+
+def hnr_db(
+    samples: npt.ArrayLike, sample_rate_hz: int, *, min_pitch: float = 75.0
+) -> float | None: ...
+def intensity(
+    samples: npt.ArrayLike, sample_rate_hz: int, *, min_pitch: float = 75.0
+) -> Intensity: ...
+def ltas(samples: npt.ArrayLike, sample_rate_hz: int) -> Ltas | None: ...
+def perturbation(
+    samples: npt.ArrayLike, rate: float, f0: npt.ArrayLike, first_s: float, hop_s: float
+) -> dict[str, float | None]: ...
+def harmonics(
+    samples: npt.ArrayLike,
+    rate: float,
+    f0: float,
+    formants: Sequence[float],
+    bandwidths: Sequence[float],
+) -> dict[str, float | bool | None]: ...
+
+class _SibilantBand(TypedDict):
+    center_of_gravity_hz: float
+    spread_hz: float
+    skewness: float
+    kurtosis: float
+    peak_freq_hz: float
+    frame_count: int
+    segment_count: int
+    total_duration_s: float
+
+def sibilant_batch(
+    pcm_16khz: npt.ArrayLike, voiced_times: npt.ArrayLike, source: npt.ArrayLike, source_rate: float
+) -> dict[str, _SibilantBand | None]: ...
+def burg_formants(
+    samples: npt.ArrayLike, sample_rate: int, max_formant_hz: int = 5500, max_num_formants: int = 5
+) -> npt.NDArray[np.float64]: ...
+def resonance_scale_batch(
+    samples: npt.ArrayLike, sample_rate: int, pitch_times_s: npt.ArrayLike, pitch_f0_hz: npt.ArrayLike
+) -> dict[str, float] | str: ...

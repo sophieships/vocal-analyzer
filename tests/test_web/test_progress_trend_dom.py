@@ -238,3 +238,32 @@ def test_similarity_is_a_fourth_metric_with_no_band(rendered_scenarios: dict[str
         "Similarity to your earliest compatible saved voice (“baseline.wav”). Higher means more "
         "alike; it is not a gender score."
     ) in _text(trend)
+
+
+def test_changed_channel_breaks_the_scale_line_and_keeps_both_readings(
+    rendered_scenarios: dict[str, str],
+) -> None:
+    trend = _trend(scenario_dom(rendered_scenarios, "progress_capture.json"))
+    assert _axis_values(trend) == ["0.92\u00d7", "1.00\u00d7"]
+    assert len(_dots(trend, "recordings")) == 2
+    assert 'class="va-trend-chart__setup"' in trend
+    assert re.search(r'line--recordings" d="M[\d.,]+ M[\d.,]+"', trend)
+    assert (
+        "Recording setup changed on Jan 4. One recording captured fewer high frequencies."
+        in _text(trend)
+    )
+    assert "under about 3.9%" in _text(trend)
+    assert "Hear " not in trend
+
+
+def test_untagged_upload_does_not_hide_a_microphone_change(
+    rendered_scenarios: dict[str, str],
+) -> None:
+    trend = _trend(scenario_dom(rendered_scenarios, "progress_mic_change.json"))
+    assert "Pitch over time" in _text(trend)
+    assert trend.count('class="va-trend-chart__setup"') == 1
+    assert re.search(r'line--recordings" d="M[\d.,]+ L[\d.,]+ M[\d.,]+ L[\d.,]+"', trend)
+    assert (
+        "Recording setup changed on Jan 3. The microphone, browser or saved site data differed."
+        in _text(trend)
+    )

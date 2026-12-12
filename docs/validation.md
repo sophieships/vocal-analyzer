@@ -311,12 +311,12 @@ the time. A pair whose true change is MDC95 exceeds it only half the time, and e
 The per-metric table is in
 [benchmarks/NO_CHANGE.md](../benchmarks/NO_CHANGE.md). On same-session read speech at a157e5400,
 MDC95 for a single sentence is 26 Hz in median F0 and 157–183 Hz in formant dispersion; for
-48 s of sentences it is 7.6 Hz and 94 Hz. Recordings made on different days or devices vary
-more, and that stratum is not measured yet.
+48 s of sentences it is 7.6 Hz and 94 Hz. The matched-sentence pilot covers three speakers on different days.
+Device replay tests separately measure false progress with known and unknown setups.
 
-Compare uses the 3.7 s same-sentence and 48 s MDC95 values as interim floors for pitch
-and formant dispersion. It interpolates by the shorter recording's length, within that
-range, and labels differences below the floor **steady**. Expressiveness shows the
+Compare and Progress use the 3.7 s same-sentence and 48 s MDC95 values as interim floors for pitch
+and formant dispersion. Both interpolate by the shorter recording's length. Compare
+labels smaller differences **steady** only across compatible methods and setups. Expressiveness shows the
 measurement without a direction label.
 
 ## Known limits
