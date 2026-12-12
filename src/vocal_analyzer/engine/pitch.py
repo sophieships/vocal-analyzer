@@ -9,6 +9,7 @@ from dataclasses import dataclass
 import numpy as np
 import parselmouth
 
+from vocal_analyzer.engine.saved import core, pcm
 from vocal_analyzer.models.results import PitchResult
 
 
@@ -37,21 +38,13 @@ _DEFAULT_CEILING = 600.0
 
 def _track(sound: parselmouth.Sound, floor: float, ceiling: float, hop: float) -> np.ndarray:
     """Return frame centers and F0 in Hz, with zero for unvoiced frames."""
-    rate = round(sound.sampling_frequency)
-    samples = sound.values[0] if sound.n_channels == 1 else sound.values.mean(axis=0)
+    samples, rate = pcm(sound)
     # At the lowest supported floor, allow two periods plus interpolation neighbors.
     window = max(0.050, (math.ceil(2 * rate / floor) + 4) / rate)
     if sys.platform == "emscripten":
-        from pyodide.ffi import to_js
+        return core.pitch_track(samples, rate, floor, ceiling, hop, window)
 
-        from __main__ import _pitch_track
-
-        pairs = _pitch_track(to_js(samples), rate, floor, ceiling, hop, window)
-        return np.asarray(pairs.to_py(), dtype=float).reshape(-1, 2)
-
-    from vocal_analyzer_core import track_pitch_viterbi
-
-    frames = track_pitch_viterbi(
+    frames = core.track_pitch_viterbi(
         samples, rate, pitch_floor_hz=floor, pitch_ceiling_hz=ceiling, hop_s=hop, window_s=window
     )
     return np.array([(f["time_s"], f["f0_hz"] or 0.0) for f in frames]).reshape(-1, 2)

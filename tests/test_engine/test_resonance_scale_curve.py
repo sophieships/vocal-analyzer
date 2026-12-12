@@ -1,6 +1,6 @@
 """The depth, the competing minimum and the margin of a resonance scale cost curve."""
 
-from vocal_analyzer.engine.resonance_scale_curve import CurveShape, curve_shape, local_minima
+from benchmarks.resonance_scale.curve import CurveShape, curve_shape, local_minima
 
 
 def test_local_minima_count_an_end_point_lower_than_its_one_neighbor():

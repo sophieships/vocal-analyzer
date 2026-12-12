@@ -26,8 +26,7 @@ from scipy.cluster.vq import kmeans2
 from benchmarks.resonance_scale.corpus import ARCHIVES
 from benchmarks.resonance_scale.export import PACKAGED_PATH, artifact_text
 from benchmarks.resonance_scale.frames import speaker_frames
-from vocal_analyzer.benchmark_reader.paths import ARTIFACTS_DIR
-from vocal_analyzer.engine.resonance_scale import (
+from benchmarks.resonance_scale.reference import (
     DU,
     F_HI_HZ,
     F_LO_HZ,
@@ -40,6 +39,7 @@ from vocal_analyzer.engine.resonance_scale import (
     estimate_shift,
     frame_costs,
 )
+from vocal_analyzer.benchmark_reader.paths import ARTIFACTS_DIR
 
 GRID_U = U0 + DU * np.arange(N_BINS)
 SMOOTHING_BINS = 2.0

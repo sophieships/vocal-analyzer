@@ -350,7 +350,7 @@ def estimate_live_quality(
     periodicity_floor: float = 0.25,
 ) -> RealtimeQualityEstimate: ...
 
-# sibilant_frames.rs: the engine/sibilants.py decisions the live path uses.
+# sibilant_frames.rs: the benchmarks/sibilants.py decisions the live path uses.
 class SibilantCandidateFrame:
     def __init__(
         self,
@@ -522,7 +522,7 @@ class _SibilantBand(TypedDict):
     total_duration_s: float
 
 def sibilant_batch(
-    pcm_16khz: npt.ArrayLike, voiced_times: npt.ArrayLike, source: npt.ArrayLike, source_rate: float
+    pcm_16khz: npt.ArrayLike, voiced_times: npt.ArrayLike, source: npt.ArrayLike, source_rate: float, windows: npt.ArrayLike | None = None
 ) -> dict[str, _SibilantBand | None]: ...
 
 class ProbPitchFrame(TypedDict):

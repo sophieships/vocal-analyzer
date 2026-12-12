@@ -23,7 +23,9 @@ import numpy as np
 import parselmouth
 
 from vocal_analyzer.engine.formant_analysis import is_formant_within_ceiling
+from vocal_analyzer.engine.intensity import IntensityTrack, intensity_track
 from vocal_analyzer.engine.pitch import VoicedFrameInfo
+from vocal_analyzer.engine.saved import BurgTrack, burg
 
 # The vowel-class center table and label lookup are pure dict data with no
 # acoustic dependencies, so they live in the stdlib-only leaf
@@ -77,7 +79,7 @@ def _voicing_lookup(info: VoicedFrameInfo) -> Callable[[float], bool]:
 def detect_vowel_segments(
     sound: parselmouth.Sound,
     voiced_info: VoicedFrameInfo,
-    formant: parselmouth.Formant | None = None,
+    formant: BurgTrack | None = None,
     max_formant: float = 5500.0,
     max_number_of_formants: int = 5,
     *,
@@ -114,9 +116,12 @@ def detect_vowel_segments(
     if len(voiced_info.voiced_times) == 0:
         return []
 
-    intensity = sound.to_intensity(minimum_pitch=75.0)
+    intensity = intensity_track(sound, 75.0)
+    if not len(intensity.values_db):
+        return []
     if formant is None:
-        formant = sound.to_formant_burg(
+        formant = burg(
+            sound,
             maximum_formant=max_formant,
             max_number_of_formants=max_number_of_formants,
         )
@@ -153,7 +158,7 @@ def detect_vowel_segments(
 def measure_aligned_vowel_segments(
     aligned_segments: list[AlignedVowelSegment],
     voiced_info: VoicedFrameInfo,
-    formant: parselmouth.Formant,
+    formant: BurgTrack,
     *,
     sound_duration: float,
     ceiling_hz: float | None = None,
@@ -198,7 +203,7 @@ def _measure_aligned_vowel_segment(
     aligned_segment: AlignedVowelSegment,
     start: float,
     end: float,
-    formant: parselmouth.Formant,
+    formant: BurgTrack,
     is_voiced: Callable[[float], bool],
     *,
     time_step: float,
@@ -263,13 +268,13 @@ def _measure_aligned_vowel_segment(
 
 
 def _find_intensity_peaks(
-    intensity: parselmouth.Intensity,
+    intensity: IntensityTrack,
     sound: parselmouth.Sound,
 ) -> list[float]:
     """Find local intensity peaks that likely correspond to vowel nuclei."""
     duration = sound.get_total_duration()
     step = 0.01
-    start_time = intensity.get_time_from_frame_number(1)
+    start_time = intensity.first_time_s
     times = np.arange(start_time, duration - step, step)
 
     if len(times) < 3:
@@ -302,8 +307,8 @@ def _find_intensity_peaks(
 
 def _expand_and_validate_segment(
     nucleus_time: float,
-    intensity: parselmouth.Intensity,
-    formant: parselmouth.Formant,
+    intensity: IntensityTrack,
+    formant: BurgTrack,
     is_voiced: Callable[[float], bool],
     sound: parselmouth.Sound,
     *,

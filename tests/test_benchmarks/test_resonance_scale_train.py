@@ -7,8 +7,8 @@ import pytest
 
 from benchmarks.resonance_scale.frames import SpeakerFrames
 from benchmarks.resonance_scale.heldout import runs
+from benchmarks.resonance_scale.reference import HarmonicFrames
 from benchmarks.resonance_scale.train import draw_frames, train
-from vocal_analyzer.engine.resonance_scale import HarmonicFrames
 
 BINS_PER_OCTAVE = 48
 ORIGIN_HZ = 80.0

@@ -101,15 +101,20 @@ def test_browser_take_is_byte_identical_to_the_native_take(tmp_path: Path) -> No
 @pytest.mark.live_python
 def test_browser_take_analysis_matches_the_float_input(tmp_path: Path) -> None:
     vowel = vowel_like_harmonic(sample_rate_hz=SAMPLE_RATE_HZ, duration_s=3.0, f0_hz=190.0)
+    # Break the ceiling-search tie between perfectly stationary harmonic tracks.
+    noise = np.random.default_rng(599).normal(0, 0.002, vowel.samples.size)
+    samples = vowel.samples + noise.astype(np.float32)
     int16_path = tmp_path / "take.wav"
-    int16_path.write_bytes(_browser_wav(tmp_path, vowel.samples))
+    int16_path.write_bytes(_browser_wav(tmp_path, samples))
 
-    exact = analyze_sound(parselmouth.Sound(vowel.samples.astype(np.float64), SAMPLE_RATE_HZ))
+    exact = analyze_sound(parselmouth.Sound(samples.astype(np.float64), SAMPLE_RATE_HZ))
     quantized = analyze_file(int16_path)
 
     assert quantized.pitch.median == pytest.approx(exact.pitch.median, abs=0.5)
     exact_formants = exact.formants.primary_aggregate()
     quantized_formants = quantized.formants.primary_aggregate()
     assert exact_formants is not None and quantized_formants is not None
+    assert exact_formants.f1_median == pytest.approx(550, rel=0.01)
+    assert exact_formants.f2_median == pytest.approx(1700, rel=0.01)
     assert quantized_formants.f1_median == pytest.approx(exact_formants.f1_median, rel=0.01)
     assert quantized_formants.f2_median == pytest.approx(exact_formants.f2_median, rel=0.01)

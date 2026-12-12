@@ -52,19 +52,22 @@ fn harmonics<'py>(
     Ok(result)
 }
 
-#[pyfunction]
+#[pyfunction(signature = (pcm_16khz, voiced_times, source, source_rate, windows=None))]
 fn sibilant_batch<'py>(
     py: Python<'py>,
     pcm_16khz: Samples<'py>,
     voiced_times: Samples<'py>,
     source: Samples<'py>,
     source_rate: f64,
+    windows: Option<Samples<'py>>,
 ) -> PyResult<Bound<'py, PyDict>> {
     let pcm = values(pcm_16khz);
     let voiced = values(voiced_times);
     let source = values(source);
-    let bands = py
-        .detach(|| vocal_core::sibilant_batch::sibilant_batch(&pcm, &voiced, &source, source_rate));
+    let windows = windows.map(values).unwrap_or_default();
+    let bands = py.detach(|| {
+        vocal_core::sibilant_batch::sibilant_batch(&pcm, &voiced, &source, source_rate, &windows)
+    });
     let result = PyDict::new(py);
     for (key, band) in ["standard", "wide"].into_iter().zip(bands) {
         let Some(b) = band else {

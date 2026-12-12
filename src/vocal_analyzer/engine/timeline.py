@@ -10,7 +10,9 @@ import parselmouth
 
 from vocal_analyzer.engine.constants import LOW_SAMPLE_RATE_SKIP_HZ
 from vocal_analyzer.engine.formant_analysis import prepare_formant_analysis
+from vocal_analyzer.engine.intensity import intensity_track
 from vocal_analyzer.engine.pitch import PitchFrameTrack, extract_pitch_frame_track
+from vocal_analyzer.engine.saved import BurgTrack
 from vocal_analyzer.engine.voicing import (
     DEFAULT_VOICING_TOLERANCE_S,
     is_near_voiced_time,
@@ -32,7 +34,7 @@ def extract_timeline(
     pitch_median_hz: float | None = None,
     pitch_frame_track: PitchFrameTrack | None = None,
     voiced_times: np.ndarray | None = None,
-    formant_obj: parselmouth.Formant | None = None,
+    formant_obj: BurgTrack | None = None,
 ) -> TimelineData:
     """Extract time-series contour data from a Sound for visualization.
 
@@ -156,7 +158,7 @@ def _extract_pitch_contour_from_track(
 
 
 def _extract_formant_tracks(
-    formant: parselmouth.Formant,
+    formant: BurgTrack,
     voiced_times: np.ndarray,
     voicing_tolerance_s: float = DEFAULT_VOICING_TOLERANCE_S,
 ) -> list[tuple[float, float | None, float | None, float | None]]:
@@ -191,16 +193,12 @@ def _extract_intensity_contour(
     min_pitch: float,
 ) -> list[tuple[float, float]]:
     """Extract (time, dB) pairs from the intensity analysis."""
-    intensity = sound.to_intensity(minimum_pitch=min_pitch)
-    contour: list[tuple[float, float]] = []
-    # Access intensity values through the underlying matrix (row 0)
-    values = intensity.values[0]
-    for i in range(intensity.n_frames):
-        t = intensity.get_time_from_frame_number(i + 1)
-        db = float(values[i])
-        if not math.isnan(db):
-            contour.append((round(t, 4), round(db, 1)))
-    return contour
+    track = intensity_track(sound, min_pitch)
+    return [
+        (round(track.first_time_s + i * track.step_s, 4), round(float(db), 1))
+        for i, db in enumerate(track.values_db)
+        if math.isfinite(db)
+    ]
 
 
 def _extract_waveform(

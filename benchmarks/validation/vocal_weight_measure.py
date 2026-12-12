@@ -14,6 +14,7 @@ import numpy as np
 import parselmouth
 
 from benchmarks.archive_cache import download_archive
+from benchmarks.praat_cpps import _CPPS_PITCH_CEILING_HZ, _CPPS_PITCH_FLOOR_HZ
 from benchmarks.reporting import write_json
 from benchmarks.validation import openglot
 from benchmarks.validation.arctic_egg_derive import acoustic_delay
@@ -21,7 +22,6 @@ from benchmarks.validation.egg_contact import contact_track
 from benchmarks.validation.openglot_report import measure_pressure
 from benchmarks.validation.vocal_weight_inputs import Recording, recordings
 from vocal_analyzer.engine.audio import preprocess_audio
-from vocal_analyzer.engine.voice_quality import _CPPS_PITCH_CEILING_HZ, _CPPS_PITCH_FLOOR_HZ
 
 # Sign of the closure peak in dEGG, as in egg_f0.closure_instants.
 CLOSURE_POLARITY = {"svd": 1, "ptdb": 1, "arctic": -1}

@@ -80,7 +80,13 @@ Evidence reflects the documented corpus scope, never tolerance membership.
   for the gold-standard synthetic voice-quality rows via a frozen openSMILE
   eGeMAPSv02 offline export. The comparator records openSMILE `jitterLocal`
   and `shimmerLocaldB` values converted into Vocal Analyzer percent units and
-  reports analyzer-minus-comparator deltas.
+  reports analyzer-minus-comparator deltas. The Rust estimator measures
+  peak-to-peak amplitude between the midpoints on either side of each pulse.
+  It refines both extrema with 8× Kaiser-windowed sinc interpolation to
+  reduce dependence on sample timing. Shimmer on the 16 kHz synthetic
+  vowels measured 0.026% (clean), 0.714% (breathy) and 1.874% (rough).
+  All three passed the comparator tolerance. The largest difference was
+  0.541 percentage points below the comparator on the rough vowel.
 - The sustained-vowel suite serves as an acoustic continuity anchor for formant
   behavior.
 
@@ -94,15 +100,14 @@ Evidence reflects the documented corpus scope, never tolerance membership.
   connected-speech files under CC-BY-4.0. The `pvqd-pilot` benchmark suite is
   promoted to that full rated cohort using a committed metadata manifest of
   Mendeley file IDs, SHA256 hashes, sizes, source DOI/version, and rating-file
-  aliases; raw WAVs remain download-on-demand. The `pvqd-perception-v3` model
+  aliases; raw WAVs remain download-on-demand. The `pvqd-perception-v4` model
   predicts CAPE-V severity, roughness, breathiness, and strain from the
   analyzer's deterministic acoustic feature vector, with grouped held-out
   validation and runtime uncertainty. This tier reflects PVQD-internal
   speaker-grouped held-out and cross-validated scoring against published human
   voice-quality ratings, not cross-corpus validation on a second dataset.
-  Saved analyses using Rust pitch return `incompatible_model` for
-  `pvqd-perception-v3`. CAPE-V predictions for these analyses await the
-  pure-Rust v4 model.
+  The [v4 validation report](validation-perceptual-models.md) covers the
+  Rust acoustic inputs with automatic ceiling search enabled.
   Predictions for recordings measured with the reduced-order formant retry or
   with F4 from the four-formant refit carry the `experimental` tier
   (see [Method changes that affect evidence](validation-method-changes.md)).
@@ -159,25 +164,17 @@ Evidence reflects the documented corpus scope, never tolerance membership.
 - PVQD v4 natural-speech acoustic drift is tracked through the same
   download-on-demand `pvqd-pilot` suite used by the perception model. The
   acoustic benchmark rows remain continuity checks; the perceptual claim lives
-  only in the blessed `pvqd-perception-v3` model artifact and its held-out
+  only in the blessed `pvqd-perception-v4` model artifact and its held-out
   validation report.
 - `public-seed` remains the whole-recording continuity baseline for history
   and comparisons.
 
-CPPS reference: the reference implementation for `cpps_db` is Praat's own
-`Get CPPS`, from Praat 6.1.38 as bundled in `praat-parselmouth` 0.4.7 (locked in
-`uv.lock` and in the browser runtime lock). Clinical measures such as the AVQI
-use Praat's CPPS. VoiceSauce, ADSV and other tools smooth and fit the trend line
-differently, so a comparison against them would measure differences between CPPS
-definitions, and the project does not add one. The settings, defined in
-`extract_cpps` (`engine/voice_quality.py`), are: `To PowerCepstrogram` with pitch
-floor 60 Hz, time step 0.002 s, maximum frequency 5000 Hz and pre-emphasis from
-50 Hz; then `Get CPPS` with tilt subtracted before smoothing, time-averaging
-window 0.01 s, quefrency-averaging window 0.001 s, peak search between 60 Hz and
-330 Hz, tolerance 0.05, parabolic interpolation, trend-line quefrency range
-passed as 0.001 s to 0 (Praat 6.1.38 treats a maximum at or below the minimum as
-the full quefrency range), exponential-decay trend line and robust fit. A change to
-the Praat version or any of these settings is a method change (see below).
+The CPPS reference is Praat 6.1.38 in Parselmouth 0.4.7. The
+[reference implementation](../benchmarks/praat_cpps.py) checks the Rust
+kernel against a 60–330 Hz peak search with 50 Hz pre-emphasis, 2 ms hops,
+a robust exponential trend removed before smoothing, 10 ms time averaging
+and 1 ms quefrency averaging. The parity tests cover public speech at six
+sample rates, short windows and filter boundaries.
 
 #### OPENGLOT
 
@@ -348,7 +345,7 @@ unavailable (`null`), not 0 dB.
 Some detector thresholds are tuned operating points with no literature source. They
 are documented where they are defined and covered by tests: the sibilant detector's
 high-band ratio, relative-dB, zero-crossing, segment-duration, segment-gap and
-center-of-gravity floors (`engine/sibilants.py`); the realtime analysis windows
+center-of-gravity floors (`benchmarks/sibilants.py`); the realtime analysis windows
 (`rust/crates/vocal-core/src/analyzer.rs`) and adaptive noise-floor gate
 (`rust/crates/vocal-core/src/voicing_gate.rs`); the formant-ceiling search's
 plausibility bands and identity-continuity weight and tolerance

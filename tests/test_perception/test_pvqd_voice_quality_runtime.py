@@ -7,8 +7,9 @@ import numpy as np
 import pytest
 
 import vocal_analyzer.perception.pvqd_voice_quality as pvqd_module
+from vocal_analyzer.engine.method_versions import analysis_method_versions
 from vocal_analyzer.models.results import AnalysisResult
-from vocal_analyzer.perception.features import FEATURE_NAMES
+from vocal_analyzer.perception.features import FEATURE_METHOD_FIELDS, FEATURE_NAMES
 from vocal_analyzer.perception.models import RidgeModel
 from vocal_analyzer.perception.pvqd_voice_quality import (
     PVQD_VALIDATION_BOUNDARY,
@@ -25,23 +26,7 @@ from vocal_analyzer.perception.pvqd_voice_quality import (
 
 FIXTURE = Path("tests/fixtures/perception_analysis_result.json")
 METHOD_2_HARMONICS = {"corrected_h1_h2_db": "2", "h1_a3_db": "2"}
-# The saved methods used to train PVQD v3, before the pitch change.
-PVQD_V3_METHODS = {
-    "formants.formant_dispersion_hz": "5",
-    "formants.vtl_cm": "5",
-    "formants.f1_median": "7",
-    "formants.f2_median": "7",
-    "formants.f3_median": "7",
-    "corrected_h1_h2_db": "4",
-    "h1_a3_db": "4",
-    "residual_h1_db": "2",
-    "formants.per_vowel.aggregate.f1_median": "8",
-    "formants.per_vowel.aggregate.f2_median": "8",
-    "formants.per_vowel.aggregate.f3_median": "8",
-    "formants.per_vowel.evidence.segment_count": "5",
-    "formants.per_vowel.evidence.vowel_class_count": "5",
-    "formants.per_vowel.evidence.mean_stability": "5",
-}
+PVQD_V4_METHODS = analysis_method_versions(ceiling_search=True, per_vowel_only=False)
 
 
 def _result() -> AnalysisResult:
@@ -91,7 +76,12 @@ def _artifact_payload() -> dict[str, object]:
         "evidence_status": "externally_validated",
         "validation_boundary": PVQD_VALIDATION_BOUNDARY,
         "file_count": 296,
-        "method_versions": dict(METHOD_2_HARMONICS),
+        "method_versions": {
+            field: "2"
+            if field in ("voice_quality.corrected_h1_h2_db", "voice_quality.h1_a3_db")
+            else "1"
+            for field in FEATURE_METHOD_FIELDS
+        },
         "uncertainty_mae": 6.5,
         "target_mae": {target_name: 6.5 for target_name in PVQD_VOICE_QUALITY_TARGET_NAMES},
         "model": model.to_dict(),
@@ -345,14 +335,14 @@ def test_shipped_artifact_predicts_for_compatible_saved_result(retried, evidence
     _load_default_pvqd_voice_quality_artifact.cache_clear()
     artifact = load_pvqd_voice_quality_artifact()
     result = _result()
-    result.analysis_method_version = dict(PVQD_V3_METHODS)
+    result.analysis_method_version = dict(PVQD_V4_METHODS)
     result.formants.ceiling_search_ran = True
     result.formants.reduced_order_search_ran = retried
 
     result.voice_quality_perception = predict_pvqd_voice_quality(result, artifact)
 
     assert result.voice_quality_perception is not None
-    assert result.voice_quality_perception.model_version == "pvqd-perception-v3"
+    assert result.voice_quality_perception.model_version == "pvqd-perception-v4"
     assert result.voice_quality_perception.evidence_status == evidence_status
     assert "voice_quality_perception" not in result.metric_evidence
     stored = result.to_dict()["voice_quality_perception"]
@@ -407,57 +397,26 @@ def test_artifact_refuses_method_versions_it_was_not_trained_on(methods):
     assert result.metric_evidence["voice_quality_perception"].reasons == ("incompatible_model",)
 
 
-@pytest.mark.parametrize(
-    "field",
-    [
-        "corrected_h1_h2_db",
-        "h1_a3_db",
-        "formants.per_vowel.aggregate.f1_median",
-        # Version 1 here means the formant ceiling search was off.
-        "formants.formant_dispersion_hz",
-    ],
-)
-def test_shipped_artifact_refuses_other_measurement_method(field):
-    _load_default_pvqd_voice_quality_artifact.cache_clear()
-    artifact = load_pvqd_voice_quality_artifact()
+@pytest.mark.parametrize("field", FEATURE_METHOD_FIELDS)
+def test_shipped_artifact_refuses_changed_input(field):
     result = _result()
-    result.analysis_method_version = {**PVQD_V3_METHODS, field: "1"}
-
-    assert artifact is not None
-    assert predict_pvqd_voice_quality(result, artifact) is None
+    result.analysis_method_version = {**PVQD_V4_METHODS, field: "99"}
+    assert predict_pvqd_voice_quality(result) is None
     assert result.metric_evidence["voice_quality_perception"].reasons == ("incompatible_model",)
 
 
-@pytest.mark.parametrize(
-    "field",
-    [
-        "pitch.median",
-        "harmonicity.mean_hnr_db",
-        "voice_quality.cpps_db",
-        "voice_quality.raw_h1_h2_db",
-        "voice_quality.jitter_local_percent",
-        "voice_quality.shimmer_local_percent",
-        "voice_quality.alpha_ratio_db",
-        "voice_quality.hammarberg_index_db",
-        "voice_quality.spectral_slope_db_per_oct",
-    ],
-)
-def test_shipped_artifact_refuses_bumped_baseline_feature_method(field):
-    _load_default_pvqd_voice_quality_artifact.cache_clear()
-    artifact = load_pvqd_voice_quality_artifact()
-    result = _result()
-    result.analysis_method_version = {**PVQD_V3_METHODS, field: "2"}
-
-    assert artifact is not None
-    assert predict_pvqd_voice_quality(result, artifact) is None
-    assert result.metric_evidence["voice_quality_perception"].reasons == ("incompatible_model",)
+def test_artifact_rejects_an_unpinned_feature():
+    payload = _artifact_payload()
+    del payload["method_versions"]["formants.whole_recording.f4_median"]
+    with pytest.raises(ValueError, match="pin every input"):
+        PVQDVoiceQualityArtifact.from_dict(payload)
 
 
 SPEECH_WAV = Path(__file__).resolve().parents[2] / "spikes" / "fixtures" / "cmu-slt-a0001.wav"
 
 
 @pytest.mark.parametrize("max_formant", [None, 5500.0])
-def test_shipped_artifact_refuses_new_pitch_with_either_ceiling_setting(max_formant):
+def test_shipped_artifact_requires_the_training_ceiling_setting(max_formant):
     from vocal_analyzer.engine.analyzer import AnalysisConfig, analyze_sound
     from vocal_analyzer.engine.audio import load_audio
 
@@ -470,9 +429,12 @@ def test_shipped_artifact_refuses_new_pitch_with_either_ceiling_setting(max_form
     )
 
     prediction = predict_pvqd_voice_quality(result, artifact)
-
-    assert prediction is None
-    assert result.metric_evidence["voice_quality_perception"].reasons == ("incompatible_model",)
+    if max_formant is None:
+        assert prediction is not None
+        assert prediction.model_version == "pvqd-perception-v4"
+    else:
+        assert prediction is None
+        assert result.metric_evidence["voice_quality_perception"].reasons == ("incompatible_model",)
 
 
 def test_artifact_declaring_method_2_refuses_method_1_result():

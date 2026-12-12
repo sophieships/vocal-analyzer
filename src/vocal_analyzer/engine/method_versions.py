@@ -2,12 +2,12 @@
 
 
 # Flat F1-F3 aliases can represent either aggregate. Reserve distinct versions across
-# both modes and settings, including the earlier branch-specific stamps through 8.
+# both modes and settings, including the earlier branch-specific stamps through 12.
 def _formant_methods(*, search: bool) -> dict[str, str]:
-    whole, aggregate = ("10", "12") if search else ("9", "11")
-    f4, dispersion = ("6", "7") if search else ("5", "6")
-    detail, evidence = ("5", "7") if search else ("4", "6")
-    corrected, coherence = ("6", "5") if search else ("5", "4")
+    whole, aggregate = ("14", "16") if search else ("13", "15")
+    f4, dispersion = ("8", "9") if search else ("7", "8")
+    detail, evidence = ("7", "9") if search else ("6", "8")
+    corrected, coherence = ("8", "7") if search else ("7", "6")
     return {
         **{
             f"{prefix}.{field}": version
@@ -91,10 +91,15 @@ ANALYSIS_METHOD_VERSIONS: dict[str, str] = {
     "formants.whole_recording.num_voiced_frames": "2",
     "raw_h1_h2_db": "2",
     "spectral_tilt": "2",
-    "jitter_local_percent": "2",
-    "shimmer_local_percent": "2",
-    "harmonicity.mean_hnr_db": "2",
-    "intensity.mean_db": "2",
+    "jitter_local_percent": "3",
+    "shimmer_local_percent": "3",
+    "harmonicity.mean_hnr_db": "3",
+    "intensity.mean_db": "3",
+    "voice_quality.cpps_db": "2",
+    "voice_quality.alpha_ratio_db": "2",
+    "voice_quality.hammarberg_index_db": "2",
+    "voice_quality.spectral_slope_db_per_oct": "2",
+    "audio_info.effective_bandwidth_hz": "2",
     "audio_info.estimated_snr_db": "2",
     "audio_info.noise_floor_dbfs": "2",
     "audio_info.spl_stability_db": "2",

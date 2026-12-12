@@ -104,7 +104,7 @@ async function handle(data: unknown): Promise<void> {
     emit({ ...identity, type: 'ready', capabilities: ['analysis', 'wav', 'mp3', 'aiff'] });
     try {
       const core = await newCore();
-      py.globals.set('_pitch_track', core.pitchTrack);
+      py.globals.set('_saved_core', core);
       py.globals.set('_goal_profile_json', core.goalProfileJson);
       py.globals.set('_presentation_json', core.presentationJson);
       py.globals.set('_browser_pcm', pcm.samples);
@@ -158,7 +158,7 @@ analyze_json(_browser_input, _browser_pcm.to_py(), _browser_rate, _browser_progr
       py.globals.delete('_browser_input');
       py.globals.delete('_goal_profile_json');
       py.globals.delete('_presentation_json');
-      py.globals.delete('_pitch_track');
+      py.globals.delete('_saved_core');
       py.globals.delete('_browser_progress');
       py.globals.delete('_browser_cancelled');
       py.globals.delete('_browser_pcm');

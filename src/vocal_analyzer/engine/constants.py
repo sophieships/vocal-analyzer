@@ -32,6 +32,8 @@ PITCH_FLOOR_MIN: Final[float] = 40.0
 PITCH_FLOOR_MAX: Final[float] = 600.0
 PITCH_CEILING_MIN: Final[float] = 100.0
 PITCH_CEILING_MAX: Final[float] = 1200.0
+FORMANT_CEILING_MIN_HZ: Final[int] = 1_000
+FORMANT_CEILING_MAX_HZ: Final[int] = 16_000
 
 # Opening words of each measurement warning that changes how a user should read
 # the numbers, keyed by the metric-evidence reason code raised under the same

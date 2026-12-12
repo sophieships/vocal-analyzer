@@ -1,0 +1,20 @@
+{
+  "artifact_dir": "<artifact-dir>",
+  "baseline_version": "v1",
+  "corridor": "off",
+  "environment": {
+    "machine": "<machine>",
+    "parselmouth_version": "0.4.7",
+    "platform": "macOS-27.0.1-arm64-arm-64bit",
+    "python_version": "3.11.14"
+  },
+  "git": {
+    "branch": "feat/saved-rust-cutover-pvqd-v4",
+    "dirty": false,
+    "sha": "b4d533babfb60c6ad615e28ee4e5bfe52b8955ef",
+    "short_sha": "b4d533bab"
+  },
+  "subset": "all",
+  "suite": "sustained-vowel",
+  "timestamp": "2026-12-12T11:25:59.285759+00:00"
+}

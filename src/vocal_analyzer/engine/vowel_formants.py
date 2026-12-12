@@ -19,6 +19,7 @@ from vocal_analyzer.engine.formant_analysis import (
     is_out_of_band_formant,
     prepare_formant_analysis,
 )
+from vocal_analyzer.engine.saved import BurgTrack
 from vocal_analyzer.engine.voicing import (
     DEFAULT_VOICING_TOLERANCE_S,
     is_near_voiced_time,
@@ -35,7 +36,7 @@ def extract_segment_formants(
     voiced_times: np.ndarray,
     max_formant: float | None = None,
     pitch_median_hz: float | None = None,
-    formant_obj: parselmouth.Formant | None = None,
+    formant_obj: BurgTrack | None = None,
     max_number_of_formants: int = 5,
     time_step: float = 0.01,
     voicing_tolerance_s: float = DEFAULT_VOICING_TOLERANCE_S,
@@ -162,8 +163,7 @@ def extract_segment_formants(
         # sentinel does not, so it carries its own out-of-band signal.
         logger.warning(
             "Discarded %d out-of-band formant reading(s) above the %.0f Hz Burg ceiling "
-            "in per-word extraction; a nonzero count can indicate a defective Praat/BLAS "
-            "build.",
+            "in per-word extraction.",
             out_of_band,
             plausibility_ceiling,
         )

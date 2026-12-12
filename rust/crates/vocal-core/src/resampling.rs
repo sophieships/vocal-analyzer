@@ -7,7 +7,7 @@
 //! as decimating it whole.
 
 mod saved;
-pub(crate) use saved::SavedSignal;
+pub(crate) use saved::{SavedSignal, kaiser_sinc};
 
 use crate::InvalidArgument;
 use crate::numeric::{blackman, sinc, sum};

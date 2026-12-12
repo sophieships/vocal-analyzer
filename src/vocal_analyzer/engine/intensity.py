@@ -1,35 +1,42 @@
-"""Intensity extraction helpers.
+"""Relative intensity on a centered pitch-dependent frame grid."""
 
-The mean intensity reported here comes from Praat's ``Sound.to_intensity`` and
-is useful for relative within-tool comparisons only. It is not calibrated SPL.
-"""
+from dataclasses import dataclass
 
-from __future__ import annotations
-
-import logging
-from math import isfinite
-
+import numpy as np
 import parselmouth
 
+from vocal_analyzer.engine.saved import core, pcm
 from vocal_analyzer.models.results import IntensityResult
 
-logger = logging.getLogger(__name__)
 
+@dataclass(frozen=True)
+class IntensityTrack:
+    mean_db: float | None
+    first_time_s: float
+    step_s: float
+    values_db: np.ndarray
 
-def extract_intensity(
-    sound: parselmouth.Sound,
-    *,
-    min_pitch: float,
-) -> IntensityResult:
-    """Extract mean finite intensity from Praat's uncalibrated dB-like contour."""
-    try:
-        intensity = sound.to_intensity(minimum_pitch=min_pitch)
-    except parselmouth.PraatError:
-        logger.warning(
-            "Intensity unavailable: Praat computation failed.",
-            exc_info=True,
+    def get_value(self, time: float) -> float:
+        position = (time - self.first_time_s) / self.step_s
+        lower = int(np.floor(position))
+        if not 0 <= position <= len(self.values_db) - 1:
+            return float("nan")
+        start = self.values_db[lower]
+        return float(
+            start
+            + (position - lower) * (self.values_db[min(lower + 1, len(self.values_db) - 1)] - start)
         )
-        return IntensityResult(mean_db=None)
-    values = [float(value) for value in intensity.values[0] if isfinite(value)]
-    mean_db = round(sum(values) / len(values), 2) if values else None
-    return IntensityResult(mean_db=mean_db)
+
+
+def intensity_track(sound: parselmouth.Sound, min_pitch: float) -> IntensityTrack:
+    data = core.intensity(*pcm(sound), min_pitch=min_pitch)
+    return IntensityTrack(
+        data["mean_db"],
+        sound.xmin + data["first_time_s"],
+        data["step_s"],
+        np.asarray(data["values_db"]),
+    )
+
+
+def extract_intensity(sound: parselmouth.Sound, *, min_pitch: float) -> IntensityResult:
+    return IntensityResult(mean_db=intensity_track(sound, min_pitch).mean_db)

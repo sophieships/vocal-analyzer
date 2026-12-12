@@ -39,7 +39,12 @@ fn summarize(segments: &[SibilantSegment], peaks: &[f64]) -> Option<Band> {
     })
 }
 
-fn detect(pcm: &[f64], voiced: &[f64], peaks: &mut Vec<f64>) -> Vec<SibilantSegment> {
+fn detect(
+    pcm: &[f64],
+    voiced: &[f64],
+    peaks: &mut Vec<f64>,
+    windows: &[f64],
+) -> Vec<SibilantSegment> {
     let mut loudest = 0.0_f64;
     let mut candidates = Vec::new();
     for (i, frame) in pcm.windows(400).step_by(160).enumerate() {
@@ -47,6 +52,15 @@ fn detect(pcm: &[f64], voiced: &[f64], peaks: &mut Vec<f64>) -> Vec<SibilantSegm
             continue;
         };
         loudest = loudest.max(view.high_power);
+        if !windows.is_empty()
+            && !windows
+                .as_chunks::<2>()
+                .0
+                .iter()
+                .any(|w| (w[0]..=w[1]).contains(&view.center_time))
+        {
+            continue;
+        }
         let tolerance = 0.015 + 1e-9;
         let index = voiced.partition_point(|&t| t < view.center_time - tolerance);
         if voiced
@@ -99,15 +113,21 @@ fn remeasure(segments: &mut Vec<SibilantSegment>, source: &[f64], rate: f64, pea
     segments.retain(|s| !s.frames.is_empty());
 }
 
-/// Run the `energy` method. `voiced` holds sorted voiced frame centers in seconds. The two bands are
+/// Optional flattened start/end pairs gate candidate centers before segment formation. `voiced` holds sorted voiced frame centers in seconds. The two bands are
 /// 1–8 and 1–11 kHz. Peak frequency follows the same median hierarchy as CoG.
-pub fn sibilant_batch(pcm: &[f64], voiced: &[f64], source: &[f64], rate: f64) -> [Option<Band>; 2] {
+pub fn sibilant_batch(
+    pcm: &[f64],
+    voiced: &[f64],
+    source: &[f64],
+    rate: f64,
+    windows: &[f64],
+) -> [Option<Band>; 2] {
     with_caches(&mut Caches::default(), || {
         if !rate.is_finite() || rate < f64::from(MIN_SAMPLE_RATE_HZ) {
             return [None, None];
         }
         let mut peaks = Vec::new();
-        let mut segments = detect(pcm, voiced, &mut peaks);
+        let mut segments = detect(pcm, voiced, &mut peaks, windows);
         let standard = summarize(&segments, &peaks);
         if rate < 22050.0 {
             return [standard, None];
