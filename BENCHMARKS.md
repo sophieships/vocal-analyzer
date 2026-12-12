@@ -115,6 +115,10 @@ The [OPENGLOT research-local suite](benchmarks/validation/OPENGLOT.md) runs with
 `make bench-openglot`. It compares the pressure and source channels at native
 and analysis rates and reports instrumented natural vowels separately.
 
+The [vocal weight benchmark](benchmarks/validation/VOCAL_WEIGHT.md) runs with
+`make bench-vocal-weight`. It measures EGG contact tracking, matched
+within-speaker contrasts and synthetic phonation differences.
+
 ## Commands
 
 ```bash

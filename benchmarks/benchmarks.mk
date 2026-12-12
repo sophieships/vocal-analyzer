@@ -139,3 +139,7 @@ bench-sensitivity: ## Run registered synthetic sensitivity diagnostics (requires
 .PHONY: bench-openglot
 bench-openglot: ## Compare OPENGLOT pressure/source pairs in the research-local cache (about 183 MB)
 	uv run python -m benchmarks.validation.openglot_report $(OPENGLOT_ARGS)
+
+.PHONY: bench-vocal-weight
+bench-vocal-weight: ## Compare microphone cues with EGG contact and synthetic phonation contrasts
+	uv run python -m benchmarks.validation.vocal_weight $(VOCAL_WEIGHT_ARGS)

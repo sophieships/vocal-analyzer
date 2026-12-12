@@ -6,6 +6,9 @@
 //! position across calls, so decimating a stream chunk by chunk yields the same samples
 //! as decimating it whole.
 
+mod saved;
+pub(crate) use saved::SavedSignal;
+
 use crate::InvalidArgument;
 use crate::numeric::{blackman, sinc, sum};
 

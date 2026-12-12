@@ -29,13 +29,13 @@ Rules for notices, undo bars, confirmation sheets, analyzer consent, microphone/
 
 ### Analyzer download consent (browser build)
 
-- Triggered only by actions requiring the analyzer: opening a saved reading, adding a file in Recordings, **Save and analyze** in Practice recap or take recovery, and **Download the analyzer** under Practice's exercise picker. Live Practice never triggers it on open or Start.
+- Triggered only by actions requiring the analyzer: opening a saved reading, adding a file in Recordings, or **Save and analyze** in Practice recap or take recovery. Live Practice never triggers it on open or Start.
 - **Returning to a saved reading:** Before showing a delayed consent sheet, Recordings checks the download size again. If the user installed the analyzer in Settings, the reading opens without a prompt.
 - **Sheet:** `"Download the analyzer to this browser?"` with facts for **Size** (actual compressed transfer bytes from the release manifest, e.g., `"<N> MB; updates download only the parts that change"`), **Kept** (`"In this browser, for later visits and offline use, until this site's data is cleared"`), **Privacy** ([Voice and copy](DESIGN-VOICE.md#where-audio-goes)), and **For** (`"Analyzing the takes you save and the files you add"`). Actions: **Download and continue** / **Not now**. One prompt at a time across surfaces.
 - **After consent:** Transitions to progress notice `"Downloading the analyzer"` (`"5.0 of <N> MB"`), automatically resuming the waiting analysis or save on completion. Failed downloads display `"The download stopped at <X> of <N> MB"` with **Try again** (resumes without re-asking) or **Not now**; insufficient quota shows `"This browser has no room for the analyzer. Free some space, then try again."`
 - **After "Not now":** Saved readings show warning `"This reading opens with the analyzer"` with **Download and open**, Play, and Download; Practice keeps the recap with Save focused. If reading the download size fails, announces `"Couldn't get the analyzer's download size. Try again."`
 - **Upgrades:** Devices that previously completed an analyzer install update silently on new releases (copying unchanged parts and removing the previous version); removing the analyzer in Settings revokes that consent.
-- **Practice picker without analyzer:** Offers free practice and shows `"Exercises and today's session come from your recordings and need the analyzer."` with **Download the analyzer**. If exercise loading fails with the analyzer installed, shows `"Couldn't load exercises."` + **Try again**.
+- The Practice picker and guided session load without the analyzer. If the list fails to load, show "Couldn't load exercises." and **Try again**.
 
 ### Take recovery, microphone, offline, and server states
 

@@ -324,7 +324,7 @@ test("the Today's session entry wraps at phone width and 200% text and stays one
   page,
 }) => {
   await skipWithoutFileSystem(page);
-  // A fresh profile has no recordings, so Practice offers the catalog's feminine plan.
+  // A fresh profile has no recordings, so Practice offers the feminine starter plan.
   const pill = page.getByRole('button', {
     name: "Today's session is ready: Higher pitch",
     exact: true,
@@ -390,7 +390,7 @@ test('Tab draws a visible outline on the Practice exercise picker in forced colo
 test.describe('the phone folds', () => {
   let server;
   test.beforeAll(async () => {
-    server = await site(await assembleRelease({ pyodide: true, exercises: true }));
+    server = await site(await assembleRelease({ pyodide: true }));
   });
   test.afterAll(async () => {
     await server?.close();

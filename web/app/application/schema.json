@@ -8917,46 +8917,6 @@
               "type": "string"
             },
             "result": {
-              "$ref": "#/$defs/ExerciseLibrary"
-            },
-            "type": {
-              "const": "exercises-result"
-            },
-            "version": {
-              "const": 1
-            }
-          },
-          "required": [
-            "version",
-            "requestId",
-            "jobId",
-            "generation",
-            "type",
-            "result",
-            "heapBytes"
-          ],
-          "type": "object"
-        },
-        {
-          "additionalProperties": false,
-          "properties": {
-            "generation": {
-              "minimum": 0,
-              "type": "integer"
-            },
-            "heapBytes": {
-              "minimum": 0,
-              "type": "integer"
-            },
-            "jobId": {
-              "minLength": 1,
-              "type": "string"
-            },
-            "requestId": {
-              "minLength": 1,
-              "type": "string"
-            },
-            "result": {
               "$ref": "#/$defs/EditedTranscript"
             },
             "type": {
@@ -9271,52 +9231,6 @@
             "generation",
             "type",
             "report",
-            "config",
-            "preferences"
-          ],
-          "type": "object"
-        },
-        {
-          "additionalProperties": false,
-          "properties": {
-            "config": {
-              "$ref": "#/$defs/AppConfig"
-            },
-            "generation": {
-              "minimum": 0,
-              "type": "integer"
-            },
-            "jobId": {
-              "minLength": 1,
-              "type": "string"
-            },
-            "preferences": {
-              "$ref": "#/$defs/Preferences"
-            },
-            "reports": {
-              "items": {
-                "$ref": "#/$defs/AnalysisReport"
-              },
-              "type": "array"
-            },
-            "requestId": {
-              "minLength": 1,
-              "type": "string"
-            },
-            "type": {
-              "const": "exercises"
-            },
-            "version": {
-              "const": 1
-            }
-          },
-          "required": [
-            "version",
-            "requestId",
-            "jobId",
-            "generation",
-            "type",
-            "reports",
             "config",
             "preferences"
           ],

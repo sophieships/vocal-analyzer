@@ -16,36 +16,19 @@ if __name__ == "__main__":
 
 from vocal_analyzer.config import UserConfig
 from vocal_analyzer.engine.method_versions import TRANSCRIPTION_METHOD_VERSIONS
-from vocal_analyzer.exercises.library import (
-    build_exercise_library,
-    build_session_plan,
-)
 from vocal_analyzer.exercises.targets import (
     MAX_PITCH_TARGET_HZ,
     MIN_PITCH_TARGET_HZ,
-    ExerciseTargetProfile,
-    exercise_target_profile,
 )
-from vocal_analyzer.models.profiles import VoiceGoalProfile, builtin_goal_profiles
 from vocal_analyzer.models.session import SESSION_HEADLINE_KEYS
 from vocal_analyzer.summaries.metric_registry import build_evidence_status_catalog
 from vocal_analyzer.summaries.presentation import NEAR_MARGINS_ST
 from vocal_analyzer.summaries.tooltips import TOOLTIPS
 from vocal_analyzer.web.api import config_view_response, get_profiles
 from vocal_analyzer.web.docs_registry import METRIC_DOCS, docs_href
-from vocal_analyzer.web.dto.exercises import ExerciseLibraryView
 from vocal_analyzer.web.preferences import READING_PASSAGE_MAX_LENGTH, Preferences
 from vocal_analyzer.web.realtime_sessions import DEFAULT_MAX_SESSION_DURATION_S
 from vocal_analyzer.web.ui_catalog import build_ui_catalog
-
-
-def _exercises(profile: ExerciseTargetProfile, goal: VoiceGoalProfile) -> ExerciseLibraryView:
-    exercises = build_exercise_library(profile, goal)
-    return ExerciseLibraryView.from_domain(
-        profile=profile,
-        exercises=exercises,
-        session_plan=build_session_plan(profile, exercises, goal),
-    )
 
 
 def browser_catalog() -> dict:
@@ -54,7 +37,6 @@ def browser_catalog() -> dict:
         family: {capability: False for capability in members}
         for family, members in config["capabilities"].items()
     }
-    profile = exercise_target_profile([])
     return {
         "schema_version": 1,
         "config": config,
@@ -78,10 +60,6 @@ def browser_catalog() -> dict:
         "pitch_anchor_bounds_hz": [MIN_PITCH_TARGET_HZ, MAX_PITCH_TARGET_HZ],
         "docs_links": {key: docs_href(key) for key in METRIC_DOCS},
         "evidence": build_evidence_status_catalog(),
-        "exercises": {
-            key: _exercises(profile, goal).model_dump(mode="json")
-            for key, goal in builtin_goal_profiles().items()
-        },
     }
 
 

@@ -102,7 +102,6 @@ export const GOAL_CASES = {
             cancel() {},
             dispose() {},
           },
-          exercises: absent('exercises'),
         });
       },
     });

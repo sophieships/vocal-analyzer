@@ -199,7 +199,7 @@ pub fn lpc_order(sample_rate_hz: u32) -> usize {
 }
 
 /// The conventional pole bandwidth `-fs * ln|root| / pi`.
-fn pole_bandwidth_hz(root: Complex, sample_rate_hz: u32) -> f64 {
+pub(crate) fn pole_bandwidth_hz(root: Complex, sample_rate_hz: u32) -> f64 {
     -f64::from(sample_rate_hz) * libm::log(libm::hypot(root.re, root.im)) / PI
 }
 

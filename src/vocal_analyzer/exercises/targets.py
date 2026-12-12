@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import sys
 from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Final, Literal, TypeAlias
@@ -37,20 +36,21 @@ class ExerciseTargetProfile:
         }
 
 
+def pitch_summaries(results: Iterable[AnalysisResult]) -> list[dict[str, float]]:
+    return [
+        {"median": result.pitch.median, "min": result.pitch.min, "max": result.pitch.max}
+        for result in results
+    ]
+
+
 def exercise_target_profile(
     results: Iterable[AnalysisResult],
     *,
     saved_pitch_anchor_hz: float | None = None,
 ) -> ExerciseTargetProfile:
     """Send only the selected pitch summaries and practice override to the shared core."""
-    if sys.platform == "emscripten":
-        from __main__ import _exercise_target_profile_json as exercise_target_profile_json
-    else:
-        from vocal_analyzer_core import exercise_target_profile_json
+    from vocal_analyzer_core import exercise_target_profile_json
 
-    pitches = [
-        {"median": result.pitch.median, "min": result.pitch.min, "max": result.pitch.max}
-        for result in results
-    ]
+    pitches = pitch_summaries(results)
     request = json.dumps({"pitches": pitches, "saved_pitch_anchor_hz": saved_pitch_anchor_hz})
     return ExerciseTargetProfile(**json.loads(exercise_target_profile_json(request)))

@@ -4,10 +4,8 @@ import json
 
 import pytest
 
-from vocal_analyzer.exercises.library import build_exercise_library
+from tests.helpers.exercises import exercises_by_id
 from vocal_analyzer.exercises.scoring import score_exercise_frame
-from vocal_analyzer.exercises.targets import ExerciseTargetProfile
-from vocal_analyzer.models.profiles import FEMININE_REFERENCE
 from vocal_analyzer.realtime.models import (
     REALTIME_CONFIG_SCHEMA,
     REALTIME_PACKET_SCHEMA,
@@ -24,25 +22,11 @@ from vocal_analyzer.realtime.models import (
 
 
 def _exercise():
-    profile = ExerciseTargetProfile(
-        pitch_anchor_hz=180.0,
-        pitch_low_hz=150.0,
-        pitch_high_hz=220.0,
-        history_count=2,
-    )
-    library = {e.id: e for e in build_exercise_library(profile, FEMININE_REFERENCE)}
-    return library["constant-pitch"]
+    return exercises_by_id()["constant-pitch"]
 
 
 def _resonance_exercise():
-    profile = ExerciseTargetProfile(
-        pitch_anchor_hz=180.0,
-        pitch_low_hz=150.0,
-        pitch_high_hz=220.0,
-        history_count=2,
-    )
-    library = {e.id: e for e in build_exercise_library(profile, FEMININE_REFERENCE)}
-    return library["resonance-target"]
+    return exercises_by_id()["resonance-target"]
 
 
 def _make_packet() -> RealtimePacket:

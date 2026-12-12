@@ -133,28 +133,18 @@ pub struct HarmonicFrame {
     pub levels_db: [f64; MAX_HARMONICS],
 }
 
-/// Extract one voiced frame's harmonic levels from `samples_16k` centered at `center`.
-///
-/// Mirrors `engine/resonance_scale.py::harmonic_frames`: a Hann window of four pitch periods
-/// clamped to 25–50 ms (`half = round(clamp(2 / f0, 0.0125, 0.025) * rate)`), zero-padded to
-/// `N_FFT = 2048`, taking each harmonic's peak within `±0.2 * f0` of `k * f0`.
-pub fn extract_harmonic_frame(
-    samples_16k: &[f64],
+pub(crate) fn harmonic_window(
+    len: usize,
     rate: f64,
     center: usize,
     f0_hz: f64,
-) -> Option<HarmonicFrame> {
+) -> Option<(usize, usize, usize)> {
     if !f0_hz.is_finite() || f0_hz <= 0.0 || !rate.is_finite() || rate <= 0.0 {
         return None;
     }
     let half_s = (2.0 / f0_hz).clamp(0.0125, 0.025);
     let half = (half_s * rate).round_ties_even() as usize;
-    if half == 0
-        || center < half
-        || center
-            .checked_add(half)
-            .is_none_or(|end| end > samples_16k.len())
-    {
+    if half == 0 || center < half || center.checked_add(half).is_none_or(|end| end > len) {
         return None;
     }
     let f_max = F_HI_HZ.min(rate * 0.5 - f0_hz);
@@ -174,6 +164,21 @@ pub fn extract_harmonic_frame(
         return None;
     }
 
+    Some((half, first_k, count))
+}
+
+/// Extract one voiced frame's harmonic levels from `samples_16k` centered at `center`.
+///
+/// Mirrors `engine/resonance_scale.py::harmonic_frames`: a Hann window of four pitch periods
+/// clamped to 25–50 ms (`half = round(clamp(2 / f0, 0.0125, 0.025) * rate)`), zero-padded to
+/// `N_FFT = 2048`, taking each harmonic's peak within `±0.2 * f0` of `k * f0`.
+pub fn extract_harmonic_frame(
+    samples_16k: &[f64],
+    rate: f64,
+    center: usize,
+    f0_hz: f64,
+) -> Option<HarmonicFrame> {
+    let (half, first_k, count) = harmonic_window(samples_16k.len(), rate, center, f0_hz)?;
     let win_len = 2 * half;
     let denom = (win_len - 1) as f64;
     let two_pi = 2.0 * core::f64::consts::PI;

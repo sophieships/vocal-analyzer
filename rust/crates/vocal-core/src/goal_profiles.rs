@@ -271,27 +271,31 @@ pub fn goal_profile_json(request: &str) -> Result<String> {
             if action == "validate" {
                 text(validate_profile_key(key)?)
             } else {
-                let base = get_profile(key)?;
-                let show = boolean(
-                    "show_classification",
-                    data.get("show_classification").or(Some(&Json::Bool(true))),
-                )?;
-                let mut overrides = Vec::new();
-                for target in base.targets.iter().flatten() {
-                    if let Some(bounds) = data.get("overrides").and_then(|o| o.get(target.metric)) {
-                        overrides.push((
-                            target.metric,
-                            BandOverride {
-                                low: optional_number(bounds, "low")?,
-                                high: optional_number(bounds, "high")?,
-                            },
-                        ));
-                    }
-                }
-                resolve_effective_profile(base, &overrides, show).to_wire(data.get("overrides"))
+                profile_from_request(&data, key)?.to_wire(data.get("overrides"))
             }
         }
         _ => return fail("Unknown profile action"),
     };
     result.dump(true)
+}
+
+pub(crate) fn profile_from_request(data: &Json, key: &str) -> Result<GoalProfile> {
+    let base = get_profile(key)?;
+    let show = boolean(
+        "show_classification",
+        data.get("show_classification").or(Some(&Json::Bool(true))),
+    )?;
+    let mut overrides = Vec::new();
+    for target in base.targets.iter().flatten() {
+        if let Some(bounds) = data.get("overrides").and_then(|o| o.get(target.metric)) {
+            overrides.push((
+                target.metric,
+                BandOverride {
+                    low: optional_number(bounds, "low")?,
+                    high: optional_number(bounds, "high")?,
+                },
+            ));
+        }
+    }
+    Ok(resolve_effective_profile(base, &overrides, show))
 }

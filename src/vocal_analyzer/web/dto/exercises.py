@@ -6,11 +6,6 @@ from typing import Literal
 
 from pydantic import ConfigDict, Field, model_validator
 
-from vocal_analyzer.exercises.library import (
-    EXERCISE_LIBRARY_SCHEMA_VERSION,
-    SessionPlan,
-    SessionStage,
-)
 from vocal_analyzer.exercises.models import (
     ErrorUnit,
     ExerciseDefinition,
@@ -25,7 +20,7 @@ from vocal_analyzer.exercises.segments import (
     SequenceEnd,
     SequenceStart,
 )
-from vocal_analyzer.exercises.targets import ExerciseTargetProfile, PitchAnchorSource
+from vocal_analyzer.exercises.targets import PitchAnchorSource
 from vocal_analyzer.web.dto._base import BaseDTO
 
 
@@ -35,16 +30,6 @@ class ExerciseTargetProfileView(BaseDTO):
     pitch_high_hz: float
     history_count: int
     pitch_anchor_source: PitchAnchorSource = "default"
-
-    @classmethod
-    def from_domain(cls, profile: ExerciseTargetProfile) -> ExerciseTargetProfileView:
-        return cls(
-            pitch_anchor_hz=profile.pitch_anchor_hz,
-            pitch_low_hz=profile.pitch_low_hz,
-            pitch_high_hz=profile.pitch_high_hz,
-            history_count=profile.history_count,
-            pitch_anchor_source=profile.pitch_anchor_source,
-        )
 
 
 class ExerciseTargetPointView(BaseDTO):
@@ -99,25 +84,12 @@ class ExerciseDefinitionView(BaseDTO):
         ExerciseDefinition.from_dict(self.model_dump(mode="json"))
         return self
 
-    @classmethod
-    def from_domain(cls, exercise: ExerciseDefinition) -> ExerciseDefinitionView:
-        return cls.model_validate(exercise.to_dict())
-
 
 class SessionStageView(BaseDTO):
     exercise_id: str
     stage_kind: StageKind
     title: str
     duration_s: float
-
-    @classmethod
-    def from_domain(cls, stage: SessionStage) -> SessionStageView:
-        return cls(
-            exercise_id=stage.exercise_id,
-            stage_kind=stage.stage_kind,
-            title=stage.title,
-            duration_s=stage.duration_s,
-        )
 
 
 class SessionPlanView(BaseDTO):
@@ -127,33 +99,9 @@ class SessionPlanView(BaseDTO):
     rationale: str
     stages: tuple[SessionStageView, ...]
 
-    @classmethod
-    def from_domain(cls, plan: SessionPlan) -> SessionPlanView:
-        return cls(
-            schema_version=plan.schema_version,
-            plan_id=plan.plan_id,
-            title=plan.title,
-            rationale=plan.rationale,
-            stages=tuple(SessionStageView.from_domain(stage) for stage in plan.stages),
-        )
-
 
 class ExerciseLibraryView(BaseDTO):
-    schema_version: str = EXERCISE_LIBRARY_SCHEMA_VERSION
+    schema_version: str = "exercise-library-v1"
     profile: ExerciseTargetProfileView
     items: tuple[ExerciseDefinitionView, ...]
     session_plan: SessionPlanView
-
-    @classmethod
-    def from_domain(
-        cls,
-        *,
-        profile: ExerciseTargetProfile,
-        exercises: tuple[ExerciseDefinition, ...],
-        session_plan: SessionPlan,
-    ) -> ExerciseLibraryView:
-        return cls(
-            profile=ExerciseTargetProfileView.from_domain(profile),
-            items=tuple(ExerciseDefinitionView.from_domain(exercise) for exercise in exercises),
-            session_plan=SessionPlanView.from_domain(session_plan),
-        )

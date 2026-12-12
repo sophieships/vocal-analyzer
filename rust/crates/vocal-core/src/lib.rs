@@ -10,12 +10,16 @@
 #![forbid(unsafe_code)]
 
 pub mod analyzer;
+pub mod burg;
 pub mod config;
 pub mod cpps;
 pub mod exercise_config;
+pub mod exercise_library;
 mod exercise_parsing;
+mod exercise_plan;
 pub mod exercise_scoring;
 pub mod exercise_targets;
+mod exercise_texts;
 pub mod fft;
 pub mod formant_peaks;
 pub mod goal_profiles;
@@ -36,6 +40,7 @@ pub mod quality;
 pub mod resampling;
 pub mod resonance;
 pub mod resonance_scale;
+pub mod resonance_scale_batch;
 pub mod resonance_scale_stream;
 pub mod resonance_snapshot;
 pub mod resonance_snapshot_stream;

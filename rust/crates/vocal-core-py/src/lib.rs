@@ -24,6 +24,7 @@ mod resonance_scale;
 mod resonance_snapshot;
 mod ring_buffer;
 mod rolling_stats;
+mod saved;
 mod sibilant_frames;
 mod sibilants;
 mod transport;
@@ -112,6 +113,8 @@ fn extract_cpps(
 fn vocal_analyzer_core(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_function(wrap_pyfunction!(extract_cpps, module)?)?;
     module.add_class::<StreamingDecimator>()?;
+    module.add_function(wrap_pyfunction!(saved::burg_formants, module)?)?;
+    module.add_function(wrap_pyfunction!(saved::resonance_scale_batch, module)?)?;
     acoustics::register(module)?;
     levels::register(module)?;
     batch::register(module)?;
