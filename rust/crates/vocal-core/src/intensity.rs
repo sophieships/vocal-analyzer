@@ -15,6 +15,7 @@ pub struct Intensity {
 // Modified Bessel I0 via its power series. The common Kaiser denominator
 // cancels when we divide by the sum of the weights.
 fn kaiser(x: f64) -> f64 {
+    // Public Kaiser-20 window shape parameter fitted to Parselmouth's intensity contour.
     let beta = 2.0 * PI * PI + 0.5;
     let z = 0.25 * beta * beta * (1.0 - x * x);
     let (mut term, mut total) = (1.0, 1.0);

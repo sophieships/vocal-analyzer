@@ -72,6 +72,7 @@ pub fn hnr_db(samples: &[f64], rate: u32, floor_hz: f64) -> Option<f64> {
     // as the common weight in the cross product and both local powers.
     let weights: Vec<_> = (0..period)
         .map(|i| {
+            // Half-width of 2 periods keeps edge attenuation gentle over one base period.
             let u = ((i as f64 + 0.5) / period as f64 - 0.5) / 2.0;
             libm::exp(-u * u)
         })

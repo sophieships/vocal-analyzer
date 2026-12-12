@@ -85,9 +85,11 @@ pub fn ltas(samples: &[f64], rate: u32) -> Option<Ltas> {
         result.band_power.push(energy * scale);
     }
     let bands = &result.band_power;
+    // Retain band 50 (5000-5100 Hz) so parabolic interpolation on band 49
+    // sees its right-hand neighbor, while slope fitting stays within 100-5000 Hz.
     let db: Vec<_> = bands
         .iter()
-        .take(50)
+        .take(51)
         .map(|p| 10.0 * libm::log10(p.max(4e-38) / 4e-8))
         .collect();
     if bands.len() >= 50 {
@@ -101,11 +103,13 @@ pub fn ltas(samples: &[f64], rate: u32) -> Option<Ltas> {
         result.hammarberg_index_db =
             Some(python_round(maximum(&db, 0, 20) - maximum(&db, 20, 50), 2));
     }
-    if db.len() >= 11 {
-        let octaves: Vec<_> = (1..db.len())
+    let slope_end = db.len().min(50);
+    if slope_end >= 11 {
+        let octaves: Vec<_> = (1..slope_end)
             .map(|i| libm::log2(100.0 * i as f64 + 50.0))
             .collect();
-        let (slope, _) = polyfit_linear(&octaves, &db[1..]).expect("at least ten matching bins");
+        let (slope, _) =
+            polyfit_linear(&octaves, &db[1..slope_end]).expect("at least ten matching bins");
         result.spectral_slope_db_per_oct = Some(python_round(slope, 2));
     }
     Some(result)

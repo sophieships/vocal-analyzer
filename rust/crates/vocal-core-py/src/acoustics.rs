@@ -9,13 +9,14 @@ type Samples<'py> = PyArrayLike1<'py, f64, AllowTypeChange>;
 
 #[pyfunction]
 #[pyo3(signature = (samples, sample_rate_hz, *, min_pitch = 75.0))]
-fn hnr_db(samples: Samples<'_>, sample_rate_hz: u32, min_pitch: f64) -> Option<f64> {
-    let x = samples.as_array();
-    hnr::hnr_db(
-        x.as_standard_layout().as_slice().unwrap(),
-        sample_rate_hz,
-        min_pitch,
-    )
+fn hnr_db(
+    py: Python<'_>,
+    samples: Samples<'_>,
+    sample_rate_hz: u32,
+    min_pitch: f64,
+) -> Option<f64> {
+    let owned: Vec<f64> = samples.as_array().iter().copied().collect();
+    py.detach(|| hnr::hnr_db(&owned, sample_rate_hz, min_pitch))
 }
 
 #[pyfunction]
@@ -26,12 +27,8 @@ fn intensity<'py>(
     sample_rate_hz: u32,
     min_pitch: f64,
 ) -> PyResult<Bound<'py, PyDict>> {
-    let x = samples.as_array();
-    let result = vocal_core::intensity::intensity(
-        x.as_standard_layout().as_slice().unwrap(),
-        sample_rate_hz,
-        min_pitch,
-    );
+    let owned: Vec<f64> = samples.as_array().iter().copied().collect();
+    let result = py.detach(|| vocal_core::intensity::intensity(&owned, sample_rate_hz, min_pitch));
     let out = PyDict::new(py);
     out.set_item("mean_db", result.mean_db)?;
     out.set_item("first_time_s", result.first_time_s)?;
@@ -46,10 +43,8 @@ fn ltas<'py>(
     samples: Samples<'py>,
     sample_rate_hz: u32,
 ) -> PyResult<Option<Bound<'py, PyDict>>> {
-    let x = samples.as_array();
-    let Some(result) =
-        vocal_core::ltas::ltas(x.as_standard_layout().as_slice().unwrap(), sample_rate_hz)
-    else {
+    let owned: Vec<f64> = samples.as_array().iter().copied().collect();
+    let Some(result) = py.detach(|| vocal_core::ltas::ltas(&owned, sample_rate_hz)) else {
         return Ok(None);
     };
     let out = PyDict::new(py);

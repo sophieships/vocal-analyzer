@@ -53,6 +53,21 @@ def test_clipped_tone_and_added_noise(rate: int) -> None:
     np.testing.assert_allclose(contour["values_db"], oracle.values[0], atol=0.01)
 
 
+def test_ltas_hammarberg_interpolates_peak_in_band_49() -> None:
+    rate = 44100
+    t = np.arange(rate) / rate
+    signal = 0.2 * np.sin(2 * np.pi * 500 * t) + 0.4 * np.sin(2 * np.pi * 4950 * t)
+    signal += np.random.default_rng(7).normal(0, 0.02, len(t))
+    result = core.ltas(signal, rate)
+    expected = extract_ltas_measures(parselmouth.Sound(signal, rate))
+    assert result is not None and expected is not None
+    assert result["hammarberg_index_db"] == pytest.approx(expected.hammarberg_index_db, abs=0.05)
+    assert result["alpha_ratio_db"] == pytest.approx(expected.alpha_ratio_db, abs=0.05)
+    assert result["spectral_slope_db_per_oct"] == pytest.approx(
+        expected.spectral_slope_db_per_oct, abs=0.05
+    )
+
+
 def test_missing_values() -> None:
     for samples in (np.zeros(0), np.zeros(20), np.full(4000, np.nan)):
         assert core.hnr_db(samples, 16000) is None

@@ -1,4 +1,6 @@
-//! Mono f64 PCM in, optional scalars (NaN if absent) and array data out.
+//! Mono f64 PCM in (8 bytes/sample; WASM linear memory stays grown after free,
+//! so long recordings should run in a disposable module instance), optional
+//! scalars (NaN if absent) and array data out.
 //! Each result remains valid until the next call on this recording.
 
 use vocal_core::{hnr, intensity, ltas};
