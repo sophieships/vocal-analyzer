@@ -5,7 +5,6 @@
 // with the fixture runtime.
 import { readFileSync } from 'node:fs';
 import { expect, test } from '../fixtures.mjs';
-import { agreeToRuntimeDownload } from '../releases.mjs';
 import { SPEECH_REPORT, backupFile, restoreBackup } from '../seed.mjs';
 import {
   SPEECH_WAV,
@@ -57,7 +56,6 @@ test('Re-analyze with your words analyzes the recording with the edited words', 
 
   await row.locator('.va-trow__word').getByText('Steels,', { exact: true }).click();
   const words = page.getByRole('textbox', { name: /^Words/ });
-  await agreeToRuntimeDownload(page, words);
   await words.fill('Author of The Danger Trail, Philip Steele, etc.');
   await words.press('Escape');
   await expect(page.locator('.va-trow__word.is-changed')).toHaveText(['Steele,']);
@@ -66,6 +64,7 @@ test('Re-analyze with your words analyzes the recording with the edited words', 
     .locator('#transcript-card')
     .getByRole('button', { name: 'Re-analyze with your words' })
     .click();
+  await page.getByRole('button', { name: 'Download and continue' }).click();
   await expect
     .poll(async () => (await storedSessions(page)).map((row) => row.session.id), {
       timeout: 240_000,
