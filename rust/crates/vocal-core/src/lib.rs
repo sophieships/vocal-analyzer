@@ -11,6 +11,7 @@
 
 pub mod analyzer;
 pub mod config;
+pub mod cpps;
 pub mod exercise_config;
 mod exercise_parsing;
 pub mod exercise_scoring;
@@ -19,8 +20,11 @@ pub mod fft;
 pub mod formant_peaks;
 pub mod goal_profiles;
 pub mod harmonics;
+pub mod hnr;
+pub mod intensity;
 pub mod json;
 pub mod levels;
+pub mod ltas;
 pub mod memo;
 pub mod numeric;
 pub mod packet;
