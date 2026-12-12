@@ -28,6 +28,21 @@ Code comments cite these as `PRACTICE.md decision N`, so keep the numbers when y
 12. **Guided sessions:** Three stages (`warmup`, `drill`, `carryover`, per [Practice implementation](PRACTICE-IMPLEMENTATION.md)) rendered as a static header stepper (done in ink, current in `text.3`, upcoming in `surface.2`, neutral check markers; time shows as `"0:48 of 2:00"`). Tapping the stepper opens the session sheet (`"Switch to free practice"`). Carryover locks Blind (`"Blind for this stage"`). **Only Save advances** to the next stage; Discard keeps the current stage.
 13. **Blind mode:** Opens with `"Just you and your ear."` above a `"Listen for"` card with the exercise's cue, or `"Where the sound sits, and whether it feels easy"` when it has none. Uses only the transport input level and `"Recording"`.
 
+## Blind listening comparison
+
+Before the ear rating, a Blind recap with audio offers **Compare by ear**.
+The learner chooses a saved Practice take as a personal reference, newest first.
+Speaker enrollments contain embeddings and cannot supply audio. During the trial,
+hide the ordinary player and rating. Assign the reference to Clip A or Clip B
+at random once per take. Match whole-clip RMS across channels by attenuation,
+keeping both peaks at or below 0.98. If decoding or matching fails, offer
+both at original levels with a volume warning.
+
+After both clips finish, accept Clip A, Clip B or About the same. Lock that
+choice and identify the clips. The choice lasts only for this recap. Skipping
+the trial leaves the identities hidden. Restore the regular ear rating before
+revealing any measurements. Leaving or resolving the recap stops playback.
+
 ## Blind ear ratings
 
 After a Blind rating is stored, the rating caption can show agreement with pitch

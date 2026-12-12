@@ -378,6 +378,7 @@ window.addEventListener('hashchange', function () {
     activate();
     return;
   }
+  ui.closeComparison?.();
   consentRoute.abort();
   consentRoute = new AbortController();
   // Navigating away mid-take used to leave the microphone hot with no

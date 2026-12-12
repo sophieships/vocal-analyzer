@@ -9,6 +9,7 @@ import { errorMessage } from '../shared/dom-helpers';
 import { heldRecapLock, holdLock } from '../shared/web-locks';
 import { takeBands, takeLoadFailed } from './goal-bands';
 import { endWithoutVoice, showInterruption } from './interruptions';
+import { offerListening } from './listening';
 import { recapNumbers } from './recap-numbers';
 import { registry } from './registry';
 import { activeStageKind, effectiveStageKind } from './session-ladder';
@@ -188,6 +189,14 @@ function armRecapPlayer(surface: PracticeSurface, recap: Recap, heldJobId: strin
       }
       run.recapAudioArtifact = artifact;
       ui.recapPlayer.load(artifact.url);
+      if (
+        recap.feedbackMode === 'blind' &&
+        !surface.decision.revealed() &&
+        !state.practiceRecordsFailed
+      )
+        ui.closeComparison = offerListening(ui, state.practiceRecords, artifact.url, (id, signal) =>
+          application.sessionAudio(id, signal)
+        );
     })
     .catch((error) => {
       if (state.lastSummary !== recap) return;

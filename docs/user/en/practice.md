@@ -58,6 +58,14 @@ In the browser version, the live numbers are computed in the browser tab. In the
 
 ## The recap
 
+In Blind, you can pick a saved Practice take as a personal reference and press
+**Compare by ear**. Play **Clip A** and **Clip B**. The order is random, and
+the player matches their levels when possible. If it says **Original levels**,
+one may sound louder. Choose the clip that sounded closer to your goal or
+**About the same**. Your choice is final for this recap. You’ll see which was
+your new take, then you can rate it as usual. **Skip comparison** returns to
+the rating without identifying the clips.
+
 After **Stop**, the **Take recap** takes the gauges' place:
 
 1. **Play** plays the take.
