@@ -44,9 +44,10 @@ depth, 1.0 with no competitor. The scale is withheld when the margin is under 0.
 formant changes of 40 held-out speakers this withheld 1 of 236 readings, a wrong one, and on
 23 recordings of one speaker 7 of 14 wrong readings and 7 of 61 good ones
 ([benchmarks/RESONANCE_SCALE_CHECKS.md](../../benchmarks/RESONANCE_SCALE_CHECKS.md)). The
-threshold is provisional: 0.1 to 0.4 gave the same result on the held-out speakers. Of the
-unaltered held-out recordings with enough voiced frames it withholds 5 of 459 at two utterances
-(7.6 s voiced), 2 of 240 at four and none of 120 at eight. On the
+threshold is provisional: 0.1 to 0.4 gave the same result on the held-out speakers. In the current saved analysis, 455 of
+480 two-utterance recordings, 238 of 240 four-utterance recordings and all 120
+eight-utterance recordings yielded a reading. These counts include all reasons for
+withholding a result. On the
 synthetic tube voices it also withholds modal long-tract voices whose readings were in order
 ([benchmarks/RESONANCE_SCALE.md](../../benchmarks/RESONANCE_SCALE.md)). The statistic sees
 strict minima only, so a second-best region without a strict minimum (a shoulder) reads 1.0,

@@ -51,6 +51,16 @@ same-session MDC95 values as interim floors for pitch and formant dispersion
   130 MB per speaker archive, PTDB-TUG about 1.4 MB per row (the expansion study measured 553 MB
   for 400 rows), under `benchmarks/.cache/`.
 
+## Interpreting MDC95
+
+The standard error of measurement (SEM) estimates the pooled within-group standard
+deviation. Under independent normal errors, subtracting two recordings multiplies that
+standard deviation by √2. A difference larger than 1.96 × √2 × SEM in either direction
+occurs about 5% of the time when the voice is unchanged. A true change equal to MDC95
+crosses the threshold about half the time. For 80% detection, the true change must be
+about 1.43 × MDC95. These estimates assume the same error distribution as the
+benchmark. Different devices and recording conditions can introduce systematic shifts.
+
 ## First result
 
 One run at a157e5400 (macOS arm64, parselmouth 0.4.7, 848 source recordings, none failed).
@@ -113,8 +123,10 @@ Compare and Progress retain their same-session floors.
 Compare suppresses change text when known setup fingerprints differ, sample rates
 straddle 16 kHz or differ by a factor of at least two, one effective bandwidth is
 at most 4 kHz and the other exceeds it, or noise floors or estimated signal-to-noise
-ratios differ by at least 15 dB. Missing fields contribute no reason. Level stability
-is descriptive. Progress breaks the recordings line at these same boundaries.
+ratios differ by at least 15 dB. If the checks find no difference but either
+recording lacks a setup fingerprint, Compare shows “Recording setup unknown”
+and withholds change text. Level stability is descriptive. Progress breaks the
+recordings line at these same boundaries.
 
 The replay check uses [Device Recorded VCTK (Small subset version)](https://doi.org/10.7488/ds/2316)
 (Sarfjoo and Yamagishi, CC BY 4.0). In the test split, take the first eight filenames
@@ -124,6 +136,9 @@ Pair the 16 kHz clean and replay WAVs by filename. Two speakers and four paths g
 and resonance 1175–1300 Hz. Count “toward your band” and “moved inside” as false
 progress per available pitch or D4 pair. Count all available pairs in the denominator,
 including those with no change text.
+
+These results predate the rule for missing fingerprints. They measure how many
+replay paths the acoustic checks alone detected.
 
 | Capture data supplied | Pairs flagged | False progress | Delta texts including steady |
 |---|---:|---:|---:|
@@ -142,3 +157,37 @@ compare neutral and angry RAVDESS speech at normal intensity, statement 1, repet
 for all 24 actors. Of 15 pitch differences reported without capture checks, 12 remained
 directional. Six pairs crossed the noise floor or signal-to-noise threshold, including
 three of those 15. A shared microphone alone cannot establish comparable levels.
+
+### December 12, 2026 replay with the missing-fingerprint rule
+
+We repeated the 64 Device Recorded VCTK pairs and 24 pitch controls above using
+the default `analyze_sound` engine at `c65fcd9ab` with the setup changes and
+rendered Compare in jsdom. Python and Compare agreed on all 64 untagged pairs.
+For the last row we deliberately supplied matching IDs for different devices to
+measure how often the same build would report progress using acoustic checks alone.
+
+| Fingerprints supplied | Changed | Unknown | False progress | Delta texts including steady |
+|---|---:|---:|---:|---:|
+| Neither | 6/64 | 58/64 | 0/128 | 0/128 |
+| Clean source only | 6/64 | 58/64 | 0/128 | 0/128 |
+| Different IDs | 64/64 | 0/64 | 0/128 | 0/128 |
+| Same ID on different devices | 6/64 | 0/64 | 10/128 | 116/128 |
+
+Acoustic checks still missed 58 switches. Withholding judgments on those pairs
+prevented three false progress messages for pitch and seven for formant
+dispersion. In Tracking only, acoustic checks alone let Compare report higher
+pitch on five replays of unchanged speech.
+
+With matching IDs on each clean recording and its five-semitone resynthesis,
+Compare correctly reported higher pitch for 24/24 pairs in Tracking only.
+We also rendered Progress in jsdom with the dates set 33 days apart. All
+128 untagged pitch and dispersion charts kept both dots and left a gap.
+All 48 charts for the pitch controls connected the dots. The playback shortcut
+remained on every chart with an unknown or matching setup.
+
+For the 24 RAVDESS actor pairs above, we assigned matching IDs within each
+pair. Six pairs triggered noise or signal-to-noise checks, five read as steady,
+and 13 showed a pitch direction. All 13 directions agreed with the change in
+median voiced pitch from Praat autocorrelation (10 ms step, 75–600 Hz).
+Without the acoustic checks, 17 directions appeared and all agreed with Praat.
+The checks excluded four of those natural contrasts.

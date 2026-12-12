@@ -57,34 +57,30 @@ make bench-resonance-scale-heldout HELDOUT_ARGS="--workers 6" NO_CHANGE_ARGS="--
 
 ## Result
 
-One run of `make bench-resonance-scale-heldout` on 16 Nov 2026 with the packaged templates of
-1c1231049 (the file `make bench-resonance-scale-train` writes) and the second-minimum rule
-below, macOS arm64. At 2 utterances 26 of 480 runs have no estimate (21 have too few voiced
-frames and the rule withholds 5), so 454 enter the scale's row; at 4 utterances the rule
-withholds 2 of 240, and at 8 none of 120. The intervals are the harness's 95 % speaker
-bootstrap.
+**Run** — `make bench-resonance-scale-heldout` (LibriSpeech test-clean) on 2026-12-12
+with the saved engine at `c65fcd9ab`, macOS arm64. Each length uses the same 40 speakers
+and source utterances. All 840 analyses completed. The scale was available for 813.
+Voiced time is the median usable duration among scale readings at each length. The
+intervals use 2,000 speaker bootstrap samples.
 
-**Run** — `make bench-resonance-scale-heldout` (LibriSpeech test-clean) on 2026-11-16 (run commit unknown). Numbers last changed in `df501d3c` on 2026-11-15.
+| Utterances | Scale readings | Median usable voiced | Scale SEM (95% CI) | Scale MDC95 (95% CI) | Dispersion SEM | Dispersion MDC95 |
+|---|---|---|---|---|---|---|
+| 2 | 455/480 | 7.78 s | 2.21% (1.71 to 2.73) | 6.12% (4.75 to 7.56) | 7.04% | 19.5% |
+| 4 | 238/240 | 15.46 s | 1.52% (1.20 to 1.83) | 4.20% (3.31 to 5.09) | 6.77% | 18.8% |
+| 8 | 120/120 | 32.31 s | 1.16% (0.87 to 1.50) | 3.21% (2.40 to 4.15) | 4.94% | 13.7% |
 
-| Utterances | Median usable voiced | Scale SEM | Scale MDC95 | Dispersion SEM | Dispersion MDC95 |
-|---|---|---|---|---|---|
-| 2 | 7.6 s | 2.22 % (1.74 to 2.73) | 6.2 % | 6.27 % | 17.4 % |
-| 4 | 14.9 s | 1.39 % (1.14 to 1.64) | 3.9 % | 4.85 % | 13.4 % |
-| 8 | 31.6 s | 0.95 % (0.74 to 1.13) | 2.6 % | 3.78 % | 10.5 % |
+All percentages in the table use 100 times the natural log of the ratio.
+MDC95 = 1.96 × √2 × SEM estimates the absolute difference that two independent readings
+of an unchanged voice would exceed 5% of the time under a normal error model. The measured
+95th percentiles of absolute scale differences were 5.97%, 4.12% and 2.76%. Within-speaker
+pairs share recordings. This test varies the text and duration in read speech. It does
+not measure day-to-day variation or establish a false-positive rate for new microphones.
 
-Without the rule the scale's SEM was 2.30 %, 1.40 % and 0.95 % (one run, 15 Nov 2026). That
-run on the file the first prototype trained gave 2.29 %, 1.39 % and 0.94 %. Between
-the two files a recording's scale moves by 0.03 % in the median and 0.15 % at the 95th
-percentile (819 single utterances); 3 utterances with about 4 s of voiced speech move by more
-than 1 %, the largest by 5.2 %, each inside its own reported interval.
-
-MDC95 = 1.96 · √2 · SEM is the difference that two recordings of an unchanged voice exceed
-5 % of the time. A true change equal to MDC95 is detected, that is gives a pair difference
-beyond MDC95, only about half the time. To be detected with 80 % probability a change must be
-(1.96 + 0.84) · √2 · SEM, which is 1.43 × MDC95: for the scale 8.8 %, 5.5 % and 3.7 % at 8, 15
-and 32 s voiced. A true 5 % change in the scale is detected with probability about 36 %, 72 %
-and 96 % at those lengths. These are two-sided normal approximations for a change of 5 in
-100 × natural log; a ratio of 1.05 is 4.88 and gives 34.3 %, 69.9 % and 95.5 %.
+Compare and Progress use the three scale MDC95 estimates above. They interpolate on log
+axes between the measured durations and use the nearest endpoint outside that range.
+When a duration is missing they use the short-reading estimate. For example, at 33 s
+of voiced speech a ratio of 1.03 gives 2.96 log percent, below the 3.21% threshold.
+Dispersion in Hz has a separate [repeatability benchmark](NO_CHANGE.md).
 
 ## Limits measured on 15 Nov 2026
 

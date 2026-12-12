@@ -482,11 +482,11 @@ function resonanceScaleRow(model: CompareModel, mismatch: boolean) {
 
 function movedSection(model: CompareModel) {
   const duration = Math.min(C.recordingDuration(model.a), C.recordingDuration(model.b));
-  const reason = C.setupReason(model.a.audio_info, model.b.audio_info);
-  const rows = KEYS.map((key) => movedRow(model, key, duration, !!reason)).filter(
+  const setup = C.setupWarning(model.a.audio_info, model.b.audio_info);
+  const rows = KEYS.map((key) => movedRow(model, key, duration, !!setup)).filter(
     (row): row is HTMLDivElement => row !== null
   );
-  const scaleRow = resonanceScaleRow(model, !!reason);
+  const scaleRow = resonanceScaleRow(model, !!setup);
   if (scaleRow) rows.push(scaleRow);
   const legend = chartLegend('neutral', [
     { sample: 'dot', label: dateOf(model, 'b') },
@@ -497,14 +497,17 @@ function movedSection(model: CompareModel) {
     attrs: { 'aria-label': 'What moved' },
     children: [
       sectionHeader({ title: 'What moved', controls: [legend] }),
-      reason
+      setup
         ? el('div', {
             class: 'va-compare__method',
             children: [
-              chip({ text: 'Recording setup changed' }),
+              chip({ text: 'Recording setup ' + setup.kind }),
               el('p', {
                 class: 'va-caption',
-                text: reason + ' We can’t tell whether your voice changed.',
+                text:
+                  setup.kind === 'changed'
+                    ? setup.reason + ' We can’t tell whether your voice changed.'
+                    : setup.reason,
               }),
             ],
           })

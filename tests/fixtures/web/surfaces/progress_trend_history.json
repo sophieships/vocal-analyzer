@@ -20,6 +20,7 @@
           "timestamp": "2026-01-14T10:00:00Z",
           "duration_seconds": 30,
           "label": "reading-3.wav",
+          "audio_info": {"sample_rate": 16000, "setup_fingerprint": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},
           "headlines": {
             "f0": 360,
             "formant_dispersion": 1250,
@@ -31,6 +32,7 @@
           "timestamp": "2025-12-01T10:00:00Z",
           "duration_seconds": 30,
           "label": "reading-2.wav",
+          "audio_info": {"sample_rate": 16000, "setup_fingerprint": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},
           "headlines": {
             "f0": 190,
             "formant_dispersion": 1200,
@@ -42,6 +44,7 @@
           "timestamp": "2025-09-01T10:00:00Z",
           "duration_seconds": 30,
           "label": "reading-1.wav",
+          "audio_info": {"sample_rate": 16000, "setup_fingerprint": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},
           "headlines": {
             "f0": 150,
             "formant_dispersion": 1000,

@@ -26,7 +26,7 @@ import { transferNotes } from './transfer';
 import * as F from '../recordings-format';
 import * as SL from '../settings-logic';
 import { el } from '../shared/dom-helpers';
-import { compareArg, setupReason } from '../studio/compare-logic';
+import { captureMismatches, compareArg, setupWarning } from '../studio/compare-logic';
 import type { Contracts } from '../application/contracts';
 
 type Session = Contracts['SessionList']['items'][number];
@@ -104,28 +104,26 @@ export function trendSection(input: TrendInput) {
         .sort((a, b) => Date.parse(a.t) - Date.parse(b.t));
   const sessions = new Map(input.sessions.map((s) => [s.id, s]));
   const segment: NonNullable<Session['audio_info']>[] = [];
+  let previous: Session['audio_info'];
   // The first visible recording can differ from a setup or method just outside the range.
   let boundary = -Infinity;
   const history = everyRecording.map((point, index) => {
     const capture = sessions.get(point.id)?.audio_info;
-    let setupChange = '';
-    if (capture) {
-      // An untagged upload can match two microphones that differ from each other.
-      for (const earlier of segment) {
-        setupChange = setupReason(earlier, capture);
-        if (setupChange) {
-          segment.length = 0;
-          break;
-        }
-      }
-      segment.push(capture);
-    }
-    if (setupChange || (index > 0 && point.method !== everyRecording[index - 1].method))
+    // Check past untagged uploads for known changes. Otherwise only the adjacent
+    // pair decides whether to join the dots.
+    const different =
+      capture && segment.find((earlier) => captureMismatches(earlier, capture).length);
+    const warning = index ? setupWarning(different ?? previous, capture) : null;
+    if (different) segment.length = 0;
+    if (capture) segment.push(capture);
+    previous = capture;
+    if (warning || (index > 0 && point.method !== everyRecording[index - 1].method))
       boundary = Date.parse(point.t);
-    return { ...point, setupChange };
+    return { ...point, setup: warning?.kind, reason: warning?.reason };
   });
   const recordings = inRange(history);
-  const transitions = recordings.filter((p) => p.setupChange);
+  const transitions = recordings.filter((p) => p.setup === 'changed');
+  const unknown = recordings.some((p) => p.setup === 'unknown');
   const selected = recordings.flatMap((p) => sessions.get(p.id) ?? []);
   const practice = inRange(M.practiceSeries(M.clusterPractice(input.practiceRecords), channel.key));
   const rawBand = similarity || resonanceScale ? null : channelBand(channel, input.targets);
@@ -140,7 +138,10 @@ export function trendSection(input: TrendInput) {
   const unit = cm ? 'cm' : channel.unit;
 
   const header = sectionHeader({
-    title: transitions.length ? channel.label + ' over time' : 'How your ' + noun + ' has moved',
+    title:
+      transitions.length || unknown
+        ? channel.label + ' over time'
+        : 'How your ' + noun + ' has moved',
     id: 'progress-trend-title',
     controls: [
       segmented({
@@ -240,10 +241,14 @@ export function trendSection(input: TrendInput) {
         'on ' +
         F.dateLabel(last.t) +
         '. ' +
-        last.setupChange +
+        last.reason +
         ' The line breaks at each change because it can affect the readings.'
     );
   }
+  if (unknown)
+    notes.push(
+      'Recording setup unknown. The line breaks where we can’t verify that the microphone stayed the same.'
+    );
   const variation = M.uncertainty(channel.key, selected);
   if (variation) notes.push(variation);
   if (methodBreaks(recordings)) {
