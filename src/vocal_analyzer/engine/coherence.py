@@ -30,9 +30,6 @@ from vocal_analyzer.models.results import (
     VoiceQualityResult,
 )
 
-_MATCHED_THRESHOLD = 0.7
-_DIVERGENT_THRESHOLD = 0.3
-
 
 def compute_f0_tilt_coherence(
     pitch: PitchResult,

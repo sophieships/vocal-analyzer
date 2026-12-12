@@ -6,7 +6,6 @@ from typing import ClassVar
 
 import pytest
 
-from vocal_analyzer.engine import coherence as coherence_module
 from vocal_analyzer.engine.coherence import compute_f0_tilt_coherence
 from vocal_analyzer.models.profiles import (
     CUSTOM_TRACKING_ONLY,
@@ -127,12 +126,10 @@ def test_tracking_only_profile_still_computes_coherence():
     assert coherence.classification == "matched"
 
 
-def test_matched_threshold_is_inclusive_at_exact_boundary(monkeypatch):
-    """Score exactly at _MATCHED_THRESHOLD (0.7) classifies as matched.
+def test_matched_threshold_is_inclusive_at_exact_boundary():
+    """A score of exactly 0.7 classifies as matched.
     Exercising the inclusive boundary guards the `>=` comparison from
     being accidentally changed to `>` by a future refactor."""
-    monkeypatch.setattr(coherence_module, "_MATCHED_THRESHOLD", 0.7)
-    monkeypatch.setattr(coherence_module, "_DIVERGENT_THRESHOLD", 0.3)
 
     class _FixedRanges:
         def position(self, value: float) -> float:
