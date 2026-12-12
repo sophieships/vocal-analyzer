@@ -286,9 +286,9 @@ class ProtocolWorker implements WorkerPort {
       if (data.type === 'close') this.closeError = undefined;
       return error ? { ...replies[0], type: 'error', error } : replies[0];
     }
-    const { request, bytes } = data as {
+    const { request, audio } = data as {
       request: { jobId: string; requestId: string; generation: number };
-      bytes: ArrayBuffer;
+      audio: Blob;
     };
     this.analyses += 1;
     return {
@@ -297,7 +297,7 @@ class ProtocolWorker implements WorkerPort {
       requestId: request.requestId,
       generation: request.generation,
       type: 'result',
-      result: wavReport(bytes),
+      result: wavReport(await audio.arrayBuffer()),
       artifacts: [],
       heapBytes: this.heapBytes,
     };

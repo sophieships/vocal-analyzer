@@ -469,3 +469,24 @@ def test_validate_audio_shows_a_just_short_recording_below_the_minimum(tmp_path:
         validate_audio(sound, tmp_path / "clip.wav")
 
     assert str(excinfo.value) == "Recording is 0.9s — too short to analyze. Minimum is 1.0s."
+
+
+def test_damaged_mp3_raises_audio_load_error_without_panicking(tmp_path: Path) -> None:
+    import base64
+
+    import vocal_analyzer_core
+
+    damaged = base64.b64decode(
+        "/+MoxA8gU67MyY9oAFZ+QYv3ALuKShMVUnj+Gwq7cwBsBDksgWDUJFOdACGOwM0zEnADYIpqyeeRicZMP50nqWNR"
+        "/K0y70Eqi4PJLJ/OMRl57nM2dNMu1Iov6uPht9I9pjyVUrat/8/2/3S79Xv/WX3fW3/nVa0um3RbMes0WirIgghP"
+        "5NuAAbSx0R/pAhAB/+MoxBAdEgrSX7soAIyUPR9aS7ZHWle7/a1xKYP5V3/LWtHYQiLzGf6B8eSb8oTAOOUVMZ1y"
+        "CYOJh6Y1c7xMeRfVTjyh91/OgfOQcSanD5yuD4OJ4g+CAIBhnKFx3xcBJ7gmY/qULFwwGxCs+J3hCzuqEFLhA0Ab"
+        "/VOCMACwQ2+s4mFTDuPJGj9aBPwqi5Oc/w=="
+    )
+    with pytest.raises(ValueError, match="Invalid MPEG audio data"):
+        vocal_analyzer_core.decode_mp3(damaged, 2**28)
+
+    path = tmp_path / "damaged.mp3"
+    path.write_bytes(damaged)
+    with pytest.raises(AudioLoadError):
+        load_audio(path)

@@ -46,7 +46,7 @@ To use your own text in **Phrase, read a line**, open **Settings**, then **Analy
 
 ## Accepted files
 
-- **Formats:** WAV, MP3, AIFF, FLAC and M4A (`.wav`, `.mp3`, `.aif`, `.aiff`, `.flac`, `.m4a`); phone voice-memo apps usually save `.m4a`. The browser version converts `.m4a` and `.flac` files to WAV and keeps the WAV copy. The installed app reads `.m4a` only when [ffmpeg](https://ffmpeg.org) is installed. MP3 is lossy compression, and so is most M4A (a phone can also save lossless M4A); use WAV, AIFF or FLAC when you can.
+- **Formats:** WAV, MP3, AIFF, FLAC and M4A (`.wav`, `.mp3`, `.aif`, `.aiff`, `.flac`, `.m4a`); phone voice-memo apps usually save `.m4a`. The browser version also accepts WebM audio when the browser can decode it. It converts `.webm`, `.m4a` and `.flac` files to WAV and keeps the WAV copy. The installed app reads `.m4a` only when [ffmpeg](https://ffmpeg.org) is installed. MP3 is lossy compression, and so is most M4A (a phone can also save lossless M4A); use WAV, AIFF or FLAC when you can.
 - **Length:** at least 1 second. The browser version analyzes up to 5 minutes and offers to keep the first 5 minutes of a longer file. The installed app accepts uploads up to 500 MB.
 - **Sample rate:** 16 kHz or higher; 44.1 kHz and 48 kHz, the usual settings, are fine. Below 16 kHz, the reading shows **Sample rate is below 16 kHz**, and resonance, **Voice quality H1\*** and the sibilant numbers are not measured, because they need the higher frequencies. Pitch, HNR, CPPS, jitter, shimmer and the spectral slope are still measured; the alpha ratio and the Hammarberg index need a sample rate of at least 10 kHz.
 

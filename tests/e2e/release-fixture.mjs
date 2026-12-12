@@ -24,22 +24,11 @@ async function write(path, contents) {
 
 // A stand-in for the Pyodide loader that answers the Python the acoustic worker runs for opening
 // a saved report: the version check and presenting a report, which returns it unchanged. With
-// `analysis` (a report), it also saves
-// a transcript edit and analyses (editingAnswers). Any other Python, such as the practice targets,
-// fails. Its WebAssembly memory is one 64 KiB page, well under the size at which the scheduler
-// retires a worker.
-//
-// The edit rule and an analysis, as the runtime's Python answers them for the transcript tests: an
-// edit gives each typed word the time of the Whisper word in its place, so a test changes words one
-// for one; an analysis returns `report`, with the edited words as its transcript when it has them,
-// and the provenance block the worker's request names (transcript_edit "1" for edited words).
+// `analysis` (a report), it returns the supplied report, with the edited words as its transcript
+// when it has them, and the provenance block the worker's request names (transcript_edit "1" for
+// edited words). Any other Python fails. Its WebAssembly memory is one 64 KiB page, well under the
+// size at which the scheduler retires a worker.
 const editingAnswers = (report, analysisGate) => `
-      if (code.includes('edit_transcript_json(')) {
-        const { previous, result, words } = JSON.parse(globals.get('_browser_input'));
-        const whisper = previous?.whisper_words ?? result.transcript.segments.map(({ text, start, end }) => ({ text, start, end }));
-        return JSON.stringify({ schema: 1, edited_at: new Date().toISOString(), consumed_by: previous?.consumed_by ?? null, whisper_words: whisper,
-          words: words.map((word, index) => ({ text: word.text, start: whisper[index].start, end: whisper[index].end, changed: word.text !== whisper[index].text })) });
-      }
       if (code.includes('analyze_json(')) {
         ${
           analysisGate

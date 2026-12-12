@@ -60,7 +60,6 @@ function setup(stall = false) {
     },
   };
   const inference = new BrowserSpeakerInference({
-    manifestUrl: 'https://test.invalid/runtime/manifest.json',
     runtime,
     packages,
     createWorker() {
@@ -238,9 +237,6 @@ test('reference and session cohorts survive reload while imported legacy records
     async infer() {
       return embedding;
     },
-    async compare(_reference: unknown, embeddings: unknown[]) {
-      return embeddings.map(() => 1);
-    },
   } as unknown as BrowserSpeakerInference;
   const first = new BrowserSpeakerHistory(store, inference);
   await first.enroll(new File(['fixture'], 'test.wav'), 'Target');
@@ -264,6 +260,21 @@ test('reference and session cohorts survive reload while imported legacy records
   assert.equal(trajectory.unavailable_session_count, 2);
   assert.equal(trajectory.reference?.id, 'new');
   assert.equal(trajectory.points.length, 1);
+  assert.equal(trajectory.points[0].similarity, 1);
+  const vector = Array(256).fill(0);
+  vector[0] = 1;
+  vector[1] = 1;
+  await reloaded.saveSession({
+    session_id: 'other',
+    label: 'other',
+    timestamp: '2026-09-23',
+    speaker: normalizeSpeakerEmbedding(vector),
+  });
+  const scores = await reloaded.trajectory(['new', 'other']);
+  assert.deepEqual(
+    scores.points.map((point) => point.similarity),
+    [1, 0.000894]
+  );
   await reloaded.deleteSession('new');
   assert.equal((await reloaded.trajectory(['old'])).points.length, 0);
 });
@@ -274,7 +285,6 @@ test('speaker capabilities distinguish absent, incompatible, failed, available, 
   let installed: any = { manifest };
   let failed = false;
   const inference = new BrowserSpeakerInference({
-    manifestUrl: 'https://test.invalid/runtime/manifest.json',
     runtime: {
       reserveLive: async () => {
         throw new Error('Capability probe must not create workers');
@@ -311,7 +321,6 @@ test('cancellation during the scheduler reservation surfaces AbortError', async 
   const controller = new AbortController();
   let released = false;
   const inference = new BrowserSpeakerInference({
-    manifestUrl: 'https://test.invalid/runtime/manifest.json',
     runtime: {
       async reserveLive() {
         controller.abort();
@@ -405,3 +414,44 @@ test('inference without an installed model says to install it and leaves the mod
     packages.status = status;
     assert.equal((await inference.capability()).state, 'available');
   }));
+
+test('a cold acoustic worker extracts features from PCM without loading the analyzer', async () => {
+  const { bundledWorker } = await import('./browser-worker-fixture');
+  const { recordingFile } = await import('../../web/app/application/wav');
+  const replies: any[] = [];
+  const scope: Record<string, any> = {
+    Blob,
+    TextEncoder,
+    TextDecoder,
+    Uint8Array,
+    URL,
+    crypto,
+    get testPython() {
+      return assert.fail('Unexpected analyzer load');
+    },
+    self: { postMessage: (event: unknown) => replies.push(event) },
+  };
+  runInNewContext(await bundledWorker(), scope);
+  const samples = Int16Array.from({ length: 560 }, (_, i) => (i < 400 ? i * 50 : 0));
+  const send = async (pcm: Int16Array<ArrayBuffer>) => {
+    const audio = recordingFile([pcm.buffer], pcm.length, 16000, 'speaker.wav');
+    scope.onmessage({
+      data: {
+        kind: 'speaker-features',
+        id: 'test',
+        audio,
+        name: audio.name,
+        byteLength: audio.size,
+      },
+    });
+    await new Promise((resolve) => setImmediate(resolve));
+    return replies.shift();
+  };
+  const { features, frames } = await send(samples);
+  assert.equal(frames, 2);
+  assert.equal(features.length, 160);
+  assert.ok(features.every(Number.isFinite));
+  assert.ok(Math.abs(features[0]) > 0);
+  assert.equal(features[0], -features[80]);
+  assert.match((await send(samples.slice(0, 399))).message, /too short/);
+});

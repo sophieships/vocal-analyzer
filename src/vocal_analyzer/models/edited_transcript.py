@@ -26,8 +26,7 @@ saying's times. Forced alignment will replace this rule.
 
 A save (``apply_transcript_edit``) times the person's words against the Whisper words of the
 recording's stored edit, or else of its report (the client never sends them), and keeps the
-stored edit's ``consumed_by``. This module is in the browser runtime's bundle, so the installed
-route and the browser worker both save edits with this code.
+stored edit's ``consumed_by``. The browser worker mirrors this rule in TypeScript.
 """
 
 from __future__ import annotations

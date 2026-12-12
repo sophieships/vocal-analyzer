@@ -1,3 +1,4 @@
+import { storedFileExtension } from '../../web/app/application/audio-layout';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as L from '../../web/app/packages/device-logic';
@@ -39,12 +40,12 @@ test('a download range names the unit once when both ends share it', () => {
 
 test('stored-file extensions follow the audio format', () => {
   const bytes = (text: string) => new TextEncoder().encode(text);
-  assert.equal(L.storedFileExtension(bytes('RIFF\0\0\0\0WAVEfmt ')), '.wav');
-  assert.equal(L.storedFileExtension(bytes('OggS\0')), '.ogg');
-  assert.equal(L.storedFileExtension(new Uint8Array([0x1a, 0x45, 0xdf, 0xa3, 1])), '.webm');
-  assert.equal(L.storedFileExtension(bytes('\0\0\0 ftypM4A ')), '.m4a');
-  assert.equal(L.storedFileExtension(bytes('ID3\u0004')), '.mp3');
-  assert.equal(L.storedFileExtension(bytes('{"model":1}')), '.bin');
+  assert.equal(storedFileExtension(bytes('RIFF\0\0\0\0WAVEfmt ')), '.wav');
+  assert.equal(storedFileExtension(bytes('OggS\0')), '.ogg');
+  assert.equal(storedFileExtension(new Uint8Array([0x1a, 0x45, 0xdf, 0xa3, 1])), '.webm');
+  assert.equal(storedFileExtension(bytes('\0\0\0 ftypM4A ')), '.m4a');
+  assert.equal(storedFileExtension(bytes('ID3\u0004')), '.mp3');
+  assert.equal(storedFileExtension(bytes('{"model":1}')), '.bin');
 });
 
 test('the status shows the runtime download and clears only its own text', () => {

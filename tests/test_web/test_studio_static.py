@@ -302,11 +302,8 @@ def _browser_report(tmp_path: Path, sound, speaker_unavailable_reason: str) -> P
     assert spec is not None and spec.loader is not None
     browser_entry = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(browser_entry)
-    audio = tmp_path / "take.wav"
     sound.scale_peak(0.5)
-    sound.save(str(audio), "WAV")
     request = {
-        "path": str(audio),
         "settings": {"speaker_reference": "me"},
         "config": {
             "goal_profile": "feminine_reference",
@@ -317,7 +314,13 @@ def _browser_report(tmp_path: Path, sound, speaker_unavailable_reason: str) -> P
         "speakerUnavailableReason": speaker_unavailable_reason,
     }
     response = json.loads(
-        browser_entry.analyze_json(json.dumps(request), lambda _: None, lambda: False)
+        browser_entry.analyze_json(
+            json.dumps(request),
+            sound.values[0],
+            sound.sampling_frequency,
+            lambda _: None,
+            lambda: False,
+        )
     )
     report = tmp_path / f"{speaker_unavailable_reason}.json"
     report.write_text(json.dumps(response["report"]), encoding="utf-8")

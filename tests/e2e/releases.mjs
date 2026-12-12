@@ -262,3 +262,20 @@ export async function update(context, page, server, next) {
   ).toEqual(next.release);
   return updated;
 }
+
+// The runtime files `context` requests: `list` gives each path once in request order and `count`
+// every request. The context sees requests from the page, its workers and the service worker, so
+// a page request that the service worker forwards is seen twice.
+export function watchRuntimeRequests(context, release) {
+  const runtimeBase = release.runtimeManifestUrl.replace(/manifest\.json$/, '');
+  const paths = new Set();
+  let count = 0;
+  context.on('request', (request) => {
+    const { pathname } = new URL(request.url());
+    if (pathname.startsWith(runtimeBase) || pathname.startsWith('/runtime-packages/')) {
+      paths.add(pathname);
+      count += 1;
+    }
+  });
+  return { list: () => [...paths], count: () => count };
+}

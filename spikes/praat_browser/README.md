@@ -11,7 +11,10 @@ For each fixture, `report.py` builds the request that the application's acoustic
 worker (`web/app/worker/acoustic.worker.ts`) sends: the default configuration,
 preferences and analysis settings from `web/app/application/catalog.json`, the
 fixture's overrides of settings a user can change, and no installed speaker model.
-The entry point decodes the file with `load_audio`, resolves the settings with
+The native oracle calls `load_audio`. The page runs the production
+`analyzableFile` and `prepareAudio` functions and the worker calls `decodeAudio`.
+The gate compares the decoded sample rate, count and SHA-256 of mono float32 PCM
+before comparing reports. The entry point resolves settings with
 `resolve_analysis_config` and returns the report or an `INVALID_AUDIO` error.
 The acoustic report includes metrics, evidence, summaries, timelines, acoustic
 vowel regions, charts, settings and method provenance.
@@ -22,7 +25,7 @@ vowel regions, charts, settings and method provenance.
 
 - the public-domain CMU SLT speech recording as 16-bit WAV, committed mono and
   stereo 44.1 kHz MP3 encodings (`spikes/fixtures/README.md`), and 24-bit
-  WAVE_FORMAT_EXTENSIBLE WAV, float32 (WAVE_FORMAT_IEEE_FLOAT) WAV and AIFF
+  WAVE_FORMAT_EXTENSIBLE WAV, float32 (WAVE_FORMAT_IEEE_FLOAT) WAV, FLAC and AIFF
   written from it;
 - generated 80–350 Hz vowels, stereo 44.1 kHz and 48 kHz audio, noise,
   alternating voicing and clipping;
@@ -103,7 +106,7 @@ Create a matched native oracle, then run from the repository root:
 
 ```sh
 uv venv --python 3.13.2 /tmp/vocal-native-oracle
-uv pip install --python /tmp/vocal-native-oracle/bin/python numpy==2.2.5 praat-parselmouth==0.4.7 platformdirs==4.11.12
+uv pip install --python /tmp/vocal-native-oracle/bin/python numpy==2.2.5 praat-parselmouth==0.4.7 platformdirs==4.11.12 ./rust/crates/vocal-core-py
 export VOCAL_ANALYZER_DATA_DIR=/tmp/vocal-praat-proof/data
 export VOCAL_ANALYZER_CONFIG_DIR=/tmp/vocal-praat-proof/config
 export PYTHONPATH=src:.:web/browser-runtime
@@ -114,8 +117,8 @@ export PYTHONPATH=src:.:web/browser-runtime
 
 `web/browser-runtime` on `PYTHONPATH` gives the native oracle the same
 `browser_entry` module that `application.zip` carries. `matrix.py` runs
-`run.cjs` and `compare.py` for each engine. The runner needs Node's Playwright
-package (set `NODE_PATH` if installed outside the checkout) and its browsers. It
+`run.cjs` and `compare.py` for each engine. The runner needs the esbuild and Playwright
+packages (set `NODE_PATH` if installed outside the checkout) and its browsers. It
 starts a loopback static server, saves result JSON, request inventory and
 screenshots, and closes both processes. Generated runtime binaries, reports and
 logs stay outside Git. CI runs the same source build and fixture gate and

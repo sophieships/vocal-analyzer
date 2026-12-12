@@ -8,7 +8,6 @@ import { openTakeLog } from '../storage/takes';
 import { PackageDamagedError, PackageInstaller } from '../packages/installer';
 import { PackageNotInstalledError } from '../packages/errors';
 import type { InstallProgress, PackageLease } from '../packages/installer';
-import type { LiveLease } from '../worker/scheduler';
 import { registerPackageWorker } from '../packages/register';
 import { BrowserSpeakerInference } from '../inference/speaker';
 import { recomputeFailedSpeakerVectors, speakerAnalysisHooks } from '../inference/speaker-analysis';
@@ -120,7 +119,7 @@ export async function openBrowserContext(
   showReleaseLinks(releaseLinks, release);
   const packages = new PackageInstaller();
   let engine: BrowserAnalysisRuntime | undefined;
-  // The runtime the acoustic worker loads for analyses and speaker jobs, set by the first lease of
+  // The runtime the acoustic worker loads for saved analysis, presentation and exercises, set by the first lease of
   // the installed analyzer. Live takes run on the live core the page ships with and need none.
   let engineIdentity: { manifestUrl: string; expectedApplicationSha256: string } | undefined;
   let registered: Promise<unknown> | undefined;
@@ -180,7 +179,7 @@ export async function openBrowserContext(
     });
     return engine;
   }
-  // The runtime package lease is held for one analysis or speaker job, so the package can be
+  // The runtime package lease is held for one Python operation, so the package can be
   // removed or replaced while the application is idle or a live take runs. The acoustic worker
   // keeps the runtime it has already loaded and verified.
   async function leaseRuntime(): Promise<{ lease: PackageLease; engine: BrowserAnalysisRuntime }> {
@@ -221,33 +220,10 @@ export async function openBrowserContext(
       lease.release();
     }
   }
-  // Speaker jobs run Python in the acoustic worker, so their lease holds the analyzer.
-  async function reserveWithRuntime(signal?: AbortSignal): Promise<LiveLease> {
-    const { lease, engine: runtime } = await leaseRuntime();
-    try {
-      const live = await runtime.reserveLive(signal);
-      return {
-        ...live,
-        release: (reusable) => {
-          live.release(reusable);
-          lease.release();
-        },
-      };
-    } catch (error) {
-      lease.release();
-      throw error;
-    }
-  }
-  const speaker = new BrowserSpeakerInference({
-    packages,
-    runtime: { reserveLive: reserveWithRuntime },
-    get manifestUrl() {
-      return runtimeIdentity().manifestUrl;
-    },
-    get expectedApplicationSha256() {
-      return runtimeIdentity().expectedApplicationSha256;
-    },
-  });
+  const runtime = {
+    reserveLive: async (signal?: AbortSignal) => acousticEngine().reserveLive(signal),
+  };
+  const speaker = new BrowserSpeakerInference({ packages, runtime });
   const history = new BrowserSpeakerHistory(store, speaker);
   // A visitor who installed an earlier release's runtime agreed to the analyzer, so this release's
   // runtime, mostly copied from the stored one, is fetched now while the page is online. The
@@ -282,7 +258,7 @@ export async function openBrowserContext(
     },
     // A live take needs no analyzer: Practice runs before the download, and Save asks for it.
     live: createBrowserLiveRuntime({
-      runtime: { reserveLive: async (signal) => acousticEngine().reserveLive(signal) },
+      runtime,
       finalize,
       takes,
     }),
@@ -322,7 +298,7 @@ export async function openBrowserContext(
         return history.trajectory(await store.listSessionIds(), reference);
       },
     },
-    editTranscript: (input) => withRuntime((runtime) => runtime.editTranscript(input)),
+    editTranscript: (input) => acousticEngine().editTranscript(input),
     // Asked when a recording is saved, because the browser may otherwise delete stored recordings.
     requestPersistence: () => storageUsage(true),
     device: createDeviceOperations({

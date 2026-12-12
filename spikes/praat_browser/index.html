@@ -13,10 +13,29 @@ button {font: inherit; padding: .65rem 1rem} pre {white-space: pre-wrap; overflo
 <pre id="output"></pre>
 <script type="module">
 const button = document.querySelector('#run');
-button.onclick = () => {
+button.onclick = async () => {
  button.disabled = true;
  window.probeProgress = [];
  const worker = new Worker('./worker.js', { type: 'module' });
+ try {
+  const { analyzableFile } = await import('./upload-formats.js');
+  const { prepareAudio } = await import('./audio-decode.js');
+  const fixtures = await (await fetch('fixtures.json')).json();
+  const inputs = new Map();
+  for (const name of new Set(fixtures.map(fixture => fixture.file))) {
+   const response = await fetch(name);
+   if (!response.ok) throw new Error(`${name}: HTTP ${response.status}`);
+   const file = await analyzableFile(new File([await response.blob()], name));
+   inputs.set(name, await prepareAudio(file));
+  }
+  worker.postMessage(inputs);
+ } catch (error) {
+  worker.terminate();
+  window.probeResult = {status: 'failed', error: String(error)};
+  document.querySelector('#status').textContent = String(error);
+  button.disabled = false;
+  return;
+ }
  worker.onmessage = ({data}) => {
   window.probeProgress.push({status: data.status, elapsed_ms: performance.now()});
   document.querySelector('#status').textContent = data.status;
