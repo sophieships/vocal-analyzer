@@ -1,7 +1,7 @@
 """Type stubs for the compiled binding; rust/crates/vocal-core-py/src/ defines it."""
 
 from collections.abc import Callable, Sequence
-from typing import Protocol
+from typing import Protocol, TypedDict
 
 import numpy as np
 import numpy.typing as npt
@@ -476,3 +476,28 @@ class StreamingAnalyzer:
         self, samples: npt.ArrayLike, *, sample_rate_hz: float, timestamp_s: float
     ) -> str: ...
     def accept_pcm_json(self, pcm: bytes | bytearray | memoryview, meta_json: str) -> str: ...
+
+def perturbation(
+    samples: npt.ArrayLike, rate: float, f0: npt.ArrayLike, first_s: float, hop_s: float
+) -> dict[str, float | None]: ...
+def harmonics(
+    samples: npt.ArrayLike,
+    rate: float,
+    f0: float,
+    formants: Sequence[float],
+    bandwidths: Sequence[float],
+) -> dict[str, float | bool | None]: ...
+
+class _SibilantBand(TypedDict):
+    center_of_gravity_hz: float
+    spread_hz: float
+    skewness: float
+    kurtosis: float
+    peak_freq_hz: float
+    frame_count: int
+    segment_count: int
+    total_duration_s: float
+
+def sibilant_batch(
+    pcm_16khz: npt.ArrayLike, voiced_times: npt.ArrayLike, source: npt.ArrayLike, source_rate: float
+) -> dict[str, _SibilantBand | None]: ...
