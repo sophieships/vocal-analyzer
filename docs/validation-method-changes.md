@@ -3,11 +3,42 @@
 Measurement-method changes that move stored numbers or a model's evidence tier.
 The evidence tiers themselves are in [validation.md](validation.md).
 
-- Saved audio above 16 kHz now uses a clean-room Rust resampler. Small
-  differences in the rolloff near 8 kHz can shift the sibilant center of
-  gravity. The Rust least-squares fit for formant dispersion can round a
-  tie differently by 0.1 Hz. Both shifts stay within benchmark tolerances,
-  so method versions are unchanged.
+## Saved audio resampling
+
+The clean-room Rust resampler downsamples saved audio above 16 kHz.
+Small differences in the rolloff near 8 kHz can shift the sibilant center
+of gravity. They can also move voicing boundaries, changing which frames
+contribute to pitch and formant measurements. The Rust least-squares fit
+for formant dispersion can round a tie differently by 0.1 Hz.
+
+Each comparison started with an empty normalized-audio cache and covered
+all 296 PVQD recordings. The table gives maximum absolute differences from
+`pvqd-pilot-v0.7-rust` with the formant-ceiling corridor off and
+`pvqd-pilot-corridor-on-v4-rust` with it on. Each maximum uses the
+recordings with a measurement for that metric. Both comparisons had zero
+failures and zero warnings. Method versions are unchanged.
+
+| Measurement | Corridor off | Corridor on |
+| --- | ---: | ---: |
+| Mean pitch (Hz) | 0.3 | 0.3 |
+| Median pitch (Hz) | 0 | 0 |
+| Pitch range (Hz) | 2.3 | 2.3 |
+| Pitch standard deviation (Hz) | 0.1 | 0.1 |
+| Pitch expressiveness (semitones) | 0.02 | 0.02 |
+| Voiced frames (percentage points) | 0.1 | 0.1 |
+| Whole-recording F1, F2, F3, F4 medians (Hz) | 0.9, 1.9, 1.4, 4.8 | 0.9, 1.1, 0.5, 0.1 |
+| Formant dispersion (Hz) | 1.1 | 0.4 |
+| Apparent tract length (cm) | 0.01 | 0.01 |
+| Per-vowel aggregate F1, F2, F3 (Hz) | 0.1, 0.2, 0.1 | 0.3, 1.1, 0.4 |
+| Mean intensity (dB) | 0.34 | 0.34 |
+| Corrected H1\*−H2\* and H1\*−A3\* (dB) | 0.04, 0.07 | 0.05, 0.03 |
+| CPPS (dB) | 0.01 | 0.01 |
+| Jitter and shimmer (percentage points) | 0.052, 0.138 | 0.052, 0.138 |
+| Sibilant center of gravity and spread (Hz) | 0.6, 1.1 | 0.6, 1.1 |
+| Sibilant skewness and kurtosis | 0.005, 0.078 | 0.005, 0.078 |
+
+## Other method changes
+
 - The [saved Rust estimators](design/measurement-methods.md) replace Praat
   acoustic extraction. Burg uses a Kaiser-windowed FIR resampler and a 10 ms
   frame grid. Pole assignments can move the corridor winner, corrected
