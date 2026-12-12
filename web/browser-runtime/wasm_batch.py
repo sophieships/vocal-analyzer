@@ -9,13 +9,19 @@ import numpy as np
 
 
 def _call(method: str, *args: Any) -> Any:
-    from pyodide.ffi import JsProxy, to_js
+    from pyodide.ffi import JsProxy, jsnull, to_js
 
     # Resolve on each call so the module cache never retains a finished job.
     from __main__ import _saved_core
 
     result = getattr(_saved_core, method)(*(to_js(arg) for arg in args))
-    return result.to_py() if isinstance(result, JsProxy) else result
+
+    def native(value: Any) -> Any:
+        if isinstance(value, dict):
+            return {k: native(v) for k, v in value.items()}
+        return None if value is jsnull else value
+
+    return native(result.to_py() if isinstance(result, JsProxy) else result)
 
 
 def _fields(method: str, *args: Any) -> dict[str, Any]:

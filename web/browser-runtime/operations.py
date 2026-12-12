@@ -75,6 +75,8 @@ def run_operations(fixture):
         assert perturbation is not None and ltas is not None
         assert math.isfinite(perturbation.jitter_local_percent)
         assert math.isfinite(perturbation.shimmer_local_percent)
+        silence = parselmouth.Sound(np.zeros(16000), 16000)
+        assert extract_perturbation_measures(silence, extract_pitch_frame_track(silence)) is None
         spectrum = sound.to_spectrum()
         assert np.isfinite(spectrum.values).all()
         return {
