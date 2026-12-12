@@ -53,6 +53,22 @@ test('formatScaleReadout formats brighter, darker and near-neutral connected spe
   );
 });
 
+test('an early estimate asks for more speech before showing a direction', () => {
+  assert.equal(
+    formatScaleReadout({
+      confidence: 'low',
+      reasons: ['live_preview', 'trailing_window', 'warming_up'],
+      scale: 1.12,
+      uncertainty_pct: 4.2,
+      voiced_s: 1.9,
+      template_variety: 12,
+      margin: 0.5,
+      fit_rms_db: 5,
+    }),
+    'Keep speaking. The resonance estimate is still settling.'
+  );
+});
+
 test('formatScaleReadout explains every unavailable reason in plain words', () => {
   const unavailable = (
     reason:

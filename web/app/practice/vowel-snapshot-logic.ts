@@ -16,6 +16,9 @@ const SIGNED = (pct: number) => (pct >= 0 ? '+' : '−') + Math.abs(pct).toFixed
 /** Neutral plain-English readout for streaming connected-speech `resonance_scale`. */
 export function formatScaleReadout(estimate: LiveResonanceScale | null | undefined): string {
   if (!estimate) return '';
+  if (estimate.scale != null && estimate.confidence === 'low') {
+    return 'Keep speaking. The resonance estimate is still settling.';
+  }
   if (estimate.scale != null) {
     const pct = (estimate.scale - 1.0) * 100.0;
     const spread =
