@@ -72,10 +72,13 @@ def analyze_json(encoded, samples, sample_rate, progress, cancelled):
         settings = request["settings"]
         defaults = request["config"]
         config = resolve_analysis_config(settings, default_goal_profile=defaults["goal_profile"])
-        alignment_backend = settings.get("alignment_backend") or "transcript"
+        passage = settings.get("passage_text")
+        alignment_backend = "ctc_wav2vec2" if passage else settings.get("alignment_backend") or "transcript"
         alignment_language = settings.get("alignment_language") or "en"
         resolved = analysis_settings_payload(
             config,
+            passage_text=passage,
+            passage_id=settings.get("passage_id"),
             model=settings.get("model") or defaults["whisper_model"],
             backend=settings.get("backend") or defaults["whisper_backend"],
             alignment_backend=alignment_backend,

@@ -44,6 +44,18 @@ The highest formant frequency the tracker looked for in this recording. It is a 
 
 With **Formant mode** set to **Both** in Settings, the app also finds vowels in the recording, groups them by vowel and measures each group. The cell shows how many vowel segments and vowel classes it found, and a stability score from 0 to 1 (higher is steadier). The **Vowel space** and **F2 per vowel** charts on **All measurements** draw these groups. The vowel classes are English, loosely based on a standard American English vowel set ([Hillenbrand 1995](/docs/sources#hillenbrand-1995)). If a recording of 3 seconds or more has fewer than three different vowel classes, treat the per-vowel numbers as a rough guide.
 
+### Your vowel baseline
+
+[aligner]: {{ phone_aligner_setup }}
+
+In the installed app, [set up the optional phone aligner][aligner] and choose a goal. Read an English passage in **Phrase, read a line** and save the take. Only words that Whisper heard and that match the passage count. The browser version can compare readings restored from a backup.
+
+Open **All measurements** → **Vowels**. The first three usable readings of the same passage for your goal form your baseline. Each needs at least five measured vowel sounds across three different vowel and stress labels. Use the same formant settings and measurement methods each time. Changing goals starts a new baseline.
+
+Later readings compare vowels that have the same stress in all four readings. Each vowel counts equally. A positive percentage means the first three formants were higher on average.
+
+**Within baseline variation** means the change stayed below your personal repeatability threshold. It depends on the spread of your three readings, with a minimum of about 1.5%. The average uses a wider threshold because several vowels can shift together. Three readings are too few to give a formal confidence interval.
+
 ### Whole recording and per vowel
 
 **Formant dispersion** is always measured over the whole recording, also when per-vowel numbers exist. The whole-recording value is what the **Progress** trend, **Compare** and older recordings use, so it stays comparable over time; the per-vowel numbers add detail and never replace it.

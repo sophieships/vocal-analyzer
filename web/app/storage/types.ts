@@ -50,6 +50,7 @@ export interface StoredSession {
  */
 export interface StoredSessionSummary {
   summary: SessionSummary;
+  reading?: Contracts['AnalysisReport']['reading_vowels'];
   analysis: Contracts['AnalysisReport']['analysis'] | null;
   headlineKeys: string[];
 }
@@ -81,6 +82,7 @@ export function summaryOf(
       method_versions: result.method_versions,
     },
     analysis: summaryAnalysis(result.analysis),
+    reading: result.reading_vowels,
     headlineKeys: [...session_headline_keys],
   };
 }

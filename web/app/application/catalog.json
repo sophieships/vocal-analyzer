@@ -258,6 +258,7 @@
     "goal_profile": "custom_tracking_only",
     "goal_profile_chosen": false,
     "goal_profile_origin": null,
+    "goal_set_at": null,
     "show_classification": true,
     "supported_backends": [
       "auto",

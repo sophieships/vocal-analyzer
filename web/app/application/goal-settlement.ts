@@ -18,12 +18,30 @@ export async function settleUnchosenGoalProfile(
   unchosen: Contracts['AppConfig']
 ): Promise<Partial<Contracts['AppConfig']> | null> {
   const stored = await store.getSetting<Contracts['AppConfig']>('app-config');
-  if (stored?.goal_profile_origin != null) return stored;
   const chosen =
     stored == null
       ? false
       : (stored.goal_profile_chosen ?? stored.goal_profile !== LEGACY_GOAL_PROFILE);
-  if (chosen) return { ...stored, goal_profile_chosen: true };
+  if (chosen && stored?.goal_set_at != null) return { ...stored, goal_profile_chosen: true };
+  if (!chosen && stored?.goal_profile_origin != null) return stored;
+  const settled = chosen
+    ? { ...stored, goal_profile_chosen: true, goal_set_at: Date.now() / 1000 }
+    : await initialGoal(store, unchosen, stored);
+  // A save that landed after the read above wins; settle again from the row it wrote. Both values
+  // are reads of the same row, which keeps its key order, so their JSON matches while it is unchanged.
+  let unchanged = false;
+  await store.updateSetting<Partial<Contracts['AppConfig']>>('app-config', (current) => {
+    unchanged = JSON.stringify(current) === JSON.stringify(stored);
+    return unchanged ? settled : (current ?? settled);
+  });
+  return unchanged ? settled : settleUnchosenGoalProfile(store, unchosen);
+}
+
+async function initialGoal(
+  store: BrowserStore,
+  unchosen: Contracts['AppConfig'],
+  stored?: Contracts['AppConfig'] | null
+) {
   const legacy =
     (stored?.goal_profile === LEGACY_GOAL_PROFILE && stored.goal_profile_chosen == null) ||
     (await store.listSessionIds()).length > 0 ||
@@ -34,23 +52,16 @@ export async function settleUnchosenGoalProfile(
   const origin: Contracts['AppConfig']['goal_profile_origin'] = legacy
     ? 'legacy_default'
     : 'tracking_default';
-  const settled = {
+  return {
     ...structuredClone(unchosen),
     ...stored,
     goal_profile: goal,
     goal_profile_chosen: legacy,
+    goal_set_at: legacy ? Date.now() / 1000 : null,
     goal_profile_origin: origin,
     analysis_settings: {
       ...(stored?.analysis_settings ?? unchosen.analysis_settings),
       goal_profile: goal,
     },
   };
-  // A save that landed after the read above wins; settle again from the row it wrote. Both values
-  // are reads of the same row, which keeps its key order, so their JSON matches while it is unchanged.
-  let unchanged = false;
-  await store.updateSetting<Partial<Contracts['AppConfig']>>('app-config', (current) => {
-    unchanged = JSON.stringify(current) === JSON.stringify(stored);
-    return unchanged ? settled : (current ?? settled);
-  });
-  return unchanged ? settled : settleUnchosenGoalProfile(store, unchosen);
 }

@@ -46,6 +46,7 @@ export interface AnalysisTask {
   modelProvenance?: AnalysisProvenance['models'];
   /** A re-analysis with the person's words: the edited transcript the analysis uses instead of Whisper's words. */
   editedTranscript?: Contracts['EditedTranscript'];
+  previousReading?: Contracts['AnalysisReport']['reading_vowels'];
   /** The job's input hashes and runtime identity, which the pipeline writes into the report's provenance block. */
   provenance: AnalyzeRequest['provenance'];
 }
@@ -394,6 +395,7 @@ export class BrowserAnalysisRuntime {
             ? {}
             : {
                 manifestUrl: this.options.manifestUrl,
+                previousReading: pending.task.previousReading,
                 expectedApplicationSha256: this.options.expectedApplicationSha256,
               }),
         },

@@ -316,7 +316,17 @@ export function createBrowserApplication(
             session.result,
             await operations.getConfig(),
             (await readPreferences()).value,
-            await ctx.core()
+            await ctx.core(),
+            session.result.reading_vowels
+              ? {
+                  id,
+                  timestamp: session.timestamp,
+                  history: (await ctx.store.listSessionSummaries()).flatMap(
+                    ({ summary, reading }) =>
+                      reading ? [{ id: summary.id, timestamp: summary.timestamp, reading }] : []
+                  ),
+                }
+              : undefined
           ),
       };
     },
@@ -350,6 +360,10 @@ export function createBrowserApplication(
         new File([await ctx.store.sessionAudio(id)], original.filename ?? 'recording.wav'),
         {
           ...settings,
+          ...(original.result?.analysis_settings?.passage_text && {
+            passage_id: settings.passage_id ?? original.result.analysis_settings.passage_id,
+            passage_text: settings.passage_text ?? original.result.analysis_settings.passage_text,
+          }),
           setup_fingerprint: original.result?.analysis.audio_info.setup_fingerprint ?? null,
         },
         'queued',

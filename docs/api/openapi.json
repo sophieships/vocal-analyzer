@@ -132,6 +132,17 @@
             ],
             "title": "Goal Profile Origin"
           },
+          "goal_set_at": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Goal Set At"
+          },
           "show_classification": {
             "title": "Show Classification",
             "type": "boolean"
@@ -292,6 +303,28 @@
               }
             ],
             "title": "Optimize Formant Ceiling"
+          },
+          "passage_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Passage Id"
+          },
+          "passage_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Passage Text"
           },
           "pitch_ceiling": {
             "anyOf": [
@@ -522,6 +555,28 @@
               }
             ],
             "title": "Optimize Formant Ceiling"
+          },
+          "passage_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Passage Id"
+          },
+          "passage_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Passage Text"
           },
           "pitch_ceiling": {
             "anyOf": [

@@ -15,12 +15,14 @@ from fastapi import APIRouter, Depends, Form
 from fastapi.responses import JSONResponse
 from starlette.responses import FileResponse, Response
 
+from vocal_analyzer.config import load_config
 from vocal_analyzer.models.edited_transcript import utc_now
 from vocal_analyzer.models.session import SESSION_HEADLINE_KEYS
 from vocal_analyzer.storage.delete_intent import DeleteIntentError
 from vocal_analyzer.storage.job_rows import Job
 from vocal_analyzer.storage.job_rows import UnsupportedSchemaVersionError as JobSchemaError
 from vocal_analyzer.summaries import presentation
+from vocal_analyzer.summaries.passage_vowels import present_vowel_baseline
 from vocal_analyzer.web import (
     analysis_runtime,
     job_maintenance,
@@ -219,7 +221,19 @@ async def get_session(session_id: str) -> JSONResponse:
 def _get_session_sync(session_id: str) -> JSONResponse:
     """Synchronous body of ``get_session`` (runs off the event loop)."""
     job = job_records.load_saved_session(session_id)
-    edited = transcript_api.stored_edited_transcript(analysis_runtime._get_job_store(), job.id)
+    store = analysis_runtime._get_job_store()
+    edited = transcript_api.stored_edited_transcript(store, job.id)
+    result = results_view._result_with_live_metrics(job.result, job.id)
+    if result and (reading := result.get("reading_vowels")):
+        config = load_config()
+        result["vowel_baseline"] = present_vowel_baseline(
+            reading,
+            job.id,
+            job.created_at,
+            store.reading_history(),
+            config.goal_profile,
+            config.goal_set_at,
+        )
 
     return JSONResponse(
         {
@@ -227,7 +241,7 @@ def _get_session_sync(session_id: str) -> JSONResponse:
             "label": job.label,
             "timestamp": job.created_at,
             "filename": job.filename,
-            "result": results_view._result_with_live_metrics(job.result, job.id),
+            "result": result,
             "has_audio": _job_has_audio(job),
             "record_id": job.input.get("record_id"),
             "edited_transcript": None if edited is None else edited.to_dict(),
@@ -296,9 +310,14 @@ async def rerun_session(
     running Whisper; 422 when the session has none.
     """
     session = job_records.load_saved_session(session_id)
+    saved = (session.result or {}).get("analysis_settings") or {}
     audio_info = (session.result or {}).get("analysis", {}).get("audio_info", {})
     settings = settings.model_copy(
-        update={"setup_fingerprint": audio_info.get("setup_fingerprint")}
+        update={
+            "setup_fingerprint": audio_info.get("setup_fingerprint"),
+            "passage_id": settings.passage_id or saved.get("passage_id"),
+            "passage_text": settings.passage_text or saved.get("passage_text"),
+        }
     )
     try:
         plan = analysis_runtime._plan_analysis(settings)

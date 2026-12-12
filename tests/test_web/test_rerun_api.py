@@ -262,6 +262,8 @@ def test_rerun_session_threads_alignment_settings_to_worker(client, analysis_exe
         alignment_language,
         *,
         attempt,
+        passage_text,
+        passage_id,
         rerun_of,
         input_sha256,
         edited_transcript,
@@ -271,6 +273,7 @@ def test_rerun_session_threads_alignment_settings_to_worker(client, analysis_exe
         captured["whisper_backend"] = whisper_backend
         captured["alignment_backend"] = alignment_backend
         captured["alignment_language"] = alignment_language
+        captured["passage_text"] = passage_text
 
     analysis_executor.run = capture_submission
     resp = client.post(
@@ -286,6 +289,7 @@ def test_rerun_session_threads_alignment_settings_to_worker(client, analysis_exe
     assert captured["whisper_backend"] == "faster-whisper"
     assert captured["alignment_backend"] == "mfa"
     assert captured["alignment_language"] == "fr"
+    assert captured["passage_text"] is None
 
 
 def test_rerun_session_threads_speaker_similarity_to_analysis_config(client):

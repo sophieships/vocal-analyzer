@@ -14,7 +14,7 @@ const FIELDS: Record<
   { top: Array<keyof AppConfig>; analysis: Array<keyof AnalysisSettings> }
 > = {
   goal_profile: {
-    top: ['goal_profile', 'goal_profile_chosen', 'goal_profile_origin'],
+    top: ['goal_profile', 'goal_profile_chosen', 'goal_profile_origin', 'goal_set_at'],
     analysis: ['goal_profile'],
   },
   show_classification: { top: ['show_classification'], analysis: [] },
@@ -72,6 +72,9 @@ export function restoredConfig(
     ...current,
     goal_profile: backup.goal_profile,
     goal_profile_chosen: true,
+    goal_set_at:
+      backup.goal_set_at ??
+      (backup.goal_profile === current.goal_profile ? current.goal_set_at : null),
     goal_profile_origin: backup.goal_profile_origin ?? null,
     show_classification: backup.show_classification,
     analysis_settings: {
@@ -82,7 +85,15 @@ export function restoredConfig(
   } as AppConfig;
   const profiles: unknown[] = catalogDefaults.profiles.profiles.map((profile) => profile.key);
   for (const [name, applies] of [
-    ['goal_profile', backup.goal_profile_chosen === true && profiles.includes(backup.goal_profile)],
+    [
+      'goal_profile',
+      backup.goal_profile_chosen === true &&
+        profiles.includes(backup.goal_profile) &&
+        (backup.goal_set_at == null ||
+          (typeof backup.goal_set_at === 'number' &&
+            backup.goal_set_at > 0 &&
+            backup.goal_set_at < 253402300800)),
+    ],
     ['show_classification', typeof backup.show_classification === 'boolean'],
     [
       'pitch_range',

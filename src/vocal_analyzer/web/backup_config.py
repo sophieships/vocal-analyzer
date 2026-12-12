@@ -16,7 +16,7 @@ logger = logging.getLogger(__name__)
 
 #: The ``UserConfig`` fields of each setting a restore names as ``settings.<name>``.
 SETTING_FIELDS: dict[str, tuple[str, ...]] = {
-    "goal_profile": ("goal_profile", "goal_profile_chosen", "goal_profile_origin"),
+    "goal_profile": ("goal_profile", "goal_profile_chosen", "goal_profile_origin", "goal_set_at"),
     "show_classification": ("show_classification",),
     "pitch_range": ("pitch_floor", "pitch_ceiling"),
     "formant_mode": ("formant_mode",),
@@ -26,13 +26,14 @@ SETTING_FIELDS: dict[str, tuple[str, ...]] = {
 
 def read_setting(name: str, config: Mapping[str, Any]) -> list[Any]:
     """The values of setting ``name`` in ``config``, a ``UserConfig`` as a dict."""
-    return [config[key] for key in SETTING_FIELDS[name]]
+    return [config.get(key) for key in SETTING_FIELDS[name]]
 
 
 def copy_setting(name: str, source: Mapping[str, Any], to: UserConfig) -> UserConfig:
     """``to`` with setting ``name`` taken from ``source``; raises ``ValueError`` or
     ``TypeError`` for a value ``UserConfig`` refuses."""
-    return replace(to, **{key: source[key] for key in SETTING_FIELDS[name]})
+    fields: dict[str, Any] = {key: source.get(key) for key in SETTING_FIELDS[name]}
+    return replace(to, **fields)
 
 
 def restored_config(current: UserConfig, value: object) -> tuple[UserConfig, list[str]]:
@@ -55,7 +56,16 @@ def restored_config(current: UserConfig, value: object) -> tuple[UserConfig, lis
 
     profile = value.get("goal_profile")
     if value.get("goal_profile_chosen") is True and profile in builtin_goal_profiles():
-        attempt("goal_profile", profile, True, value.get("goal_profile_origin"))
+        started = value.get("goal_set_at")
+        if started is None and profile == current.goal_profile:
+            started = current.goal_set_at
+        attempt(
+            "goal_profile",
+            profile,
+            True,
+            value.get("goal_profile_origin"),
+            started,
+        )
     if isinstance(value.get("show_classification"), bool):
         attempt("show_classification", value["show_classification"])
     analysis = value.get("analysis_settings")

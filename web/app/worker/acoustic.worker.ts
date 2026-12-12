@@ -1,3 +1,4 @@
+import type { AnalysisReport } from '../application/contracts';
 import { reportTransport } from './report-transport';
 import { ApplicationError, validate } from '../application/contracts';
 import { parseWorkerRequest } from '../application/worker-protocol';
@@ -151,7 +152,11 @@ analyze_json(_browser_input, _browser_pcm.to_py(), _browser_rate, _browser_progr
       terminal = {
         ...identity,
         type: 'result',
-        ...reportTransport(request.jobId, report),
+        ...reportTransport(
+          request.jobId,
+          report,
+          envelope.previousReading as AnalysisReport['reading_vowels']
+        ),
         heapBytes: py._module.HEAP8.length,
       };
     } finally {

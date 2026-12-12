@@ -1,4 +1,6 @@
+import { decodeSession } from '../storage/session-reports';
 import { analysisJournal, type AnalysisJournal } from '../storage/analysis-journal';
+import { carryReading } from '../application/analysis-report-payload';
 import { sha256Hex } from '../application/sha256';
 import { ApplicationError, validate } from '../application/contracts';
 import type { Contracts, ErrorInfo } from '../application/contracts';
@@ -6,7 +8,7 @@ import { analysisTask } from '../application/job-provenance';
 import type { JobEvent } from '../application/operations';
 import { APP_CANCELED } from '../shared/cancellation';
 import type { BrowserStore } from '../storage/store';
-import type { AnalysisProvenance } from '../storage/types';
+import type { AnalysisProvenance, SessionRow, StoredSessionSummary } from '../storage/types';
 import type { BrowserAnalysisRuntime, AnalysisTask } from '../worker/scheduler';
 import { editConsumer, editToAnalyze } from '../application/browser-transcript';
 
@@ -83,7 +85,17 @@ export function createBrowserAnalysis(
           : undefined;
         task = await ctx.beforeAnalysis(task, controller.signal, journal);
       }
-      const result = await runtime.analyze(
+      const sourceId = claim.provenance.rerun_of;
+      if (sourceId) {
+        const summary = await store.read<StoredSessionSummary>('session_summaries', sourceId);
+        if (summary) task.previousReading = summary.reading;
+        else {
+          const source = await store.read<SessionRow>('sessions', sourceId);
+          if (source)
+            task.previousReading = (await decodeSession(source)).session.result?.reading_vowels;
+        }
+      }
+      const output = await runtime.analyze(
         task,
         (update) => {
           progress.set(id, update);
@@ -91,6 +103,7 @@ export function createBrowserAnalysis(
         },
         controller.signal
       );
+      const result = 'blob' in output ? output : carryReading(output, task.previousReading);
       const index = validate('AnalysisReport', 'blob' in result ? result.index : result);
       const session = {
         id,

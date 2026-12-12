@@ -25,6 +25,17 @@ export function summaryAnalysis({
   return { audio_info, pitch, harmonicity, formants: {}, sibilants, resonance_scale, timestamp };
 }
 
+/** A rerun without a new CTC alignment keeps the source's verified passage medians. */
+export function carryReading(report: AnalysisReport, previous?: AnalysisReport['reading_vowels']) {
+  if (
+    report.alignment?.backend_name !== 'ctc_wav2vec2' &&
+    previous?.method_versions?.ctc_wav2vec2 &&
+    Object.keys(previous.vowels).length
+  )
+    return { ...report, reading_vowels: previous };
+  return report;
+}
+
 export function reportIndex(report: AnalysisReport): AnalysisReport {
   const { provenance, method_versions, runtime_sha256 } = report;
   return {
@@ -35,6 +46,7 @@ export function reportIndex(report: AnalysisReport): AnalysisReport {
     metrics: report.metrics
       ?.filter(({ key }) => session_headline_keys.includes(key))
       .map(({ key, category, label, value }) => ({ key, category, label, value })),
+    reading_vowels: report.reading_vowels,
     method_versions,
     runtime_sha256,
     provenance,

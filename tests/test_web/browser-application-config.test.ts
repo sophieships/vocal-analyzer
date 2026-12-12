@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import type { ReadingVowels } from '../../web/app/application/generated';
 import { setup, terminal } from './browser-application-fixture';
 import { createBrowserApplication } from '../../web/app/application/browser';
 import catalog from '../../web/app/application/catalog.json';
@@ -320,4 +321,69 @@ test('a first config read that settles the goal keeps a save that lands while it
     context.store.close();
   }
   assert.deepEqual(lost, []);
+});
+
+test('restored reading medians and goal date reach presentation without an aligner', async () => {
+  const source = await setup();
+  const writer = createBrowserApplication(source.context);
+  await writer.updateConfig({ goal_profile: 'feminine_reference' });
+  const started = (await writer.getConfig()).goal_set_at;
+  assert.ok(started);
+  const reading: ReadingVowels = {
+    goal_profile: 'feminine_reference',
+    vowels: { AE1: [500, 1500, 2500], IY1: [400, 1700, 2700], OW1: [480, 1450, 2400] },
+    passage_id: 'standard',
+    token_count: 6,
+    formant_mode: 'both',
+    max_formant_hz: 4500,
+    optimize_formant_ceiling: false,
+    method_versions: { formants: '4', reading_vowels: '2', ctc_wav2vec2: '2' },
+  };
+  const analyze = source.context.runtime.analyze;
+  source.context.runtime.analyze = async (...args) => ({
+    ...(await analyze(...args)),
+    analysis_settings: { passage_text: 'Cat', passage_id: 'standard' },
+    reading_vowels: reading,
+  });
+  const { job_id } = await writer.startAnalysis(
+    new File(['source'], 'take.wav', { type: 'audio/wav' }),
+    { passage_text: 'Cat' }
+  );
+  assert.equal(await terminal(writer, job_id), 'done');
+  const dest = await setup();
+  await restoreArchive(dest.context.store, await source.context.store.exportArchive());
+  const app = createBrowserApplication(dest.context);
+  assert.equal((await app.getConfig()).goal_set_at, started);
+  const { result } = await app.getSession(job_id);
+  assert.deepEqual(result?.reading_vowels, reading);
+  assert.equal(result?.vowel_baseline?.status, 'building');
+  dest.context.runtime.analyze = async (...args) => ({
+    ...(await analyze(...args)),
+    reading_vowels: { ...reading, vowels: {}, token_count: 0, max_formant_hz: 6500 },
+  });
+  const rerun = await app.rerunSession(job_id, { max_formant_hz: 6500 });
+  assert.equal(await terminal(app, rerun.job_id), 'done');
+  assert.deepEqual((await app.getSession(rerun.job_id)).result?.reading_vowels, reading);
+  app.dispose();
+  writer.dispose();
+  source.context.store.close();
+  dest.context.store.close();
+});
+
+test('an existing goal gets one start date that survives an older same-goal backup', async () => {
+  const { context } = await setup();
+  const { goal_set_at: _, ...old } = { ...catalog.config, goal_profile_chosen: true };
+  await context.store.putSetting('app-config', old);
+  const app = createBrowserApplication(context);
+  const started = (await app.getConfig()).goal_set_at;
+  assert.ok(started);
+  const persisted = await context.store.getSetting<{ goal_set_at: number }>('app-config');
+  assert.equal(persisted?.goal_set_at, started);
+  const source = await setup();
+  await source.context.store.putSetting('app-config', old);
+  await restoreArchive(context.store, await source.context.store.exportArchive());
+  assert.equal((await app.getConfig()).goal_set_at, started);
+  source.context.store.close();
+  app.dispose();
+  context.store.close();
 });

@@ -1,5 +1,5 @@
-import { reportBlob, reportIndex } from '../application/analysis-report-payload';
-import { validate } from '../application/contracts';
+import { carryReading, reportBlob, reportIndex } from '../application/analysis-report-payload';
+import { type AnalysisReport, validate } from '../application/contracts';
 import type { WorkerEvent } from '../application/worker-protocol';
 
 type ResultEvent = Extract<WorkerEvent, { type: 'result' }>;
@@ -7,9 +7,10 @@ type ResultEvent = Extract<WorkerEvent, { type: 'result' }>;
 /** Validate where the graph already exists. Only the index crosses as a JS object. */
 export function reportTransport(
   jobId: string,
-  value: unknown
+  value: unknown,
+  previous?: AnalysisReport['reading_vowels']
 ): Pick<ResultEvent, 'result' | 'artifacts' | 'reportBlob'> {
-  const report = validate('AnalysisReport', value);
+  const report = carryReading(validate('AnalysisReport', value), previous);
   const blob = reportBlob(report);
   return {
     result: reportIndex(report),

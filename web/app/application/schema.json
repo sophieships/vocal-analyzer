@@ -341,6 +341,9 @@
           },
           "type": "object"
         },
+        "reading_vowels": {
+          "$ref": "#/$defs/ReadingVowels"
+        },
         "resonance_f1_f3": {
           "$ref": "#/$defs/F1F3Resonance"
         },
@@ -414,6 +417,9 @@
               "type": "null"
             }
           ]
+        },
+        "vowel_baseline": {
+          "$ref": "#/$defs/VowelBaseline"
         },
         "vowel_space_svg": {
           "anyOf": [
@@ -606,7 +612,8 @@
             {
               "enum": [
                 "transcript",
-                "mfa"
+                "mfa",
+                "ctc_wav2vec2"
               ],
               "type": "string"
             },
@@ -715,6 +722,32 @@
           ],
           "default": null,
           "title": "Optimize Formant Ceiling"
+        },
+        "passage_id": {
+          "anyOf": [
+            {
+              "maxLength": 128,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Passage Id"
+        },
+        "passage_text": {
+          "anyOf": [
+            {
+              "maxLength": 2000,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Passage Text"
         },
         "pitch_ceiling": {
           "anyOf": [
@@ -851,6 +884,18 @@
           ],
           "default": null,
           "title": "Goal Profile Origin"
+        },
+        "goal_set_at": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Goal Set At"
         },
         "show_classification": {
           "title": "Show Classification",
@@ -4514,6 +4559,87 @@
       "title": "ReadingPassage",
       "type": "object"
     },
+    "ReadingVowels": {
+      "properties": {
+        "formant_mode": {
+          "title": "Formant Mode",
+          "type": "string"
+        },
+        "goal_profile": {
+          "title": "Goal Profile",
+          "type": "string"
+        },
+        "max_formant_hz": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Max Formant Hz"
+        },
+        "method_versions": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "Method Versions",
+          "type": "object"
+        },
+        "optimize_formant_ceiling": {
+          "title": "Optimize Formant Ceiling",
+          "type": "boolean"
+        },
+        "passage_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Passage Id"
+        },
+        "token_count": {
+          "title": "Token Count",
+          "type": "integer"
+        },
+        "vowels": {
+          "additionalProperties": {
+            "maxItems": 3,
+            "minItems": 3,
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "type": "array"
+          },
+          "title": "Vowels",
+          "type": "object"
+        }
+      },
+      "required": [
+        "goal_profile",
+        "vowels",
+        "token_count",
+        "passage_id",
+        "max_formant_hz",
+        "optimize_formant_ceiling",
+        "formant_mode",
+        "method_versions"
+      ],
+      "title": "ReadingVowels",
+      "type": "object"
+    },
     "RealtimeConfig": {
       "description": "Client-selected realtime analysis settings.\n\n``enabled_metrics=()`` is valid for transport/recorder-only tests that\nshould accept PCM without running preview metric modules.",
       "properties": {
@@ -5398,7 +5524,8 @@
             {
               "enum": [
                 "transcript",
-                "mfa"
+                "mfa",
+                "ctc_wav2vec2"
               ],
               "type": "string"
             },
@@ -5556,6 +5683,32 @@
           "default": 0.02,
           "title": "Packet Duration S",
           "type": "number"
+        },
+        "passage_id": {
+          "anyOf": [
+            {
+              "maxLength": 128,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Passage Id"
+        },
+        "passage_text": {
+          "anyOf": [
+            {
+              "maxLength": 2000,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Passage Text"
         },
         "pitch_ceiling": {
           "anyOf": [
@@ -8483,6 +8636,67 @@
       "title": "VoiceQualityResult",
       "type": "object"
     },
+    "VowelBaseline": {
+      "properties": {
+        "count": {
+          "title": "Count",
+          "type": "integer"
+        },
+        "matched": {
+          "items": {
+            "$ref": "#/$defs/VowelComparison"
+          },
+          "title": "Matched",
+          "type": "array"
+        },
+        "mean_log_shift": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Mean Log Shift"
+        },
+        "shift_percent": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Shift Percent"
+        },
+        "status": {
+          "enum": [
+            "unavailable",
+            "set_goal",
+            "outside_goal",
+            "building",
+            "baseline",
+            "comparison",
+            "no_match",
+            "sparse",
+            "incompatible"
+          ],
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "status",
+        "count",
+        "matched"
+      ],
+      "title": "VowelBaseline",
+      "type": "object"
+    },
     "VowelClassSummary": {
       "description": "Aggregated formant statistics for a vowel class.",
       "properties": {
@@ -8540,6 +8754,72 @@
         "f2_std"
       ],
       "title": "VowelClassSummary",
+      "type": "object"
+    },
+    "VowelComparison": {
+      "properties": {
+        "baseline_hz": {
+          "maxItems": 3,
+          "minItems": 3,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Baseline Hz",
+          "type": "array"
+        },
+        "current_hz": {
+          "maxItems": 3,
+          "minItems": 3,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Current Hz",
+          "type": "array"
+        },
+        "label": {
+          "title": "Label",
+          "type": "string"
+        },
+        "shift_percent": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Shift Percent"
+        },
+        "variation_log": {
+          "title": "Variation Log",
+          "type": "number"
+        }
+      },
+      "required": [
+        "label",
+        "baseline_hz",
+        "current_hz",
+        "variation_log",
+        "shift_percent"
+      ],
+      "title": "VowelComparison",
       "type": "object"
     },
     "VowelFormant": {
