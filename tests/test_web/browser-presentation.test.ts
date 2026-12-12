@@ -4,7 +4,7 @@ import { presentReport } from '../../web/app/application/presentation';
 import { profileCore, report } from './browser-application-fixture';
 import { liveWorker } from './live-worker-fixture';
 
-test('changing bands reuses the saved track calculation and keeps file metadata out of WASM', async (t) => {
+test('presentation recomputes band targets and keeps file metadata out of WASM', async (t) => {
   const core = await profileCore();
   const calls = t.mock.method(core, 'presentationJson');
   const saved = structuredClone(report);
@@ -17,9 +17,8 @@ test('changing bands reuses the saved track calculation and keeps file metadata 
   assert.equal(first.resonance_f1_f3!.summary.value_hz, 1150);
   assert.deepEqual(next.resonance_f1_f3, first.resonance_f1_f3);
   assert.equal(next.targets!.pitch, null);
-  const [a, b] = calls.mock.calls.map(({ arguments: [payload] }) => JSON.parse(payload));
+  const [a] = calls.mock.calls.map(({ arguments: [payload] }) => JSON.parse(payload));
   assert.equal(a.analysis.audio_info.file_path, undefined);
-  assert.equal(b.tracks, undefined);
 });
 
 test('a trapped presentation or profile call releases the core for the next reading', async (t) => {

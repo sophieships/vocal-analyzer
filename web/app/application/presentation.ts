@@ -129,8 +129,6 @@ function decorate(rows: MetricDisplay[]) {
   return { ...catalog.evidence, counts, metrics };
 }
 
-const resonance = new WeakMap<object, AnalysisReport['resonance_f1_f3']>();
-
 /** A saved reading needs only the shell's core and current preferences (ADR 0010). */
 export function presentReport(
   report: AnalysisReport,
@@ -139,12 +137,10 @@ export function presentReport(
   core: VocalCore
 ): AnalysisReport {
   const profile = resolveProfile(config, preferences, core);
-  const tracks = report.timeline?.formant_tracks;
-  const cached = tracks && resonance.get(tracks);
   const request = {
     action: 'report',
     analysis: displayInput(report.analysis),
-    tracks: cached ? undefined : tracks,
+    tracks: report.timeline?.formant_tracks,
     catalog: catalog.display,
     paths: catalog.headline_paths,
     profile,
@@ -155,8 +151,6 @@ export function presentReport(
   const result = JSON.parse(core.presentationJson(payload)) as Required<
     Pick<AnalysisReport, 'metrics' | 'method_versions' | 'summary' | 'resonance_f1_f3'>
   >;
-  if (cached) result.resonance_f1_f3 = cached;
-  else if (tracks) resonance.set(tracks, result.resonance_f1_f3);
   return {
     ...report,
     ...result,
