@@ -158,3 +158,15 @@ def test_changing_the_input_during_a_call_leaves_its_packets_alone(
     )
     assert child.returncode == 0, child.stderr
     assert json.loads(child.stdout) == {"same": True, "packets": 100, "changed_during_call": True}
+
+
+def test_offline_pitch_releases_the_interpreter() -> None:
+    samples = _two_seconds_voiced().astype(np.float64)
+
+    def attempt(passes: list[None]) -> bool:
+        before = len(passes)
+        frames = vocal_analyzer_core.track_pitch_viterbi(samples, RATE_HZ)
+        assert len(frames) == 196
+        return len(passes) > before
+
+    assert observer_runs_during(attempt)

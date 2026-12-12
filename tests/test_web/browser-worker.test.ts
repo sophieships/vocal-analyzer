@@ -348,6 +348,7 @@ test('worker publishes terminal result only after async Python cleanup permits t
   const channels: Float32Array[] = [];
   const globals = new Map<string, unknown>();
   const inputs: any[] = [];
+  const trackers: unknown[] = [];
   let finishCleanup: (() => void) | undefined;
   const context: Record<string, any> = {
     Blob,
@@ -366,7 +367,8 @@ test('worker publishes terminal result only after async Python cleanup permits t
           ? new Promise<void>((resolve) => {
               finishCleanup = resolve;
             })
-          : (channels.push(globals.get('_browser_pcm') as Float32Array),
+          : (trackers.push(globals.get('_pitch_track')),
+            channels.push(globals.get('_browser_pcm') as Float32Array),
             inputs.push(JSON.parse(globals.get('_browser_input') as string)),
             JSON.stringify({ report })),
     },
@@ -379,7 +381,7 @@ test('worker publishes terminal result only after async Python cleanup permits t
       data: {
         request: {
           ...input,
-          version: 1,
+          version: 2,
           type: 'analyze',
           filename: file.name,
           audio: { id, kind: 'audio', byteLength: 12 },
@@ -404,6 +406,9 @@ test('worker publishes terminal result only after async Python cleanup permits t
   await flush();
   assert.equal(events.filter((event) => event.type === 'error').length, 0);
   assert.equal(events.filter((event) => event.type === 'result').length, 2);
+  assert.equal(typeof trackers[0], 'function');
+  assert.equal(typeof trackers[1], 'function');
+  assert.notEqual(trackers[0], trackers[1]);
   // The pipeline receives the job's hashes and runtime identity with the loaded application package's hash.
   assert.deepEqual(inputs[0].provenance, {
     input_sha256: 'e'.repeat(64),

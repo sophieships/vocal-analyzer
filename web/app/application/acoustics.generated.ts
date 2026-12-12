@@ -5,5 +5,9 @@ export const LOW_SAMPLE_RATE_SKIP_HZ = 16000;
 export const NARROWBAND_MAX_HZ = 4000;
 /** Minimum noise floor or signal-to-noise gap. */
 export const CAPTURE_LEVEL_GAP_DB = 15;
+/** Maximum apparent tract length in a saved result. */
+export const MAX_CREDIBLE_VTL_CM = 25;
+/** Tolerance for a saved dispersion and length pair. */
+export const VTL_CONSISTENCY_TOLERANCE_CM = 0.05;
 /** Speed of sound in cm/s in the apparent tract length conversion. */
 export const VTL_SPEED_OF_SOUND_CM_S = 35000;

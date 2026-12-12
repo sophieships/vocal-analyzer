@@ -38,8 +38,8 @@ def test_branches_inside_the_ceiling_search_leave_the_method_versions_unchanged(
     stamps = [result.analysis_method_version for result in results]
     assert stamps[1] == stamps[0]
     assert stamps[2] == stamps[0]
-    assert method_version(stamps[0], "formants.formant_dispersion_hz") == "5"
-    assert method_version(stamps[0], "formants.f1_median") == "7"
+    assert method_version(stamps[0], "formants.formant_dispersion_hz") == "7"
+    assert method_version(stamps[0], "formants.f1_median") == "10"
     stored = [AnalysisResult.from_dict(result.to_dict()).formants for result in results]
     assert [(f.ceiling_search_ran, f.reduced_order_search_ran) for f in stored] == branches
 
@@ -94,38 +94,38 @@ def test_a_result_without_whole_recording_formants_records_no_adopted_f4_refit(s
         (
             AnalysisConfig(),
             {
-                "formants.formant_dispersion_hz": "5",
-                "formants.vtl_cm": "5",
-                "formants.f1_median": "7",
-                "formants.whole_recording.f3_median": "7",
-                "formants.f4_median": "4",
-                "formants.formant_ceiling_hz": "3",
-                "voice_quality.corrected_h1_h2_db": "4",
-                "voice_quality.h1_a3_db": "4",
-                "f0_tilt_coherence.score": "3",
-                "formants.per_vowel.aggregate.f2_median": "8",
-                "formants.per_vowel.evidence.mean_stability": "5",
-                "formants.per_vowel.vowel_segments.stability_score": "3",
-                "formants.per_vowel.vowel_summaries.f2_std": "3",
+                "formants.formant_dispersion_hz": "7",
+                "formants.vtl_cm": "7",
+                "formants.f1_median": "10",
+                "formants.whole_recording.f3_median": "10",
+                "formants.f4_median": "6",
+                "formants.formant_ceiling_hz": "5",
+                "voice_quality.corrected_h1_h2_db": "6",
+                "voice_quality.h1_a3_db": "6",
+                "f0_tilt_coherence.score": "5",
+                "formants.per_vowel.aggregate.f2_median": "12",
+                "formants.per_vowel.evidence.mean_stability": "7",
+                "formants.per_vowel.vowel_segments.stability_score": "5",
+                "formants.per_vowel.vowel_summaries.f2_std": "5",
             },
         ),
         *[
             (
                 off,
                 {
-                    "formants.formant_dispersion_hz": "1",
-                    "formants.vtl_cm": "1",
-                    "formants.f1_median": "1",
-                    "formants.whole_recording.f3_median": "1",
-                    "formants.f4_median": "1",
-                    "formants.formant_ceiling_hz": "1",
-                    "voice_quality.corrected_h1_h2_db": "2",
-                    "voice_quality.h1_a3_db": "2",
-                    "f0_tilt_coherence.score": "1",
-                    "formants.per_vowel.aggregate.f2_median": "4",
-                    "formants.per_vowel.evidence.mean_stability": "3",
-                    "formants.per_vowel.vowel_segments.stability_score": "1",
-                    "formants.per_vowel.vowel_summaries.f2_std": "1",
+                    "formants.formant_dispersion_hz": "6",
+                    "formants.vtl_cm": "6",
+                    "formants.f1_median": "9",
+                    "formants.whole_recording.f3_median": "9",
+                    "formants.f4_median": "5",
+                    "formants.formant_ceiling_hz": "4",
+                    "voice_quality.corrected_h1_h2_db": "5",
+                    "voice_quality.h1_a3_db": "5",
+                    "f0_tilt_coherence.score": "4",
+                    "formants.per_vowel.aggregate.f2_median": "11",
+                    "formants.per_vowel.evidence.mean_stability": "6",
+                    "formants.per_vowel.vowel_segments.stability_score": "4",
+                    "formants.per_vowel.vowel_summaries.f2_std": "4",
                 },
             )
             for off in (
@@ -146,7 +146,7 @@ def test_the_ceiling_search_setting_chooses_the_formant_methods(sine_200hz, conf
 
 @pytest.mark.parametrize(
     ("optimize", "flat", "whole"),
-    [(True, "8", "7"), (False, "4", "1")],
+    [(True, "12", "10"), (False, "11", "9")],
     ids=["search", "search-off"],
 )
 def test_per_vowel_mode_stamps_the_flat_formants_with_the_per_vowel_method(

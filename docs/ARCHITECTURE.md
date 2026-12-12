@@ -11,7 +11,7 @@ The same Python engine runs in two hosts:
 - **Installed app:** CLI and local FastAPI server on the user's machine (optionally reachable from another device on the user's tailnet). Uses SQLite (`jobs.db`), JSON/audio sidecars, `config.toml`, and `preferences.json`.
 - **Browser version:** Static site on Cloudflare Pages running the same TypeScript UI (`web/app/`) against a Pyodide Web Worker bundling Parselmouth/Praat WebAssembly (`web/browser-runtime/`). Keeps all recordings and settings in IndexedDB and OPFS on the user's device; works offline after one hash-verified analyzer download.
 
-Live feedback, Practice exercises, and guided plans in both hosts use one Rust core (`rust/crates/vocal-core`), compiled as a PyO3 binding for the server and bare WebAssembly for the browser ([ADR 0012](adr/0012-rust-estimator-core.md)).
+Saved reading presentation, live feedback, Practice exercises and guided plans in both hosts use one Rust core (`rust/crates/vocal-core`), compiled as a PyO3 binding for the server and bare WebAssembly for the browser ([ADR 0012](adr/0012-rust-estimator-core.md)).
 
 ```mermaid
 flowchart LR
@@ -55,7 +55,7 @@ Layering is enforced in CI by `.importlinter` (Python) and `web/.dependency-crui
 | `src/vocal_analyzer/web/` | FastAPI app factory, routers, DTOs, error envelope, SSE job events, preferences, UI catalog, practice-record store, user-guide router, and static mount ([`design/web-application.md`](design/web-application.md)) |
 | `src/vocal_analyzer/pipeline.py` | `run_analysis_pipeline`: builds a complete report (analysis, timeline, alignment, metric presentation, provenance, charts) shared by server and browser worker |
 | `src/vocal_analyzer/storage/` | `JobStore` (SQLite index + `jobs/<id>/{job,result}.json` and audio), speaker `enrollments`, edited transcripts, and path resolution honoring `VOCAL_ANALYZER_DATA_DIR` / `VOCAL_ANALYZER_CONFIG_DIR` |
-| `src/vocal_analyzer/summaries/` | `metric_registry.build_metric_displays` (single profile-aware display contract for reports), `timeline_resonance.py` (single `Resonance (F1–F3)` track rule), `evidence_tiers.py`, `tooltips.py`, and `interpreter.py` |
+| `src/vocal_analyzer/summaries/` | `metric_registry.build_metric_displays` (single profile-aware display contract for reports), `timeline_resonance.py` (binding for the shared `Resonance (F1–F3)` track rule), `evidence_tiers.py`, `tooltips.py`, and `interpreter.py` |
 | `src/vocal_analyzer/realtime/` | Live-preview packet models (`realtime-packet-v2`), PCM transport, `PcmRecorder`, and `core_analyzer.py` (server adapter to Rust core) |
 | `src/vocal_analyzer/exercises/` | Practice payload readers, scoring, and the installed adapter to the Rust exercise library ([ADR 0012](adr/0012-rust-estimator-core.md)) |
 | `src/vocal_analyzer/visualizations/` | Vowel-space SVG builders for HTML reports and web UI |
@@ -122,7 +122,7 @@ erDiagram
 - **HTTP contract:** All `/api/*` routes follow [`api/README.md`](api/README.md) and the CI-checked `docs/api/openapi.json` (`make openapi`). Errors use `src/vocal_analyzer/web/errors.py:api_error_response` (`code`, `message`, `error`, optional `details`); static assets and `/docs/` are outside this envelope. Frozen `AnalysisSettings` (`src/vocal_analyzer/web/dto/analysis_settings.py`) owns per-job settings validation.
 - **Stored schema and provenance:** `job.json` and `result.json` carry `schema_version: "2"` (mismatches raise `UnsupportedSchemaVersionError` / `CODE_SCHEMA_UNSUPPORTED`), and stored analysis reports (`result.json`, browser `session.result`, CLI `--format json`) carry a top-level `provenance` block ([ADR 0003](adr/0003-durable-formats-and-migrations.md), [ADR 0004](adr/0004-provenance-stamp.md)). `analysis_method_version` versions estimators independently of blob schema ([`design/measurement-methods.md`](design/measurement-methods.md), [ADR 0013](adr/0013-one-method-version-per-estimator.md)). Only `vocal-analyzer migrate` imports legacy `history.json`.
 - **Job transitions:** Each job attempt is guarded by compare-and-set `(status, attempt)` updates under SQLite `BEGIN IMMEDIATE` and atomic file writes ([`design/job-lifecycle.md`](design/job-lifecycle.md), [ADR 0011](adr/0011-explicit-lifecycles.md)).
-- **Realtime live preview:** `rust/crates/vocal-core` processes PCM frames on a ~20 ms hop and emits `RealtimePacket` (`realtime-packet-v2`) containing live frame level/clipping/voicing/F0 plus trailing-window stats and experimental sibilant, quality, and `Resonance (F1–F3)` estimates. Frames where the continuity prior overrides the strongest period carry `pitch_ambiguous` (bounded odd-harmonic check, ≤ 1 s) and are excluded from pitch stats/scoring while counting toward `% voiced`. On the installed server, `src/vocal_analyzer/web/realtime_api.py` and `src/vocal_analyzer/web/realtime_sessions.py` run each session behind bounded drop-counting queues (default cap 2 active sessions; 30 s idle / 10 min max timeout). See [`design/realtime-feedback.md`](design/realtime-feedback.md) and [`api/realtime.md`](api/realtime.md).
+- **Realtime live preview:** `rust/crates/vocal-core` processes PCM frames on a ~20 ms hop and emits `RealtimePacket` (`realtime-packet-v2`) containing live frame level/clipping/voicing/F0 plus trailing-window stats and experimental sibilant, quality, and `Resonance (F1–F3)` estimates. Pitch uses 100 ms of future context. Voiced frames with strong evidence for the octave above carry `pitch_ambiguous` and are excluded from pitch stats/scoring while counting toward `% voiced`. On the installed server, `src/vocal_analyzer/web/realtime_api.py` and `src/vocal_analyzer/web/realtime_sessions.py` run each session behind bounded drop-counting queues (default cap 2 active sessions; 30 s idle / 10 min max timeout). See [`design/realtime-feedback.md`](design/realtime-feedback.md) and [`api/realtime.md`](api/realtime.md).
 
 ## 6. Critical invariants
 
@@ -132,7 +132,7 @@ erDiagram
 | Whole-recording formants are the continuity baseline; per-vowel formants are additive | Preserves comparability across history, flat payload fields, and benchmark baselines |
 | Benchmark comparisons strip raw `vowel_segments` and `vowel_summaries` | Stability checks evaluate aggregates rather than noisy segment lists |
 | Realtime preview packets are never persisted as `AnalysisResult` | Keeps stored readings anchored on the canonical batch analysis |
-| `build_metric_displays` owns report metric presentation | Label, family, category, and profile behavior change in one place |
+| `vocal-core` and the generated display catalog own report metric presentation | Label, family, category, and profile behavior change in one place |
 | Scalars live in `config.toml`; structured web state lives in `preferences.json` | Separates CLI defaults from catalog-validated web layouts |
 | Product data is local only | No accounts, sync, or hosted user storage |
 | Wheel ships `benchmark_reader` and public baselines, never the harness | Installed dashboard reads baselines without pulling downloaders or manifests into product imports |

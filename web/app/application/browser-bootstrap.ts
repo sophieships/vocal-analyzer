@@ -119,7 +119,7 @@ export async function openBrowserContext(
   showReleaseLinks(releaseLinks, release);
   const packages = new PackageInstaller();
   let engine: BrowserAnalysisRuntime | undefined;
-  // The runtime the acoustic worker loads for saved analysis, presentation and exercises, set by the first lease of
+  // The runtime the acoustic worker loads for analysis, set by the first lease of
   // the installed analyzer. Live takes run on the live core the page ships with and need none.
   let engineIdentity: { manifestUrl: string; expectedApplicationSha256: string } | undefined;
   let registered: Promise<unknown> | undefined;
@@ -247,8 +247,6 @@ export async function openBrowserContext(
     runtime: {
       analyze: (task, progress, signal) =>
         withRuntime((runtime) => runtime.analyze(task, progress, signal)),
-      presentReport: (report, context) =>
-        withRuntime((runtime) => runtime.presentReport(report, context)),
       cancel: (id) => engine?.cancel(id),
       dispose: () => {
         disposed = true;

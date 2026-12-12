@@ -1,4 +1,4 @@
-import { roundLikePython } from '../shared/round';
+import { roundLikePython } from '../application/round';
 import { ApplicationError } from '../application/contracts';
 import { asPipelineEmbedding, compatibleSpeakerEmbedding } from './speaker-identity';
 import type { SpeakerEmbedding } from './speaker-identity';

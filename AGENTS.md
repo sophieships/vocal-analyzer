@@ -95,8 +95,8 @@ workflow tables, and size limits live in `CONTRIBUTING.md`.
   tract length (cm) is a display unit, never a 0–100 score. F1–F3 spacing, `(F3 − F1) / 2`,
   is a second user-facing number named `"Resonance (F1–F3)"` on every surface that shows it
   (live gauge, timeline, Compare lane, saved-take card), follows the resonance unit setting,
-  and is never shown with a band or score. `summaries/timeline_resonance.py` is the single
-  implementation over stored formant tracks.
+  and is never shown with a band or score. `rust/crates/vocal-core/src/presentation/timeline.rs`
+  is the single implementation over stored formant tracks.
 - **Classification visibility:** Web payloads carry classification and reference ranges, but
   no web surface draws them until the help sheet does. The CLI applies `show_classification`
   to its own output.

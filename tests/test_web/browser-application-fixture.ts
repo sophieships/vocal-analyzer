@@ -86,9 +86,6 @@ export async function setup(locks: LockManager | null = memoryLocks()) {
         assert.equal(await task.file.text(), 'source');
         return report;
       },
-      async presentReport(value) {
-        return value;
-      },
       cancel() {},
       dispose() {},
     },

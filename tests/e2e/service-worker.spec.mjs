@@ -242,7 +242,7 @@ test('a fresh worker times edits and extracts speaker features offline without t
     try {
       const edit = await run({
         request: {
-          version: 1,
+          version: 2,
           type: 'edit-transcript',
           requestId: 'edit',
           jobId: 'one',

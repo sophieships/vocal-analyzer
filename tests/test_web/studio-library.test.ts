@@ -119,7 +119,7 @@ test('a session saved in another tab shows in the Studio library without a reloa
     store: studioTab,
     identity: { id: 'praat', version: '1' },
     editTranscript: unused,
-    runtime: { analyze: unused, presentReport: unused, cancel() {}, dispose() {} },
+    runtime: { analyze: unused, cancel() {}, dispose() {} },
   });
   t.after(() => {
     application.dispose();
@@ -210,7 +210,7 @@ test("an analysis that fails in another tab shows as a Couldn't finish row, and 
     store: studioTab,
     identity: { id: 'praat', version: '1' },
     editTranscript: unused,
-    runtime: { analyze: unused, presentReport: unused, cancel() {}, dispose() {} },
+    runtime: { analyze: unused, cancel() {}, dispose() {} },
   });
   t.after(() => {
     application.dispose();

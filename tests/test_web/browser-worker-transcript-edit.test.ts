@@ -76,7 +76,7 @@ test('the worker times and rejects edits without an analyzer manifest or runtime
     context.onmessage({
       data: {
         request: {
-          version: 1,
+          version: 2,
           requestId: id,
           jobId: id,
           generation: 0,

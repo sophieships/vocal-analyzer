@@ -97,7 +97,7 @@ const state: PracticeState = {
   voiceStartMs: 0,
   levels: [],
   voicedS: 0,
-  pitchScoredS: 0, // voiced pitch time after uncertain prior overrides are removed
+  pitchScoredS: 0, // voiced pitch time excluding ambiguous frames
   inTargetS: 0, // voiced time spent inside the pitch band this take
   audioS: 0, // streamed audio this take
   clippedS: 0, // streamed audio time whose samples clipped

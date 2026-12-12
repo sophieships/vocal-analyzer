@@ -388,7 +388,7 @@ def build_schema() -> dict:
         ["id", "kind"],
     )
     envelope = {
-        "version": {"const": 1},
+        "version": {"const": 2},
         "requestId": {"type": "string", "minLength": 1},
         "jobId": {"type": "string", "minLength": 1},
         "generation": {"type": "integer", "minimum": 0},

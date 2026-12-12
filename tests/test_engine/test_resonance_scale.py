@@ -342,6 +342,6 @@ def test_analysis_carries_the_block_through_its_payload(speaker_files: dict[floa
         "template_variety",
     }
     assert block["interval_low"] <= block["scale"] <= block["interval_high"]
-    assert 6.0 < block["voiced_s"] <= 8.0
+    assert block["voiced_s"] == pytest.approx(8.03, abs=0.01)
     assert "resonance_scale" not in result.metric_evidence
     assert AnalysisResult.from_dict(result.to_dict()).resonance_scale == result.resonance_scale

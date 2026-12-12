@@ -17,7 +17,7 @@ export class FakeWorker implements WorkerPort {
     const { request } = this.messages.at(-1);
     this.onmessage?.({
       data: {
-        version: 1,
+        version: 2,
         jobId: request.jobId,
         requestId: request.requestId,
         generation: request.generation,
@@ -113,7 +113,7 @@ export async function bundledWorker(): Promise<string> {
           }));
           builder.onLoad({ filter: /.*/, namespace: 'live-core' }, () => ({
             contents:
-              'export const liveCore = async () => ({ goalProfileJson() {} });\nexport function discardLiveCore() {}',
+              'export const liveCore = async () => ({ goalProfileJson() {} });\nexport const newCore = async () => ({ goalProfileJson() {}, pitchTrack() {} });\nexport function discardLiveCore() {}',
           }));
           builder.onLoad({ filter: /.*/, namespace: 'test' }, () => ({
             contents:

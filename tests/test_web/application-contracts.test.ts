@@ -91,7 +91,7 @@ test('worker variants fence stale generations and reject malformed input', () =>
   const active = { requestId: 'req', jobId: 'job', generation: 2 };
   const request = {
     ...active,
-    version: 1,
+    version: 2,
     type: 'analyze',
     audio: { id: 'audio', kind: 'audio' },
     filename: 'voice.wav',
@@ -114,15 +114,15 @@ test('worker variants fence stale generations and reject malformed input', () =>
       }),
     ApplicationError
   );
-  const event = parseWorkerEvent({ ...active, version: 1, type: 'cancelled' });
+  const event = parseWorkerEvent({ ...active, version: 2, type: 'cancelled' });
   assert.equal(isCurrentEvent(event, active), true);
   assert.equal(isCurrentEvent(event, { ...active, generation: 3 }), false);
-  assert.throws(() => parseWorkerRequest({ ...request, version: 2 }), ApplicationError);
+  assert.throws(() => parseWorkerRequest({ ...request, version: 99 }), ApplicationError);
   assert.throws(() => parseWorkerRequest({ ...request, generation: -1 }), ApplicationError);
   assert.throws(() => parseWorkerEvent({ ...event, type: 'unknown' }), ApplicationError);
   const edit = {
     ...active,
-    version: 1,
+    version: 2,
     type: 'edit-transcript',
     previous: null,
     result: null,

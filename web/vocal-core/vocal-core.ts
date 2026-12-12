@@ -98,6 +98,15 @@ export interface VocalCore {
   ): SavedScale | string;
   // Run whole-recording batches in a disposable WASM instance separate from the
   // live Practice worker. Linear memory retains its peak size after batch_free.
+  pitchTrack(
+    this: void,
+    pcm: Float64Array,
+    rate: number,
+    floor: number,
+    ceiling: number,
+    hop: number,
+    window: number
+  ): Float64Array;
   decodeMp3(bytes: Uint8Array): { samples: Float32Array; sampleRate: number } | null;
   /** Regular F0 contour in Hz with zeros for unvoiced frames. */
   perturbation(
@@ -138,6 +147,7 @@ export interface VocalCore {
   /** Smoothed cepstral peak prominence in dB, or null for an undefined measurement. */
   extractCpps(samples: Mono, sampleRateHz: number): number | null;
   goalProfileJson(this: void, request: string): string;
+  presentationJson(this: void, request: string): string;
   hnrDb(samples: Mono, rate: number, minPitch?: number): number | null;
   intensity(
     samples: Mono,
@@ -176,11 +186,12 @@ export interface VocalCore {
 export interface VocalCoreOptions {
   /** The live analyzer's latency clock in milliseconds; defaults to `performance.now()`. */
   nowMs?: () => number;
+  onProfileTrap?: () => void;
 }
 
 export async function loadVocalCore(
   module: WebAssembly.Module,
-  { nowMs = () => performance.now() }: VocalCoreOptions = {}
+  { nowMs = () => performance.now(), onProfileTrap }: VocalCoreOptions = {}
 ): Promise<VocalCore> {
   const clock: ClockFailure = {};
   const now_ms = (): number => {
@@ -211,6 +222,9 @@ export async function loadVocalCore(
       const pointer = run();
       if (!pointer) throw new RangeError(lastError(core));
       return read(core, pointer, core.profile_len());
+    } catch (error) {
+      if (error instanceof WebAssembly.RuntimeError) onProfileTrap?.();
+      throw error;
     } finally {
       core.profile_free();
     }
@@ -240,6 +254,11 @@ export async function loadVocalCore(
       } finally {
         core.saved_free(h);
       }
+    },
+    pitchTrack(pcm, rate, floor, ceiling, hop, window) {
+      return batch(core, [pcm], core.batch_pitch_len, (handle) =>
+        core.batch_pitch(handle, rate, floor, ceiling, hop, window)
+      );
     },
     decodeMp3(bytes) {
       const handle = core.mp3_new(bytes.length) >>> 0;
@@ -295,6 +314,7 @@ export async function loadVocalCore(
             };
       return { standard: band(0), wide: band(8) };
     },
+    presentationJson: (request) => profileJson(request, () => core.presentation_run()),
     goalProfileJson: (request) => profileJson(request, () => core.goal_profile_run()),
     exerciseLibraryJson: (request) => profileJson(request, () => core.exercise_library_run()),
     extractCpps(samples, sampleRateHz) {
@@ -407,7 +427,7 @@ function output(core: CoreExports, handle: number, length: number): Float64Array
 function batch(
   core: CoreExports,
   inputs: Float64Array[],
-  size: number,
+  size: number | ((handle: number) => number),
   run: (handle: number) => number
 ): Float64Array {
   const handle = core.batch_new() >>> 0;
@@ -419,7 +439,9 @@ function batch(
       new Float64Array(core.memory.buffer, ptr, input.length).set(input);
     });
     const ptr = run(handle) >>> 0;
-    return new Float64Array(core.memory.buffer, ptr, size).slice();
+    if (!ptr) throw new RangeError('Invalid batch input.');
+    const length = typeof size === 'number' ? size : size(handle);
+    return new Float64Array(core.memory.buffer, ptr, length).slice();
   } finally {
     core.batch_free(handle);
   }

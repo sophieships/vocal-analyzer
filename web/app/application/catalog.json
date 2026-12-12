@@ -1,4 +1,8 @@
 {
+  "band_edge_tolerances": {
+    "expressiveness": 0.2,
+    "pitch": 2.0
+  },
   "catalog": {
     "fields": [
       {
@@ -268,6 +272,270 @@
     ],
     "whisper_backend": "auto",
     "whisper_model": "small"
+  },
+  "display": {
+    "high_f0": 175.0,
+    "minimum_rate": 16000,
+    "ranges": {
+      "expressiveness": {
+        "high": 6.0,
+        "label": "Continuity target",
+        "low": 3.0
+      },
+      "pitch": {
+        "high": 175,
+        "label": "Androgynous",
+        "low": 145
+      },
+      "resonance": {
+        "high": 1175,
+        "label": "Androgynous",
+        "low": 1100
+      },
+      "spectral_tilt": {
+        "high": 4,
+        "label": "Androgynous",
+        "low": 1
+      }
+    },
+    "reasons": {
+      "competing_scale_minimum": "ambiguous spectral match",
+      "correction_failed": "H1-H2 correction fell back",
+      "harmonics_above_nyquist": "pitch too high for H1-H2 at this sample rate",
+      "harmonics_invalid_pitch": "no usable median pitch for H1-H2",
+      "high_f0_burg_instability": "high F0 above 200 Hz",
+      "high_f0_suppression": "high F0 above the suppression threshold",
+      "incompatible_model": "model trained on other measurement methods",
+      "insufficient_usable_formants": "fewer than 3 usable formants",
+      "low_effective_bandwidth": "effective bandwidth at or below 4 kHz",
+      "low_snr": "low SNR",
+      "model_not_installed": "speaker model not installed",
+      "sample_rate_below_16khz": "sample rate below 16 kHz",
+      "scale_out_of_range": "outside the estimator's shift range",
+      "source_filter_coupling": "F0 close to F1",
+      "too_few_voiced_frames": "under 3 seconds of usable voiced speech",
+      "too_little_sound_variety": "not enough speech variety (e.g. a sustained vowel)",
+      "voice_quality_extraction_failed": "voice-quality extraction failed"
+    },
+    "scalars": {
+      "dynamism": [
+        {
+          "digits": 3,
+          "field": "pitch_dynamism_quotient",
+          "key": "pitch_dynamism_quotient",
+          "label": "Pitch Dynamism Quotient",
+          "unit": ""
+        }
+      ],
+      "expressiveness": [
+        {
+          "digits": 1,
+          "field": "std_dev_semitones",
+          "key": "pitch_expressiveness",
+          "label": "Pitch Expressiveness",
+          "unit": "ST"
+        }
+      ],
+      "formants": [
+        {
+          "digits": 1,
+          "field": "f1_median",
+          "key": "f1_median",
+          "label": "F1 median",
+          "unit": "Hz"
+        },
+        {
+          "digits": 1,
+          "field": "f2_median",
+          "key": "f2_median",
+          "label": "F2 median",
+          "unit": "Hz"
+        },
+        {
+          "digits": 1,
+          "field": "f3_median",
+          "key": "f3_median",
+          "label": "F3 median",
+          "unit": "Hz"
+        },
+        {
+          "digits": 1,
+          "field": "f4_median",
+          "key": "f4_median",
+          "label": "F4 median",
+          "unit": "Hz"
+        },
+        {
+          "digits": 0,
+          "field": "formant_ceiling_hz",
+          "key": "formant_ceiling_hz",
+          "label": "Formant ceiling",
+          "unit": "Hz"
+        },
+        {
+          "digits": 0,
+          "field": "num_voiced_frames",
+          "key": "num_voiced_frames",
+          "label": "Voiced frames",
+          "unit": ""
+        }
+      ],
+      "length": [
+        {
+          "digits": 2,
+          "field": "vtl_cm",
+          "key": "vtl_cm",
+          "label": "Apparent tract length",
+          "unit": "cm"
+        }
+      ],
+      "sibilants": [
+        {
+          "digits": 0,
+          "field": "spread_hz",
+          "key": "sibilant_spread",
+          "label": "Sibilant spectral spread",
+          "unit": "Hz"
+        },
+        {
+          "digits": 3,
+          "field": "skewness",
+          "key": "sibilant_skewness",
+          "label": "Sibilant spectral skewness",
+          "unit": ""
+        },
+        {
+          "digits": 3,
+          "field": "kurtosis",
+          "key": "sibilant_kurtosis",
+          "label": "Sibilant spectral kurtosis",
+          "unit": ""
+        }
+      ],
+      "voice_quality": [
+        {
+          "digits": 1,
+          "field": "cpps_db",
+          "key": "cpps_db",
+          "label": "CPPS (Vocal Clarity)",
+          "unit": "dB"
+        },
+        {
+          "digits": 1,
+          "field": "alpha_ratio_db",
+          "key": "alpha_ratio",
+          "label": "Alpha Ratio (LTAS)",
+          "unit": "dB"
+        },
+        {
+          "digits": 1,
+          "field": "hammarberg_index_db",
+          "key": "hammarberg_index",
+          "label": "Hammarberg Index",
+          "unit": "dB"
+        },
+        {
+          "digits": 1,
+          "field": "spectral_slope_db_per_oct",
+          "key": "spectral_slope",
+          "label": "Spectral Slope",
+          "unit": "dB/oct"
+        },
+        {
+          "digits": 3,
+          "field": "jitter_local_percent",
+          "key": "jitter_local",
+          "label": "Local Jitter",
+          "unit": "%"
+        },
+        {
+          "digits": 3,
+          "field": "shimmer_local_percent",
+          "key": "shimmer_local",
+          "label": "Local Shimmer",
+          "unit": "%"
+        }
+      ]
+    },
+    "warning_openings": {
+      "clipping_detected": "Recording appears clipped",
+      "high_f0_burg_instability": "High pitch makes formant tracking less accurate",
+      "low_effective_bandwidth": "Recording lacks high frequencies",
+      "low_snr": "Recording appears noisy",
+      "sample_rate_below_16khz": "Sample rate is below 16 kHz"
+    }
+  },
+  "display_fields": {
+    "audio_info": [
+      "duration_seconds",
+      "sample_rate"
+    ],
+    "f0_tilt_coherence": [
+      "score",
+      "classification"
+    ],
+    "harmonicity": [
+      "mean_hnr_db"
+    ],
+    "pitch": [
+      "median",
+      "range",
+      "percentage_voiced",
+      "p5_hz",
+      "p95_hz",
+      "iqr_hz",
+      "std_dev_semitones",
+      "pitch_dynamism_quotient"
+    ],
+    "resonance_scale": [
+      "scale",
+      "interval_low",
+      "interval_high",
+      "voiced_s",
+      "fit_rms_db",
+      "template_variety"
+    ],
+    "sibilants": [
+      "center_of_gravity_hz",
+      "spread_hz",
+      "skewness",
+      "kurtosis",
+      "method",
+      "segment_count",
+      "total_duration_s"
+    ],
+    "speaker_similarity": [
+      "cosine_similarity",
+      "reference_name",
+      "embedding_model_name",
+      "embedding_model_version",
+      "reference_model_name",
+      "reference_model_version"
+    ],
+    "voice_quality": [
+      "preferred_metric",
+      "raw_h1_h2_suppressed_at_high_f0",
+      "correction_failed",
+      "raw_h1_h2_db",
+      "corrected_h1_h2_db",
+      "h1_a3_db",
+      "cpps_db",
+      "alpha_ratio_db",
+      "hammarberg_index_db",
+      "spectral_slope_db_per_oct",
+      "jitter_local_percent",
+      "shimmer_local_percent"
+    ],
+    "voice_quality_perception": [
+      "severity",
+      "roughness",
+      "breathiness",
+      "strain",
+      "uncertainty_mae",
+      "model_name",
+      "model_version",
+      "evidence_status"
+    ]
   },
   "docs_links": {
     "alpha_ratio": "/docs/spectral#alpha-ratio",
@@ -549,6 +817,12 @@
     },
     "validation_boundary": "Evidence status for acoustic metrics and explicitly labeled PVQD voice-quality perception metrics only. These tiers do not claim perceived gender, listener-gender classification, clinical, or outcome validation."
   },
+  "headline_paths": {
+    "f0": "pitch.median",
+    "formant_dispersion": "formants.formant_dispersion_hz",
+    "pitch_expressiveness": "pitch.std_dev_semitones",
+    "resonance_scale": "resonance_scale.scale"
+  },
   "installed_limits": {
     "analysis_max_seconds": null,
     "live_max_seconds": 600.0
@@ -698,12 +972,77 @@
     "pitch_expressiveness",
     "resonance_scale"
   ],
+  "short_labels": {
+    "alpha_ratio": "Alpha ratio",
+    "cpps_db": "CPPS",
+    "duration_seconds": "Duration",
+    "f0": "Median F0",
+    "f0_distribution": "Distribution",
+    "f0_tilt_coherence": "F0 / tilt coherence",
+    "f1_median": "F1 median",
+    "f2_median": "F2 median",
+    "f3_median": "F3 median",
+    "f4_median": "F4 median",
+    "formant_ceiling_hz": "Formant search limit",
+    "formant_dispersion": "Formant dispersion",
+    "hammarberg_index": "Hammarberg",
+    "hnr_db": "HNR, clarity",
+    "jitter_local": "Jitter",
+    "num_voiced_frames": "Voiced frames",
+    "per_vowel_coverage": "Per-vowel coverage",
+    "percentage_voiced": "% Voiced",
+    "pitch_dynamism_quotient": "Relative pitch variation",
+    "pitch_expressiveness": "Expressiveness",
+    "pitch_range": "Pitch range",
+    "resonance_scale": "Resonance scale",
+    "sample_rate": "Sample rate",
+    "shimmer_local": "Shimmer",
+    "sibilant_cog": "Sibilant CoG",
+    "sibilant_kurtosis": "Sibilant kurtosis",
+    "sibilant_skewness": "Sibilant skewness",
+    "sibilant_spread": "Sibilant spread",
+    "speaker_similarity": "Speaker similarity",
+    "spectral_slope": "Spectral slope",
+    "voice_quality": "Voice quality H1*",
+    "voice_quality_perception": "Voice quality, estimated",
+    "vtl_cm": "Apparent tract length"
+  },
   "tooltips": {
+    "alpha_ratio": "The average level from 1 to 5 kHz minus the average level from 50 Hz to 1 kHz, in dB, from the long-term average spectrum. Higher means more high-frequency energy, which often goes with a brighter, less breathy voice.",
+    "cpps_db": "Smoothed cepstral peak prominence: how strongly the voice's repeating pattern stands out. Higher is clearer; breathy voices read lower.",
+    "duration_seconds": "The length of the recording in seconds.",
     "f0": "How high or low your voice sits, as the middle of your speaking pitch across a recording.",
+    "f0_distribution": "The 5th percentile, median and 95th percentile of your pitch, with the spread of the middle half. Steadier than the lowest and highest values.",
+    "f0_tilt_coherence": "Compares where your median pitch sits in your profile's pitch bands with where your H1\u2013H2 voice-quality value sits in its tilt bands. 1 means the same position and 0 the furthest apart. It is the project's own measure; no study links it to how listeners hear a voice.",
+    "f1_median": "The middle value of the first formant over the voiced parts of the recording.",
+    "f2_median": "The middle value of the second formant over the voiced parts of the recording.",
+    "f3_median": "The middle value of the third formant over the voiced parts of the recording.",
+    "f4_median": "The middle value of the fourth formant over the voiced parts of the recording.",
+    "formant_ceiling_hz": "The highest formant frequency the tracker looked for in this recording. The app chose it for you; it is not a measurement of your voice.",
     "formant_dispersion": "How bright or dark your voice sounds, as one number for a whole recording. Higher is brighter. In Display, choose cm to show it as apparent tract length.",
+    "hammarberg_index": "The strongest level below 2 kHz minus the strongest level between 2 and 5 kHz, in dB, from the long-term average spectrum. Higher means the low frequencies dominate more.",
+    "hnr_db": "Harmonics-to-noise ratio: how much of the voiced sound is regular vibration. Higher is clearer; breathiness, roughness and background noise lower it.",
+    "jitter_local": "How much the length of each vibration differs from the next, as a percentage. It rises with noise and pitch-tracking errors, so read it as a description of this recording.",
+    "num_voiced_frames": "How many analysis frames had voicing. The whole-recording formant values come from these.",
+    "per_vowel_coverage": "How many vowel segments and vowel classes the per-vowel formants rest on, with a stability score from 0 to 1; higher is steadier.",
+    "percentage_voiced": "The share of the recording in which a pitch was found. Pauses and whispered or unvoiced sounds lower it.",
+    "pitch_dynamism_quotient": "How much your pitch varies, as its standard deviation divided by its mean. Like Expressiveness it measures variation, on a scale that doesn't depend on how high your voice is.",
     "pitch_expressiveness": "How much your pitch moves while you speak, in semitones. Every reference profile starts with the same band, because expressiveness has no masculine or feminine range; you can change it in Settings.",
+    "pitch_range": "The gap in Hz between the 5th and 95th percentiles of voiced pitch, covering the middle 90% of detected pitch values.",
+    "pitch_range_v1": "The gap in Hz between the lowest and highest voiced pitches.",
     "resonance_f1_f3": "How bright or dark your voice sounds from half the spacing between your first three formants (F1 to F3). Shown on the live gauge in Practice, on the Timeline and Compare resonance lanes and on saved-take cards; it omits F4 and can differ from a saved recording's whole-recording resonance.",
     "resonance_scale": "Overall vocal-tract brightness across varied connected speech, expressed as a dimensionless ratio (1.00\u00d7 is the training mean; higher is brighter, lower is darker). Withheld on sustained vowels, recordings under 3 seconds of voiced speech, or audio below 16 kHz. It is never converted to formant dispersion (Hz) or tract length (cm).",
+    "sample_rate": "The recording's sample rate in Hz.",
+    "shimmer_local": "How much the loudness of each vibration differs from the next, as a percentage. It rises with noise and pitch-tracking errors, so read it as a description of this recording.",
+    "sibilant_cog": "The average frequency of the hiss in /s/-like sounds. Higher sounds sharper.",
+    "sibilant_kurtosis": "How peaked the hiss's spectrum is. Higher usually means a sharper peak, though energy far from the center raises it too.",
+    "sibilant_skewness": "Whether the hiss's energy leans toward lower or higher frequencies.",
+    "sibilant_spread": "How widely the hiss's energy is spread around its center of gravity. Higher is broader.",
+    "speaker_similarity": "How alike two recordings sound to a speaker-recognition model, such as this one and a reference you enrolled. Higher means more alike; it is not a gender score.",
+    "spectral_slope": "How fast the long-term average spectrum falls from 100 Hz to 5 kHz, in dB per octave. More negative means the high frequencies are weaker.",
+    "voice_quality": "The level of the first harmonic against a higher part of the spectrum, in dB. Higher values often go with a breathier voice. It has no reference ranges.",
+    "voice_quality_high_f0": "The level of the first harmonic against a higher part of the spectrum, in dB. Above a median pitch of 175 Hz it depends more on the vowel being spoken and is less certain.",
+    "voice_quality_perception": "How a clinician might rate the overall quality of your voice from 0 to 100, estimated by a model; 0 is a voice with nothing unusual to hear. It is not about gender, and it is not a diagnosis.",
     "vtl_cm": "The length in centimeters of an idealized tube with the same formant spacing. It is the speed of sound divided by twice the dispersion. Shorter is brighter."
   },
   "transcription_method_versions": {

@@ -2,6 +2,7 @@
 
 use crate::InvalidArgument;
 use crate::json::Json;
+use crate::prob_pitch::high_pass::HighPass;
 use crate::prob_pitch::{PitchGrid, ProbPitchConfig, ProbPitchFrame};
 
 /// Bounded-memory streaming fixed-lag Viterbi pitch smoother.
@@ -12,6 +13,7 @@ use crate::prob_pitch::{PitchGrid, ProbPitchConfig, ProbPitchFrame};
 #[derive(Debug, Clone)]
 pub struct FixedLagPitchSmoother {
     grid: PitchGrid,
+    high_pass: HighPass,
     lag_frames: usize,
     pcm_buf: Vec<f64>,
     samples_consumed: u64,
@@ -34,6 +36,7 @@ impl FixedLagPitchSmoother {
         let cap = lag_frames + 1;
         Ok(Self {
             grid,
+            high_pass: HighPass::new(sample_rate_hz),
             lag_frames,
             pcm_buf: Vec::new(),
             samples_consumed: 0,
@@ -55,7 +58,8 @@ impl FixedLagPitchSmoother {
         if !samples.iter().all(|s| s.is_finite()) {
             return Err(InvalidArgument("samples must be finite"));
         }
-        self.pcm_buf.extend_from_slice(samples);
+        self.pcm_buf
+            .extend(samples.iter().map(|&x| self.high_pass.filter(x)));
         let rate = f64::from(self.grid.sample_rate_hz());
         let cap = self.lag_frames + 1;
         let mut emitted = Vec::new();
@@ -147,6 +151,7 @@ impl FixedLagPitchSmoother {
 
     /// Reset all streaming state while keeping the precomputed grid.
     pub fn reset(&mut self) {
+        self.high_pass = HighPass::new(self.grid.sample_rate_hz());
         self.pcm_buf.clear();
         self.samples_consumed = 0;
         self.dp.clear();
@@ -199,7 +204,7 @@ mod tests {
         audio.extend(vec![0.0; 1600]);
 
         let cfg = ProbPitchConfig::default();
-        let offline = track_pitch_viterbi(&audio, rate, &cfg).expect("valid audio");
+        let offline = track_pitch_viterbi(audio.clone(), rate, &cfg).expect("valid audio");
         let mut smoother =
             FixedLagPitchSmoother::new(rate, cfg, DEFAULT_PROB_PITCH_LAG_FRAMES).expect("valid");
         let mut streamed = Vec::new();

@@ -98,7 +98,6 @@ export const GOAL_CASES = {
           identity: { id: 'absent-runtime', version: '1' },
           runtime: {
             analyze: absent('analyze'),
-            presentReport: absent('presentReport'),
             cancel() {},
             dispose() {},
           },
