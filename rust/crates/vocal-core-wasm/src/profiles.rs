@@ -20,7 +20,7 @@ pub extern "C" fn profile_input(len: usize) -> *mut u8 {
     input.as_mut_ptr()
 }
 
-/// Result bytes until the next request, or null with the message in last_error_ptr.
+/// Result bytes until the next `profile_input` or `profile_free`, or null with the message in last_error_ptr.
 #[unsafe(no_mangle)]
 pub extern "C" fn goal_profile_run() -> *const u8 {
     run(goal_profile_json)
