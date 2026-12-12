@@ -36,6 +36,9 @@ contribute measured voicing fraction, HNR, CPPS and LTAS. Unavailable
 pitch-dependent features enter as missing, with means estimated on each
 training split. The app still rejects unvoiced recordings. Six recordings
 triggered the reduced-order search and none adopted the F4 refit.
+The [corridor-on baseline](../benchmarks/baselines/public/pvqd-pilot-corridor-on-v4-rust/comparison.json)
+covers all 296 recordings. The runtime returned predictions for 274,
+withheld 20 for low signal quality and rejected the two unvoiced inputs.
 
 With seed 0 and ridge penalty 1, each of five folds held out disjoint
 speaker groups. Pooled out-of-fold MAE was 10.945 and R² was 0.526.

@@ -9,7 +9,7 @@ and percent delta with explicit withholding notes and no target band or Hz/cm co
 ## Estimator
 
 Every 10 ms voiced frame with at least six harmonics between 150 and 5,500 Hz contributes the
-harmonic levels from the 16 kHz sound. `engine/resonance_scale.py` fits them against the
+harmonic levels from the 16 kHz sound. The Rust batch kernel fits them against the
 64 envelope templates in `engine/artifacts/resonance_scale_templates_v1.json` (LibriSpeech
 dev-clean, 40 speakers; `make bench-resonance-scale-train`) with each frame's gain and tilt
 free. Frame pitch is rounded to a quarter of a grid bin (0.36 %), so frames of equal pitch
@@ -35,7 +35,7 @@ the sound and not the speaker), and when the summed cost curve has a close secon
 (`competing_scale_minimum`). The reasons are checked in that order and the first that applies
 is stored.
 
-The second-minimum rule (`benchmarks/resonance_scale/curve.py`) reads the curve of summed
+The second-minimum rule (`rust/crates/vocal-core/src/resonance_scale.rs`) reads the curve of summed
 costs over the 49 shifts, as the engine sums them in 32-bit floats. Its depth is the maximum minus the arg-min's cost;
 its competitor is the lowest local minimum (lower than both neighbors, an end point lower
 than its one neighbor, a run of equal costs counted once) at least 8 bins (a ratio of 1.12)

@@ -80,7 +80,10 @@ Evidence reflects the documented corpus scope, never tolerance membership.
   for the gold-standard synthetic voice-quality rows via a frozen openSMILE
   eGeMAPSv02 offline export. The comparator records openSMILE `jitterLocal`
   and `shimmerLocaldB` values converted into Vocal Analyzer percent units and
-  reports analyzer-minus-comparator deltas.
+  reports analyzer-minus-comparator deltas. In the Rust gold-standard run,
+  peak-to-peak shimmer exceeded the comparator by 1.92 percentage points
+  for the clean synthetic vowel and 1.11 for the breathy vowel. Both exceed
+  the 0.5-point warning threshold.
 - The sustained-vowel suite serves as an acoustic continuity anchor for formant
   behavior.
 
