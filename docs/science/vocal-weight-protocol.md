@@ -76,12 +76,13 @@ Speakers are the independent sampling units.
 
 This schedules 12 pairs per speaker and 720 pairs per split. Before recruiting
 any holdout speakers, tabulate development yield before and after the ≤1 dB
-unscaled voiced RMS rule. Require at least 112 of 120 eligible pairs from
+unscaled voiced RMS rule. Require at least 105 of 120 eligible pairs from
 at least 18 speakers in **every** material × band cell after all matching
-criteria. This checks the assumed 93% match rate. If any cell fails, stop
-and revise the registration before further recruitment. Log missing cells
-before prediction. Keep holdout audio and ratings with an independent
-custodian until the development rule is frozen.
+criteria. Under independent matches across all six cells, this check passes
+94% of the time at the assumed 93% match rate, 39% at 90% and 6.5% at 88%.
+If any cell fails, stop and revise the registration before further recruitment.
+Log missing cells before prediction. Keep holdout audio and ratings with an
+independent custodian until the development rule is frozen.
 
 ## Blinding and listener task
 
@@ -146,8 +147,9 @@ pairs per speaker per material, the design targets strong effects. Estimated
 power to pass **all six cells** is 92.0% at true concordance 0.85, 56.7% at
 0.80 and 0.4% at 0.70. A failed gate cannot exclude a useful smaller effect.
 
-These are planning estimates conditional on complete panels for all matches,
-full prediction coverage and no ties. Simulate 5,000 studies per effect
+These are holdout planning estimates conditional on passing the development
+yield check, complete panels for all matches, full prediction coverage and no
+ties. Simulate 5,000 studies per effect
 (PCG64 seed 11406, in ascending order). For mean concordance p, draw one
 success probability per speaker from Beta(9p, 9(1−p)), shared across both
 materials (within-speaker correlation 0.10). Independently match each
