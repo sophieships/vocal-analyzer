@@ -434,15 +434,50 @@ rangeNote.querySelector('button').click();
 assert.strictEqual(model._reanalyzed, 'older-range');
 Compare.clear();
 
-// Resonance scale: relative % delta when both takes have a scale, and explicit withheld note otherwise.
+// Resonance scale: steady below voiced-duration MDC95, relative % delta above it, and explicit withheld note.
 Compare.render({
   ...model,
-  a: { ...model.a, headlines: { ...model.a.headlines, resonance_scale: 1.0 } },
-  b: { ...model.b, headlines: { ...model.b.headlines, resonance_scale: 1.05 } },
+  a: {
+    ...model.a,
+    headlines: { ...model.a.headlines, resonance_scale: 1.0 },
+    metrics: [
+      ...model.a.metrics,
+      { key: 'resonance_scale', value: 1.0, extras: { voiced_s: 7.6 } },
+    ],
+  },
+  b: {
+    ...model.b,
+    headlines: { ...model.b.headlines, resonance_scale: 1.05 },
+    metrics: [
+      ...model.b.metrics,
+      { key: 'resonance_scale', value: 1.05, extras: { voiced_s: 7.6 } },
+    ],
+  },
+});
+const rsSteady = doc.querySelector(
+  '#studio-compare .va-compare__row[data-metric="resonance_scale"]'
+);
+assert.strictEqual(rsSteady.querySelector('.bs-label').textContent, 'Resonance scale');
+assert.strictEqual(rsSteady.querySelector('.bs-value').textContent, '1.05×');
+assert.match(rsSteady.querySelector('.va-delta').textContent, /steady since Jun 24/);
+
+Compare.render({
+  ...model,
+  a: {
+    ...model.a,
+    headlines: { ...model.a.headlines, resonance_scale: 1.0 },
+    metrics: [...model.a.metrics, { key: 'resonance_scale', value: 1.0, extras: { voiced_s: 32 } }],
+  },
+  b: {
+    ...model.b,
+    headlines: { ...model.b.headlines, resonance_scale: 1.05 },
+    metrics: [
+      ...model.b.metrics,
+      { key: 'resonance_scale', value: 1.05, extras: { voiced_s: 32 } },
+    ],
+  },
 });
 const rsRow = doc.querySelector('#studio-compare .va-compare__row[data-metric="resonance_scale"]');
-assert.strictEqual(rsRow.querySelector('.bs-label').textContent, 'Resonance scale');
-assert.strictEqual(rsRow.querySelector('.bs-value').textContent, '1.05×');
 assert.match(rsRow.querySelector('.va-delta').textContent, /\+5\.0% brighter than Jun 24/);
 Compare.render({
   ...model,

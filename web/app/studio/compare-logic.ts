@@ -100,13 +100,36 @@ export interface ResonanceScaleComparison {
   newer: number | null;
   changed: boolean;
   deltaPct: number | null;
+  steady: boolean;
+  mdc95Pct: number | null;
   olderNote: string | null;
   newerNote: string | null;
 }
 
+function resonanceScaleMetric(side: CompareSide | null | undefined) {
+  return side?.metrics?.find((m) => m.key === 'resonance_scale');
+}
+
 function resonanceScaleNote(side: CompareSide | null | undefined): string | null {
-  const metric = side?.metrics?.find((m) => m.key === 'resonance_scale');
-  return metric?.extras?.unavailable_note ?? null;
+  return resonanceScaleMetric(side)?.extras?.unavailable_note ?? null;
+}
+
+function resonanceScaleVoicedSeconds(side: CompareSide | null | undefined): number | null {
+  const voiced = resonanceScaleMetric(side)?.extras?.voiced_s;
+  return typeof voiced === 'number' && Number.isFinite(voiced) && voiced > 0 ? voiced : null;
+}
+
+// Held-out same-speaker MDC95 floors in 100 * ln(ratio) percent from
+// benchmarks/RESONANCE_SCALE.md: 6.2% at 7.6 s usable voiced, 3.9% at 14.9 s,
+// and 2.6% at 31.6 s. Piecewise power-law interpolation clamped to [7.6, 31.6] s.
+function resonanceScaleMdc95Pct(voicedSeconds: number): number {
+  const clamped = Math.max(7.6, Math.min(31.6, voicedSeconds));
+  if (clamped <= 14.9) {
+    const w = Math.log(clamped / 7.6) / Math.log(14.9 / 7.6);
+    return 6.2 ** (1 - w) * 3.9 ** w;
+  }
+  const w = Math.log(clamped / 14.9) / Math.log(31.6 / 14.9);
+  return 3.9 ** (1 - w) * 2.6 ** w;
 }
 
 // Compare saved resonance_scale between the older (a) and newer (b) takes.
@@ -121,9 +144,27 @@ export function compareResonanceScale(
   const newerNote = newer == null ? resonanceScaleNote(b) : null;
   if (older == null && newer == null && olderNote == null && newerNote == null) return null;
   const changed = older != null && newer != null && methodChanged(a, b, 'resonance_scale');
-  const deltaPct =
-    !changed && older != null && newer != null && older > 0 ? (newer / older - 1) * 100 : null;
-  return { older, newer, changed, deltaPct, olderNote, newerNote };
+  if (changed || older == null || newer == null || older <= 0 || newer <= 0) {
+    return {
+      older,
+      newer,
+      changed,
+      deltaPct: null,
+      steady: false,
+      mdc95Pct: null,
+      olderNote,
+      newerNote,
+    };
+  }
+  const deltaPct = (newer / older - 1) * 100;
+  const voicedA = resonanceScaleVoicedSeconds(a);
+  const voicedB = resonanceScaleVoicedSeconds(b);
+  // Missing voiced duration falls back to the conservative short-take floor (7.6 s -> 6.2%).
+  const minVoiced = voicedA != null && voicedB != null ? Math.min(voicedA, voicedB) : 7.6;
+  const mdc95Pct = resonanceScaleMdc95Pct(minVoiced);
+  const logDeltaPct = Math.abs(100 * Math.log(newer / older));
+  const steady = logDeltaPct < mdc95Pct;
+  return { older, newer, changed, deltaPct, steady, mdc95Pct, olderNote, newerNote };
 }
 
 // The value range one overlay lane spans: both takes' values, the band, and for pitch the

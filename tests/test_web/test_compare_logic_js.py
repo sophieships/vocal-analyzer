@@ -92,6 +92,33 @@ assert.deepStrictEqual(
   spaced.dispersion, [[0, 1000], [0.1, 1000], [0.2, 1000]], 'the F1-F3 lane smooths the series'
 );
 
+// ── compareResonanceScale: voiced-duration MDC95 floor ───────────────────────
+const makeScaleSide = (scale, voiced_s, version = '2') => ({
+  headlines: { resonance_scale: scale },
+  method_versions: { resonance_scale: version },
+  metrics: [{ key: 'resonance_scale', extras: voiced_s == null ? {} : { voiced_s } }],
+});
+const shortNoise = C.compareResonanceScale(makeScaleSide(1.0, 7.6), makeScaleSide(1.03, 7.6));
+assert.strictEqual(shortNoise.steady, true, '3% shift at 7.6 s voiced is below 6.2% MDC95');
+assert.ok(Math.abs(shortNoise.mdc95Pct - 6.2) < 1e-6);
+
+const shortReal = C.compareResonanceScale(makeScaleSide(1.0, 7.6), makeScaleSide(1.07, 7.6));
+assert.strictEqual(shortReal.steady, false, '7% shift at 7.6 s voiced exceeds 6.2% MDC95');
+
+const longReal = C.compareResonanceScale(makeScaleSide(1.0, 32.0), makeScaleSide(1.03, 35.0));
+assert.strictEqual(longReal.steady, false, '3% shift at >=31.6 s voiced exceeds 2.6% MDC95');
+assert.ok(Math.abs(longReal.mdc95Pct - 2.6) < 1e-6);
+
+const mixedLen = C.compareResonanceScale(makeScaleSide(1.0, 7.6), makeScaleSide(1.03, 35.0));
+assert.strictEqual(mixedLen.steady, true, 'uses shorter voiced duration floor');
+
+const unknownLen = C.compareResonanceScale(makeScaleSide(1.0, null), makeScaleSide(1.04, 35.0));
+assert.strictEqual(unknownLen.steady, true, 'missing voiced_s uses conservative 6.2% floor');
+
+const midPoint = C.compareResonanceScale(makeScaleSide(1.0, 14.9), makeScaleSide(1.035, 14.9));
+assert.strictEqual(midPoint.steady, true, '3.5% shift at 14.9 s voiced is below 3.9% MDC95');
+assert.ok(Math.abs(midPoint.mdc95Pct - 3.9) < 1e-6);
+
 console.log('OK');
 """
 

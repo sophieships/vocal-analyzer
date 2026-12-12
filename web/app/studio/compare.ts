@@ -427,20 +427,17 @@ function resonanceScaleRow(model: CompareModel) {
     );
   } else if (cmp.deltaPct != null) {
     const rounded = Math.round(cmp.deltaPct * 10) / 10;
-    const text =
-      Math.abs(rounded) < 0.5
-        ? 'steady since ' + labelA + ' (' + fmt(cmp.older) + ' → ' + fmt(cmp.newer) + ')'
-        : (rounded > 0
-            ? '+' + rounded.toFixed(1) + '% brighter'
-            : rounded.toFixed(1) + '% darker') +
-          ' than ' +
-          labelA +
-          ' (' +
-          fmt(cmp.older) +
-          ' → ' +
-          fmt(cmp.newer) +
-          ')';
-    detail = delta({ kind: Math.abs(rounded) < 0.5 ? 'steady' : 'plain', text });
+    const text = cmp.steady
+      ? 'steady since ' + labelA + ' (' + fmt(cmp.older) + ' → ' + fmt(cmp.newer) + ')'
+      : (rounded > 0 ? '+' + rounded.toFixed(1) + '% brighter' : rounded.toFixed(1) + '% darker') +
+        ' than ' +
+        labelA +
+        ' (' +
+        fmt(cmp.older) +
+        ' → ' +
+        fmt(cmp.newer) +
+        ')';
+    detail = delta({ kind: cmp.steady ? 'steady' : 'plain', text });
   } else {
     const notes: string[] = [];
     if (cmp.older == null) notes.push(labelA + ': ' + (cmp.olderNote ?? 'not measured'));
