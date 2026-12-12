@@ -3,8 +3,11 @@
 from __future__ import annotations
 
 import json
+import re
 import sys
 from typing import Any, Final
+
+import numpy as np
 
 from vocal_analyzer.engine.constants import (
     LOW_SAMPLE_RATE_SKIP_HZ,
@@ -67,6 +70,29 @@ SCALAR_GROUPS: Final = {
 }
 
 
+# Shared with the browser so raw audio metadata and vowel detail never enter the core.
+DISPLAY_FIELDS = {
+    "audio_info": "duration_seconds sample_rate",
+    "pitch": """median range percentage_voiced p5_hz p95_hz iqr_hz
+        std_dev_semitones pitch_dynamism_quotient""",
+    "harmonicity": "mean_hnr_db",
+    "f0_tilt_coherence": "score classification",
+    "sibilants": """center_of_gravity_hz spread_hz skewness kurtosis method
+        segment_count total_duration_s""",
+    "resonance_scale": "scale interval_low interval_high voiced_s fit_rms_db template_variety",
+    "speaker_similarity": """cosine_similarity reference_name embedding_model_name
+        embedding_model_version reference_model_name
+        reference_model_version""",
+    "voice_quality_perception": """severity roughness breathiness strain uncertainty_mae
+        model_name model_version evidence_status""",
+    "voice_quality": """preferred_metric raw_h1_h2_suppressed_at_high_f0
+        correction_failed raw_h1_h2_db corrected_h1_h2_db h1_a3_db
+        cpps_db alpha_ratio_db hammarberg_index_db
+        spectral_slope_db_per_oct jitter_local_percent
+        shimmer_local_percent""",
+}
+
+
 def display_catalog(profile: VoiceGoalProfile) -> dict[str, Any]:
     return {
         "high_f0": HIGH_F0_SUPPRESSION_HZ,
@@ -96,7 +122,8 @@ def presentation(action: str, **fields: object) -> Any:
     else:
         from vocal_analyzer_core import presentation_json as run
 
-    return json.loads(run(json.dumps({"action": action, **fields})))
+    payload = json.dumps(dict(action=action, **fields), ensure_ascii=False, default=np.generic.item)
+    return json.loads(run(re.sub(r"[\ud800-\udfff]", "\ufffd", payload)))
 
 
 def display_result(
@@ -106,9 +133,32 @@ def display_result(
     *,
     show_classification: bool = True,
 ) -> Any:
+    per = result.formants.per_vowel
+    whole = result.formants.whole_recording
+    analysis: dict[str, object] = {
+        key: {name: getattr(block, name) for name in names.split()}
+        for key, names in DISPLAY_FIELDS.items()
+        if (block := getattr(result, key)) is not None
+    }
+    if per:
+        analysis["per_vowel"] = (
+            vars(per.evidence)
+            if per.evidence
+            else dict(
+                segment_count=len(per.vowel_segments),
+                vowel_class_count=len(per.vowel_summaries),
+                legacy=True,
+            )
+        )
+    analysis.update(
+        whole_recording=vars(whole) if whole else None,
+        analysis_method_version=result.analysis_method_version,
+        measurement_warnings=result.measurement_warnings,
+        metric_evidence={k: vars(v) for k, v in result.metric_evidence.items()},
+    )
     return presentation(
         action,
-        analysis=result.to_dict(),
+        analysis=analysis,
         catalog=display_catalog(profile),
         profile={
             "target_bands": {key: vars(band) for key, band in profile.target_bands.items()},

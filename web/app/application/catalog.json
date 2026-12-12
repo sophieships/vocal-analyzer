@@ -465,6 +465,78 @@
       "sample_rate_below_16khz": "Sample rate is below 16 kHz"
     }
   },
+  "display_fields": {
+    "audio_info": [
+      "duration_seconds",
+      "sample_rate"
+    ],
+    "f0_tilt_coherence": [
+      "score",
+      "classification"
+    ],
+    "harmonicity": [
+      "mean_hnr_db"
+    ],
+    "pitch": [
+      "median",
+      "range",
+      "percentage_voiced",
+      "p5_hz",
+      "p95_hz",
+      "iqr_hz",
+      "std_dev_semitones",
+      "pitch_dynamism_quotient"
+    ],
+    "resonance_scale": [
+      "scale",
+      "interval_low",
+      "interval_high",
+      "voiced_s",
+      "fit_rms_db",
+      "template_variety"
+    ],
+    "sibilants": [
+      "center_of_gravity_hz",
+      "spread_hz",
+      "skewness",
+      "kurtosis",
+      "method",
+      "segment_count",
+      "total_duration_s"
+    ],
+    "speaker_similarity": [
+      "cosine_similarity",
+      "reference_name",
+      "embedding_model_name",
+      "embedding_model_version",
+      "reference_model_name",
+      "reference_model_version"
+    ],
+    "voice_quality": [
+      "preferred_metric",
+      "raw_h1_h2_suppressed_at_high_f0",
+      "correction_failed",
+      "raw_h1_h2_db",
+      "corrected_h1_h2_db",
+      "h1_a3_db",
+      "cpps_db",
+      "alpha_ratio_db",
+      "hammarberg_index_db",
+      "spectral_slope_db_per_oct",
+      "jitter_local_percent",
+      "shimmer_local_percent"
+    ],
+    "voice_quality_perception": [
+      "severity",
+      "roughness",
+      "breathiness",
+      "strain",
+      "uncertainty_mae",
+      "model_name",
+      "model_version",
+      "evidence_status"
+    ]
+  },
   "docs_links": {
     "alpha_ratio": "/docs/spectral#alpha-ratio",
     "cpps_db": "/docs/quality#cpps",

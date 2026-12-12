@@ -5,12 +5,8 @@ mod summary;
 mod timeline;
 
 use crate::exercise_parsing::{Result, fail, numeric};
-use crate::goal_profiles::{Band, target_state};
+use crate::goal_profiles::{Band, target_state, text};
 use crate::json::{Json, object, parse};
-
-fn text(s: &str) -> Json {
-    Json::Str(s.to_owned())
-}
 
 impl Json {
     fn field(&self, key: &str) -> &Self {
@@ -26,15 +22,16 @@ impl Json {
     }
 
     fn items(&self) -> &[Self] {
-        if let Self::Array(items) = self {
-            items
-        } else {
-            &[]
-        }
+        let Self::Array(items) = self else { return &[] };
+        items
     }
 
-    fn select(&self, keys: &[&str]) -> Vec<(String, Self)> {
-        keys.iter()
+    fn or_text(&self, key: &str, default: &str) -> Self {
+        self.get(key).cloned().unwrap_or_else(|| text(default))
+    }
+
+    fn select(&self, keys: &str) -> Vec<(String, Self)> {
+        keys.split_whitespace()
             .filter_map(|k| Some((k.to_string(), self.get(k)?.clone())))
             .collect()
     }
@@ -59,7 +56,6 @@ impl<'a> Reading<'a> {
         let analysis = data.field("analysis");
         let pitch = analysis.field("pitch");
         let audio = analysis.field("audio_info");
-        let formants = analysis.field("formants");
         let catalog = data.field("catalog");
         Ok(Self {
             analysis,
@@ -67,8 +63,8 @@ impl<'a> Reading<'a> {
             catalog,
             pitch,
             median: numeric("median", pitch.get("median"))?,
-            whole: formants.field("whole_recording"),
-            per: formants.field("per_vowel"),
+            whole: analysis.field("whole_recording"),
+            per: analysis.field("per_vowel"),
             quality: analysis.field("voice_quality"),
             high_f0: numeric("high_f0", catalog.get("high_f0"))?,
             duration: numeric("duration_seconds", audio.get("duration_seconds"))?,
@@ -77,12 +73,8 @@ impl<'a> Reading<'a> {
     }
 
     fn classify(&self, key: &str, value: f64) -> Result<&'static str> {
-        if !self
-            .profile
-            .field("classify_metrics")
-            .items()
-            .contains(&text(key))
-        {
+        let metrics = self.profile.field("classify_metrics").items();
+        if !metrics.contains(&text(key)) {
             return Ok("");
         }
         let range = self.catalog.field("ranges").field(key);
@@ -145,30 +137,18 @@ impl<'a> Reading<'a> {
     }
 
     fn coverage(&self) -> (usize, usize) {
-        let ev = self.per.field("evidence");
-        let count = |key, list| {
-            if ev == &Json::Null {
-                self.per.field(list).items().len()
-            } else {
-                ev.number(key).unwrap_or_default() as usize
-            }
-        };
-        (
-            count("segment_count", "vowel_segments"),
-            count("vowel_class_count", "vowel_summaries"),
-        )
+        let count = |key| self.per.number(key).unwrap_or_default() as usize;
+        (count("segment_count"), count("vowel_class_count"))
     }
 
     fn version(&self, path: &str) -> &str {
         let versions = self.analysis.field("analysis_method_version");
-        let version = if matches!(versions, Json::Object(_)) {
-            versions
-                .get(path)
-                .unwrap_or_else(|| versions.field(path.rsplit('.').next().unwrap()))
-                .string()
-        } else {
-            versions.string()
-        };
+        let leaf = path.rsplit('.').next().unwrap();
+        let version = versions
+            .get(path)
+            .or_else(|| versions.get(leaf))
+            .unwrap_or(versions)
+            .string();
         if version.is_empty() { "1" } else { version }
     }
 }

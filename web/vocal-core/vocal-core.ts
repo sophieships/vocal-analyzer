@@ -177,11 +177,12 @@ export interface VocalCore {
 export interface VocalCoreOptions {
   /** The live analyzer's latency clock in milliseconds; defaults to `performance.now()`. */
   nowMs?: () => number;
+  onProfileTrap?: () => void;
 }
 
 export async function loadVocalCore(
   module: WebAssembly.Module,
-  { nowMs = () => performance.now() }: VocalCoreOptions = {}
+  { nowMs = () => performance.now(), onProfileTrap }: VocalCoreOptions = {}
 ): Promise<VocalCore> {
   const clock: ClockFailure = {};
   const now_ms = (): number => {
@@ -212,6 +213,9 @@ export async function loadVocalCore(
       const pointer = run();
       if (!pointer) throw new RangeError(lastError(core));
       return read(core, pointer, core.profile_len());
+    } catch (error) {
+      if (error instanceof WebAssembly.RuntimeError) onProfileTrap?.();
+      throw error;
     } finally {
       core.profile_free();
     }

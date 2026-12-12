@@ -22,7 +22,7 @@ from vocal_analyzer.exercises.targets import (
 )
 from vocal_analyzer.models.profiles import FEMININE_REFERENCE
 from vocal_analyzer.models.session import SESSION_HEADLINE_KEYS
-from vocal_analyzer.summaries.display_core import display_catalog
+from vocal_analyzer.summaries.display_core import DISPLAY_FIELDS, display_catalog
 from vocal_analyzer.summaries.evidence_tiers import DISPLAY_METRIC_PATHS
 from vocal_analyzer.summaries.metric_registry import build_evidence_status_catalog
 from vocal_analyzer.summaries.presentation import BAND_EDGE_TOLERANCES, NEAR_MARGINS_ST
@@ -57,6 +57,7 @@ def browser_catalog() -> dict:
         "session_headline_keys": list(SESSION_HEADLINE_KEYS),
         "tooltips": TOOLTIPS,
         "short_labels": SHORT_LABELS,
+        "display_fields": {k: v.split() for k, v in DISPLAY_FIELDS.items()},
         "display": display_catalog(FEMININE_REFERENCE),
         "headline_paths": {key: DISPLAY_METRIC_PATHS[key][0] for key in SESSION_HEADLINE_KEYS},
         "band_edge_tolerances": BAND_EDGE_TOLERANCES,

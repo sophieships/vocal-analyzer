@@ -3,7 +3,7 @@ import { MAX_CREDIBLE_VTL_CM, VTL_CONSISTENCY_TOLERANCE_CM } from './acoustics.g
 import { tractLengthCm } from './tract-length';
 import catalog from './catalog.json';
 import type { AnalysisReport, Contracts } from './contracts';
-import type { AnalysisResultWire, FormantResult, MetricDisplay } from './generated';
+import type { MetricDisplay, PerVowelFormantAnalysis } from './generated';
 import { profileTargets, resolveProfile } from './targets';
 
 const labels: Record<string, string> = catalog.short_labels;
@@ -18,7 +18,9 @@ function positive(value?: number | null) {
 
 // Older reports stored the aggregate at the top level. Like FormantResult.from_dict,
 // discard the section if the stored dispersion and tract length disagree.
-function displayFormants(formants: FormantResult) {
+function displayFormants(
+  formants: AnalysisReport['analysis']['formants'] & Partial<PerVowelFormantAnalysis>
+) {
   const modes = formants.available_modes;
   const flat = formants.f1_median != null && formants.f2_median != null;
   const whole =
@@ -41,48 +43,61 @@ function displayFormants(formants: FormantResult) {
     return {};
   const per =
     formants.per_vowel ??
-    (flat &&
-    (('vowel_segments' in formants &&
-      Array.isArray(formants.vowel_segments) &&
-      formants.vowel_segments.length) ||
-      ('vowel_summaries' in formants &&
-        Array.isArray(formants.vowel_summaries) &&
-        formants.vowel_summaries.length))
+    (flat && (formants.vowel_segments?.length || formants.vowel_summaries?.length)
       ? formants
       : null);
   return {
     whole_recording: whole && {
-      ...whole,
+      f1_median: whole.f1_median,
+      f2_median: whole.f2_median,
+      f3_median: whole.f3_median,
+      num_voiced_frames: whole.num_voiced_frames,
       f4_median: positive(whole.f4_median),
       formant_ceiling_hz: positive(whole.formant_ceiling_hz),
       formant_dispersion_hz: dispersion,
       vtl_cm: length,
     },
-    per_vowel: per,
+    per_vowel:
+      per &&
+      (per.evidence ?? {
+        segment_count: per.vowel_segments?.length ?? 0,
+        vowel_class_count: per.vowel_summaries?.length ?? 0,
+        legacy: true,
+      }),
   };
 }
 
-// Raw H1-H2 was stored as spectral_tilt before the voice quality block existed.
-function displayInput({
-  formants,
-  pitch,
-  spectral_tilt,
-  voice_quality,
-  ...rest
-}: AnalysisResultWire) {
+function displayInput(analysis: AnalysisReport['analysis']) {
+  const { spectral_tilt, pitch } = analysis;
+  const input: Record<string, Record<string, unknown>> = {};
+  for (const [key, names] of Object.entries(catalog.display_fields)) {
+    const block = analysis[key as keyof typeof catalog.display_fields];
+    if (block)
+      input[key] = Object.fromEntries(Object.entries(block).filter(([k]) => names.includes(k)));
+  }
+  const quality = input.voice_quality;
+  const preferred = analysis.voice_quality?.preferred_metric;
+  if (preferred && quality[`${preferred}_db`] == null) quality.preferred_metric = null;
+  // Raw H1-H2 was stored as spectral_tilt before the voice quality block existed.
   if (
     spectral_tilt != null &&
-    voice_quality?.raw_h1_h2_db == null &&
-    !voice_quality?.raw_h1_h2_suppressed_at_high_f0
+    quality?.raw_h1_h2_db == null &&
+    !quality?.raw_h1_h2_suppressed_at_high_f0
   ) {
-    voice_quality = {
-      ...voice_quality,
+    input.voice_quality = {
+      ...quality,
       raw_h1_h2_db: spectral_tilt,
-      preferred_metric: voice_quality?.preferred_metric ?? 'raw_h1_h2',
-      raw_h1_h2_suppressed_at_high_f0: !voice_quality && pitch.median > catalog.display.high_f0,
+      preferred_metric: quality?.preferred_metric ?? 'raw_h1_h2',
+      raw_h1_h2_suppressed_at_high_f0: !quality && pitch.median > catalog.display.high_f0,
     };
   }
-  return { ...rest, pitch, voice_quality, formants: displayFormants(formants) };
+  return {
+    ...input,
+    analysis_method_version: analysis.analysis_method_version,
+    measurement_warnings: analysis.measurement_warnings,
+    metric_evidence: analysis.metric_evidence,
+    ...displayFormants(analysis.formants),
+  };
 }
 
 function decorate(rows: MetricDisplay[]) {
@@ -114,6 +129,8 @@ function decorate(rows: MetricDisplay[]) {
   return { ...catalog.evidence, counts, metrics };
 }
 
+const resonance = new WeakMap<object, AnalysisReport['resonance_f1_f3']>();
+
 /** A saved reading needs only the shell's core and current preferences (ADR 0010). */
 export function presentReport(
   report: AnalysisReport,
@@ -122,17 +139,24 @@ export function presentReport(
   core: VocalCore
 ): AnalysisReport {
   const profile = resolveProfile(config, preferences, core);
+  const tracks = report.timeline?.formant_tracks;
+  const cached = tracks && resonance.get(tracks);
   const request = {
     action: 'report',
     analysis: displayInput(report.analysis),
-    tracks: report.timeline?.formant_tracks,
+    tracks: cached ? undefined : tracks,
     catalog: catalog.display,
     paths: catalog.headline_paths,
     profile,
   };
-  const result = JSON.parse(core.presentationJson(JSON.stringify(request))) as Required<
+  const payload = JSON.stringify(request, (_, value: unknown) =>
+    typeof value === 'string' ? value.replace(/[\ud800-\udfff]/gu, '\ufffd') : value
+  );
+  const result = JSON.parse(core.presentationJson(payload)) as Required<
     Pick<AnalysisReport, 'metrics' | 'method_versions' | 'summary' | 'resonance_f1_f3'>
   >;
+  if (cached) result.resonance_f1_f3 = cached;
+  else if (tracks) resonance.set(tracks, result.resonance_f1_f3);
   return {
     ...report,
     ...result,

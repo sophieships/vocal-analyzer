@@ -1,4 +1,4 @@
-"""Compare complete browser readings with live Python presentation, including legacy reports."""
+"""Check both presentation bindings against frozen Python readings and each other."""
 
 from __future__ import annotations
 
@@ -9,6 +9,7 @@ import random
 import subprocess
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from vocal_analyzer.models.acoustics import vtl_cm_from_dispersion
@@ -146,6 +147,74 @@ def browser_present(requests):
     return json.loads(completed.stdout)
 
 
+def _installed(report, key, overrides):
+    profile = resolve_goal_profile(
+        builtin_goal_profiles()[key], {k: BandOverride(**v) for k, v in overrides.items()}
+    )
+    result = present_report(report, profile=profile, show_classification=True)
+    result["presented_profile"] = presented_profile(profile)
+    return json.loads(json.dumps(result))
+
+
+# Frozen from Python present_report at 9985c96f4. Each case stores the input once
+# and only the presentation fields of the expected response.
+with lzma.open("tests/fixtures/web/presentation.json.xz") as fixture:
+    GOLDEN = json.load(fixture)
+
+
+@pytest.mark.parametrize(("case", "request_data", "expected"), GOLDEN, ids=[c[0] for c in GOLDEN])
+def test_installed_matches_frozen_python(case, request_data, expected):
+    assert _installed(*request_data) == {**request_data[0], **expected}, case
+
+
+@pytest.mark.requires_node
+@pytest.mark.frontend
+def test_wasm_matches_frozen_python():
+    readings = browser_present([request for _, request, _ in GOLDEN])
+    for (case, request, expected), actual in zip(GOLDEN, readings, strict=True):
+        assert actual == {**request[0], **expected}, case
+
+
+@pytest.mark.requires_node
+@pytest.mark.live_python
+def test_lone_surrogates_in_saved_reading():
+    analysis = copy.deepcopy(SPEECH["analysis"])
+    analysis["audio_info"]["file_path"] = "\udcff.wav"
+    analysis["measurement_warnings"] = ["Warning \ud800"]
+    analysis["speaker_similarity"] = dict(
+        cosine_similarity=0.75,
+        reference_name="歌🎤\udcff",
+        embedding_model_name="A",
+        embedding_model_version="1",
+        reference_model_name="B",
+        reference_model_version="2",
+    )
+    request = [{"analysis": analysis}, "feminine_reference", {}]
+    for reading in [_installed(*request), *browser_present([request])]:
+        rows = {row["key"]: row for row in reading["metrics"]}
+        assert rows["speaker_similarity"]["extras"]["reference_name"] == "歌🎤\ufffd"
+        assert rows["warning_0"]["formatted_value"] == "Warning \ufffd"
+        assert "Warning \ufffd" in reading["summary"]
+        assert reading["analysis"] == analysis
+
+
+def test_numpy_and_nonfinite_display_values():
+    analysis = copy.deepcopy(SPEECH["analysis"])
+    analysis["audio_info"]["sample_rate"] = np.int64(16000)
+    analysis["pitch"].update(median=np.float32(188.5), percentage_voiced=np.nan)
+    analysis["harmonicity"]["mean_hnr_db"] = np.inf
+    result = present_report(
+        {"analysis": analysis},
+        profile=builtin_goal_profiles()["feminine_reference"],
+        show_classification=True,
+    )
+    rows = {row["key"]: row for row in result["metrics"]}
+    assert rows["sample_rate"]["formatted_value"] == "16000 Hz"
+    assert rows["f0"]["formatted_value"] == "188.5 Hz"
+    assert rows["percentage_voiced"]["value"] is None
+    assert rows["hnr_db"]["formatted_value"] == "unavailable"
+
+
 @pytest.mark.requires_node
 @pytest.mark.live_python
 def test_browser_presentation_matches_python():
@@ -155,9 +224,4 @@ def test_browser_presentation_matches_python():
         for key in builtin_goal_profiles()
     ]
     for (report, key, overrides), actual in zip(cases, browser_present(cases), strict=True):
-        profile = resolve_goal_profile(
-            builtin_goal_profiles()[key], {k: BandOverride(**v) for k, v in overrides.items()}
-        )
-        expected = present_report(report, profile=profile, show_classification=True)
-        expected["presented_profile"] = presented_profile(profile)
-        assert actual == json.loads(json.dumps(expected))
+        assert actual == _installed(report, key, overrides)
