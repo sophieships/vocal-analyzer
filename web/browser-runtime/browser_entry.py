@@ -23,6 +23,7 @@ from vocal_analyzer.pipeline import (
     resolve_analysis_config,
     run_analysis_pipeline,
 )
+from vocal_analyzer.summaries.passage_vowels import present_vowel_baseline
 from vocal_analyzer.summaries.presentation import present_report, presented_profile
 
 
@@ -57,6 +58,12 @@ def present_json(encoded):
     request = json.loads(encoded)
     profile = _profile(request["config"]["goal_profile"], request["preferences"])
     report = present_report(request["report"], profile=profile, show_classification=True)
+    if (context := request.get("readingContext")) and (reading := report.get("reading_vowels")):
+        config = request["config"]
+        report["vowel_baseline"] = present_vowel_baseline(
+            reading, context["id"], context["timestamp"], context["history"],
+            config["goal_profile"], config.get("goal_set_at"),
+        )
     return json.dumps(
         {"report": {**report, "presented_profile": presented_profile(profile)}}, allow_nan=False
     )
@@ -83,10 +90,12 @@ def analyze_json(encoded, samples, sample_rate, progress, cancelled):
         settings = request["settings"]
         defaults = request["config"]
         config = resolve_analysis_config(settings, default_goal_profile=defaults["goal_profile"])
-        alignment_backend = settings.get("alignment_backend") or "transcript"
+        passage = settings.get("passage_text")
+        alignment_backend = "ctc_wav2vec2" if passage else settings.get("alignment_backend") or "transcript"
         alignment_language = settings.get("alignment_language") or "en"
         resolved = analysis_settings_payload(
             config,
+            passage_text=passage,
             model=settings.get("model") or defaults["whisper_model"],
             backend=settings.get("backend") or defaults["whisper_backend"],
             alignment_backend=alignment_backend,

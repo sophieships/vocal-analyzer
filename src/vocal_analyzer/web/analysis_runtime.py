@@ -209,6 +209,7 @@ class _AnalysisPlan:
     whisper_model: str
     whisper_backend: str
     alignment_backend: str
+    passage_text: str | None
     alignment_language: str
     # A rerun keeps the original session's input hash (ADR 0004).
     rerun_of: str | None = None
@@ -236,6 +237,7 @@ def _plan_analysis(settings: AnalysisSettings) -> _AnalysisPlan:
         whisper_backend=settings.resolved_whisper_backend(
             default=user_config.whisper_backend,
         ),
+        passage_text=settings.passage_text,
         alignment_backend=settings.resolved_alignment_backend(),
         alignment_language=settings.resolved_alignment_language(),
     )
@@ -273,6 +275,7 @@ def _submit_analysis(
             plan.alignment_backend,
             plan.alignment_language,
             attempt=job.attempt,
+            passage_text=plan.passage_text,
             rerun_of=plan.rerun_of,
             input_sha256=plan.input_sha256,
             edited_transcript=plan.edited_transcript,
@@ -406,6 +409,7 @@ def _run_analysis(
     alignment_language: str = DEFAULT_ALIGNMENT_LANGUAGE,
     *,
     attempt: int,
+    passage_text: str | None = None,
     rerun_of: str | None = None,
     input_sha256: str | None = None,
     edited_transcript: EditedTranscript | None = None,
@@ -495,6 +499,7 @@ def _run_analysis(
             show_classification=user_config.show_classification,
             model=effective_model,
             backend=effective_backend,
+            passage_text=passage_text,
             alignment_backend=requested_alignment_backend,
             alignment_language=resolved_alignment_language,
             transcript=transcript,

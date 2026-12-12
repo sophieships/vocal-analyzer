@@ -252,7 +252,8 @@ def extract_per_vowel_formants(
         return None
 
     try:
-        if aligned_vowel_segments:
+        # An empty alignment explicitly rules out every candidate in a supplied passage.
+        if aligned_vowel_segments is not None:
             segments = measure_aligned_vowel_segments(
                 aligned_vowel_segments,
                 voiced_info,

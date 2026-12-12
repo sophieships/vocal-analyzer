@@ -324,12 +324,19 @@ async function arm(surface: PracticeSurface, take: Take, { signal, dispatch }: E
       ui.storageNotice.textContent = SITE_STORAGE_BLOCKED;
       ui.storageNotice.hidden = false;
     }
+    const passage =
+      state.take?.supplied.passage_id &&
+      state.takeDefinition?.sequences
+        ?.find((row) => row.id === state.take?.supplied.sequence_id)
+        ?.segments.map((row) => row.text)
+        .join(' ');
+    const reading = passage ? { passage_text: passage } : {};
     take.writer = await log.open(
       state.take!,
       {
         sampleRate: 48000,
         maxSamples: Number.MAX_SAFE_INTEGER,
-        settings: { exercise: state.takeDefinition },
+        settings: { exercise: state.takeDefinition, ...reading },
         label: exerciseName(state.takeDefinition?.title),
       },
       (error) => take.client.interrupt(error)
@@ -354,6 +361,7 @@ async function arm(surface: PracticeSurface, take: Take, { signal, dispatch }: E
       ? state.takeDefinition
       : (state.exercisesById[state.exercise] ?? null);
     if (exercise) config.exercise = exercise;
+    if (passage) config.passage_text = passage;
     // Practice reads frame pitch, levels, resonance and the exercise score from each packet
     // (handlePacket); the rolling, sibilant and quality estimates are not computed for a take.
     config.enabled_metrics = PRACTICE_METRICS;

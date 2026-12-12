@@ -314,6 +314,17 @@ export function createBrowserApplication(
         result:
           session.result &&
           (await ctx.runtime.presentReport(session.result, {
+            ...(session.result.reading_vowels && {
+              readingContext: {
+                id,
+                timestamp: session.timestamp,
+                history: (
+                  await ctx.store.listSessionSummaries()
+                ).flatMap(({ summary, reading }) =>
+                  reading ? [{ id: summary.id, timestamp: summary.timestamp, reading }] : []
+                ),
+              },
+            }),
             config: await operations.getConfig(),
             preferences: (await readPreferences()).value,
           })),
@@ -349,6 +360,9 @@ export function createBrowserApplication(
         new File([await ctx.store.sessionAudio(id)], original.filename ?? 'recording.wav'),
         {
           ...settings,
+          ...(original.result?.analysis_settings?.passage_text && {
+            passage_text: settings.passage_text ?? original.result.analysis_settings.passage_text,
+          }),
           setup_fingerprint: original.result?.analysis.audio_info.setup_fingerprint ?? null,
         },
         'queued',

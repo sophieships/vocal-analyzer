@@ -83,7 +83,7 @@ class JobStore(JobStorage):
         columns += ("record_id", "rerun_of")
         values += (job.input.get("record_id"), job.input.get("rerun_of"))
         if job.result is not None:
-            columns += (*HEADLINE_COLUMNS, "analysis_method_version", "capture")
+            columns += (*HEADLINE_COLUMNS, "analysis_method_version", "capture", "reading_vowels")
             analysis = job.result.get("analysis")
             versions = (
                 analysis.get("analysis_method_version", "1") if isinstance(analysis, dict) else "1"
@@ -92,6 +92,9 @@ class JobStore(JobStorage):
                 *extract_headline_values(job.result),
                 json.dumps(versions),
                 json.dumps(capture_summary(job.result)),
+                json.dumps(job.result["reading_vowels"])
+                if job.result.get("reading_vowels")
+                else None,
             )
         assignments = ", ".join(f"{column} = ?" for column in columns)
         conn.execute(

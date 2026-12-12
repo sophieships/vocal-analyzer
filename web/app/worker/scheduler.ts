@@ -50,6 +50,7 @@ export interface AnalysisTask {
 }
 type PresentationTask = Omit<AnalysisTask, 'file' | 'settings' | 'provenance'> & {
   report: AnalysisReport;
+  readingContext?: Extract<WorkerRequest, { type: 'present' }>['readingContext'];
 };
 type EditTask = Pick<AnalysisTask, 'jobId' | 'requestId' | 'generation'> & TranscriptEditInput;
 type Result = AnalysisReport | Contracts['EditedTranscript'];
@@ -107,7 +108,7 @@ export class BrowserAnalysisRuntime {
 
   presentReport(
     report: AnalysisReport,
-    context: Pick<AnalysisTask, 'config' | 'preferences'>
+    context: Pick<PresentationTask, 'config' | 'preferences' | 'readingContext'>
   ): Promise<AnalysisReport> {
     if (this.closed)
       return Promise.reject(new ApplicationError('WORKER_CLOSED', 'Runtime is closed.'));
@@ -402,6 +403,7 @@ export class BrowserAnalysisRuntime {
                 preferences: pending.task.preferences,
                 type: 'present',
                 report: pending.task.report,
+                ...(pending.task.readingContext && { readingContext: pending.task.readingContext }),
               }
             : {
                 ...identity,

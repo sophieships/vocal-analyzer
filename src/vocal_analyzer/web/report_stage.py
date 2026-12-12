@@ -10,6 +10,7 @@ import parselmouth
 
 from vocal_analyzer.engine.analyzer import AnalysisConfig
 from vocal_analyzer.engine.neural.manifest import compute_sha256
+from vocal_analyzer.engine.passage_alignment import align_reading
 from vocal_analyzer.installed_runtime import runtime_descriptor
 from vocal_analyzer.models.profiles import (
     profile_for,
@@ -43,6 +44,7 @@ def run_report_stage(
     progress: Callable[[str], None],
     rerun_of: str | None,
     input_sha256: str | None,
+    passage_text: str | None = None,
     edited_word_count: int | None = None,
 ) -> PipelineOutput:
     """Build the report under the current profile overrides (ADR 0004).
@@ -60,13 +62,19 @@ def run_report_stage(
         overrides,
         show_classification=True,
     )
+    alignment = None
+    if alignment_backend == "ctc_wav2vec2" and edited_word_count is None:
+        progress("Aligning phones...")
+        alignment = align_reading(audio_path, transcript, passage_text, alignment_language)
     return run_analysis_pipeline(
         sound,
+        alignment=alignment,
         config=config,
         profile=profile,
         show_classification=show_classification,
         analysis_settings=analysis_settings_payload(
             config,
+            passage_text=passage_text,
             model=model,
             backend=backend,
             alignment_backend=alignment_backend,

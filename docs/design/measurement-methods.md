@@ -56,6 +56,29 @@ with either ceiling setting.
 | Local jitter and shimmer, mean HNR, mean intensity | 2 |
 | Estimated SNR, noise floor and voiced level stability | 2 |
 
+### Passage vowels
+
+The installed adapter requests CTC alignment for English `passage_text` with the pinned int8
+model and CMUdict in the model cache. It makes no downloads. `ctc_wav2vec2` alone aligns the
+transcript and supplies no passage baseline. The alignment layer identifies the actual
+backend. The original transcript remains separate.
+
+`reading_vowels` version 1 uses ordered word matches after case and edge punctuation
+normalization. A phone midpoint must fall inside the matched Whisper word. Edited transcripts,
+missing alignments and heuristic nuclei provide no evidence. Adjacent dictionary phones retain
+separate intervals. Take medians of complete ordered Burg F1–F3 triples by ARPAbet vowel and
+lexical stress, then component medians across the first three eligible saved takes. Sort by
+recording time and session ID from the current goal's selection time (Unix seconds). Recompute
+from saved takes on read, so deletion or restoration can change the first three. A goal saved
+without a date needs an explicit selection.
+
+Compare labels measured in all three and the current take. For each label compute the mean of
+the three natural log frequency ratios to baseline. Its variation is the largest absolute such
+mean among the baseline takes. Average the log shifts and variations separately with equal
+weight per label. At each level show `100 × expm1(shift)` only when the absolute shift exceeds
+variation. This descriptive threshold has no confidence level. The whole-take methods keep
+their versions.
+
 ### Additive fields (`sibilants.wide_band` and `resonance_scale`)
 
 - **`sibilants.wide_band`:** Measures the same four spectral moments over 1–11 kHz

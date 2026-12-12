@@ -44,6 +44,14 @@ The highest formant frequency the tracker looked for in this recording. It is a 
 
 With **Formant mode** set to **Both** in Settings, the app also finds vowels in the recording, groups them by vowel and measures each group. The cell shows how many vowel segments and vowel classes it found, and a stability score from 0 to 1 (higher is steadier). The **Vowel space** and **F2 per vowel** charts on **All measurements** draw these groups. The vowel classes are English, loosely based on a standard American English vowel set ([Hillenbrand 1995](/docs/sources#hillenbrand-1995)). If a recording of 3 seconds or more has fewer than three different vowel classes, treat the per-vowel numbers as a rough guide.
 
+### Your vowel baseline
+
+After choosing a goal, read an English passage in **Phrase, read a line** and save the take. The installed app needs Whisper and the optional phone alignment model. Only vowels from words that match the passage and have measurable formants count. The browser can show comparisons from restored readings.
+
+Open **All measurements** → **Vowels** to see how many readings count. The first three usable readings for your goal form your baseline. Changing goals starts a new baseline. Later readings compare the same vowel with the same stress across all three, so a common vowel has the same weight as a rare one.
+
+A positive percentage means the first three formants were higher on average. **Within baseline variation** means the difference was no larger than the spread in your first three readings. Three readings give only a rough estimate of that spread.
+
 ### Whole recording and per vowel
 
 **Formant dispersion** is always measured over the whole recording, also when per-vowel numbers exist. The whole-recording value is what the **Progress** trend, **Compare** and older recordings use, so it stays comparable over time; the per-vowel numbers add detail and never replace it.

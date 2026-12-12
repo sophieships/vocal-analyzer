@@ -112,6 +112,7 @@ async function handle(data: unknown): Promise<void> {
       try {
         const input = {
           report: request.report,
+          readingContext: request.readingContext,
           config: request.config,
           preferences: request.preferences,
         };

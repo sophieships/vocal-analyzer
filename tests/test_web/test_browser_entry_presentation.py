@@ -182,3 +182,26 @@ def test_both_adapters_present_the_same_f1_f3_summary(browser_entry, feminine_re
         installed["analysis"]["formants"]["formant_dispersion_hz"]
         == (stored["analysis"]["formants"]["formant_dispersion_hz"])
     )
+
+
+def test_restored_aligned_reading_compares_in_worker_without_inference(
+    browser_entry, feminine_report
+):
+    goal = "feminine_reference"
+    reading = {"goal_profile": goal, "vowels": {"AE1": [500, 1500, 2500]}}
+    history = [
+        {"id": str(day), "timestamp": f"2026-01-0{day}T00:00:00Z", "reading": reading}
+        for day in [3, 2, 1]
+    ]
+    request = {
+        "report": {
+            **feminine_report,
+            "reading_vowels": {**reading, "vowels": {"AE1": [550, 1650, 2750]}},
+        },
+        "config": {**_config(goal), "goal_set_at": 1},
+        "preferences": NO_OVERRIDES,
+        "readingContext": {"id": "4", "timestamp": "2026-01-04T00:00:00Z", "history": history},
+    }
+    report = json.loads(browser_entry.present_json(json.dumps(request)))["report"]
+    assert report["vowel_baseline"]["shift_percent"] == pytest.approx(10)
+    assert report["analysis"] == feminine_report["analysis"]

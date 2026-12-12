@@ -34,6 +34,7 @@ const SETTINGS_KEYS = [
   'backend',
   'goal_profile',
   'sibilant_method',
+  'passage_text',
   'alignment_backend',
   'alignment_language',
   'speaker_similarity_method',

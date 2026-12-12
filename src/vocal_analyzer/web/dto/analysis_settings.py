@@ -105,7 +105,8 @@ class AnalysisSettings(BaseDTO):
     optimize_formant_ceiling: bool | None = None
     goal_profile: str | None = None
     sibilant_method: str | None = None
-    alignment_backend: Literal["transcript", "mfa"] | None = None
+    passage_text: str | None = Field(default=None, max_length=2000)
+    alignment_backend: Literal["transcript", "mfa", "ctc_wav2vec2"] | None = None
     alignment_language: str | None = None
     speaker_similarity_method: str | None = None
     speaker_reference: str | None = None
@@ -127,6 +128,7 @@ class AnalysisSettings(BaseDTO):
         "formant_mode",
         "goal_profile",
         "sibilant_method",
+        "passage_text",
         "alignment_backend",
         "alignment_language",
         "speaker_similarity_method",
@@ -246,7 +248,7 @@ class AnalysisSettings(BaseDTO):
 
     def resolved_alignment_backend(self) -> str:
         """Return the requested alignment backend or the word-timestamp fallback."""
-        return self.alignment_backend or "transcript"
+        return "ctc_wav2vec2" if self.passage_text else self.alignment_backend or "transcript"
 
     def resolved_alignment_language(self) -> str:
         """Return the requested alignment language or the conservative default."""

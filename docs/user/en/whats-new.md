@@ -10,6 +10,8 @@ Changes a learner would notice, newest first: something new you can do, a number
 
 ## December 2026
 
+- Compare passage vowels with [your vowel baseline](/docs/resonance#your-vowel-baseline) in **All measurements** after three aligned readings for your goal.
+
 - [Blind ear ratings](/docs/progress#listening-in-blind) in Practice and Progress show how often a higher rating went with more time on pitch.
 - Try [Same pitch, darker then brighter](/docs/practice-exercises#same-pitch-darker-then-brighter) in Practice. Compare the pitch and live resonance of both sounds after you listen and rate.
 

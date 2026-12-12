@@ -216,6 +216,11 @@ def _migration_6(conn: sqlite3.Connection) -> None:
             conn.execute("UPDATE jobs SET capture = ? WHERE id = ?", (json.dumps(capture), job_id))
 
 
+def _migration_7(conn: sqlite3.Connection) -> None:
+    """Older reports have no verified reading vowels to index."""
+    conn.execute("ALTER TABLE jobs ADD COLUMN reading_vowels TEXT")
+
+
 MIGRATIONS: tuple[Callable[[sqlite3.Connection], None], ...] = (
     _migration_1,
     _migration_2,
@@ -223,6 +228,7 @@ MIGRATIONS: tuple[Callable[[sqlite3.Connection], None], ...] = (
     _migration_4,
     _migration_5,
     _migration_6,
+    _migration_7,
 )
 
 

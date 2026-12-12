@@ -321,3 +321,41 @@ test('a first config read that settles the goal keeps a save that lands while it
   }
   assert.deepEqual(lost, []);
 });
+
+test('restored reading medians and goal date reach presentation without an aligner', async () => {
+  const source = await setup();
+  const writer = createBrowserApplication(source.context);
+  await writer.updateConfig({ goal_profile: 'feminine_reference' });
+  const started = (await writer.getConfig()).goal_set_at;
+  assert.ok(started);
+  const reading = {
+    goal_profile: 'feminine_reference',
+    vowels: { AE1: [500, 1500, 2500] as [number, number, number] },
+  };
+  const analyze = source.context.runtime.analyze;
+  source.context.runtime.analyze = async (...args) => ({
+    ...(await analyze(...args)),
+    reading_vowels: reading,
+  });
+  const { job_id } = await writer.startAnalysis(
+    new File(['source'], 'take.wav', { type: 'audio/wav' }),
+    { passage_text: 'Cat' }
+  );
+  assert.equal(await terminal(writer, job_id), 'done');
+  const dest = await setup();
+  await restoreArchive(dest.context.store, await source.context.store.exportArchive());
+  let presented = false;
+  dest.context.runtime.presentReport = async (report, context) => {
+    assert.equal(context.config.goal_set_at, started);
+    assert.deepEqual(context.readingContext?.history[0].reading, reading);
+    presented = true;
+    return report;
+  };
+  const app = createBrowserApplication(dest.context);
+  await app.getSession(job_id);
+  assert.ok(presented);
+  app.dispose();
+  writer.dispose();
+  source.context.store.close();
+  dest.context.store.close();
+});

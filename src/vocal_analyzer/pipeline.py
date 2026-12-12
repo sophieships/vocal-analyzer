@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from typing import Any
 
 import parselmouth
@@ -23,6 +23,7 @@ from vocal_analyzer.engine.analyzer import (
     prepare_analysis_workspace,
 )
 from vocal_analyzer.engine.method_versions import (
+    ALIGNMENT_METHOD_VERSIONS,
     ANALYSIS_METHOD_VERSIONS,
     CONDITIONAL_METHOD_FIELDS,
     TRANSCRIPT_EDIT_METHOD_VERSION,
@@ -44,6 +45,7 @@ from vocal_analyzer.models.timeline import (
     TimelineData,
 )
 from vocal_analyzer.models.transcription import TranscriptResult
+from vocal_analyzer.summaries.passage_vowels import reading_vowels
 from vocal_analyzer.summaries.presentation import (
     FRONTEND_RANGES,
     present_metrics,
@@ -123,8 +125,7 @@ def _safe_build_alignment_data(
     try:
         if requested_backend != "transcript":
             logger.info(
-                "Alignment backend %r requested; using transcript fallback "
-                "until forced alignment is wired into the web path.",
+                "Alignment backend %r unavailable, using transcript timing.",
                 requested_backend,
             )
         return build_alignment_data(
@@ -253,7 +254,7 @@ def run_analysis_pipeline(
     }
     if alignment_data.phone_segments:
         analysis_kwargs["aligned_phone_segments"] = alignment_data.phone_segments
-    if alignment_data.vowel_segments:
+    if alignment_data.vowel_segments or analysis_settings.get("passage_text"):
         analysis_kwargs["aligned_vowel_segments"] = alignment_data.vowel_segments
     result = analyze_workspace(workspace, **analysis_kwargs)
     selected_formant_ceiling = workspace.selected_formant_ceiling_hz
@@ -340,6 +341,15 @@ def run_analysis_pipeline(
             profile=profile,
             provenance=provenance,
         )
+        if alignment_data.backend_name == "ctc_wav2vec2":
+            versions = report["provenance"]["method_versions"]
+            versions["ctc_wav2vec2"] = ALIGNMENT_METHOD_VERSIONS["ctc_wav2vec2"]
+            if analysis_settings.get("passage_text"):
+                versions["reading_vowels"] = "1"
+    if analysis_settings.get("passage_text"):
+        report["reading_vowels"] = asdict(
+            reading_vowels(result, alignment_data, config.goal_profile)
+        )
     if checkpoint is not None:
         checkpoint()
     return PipelineOutput(report=report, speaker_embedding=speaker_embedding)
@@ -398,6 +408,7 @@ def analysis_settings_payload(
     *,
     model: str,
     backend: str,
+    passage_text: str | None = None,
     alignment_backend: str = "transcript",
     alignment_language: str = DEFAULT_ALIGNMENT_LANGUAGE,
 ) -> dict[str, object]:
@@ -406,6 +417,7 @@ def analysis_settings_payload(
     ``max_formant_hz`` is null when the analyzer chooses the formant ceiling itself.
     """
     return {
+        **({"passage_text": passage_text} if passage_text else {}),
         "pitch_floor": config.pitch_floor,
         "pitch_ceiling": config.pitch_ceiling,
         "max_formant_hz": config.max_formant,
@@ -442,6 +454,9 @@ def resolve_analysis_config(
         "setup_fingerprint",
     )
     values = {key: settings[key] for key in fields if settings.get(key) is not None}
+    if settings.get("passage_text"):
+        # Passage measurements always add to the whole-recording continuity baseline.
+        values["formant_mode"] = "both"
     if settings.get("max_formant_hz") is not None:
         values["max_formant"] = settings["max_formant_hz"]
     values["goal_profile"] = settings.get("goal_profile") or default_goal_profile

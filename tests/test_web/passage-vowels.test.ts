@@ -1,0 +1,42 @@
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import test from 'node:test';
+import { passageSummary } from '../../web/app/studio/passage-vowels';
+import { report } from './browser-application-fixture';
+
+const { JSDOM } = createRequire(new URL('../web_golden/package.json', import.meta.url))('jsdom');
+Object.assign(globalThis, { document: new JSDOM('').window.document });
+
+test('ordinary recordings stay unchanged and unverified readings explain the missing measurement', () => {
+  assert.deepEqual(passageSummary(report), []);
+  const [, message] = passageSummary({
+    ...report,
+    vowel_baseline: { status: 'unavailable', count: 2, matched: [] },
+  });
+  assert.match(message!.textContent!, /No verified vowels.*2 of 3/);
+});
+
+test('the vowel table distinguishes measured frequencies from reportable changes', () => {
+  const nodes = passageSummary({
+    ...report,
+    vowel_baseline: {
+      status: 'comparison',
+      count: 3,
+      shift_percent: 5,
+      matched: [
+        {
+          label: 'AE1',
+          baseline_hz: [500, 1600, 2300],
+          current_hz: [505, 1616, 2323],
+          variation_log: 0.02,
+          shift_percent: null,
+        },
+      ],
+    },
+  });
+  assert.match(nodes[1]!.textContent!, /\+5\.0%/);
+  const table = nodes.at(-1)!;
+  assert.match(table.textContent!, /AE1Within baseline variation/);
+  assert.match(table.textContent!, /500 · 1600 · 2300/);
+  assert.match(table.textContent!, /505 · 1616 · 2323/);
+});

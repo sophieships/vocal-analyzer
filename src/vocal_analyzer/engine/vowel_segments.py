@@ -188,6 +188,9 @@ def measure_aligned_vowel_segments(
         )
         if measured_segment is not None:
             measured.append(measured_segment)
+    # Adjacent dictionary phones can share a broad vowel class but differ in stress.
+    if any(v.stress is not None for v in aligned_segments):
+        return measured
     return _merge_overlapping(measured)
 
 
