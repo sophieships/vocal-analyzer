@@ -64,7 +64,7 @@ A word the transcription was unsure of has a wavy underline: those are the words
 
 Each row is saved when you leave it; nothing is analyzed again until you ask. While your words differ from the ones the analysis used, **Re-analyze with your words** shows at the top of the transcript: it analyzes the recording again with them, so the per-vowel formants, the in-band share per phrase and the sibilant check use them. While it shows, it takes the place of **Re-analyze** at the top of the reading, which returns once an analysis has used your words.
 
-In the browser version you can open a saved reading and change your bands offline. The analyzer times your edits. If you don’t have it, the first click on the words asks **Download the analyzer to this browser?**, and **Not now** leaves the words as they were.
+In the browser version you can open a saved reading, change your bands and edit transcript words offline. **Re-analyze with your words** asks to download the analyzer if you don’t have it.
 
 ## All measurements
 
