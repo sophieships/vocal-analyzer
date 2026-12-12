@@ -2,6 +2,7 @@
 
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
+use vocal_core::exercise_library::exercise_library_json;
 use vocal_core::exercise_targets::exercise_target_profile_json;
 use vocal_core::goal_profiles::goal_profile_json;
 use vocal_core::json::WireError;
@@ -16,6 +17,10 @@ fn buffer() -> MutexGuard<'static, Vec<u8>> {
 #[unsafe(no_mangle)]
 pub extern "C" fn profile_input(len: usize) -> *mut u8 {
     let mut input = buffer();
+    input.clear();
+    if input.try_reserve_exact(len).is_err() {
+        return fail("Could not allocate the profile request");
+    }
     input.resize(len, 0);
     input.as_mut_ptr()
 }
@@ -29,6 +34,11 @@ pub extern "C" fn goal_profile_run() -> *const u8 {
 #[unsafe(no_mangle)]
 pub extern "C" fn exercise_target_profile_run() -> *const u8 {
     run(exercise_target_profile_json)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn exercise_library_run() -> *const u8 {
+    run(exercise_library_json)
 }
 
 fn run(operation: fn(&str) -> Result<String, WireError>) -> *const u8 {

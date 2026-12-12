@@ -31,6 +31,7 @@ export interface CoreExports {
   batch_sibilants(handle: number, sourceRate: number): number;
   profile_input(length: number): number;
   goal_profile_run(): number;
+  exercise_library_run(): number;
   exercise_target_profile_run(): number;
   profile_len(): number;
   profile_free(): void;
@@ -109,6 +110,7 @@ export const EXPORTED_FUNCTIONS = [
   'batch_sibilants',
   'profile_input',
   'goal_profile_run',
+  'exercise_library_run',
   'exercise_target_profile_run',
   'profile_len',
   'profile_free',
@@ -175,6 +177,7 @@ export function write(
   bytes: Uint8Array
 ): void {
   const pointer = input(bytes.length) >>> 0;
+  if (!pointer) throw new RangeError(lastError(core));
   new Uint8Array(core.memory.buffer, pointer, bytes.length).set(bytes);
 }
 

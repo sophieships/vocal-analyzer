@@ -24,10 +24,10 @@ async function write(path, contents) {
 
 // A stand-in for the Pyodide loader that answers the Python the acoustic worker runs for opening
 // a saved report: the version check and presenting a report, which returns it unchanged. With
-// `exercises` (the catalog's exercise libraries by goal profile), it also answers the exercise
-// library with the one for the request's goal profile. With `analysis`, it returns the supplied
-// report, with the edited words as its transcript when it has them,
-// and the provenance block the worker's request names (transcript_edit "1" for edited words).
+// `analysis` (a report), it returns the supplied report, with the edited words as its transcript
+// when it has them, and the provenance block the worker's request names (transcript_edit "1" for
+// edited words). Any other Python fails. Its WebAssembly memory is one 64 KiB page, well under the
+// size at which the scheduler retires a worker.
 const editingAnswers = (report, analysisGate) => `
       if (code.includes('analyze_json(')) {
         ${
@@ -52,7 +52,7 @@ const editingAnswers = (report, analysisGate) => `
             ...(provenance.rerun_of ? { rerun_of: provenance.rerun_of } : {}),
             ...(edited ? { transcript_source: 'edited', edited_word_count: edited.words.filter(word => word.changed).length } : {}) } } });
       }`;
-const fakePyodide = (exercises, analysis, analysisGate) => `export async function loadPyodide() {
+const fakePyodide = (analysis, analysisGate) => `export async function loadPyodide() {
   const globals = new Map();
   return {
     FS: { writeFile() {}, unlink() {}, mkdirTree() {} },
@@ -62,7 +62,6 @@ const fakePyodide = (exercises, analysis, analysisGate) => `export async functio
     async runPythonAsync(code) {
       if (code.includes('platform.python_version()')) return JSON.stringify(['3.13.2', '2.2.5', '0.4.7', '6.1.38']);
       if (code.includes('present_json(')) return JSON.stringify({ report: JSON.parse(globals.get('_browser_input')).report });
-      ${exercises ? `if (code.includes('exercises_json(')) return JSON.stringify(${JSON.stringify(exercises)}[JSON.parse(globals.get('_browser_input')).config.goal_profile]);` : ''}
       ${analysis ? editingAnswers(analysis, analysisGate) : ''}
       if (code.includes('gc.collect()')) return undefined;
       throw new Error('The fixture runtime cannot run this Python');
@@ -78,7 +77,7 @@ const EMPTY_WASM = Buffer.from([0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00])
 // `assetBytes` is the size of each file of the package that Settings installs (the Pyodide
 // WebAssembly, the wheel and the application archive).
 // With `pyodide`, the runtime loads in the acoustic worker (see fakePyodide) and opens saved
-// reports; with `exercises` as well the runtime answers the exercise library, and with `analysis`
+// reports. With `analysis`
 // (a report) it saves transcript edits and analyses (editingAnswers). `analysisGate` names a
 // channel that can hold each analysis until the test tells it to fail or finish.
 export async function writeRuntimeFixture(
@@ -89,13 +88,10 @@ export async function writeRuntimeFixture(
     runtimeId = 'test-runtime',
     fill = 42,
     pyodide = false,
-    exercises = false,
     analysis = null,
     analysisGate = null,
   } = {}
 ) {
-  const libraries =
-    exercises && (await readJson(resolve(ROOT, 'web/app/application/catalog.json'))).exercises;
   await write(resolve(runtime, 'LICENSES/fixture/COPYING'), LICENSE);
   await write(resolve(runtime, 'NOTICES.md'), NOTICES);
   const contents = {
@@ -107,7 +103,7 @@ export async function writeRuntimeFixture(
     ...(pyodide && {
       'pyodide/pyodide.asm.wasm': EMPTY_WASM,
       'pyodide/pyodide.asm.js': 'export {};\n',
-      'pyodide/pyodide.mjs': fakePyodide(libraries, analysis, analysisGate),
+      'pyodide/pyodide.mjs': fakePyodide(analysis, analysisGate),
       'pyodide/python_stdlib.zip': Buffer.alloc(10, fill),
       'pyodide/pyodide-lock.json': '{}',
       'pyodide/numpy-2.2.5-fixture.whl': Buffer.alloc(10, fill),

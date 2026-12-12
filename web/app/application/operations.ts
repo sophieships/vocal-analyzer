@@ -53,11 +53,7 @@ export interface TypedWord {
 
 export interface ApplicationOperations {
   getTargets(): Promise<Contracts['Targets']>;
-  /**
-   * The browser build builds a library from saved recordings with the analysis runtime; when that
-   * needs the runtime, `runtimeUsable` says whether it may be used, and false rejects with `CANCELLED`.
-   */
-  getExercises(runtimeUsable: () => Promise<boolean>): Promise<Contracts['ExerciseLibrary']>;
+  getExercises(): Promise<Contracts['ExerciseLibrary']>;
   listPracticeRecords(): Promise<Contracts['PracticeRecordList']>;
   createPracticeRecord(
     record: Contracts['PracticeRecordCreate']

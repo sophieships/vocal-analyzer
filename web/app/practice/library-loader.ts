@@ -11,14 +11,9 @@ import { registry } from './registry';
 import type { PracticeState, PracticeUI } from './types';
 import { takeBusy } from './take-machine';
 
-export const ANALYZER_FOR_EXERCISES =
-  "Exercises and today's session come from your recordings and need the analyzer.";
-
 export interface LibraryLoaderHost {
   state: PracticeState;
   ui: PracticeUI;
-  /** True when the list may use the analysis runtime. Never asks: Save asks (recap-decision.ts). */
-  runtimeUsable(): Promise<boolean>;
   updateExerciseInfo(): void;
   applyActiveStage(): void;
   /** True while a take runs or its recap waits for Save or Discard (session-ladder.ts railLocked). */
@@ -59,14 +54,8 @@ export function createLibraryLoader(host: LibraryLoaderHost) {
     const request = ++exercisesRequest;
     if (fullReloadInFlight) keepPlan = false;
     fullReloadInFlight = !keepPlan;
-    // With saved recordings on a device without the runtime, the list needs the runtime
-    // download: until Save or the picker's button downloads it, the picker offers the download.
-    let needsAnalyzer = false;
     exercisesLatest = application
-      .getExercises(async function () {
-        needsAnalyzer = !(await host.runtimeUsable());
-        return !needsAnalyzer;
-      })
+      .getExercises()
       .then(function (data): Promise<void> | void {
         if (request !== exercisesRequest) return exercisesLatest;
         setControlLocked(ui.exerciseRetryBtn, false);
@@ -85,7 +74,7 @@ export function createLibraryLoader(host: LibraryLoaderHost) {
         ui.exerciseSelect.value = state.exercise;
         // A take started while the list loaded: the take keeps its plan and the reload repeats after it.
         if (held(keepPlan)) {
-          showExerciseProblem(null);
+          showExerciseProblem(false);
           void reloadExercisesAfterTake(keepPlan);
           return;
         }
@@ -101,7 +90,7 @@ export function createLibraryLoader(host: LibraryLoaderHost) {
             console.warn('Practice session_plan payload was malformed; guided ladder hidden.');
           }
         }
-        showExerciseProblem(null);
+        showExerciseProblem(false);
         registry.call('onLibraryLoaded', data, state);
       })
       .catch(function (err): Promise<void> | void {
@@ -110,34 +99,20 @@ export function createLibraryLoader(host: LibraryLoaderHost) {
         state.exercisesLoaded = false;
         state.exercisesLoading = false;
         setControlLocked(ui.exerciseRetryBtn, false);
-        // A list already shown stays, so only a page that never had one offers the download.
-        if (needsAnalyzer) {
-          showExerciseProblem(state.libraryProfile === null ? 'needs-analyzer' : null);
-        } else {
-          console.warn('Practice exercise list failed to load.', err);
-          showExerciseProblem('load-failed');
-        }
+        console.warn('Practice exercise list failed to load.', err);
+        showExerciseProblem(true);
       });
     return exercisesLatest;
   }
 
-  function showExerciseProblem(problem: 'needs-analyzer' | 'load-failed' | null) {
-    const { analyzerBtn, analyzerCaption, exerciseRetryBtn, sessionEntryBtn, exerciseSelect } = ui;
-    const focused = document.activeElement;
-    analyzerCaption.hidden = problem === null;
-    analyzerCaption.textContent =
-      problem === 'needs-analyzer'
-        ? ANALYZER_FOR_EXERCISES
-        : problem === 'load-failed'
-          ? "Couldn't load exercises."
-          : '';
-    analyzerBtn.hidden = problem !== 'needs-analyzer';
-    exerciseRetryBtn.hidden = problem !== 'load-failed';
-    if (
-      (focused === analyzerBtn && analyzerBtn.hidden) ||
-      (focused === exerciseRetryBtn && exerciseRetryBtn.hidden)
-    ) {
-      [analyzerBtn, exerciseRetryBtn, sessionEntryBtn, exerciseSelect]
+  function showExerciseProblem(failed: boolean) {
+    const { exerciseStatus, exerciseRetryBtn, sessionEntryBtn, exerciseSelect } = ui;
+    const retryFocused = document.activeElement === exerciseRetryBtn;
+    exerciseStatus.hidden = !failed;
+    exerciseStatus.textContent = failed ? "Couldn't load exercises." : '';
+    exerciseRetryBtn.hidden = !failed;
+    if (retryFocused && !failed) {
+      [sessionEntryBtn, exerciseSelect]
         .find((control) => !control.hidden && !control.disabled)
         ?.focus();
     }

@@ -1,15 +1,12 @@
-// The Practice surface with the adaptive pitch target: a catalog library at a given anchor, a fake
+// The Practice surface with the adaptive pitch target: a library at a given anchor, a fake
 // preferences store that records every patch, and a singer that streams cents-scored frames.
-import { readFileSync } from 'node:fs';
+import { starterLibrary } from './browser-application-fixture.ts';
 import { boot, drain, plain } from './practice-registry-fixture.mjs';
 
-const catalog = JSON.parse(
-  readFileSync(new URL('../../web/app/application/catalog.json', import.meta.url))
-);
+const shipped = await starterLibrary();
 
-// The catalog's library with the held-note targets at `anchor` from `source`.
 export function library(anchor, source) {
-  const lib = structuredClone(catalog.exercises.feminine_reference);
+  const lib = structuredClone(shipped);
   Object.assign(lib.profile, {
     pitch_anchor_hz: anchor,
     pitch_anchor_source: source,

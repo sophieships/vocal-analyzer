@@ -9,11 +9,8 @@ import { transport } from '../components/transport';
 import { phoneLayout } from '../phone-layout';
 import { clock } from '../recordings-format';
 import { el } from '../shared/dom-helpers';
-import { analyzerCheckError } from '../runtime-consent';
-import { setControlLocked } from '../shared/control-lock';
 import { blindForStageChip, FEEDBACK_CHOICES } from './feedback-fading';
 import { liveResonanceTierChip } from './gauge-defs';
-import { ANALYZER_FOR_EXERCISES } from './library-loader';
 import { choiceChip, runningHeader } from './practice-controls';
 import { sessionHeader } from './session-header';
 import {
@@ -25,7 +22,7 @@ import {
 import { openSessionSheet } from './session-sheet';
 import type { PracticeSurface } from './surface';
 import { start } from './take-start';
-import { confirmPracticeDownload, segmentAction, stop } from './transport';
+import { segmentAction, stop } from './transport';
 import { syncTransportStatus } from './transport-status';
 import { openTakeSettings } from './take-settings';
 import { recapPending, takeBusy, takeLive } from './take-machine';
@@ -131,19 +128,10 @@ export function buildSessionControls(surface: PracticeSurface) {
     },
   });
   ui.sessionEntryBtn.hidden = true;
-  ui.analyzerCaption = el('p', {
+  ui.exerciseStatus = el('p', {
     class: 'va-caption',
     attrs: { role: 'status', hidden: '' },
   });
-  ui.analyzerBtn = button({
-    label: 'Download the analyzer',
-    kind: 'secondary',
-    dense: true,
-    onPress: function () {
-      void downloadForExercises(surface);
-    },
-  });
-  ui.analyzerBtn.hidden = true;
   ui.exerciseRetryBtn = button({
     label: 'Try again',
     kind: 'secondary',
@@ -189,27 +177,10 @@ export function buildSessionControls(surface: PracticeSurface) {
       }),
       ui.stageCaption,
       ui.sessionEntryBtn,
-      ui.analyzerCaption,
-      ui.analyzerBtn,
+      ui.exerciseStatus,
       ui.exerciseRetryBtn,
     ],
   });
-}
-
-async function downloadForExercises(surface: PracticeSurface) {
-  const { ui } = surface;
-  const signal = surface.consentSignal();
-  ui.analyzerBtn.focus();
-  ui.analyzerCaption.textContent = ANALYZER_FOR_EXERCISES;
-  setControlLocked(ui.analyzerBtn, true);
-  try {
-    const agreed = await confirmPracticeDownload(ui, signal);
-    if (agreed) await surface.library.reloadExercisesAfterTake();
-  } catch (error) {
-    if (!signal.aborted) ui.analyzerCaption.textContent = analyzerCheckError(error);
-  } finally {
-    setControlLocked(ui.analyzerBtn, false);
-  }
 }
 
 // Previous, Next and Finish step a sequenced take; they sit under the gauge.

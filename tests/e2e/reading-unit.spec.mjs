@@ -10,7 +10,7 @@ import { longSpeechReport, SPEECH_REPORT, untranscribedReport } from './seed.mjs
 
 let server;
 test.beforeAll(async () => {
-  server = await site(await assembleRelease({ pyodide: true, exercises: true }));
+  server = await site(await assembleRelease({ pyodide: true }));
 });
 test.afterAll(async () => {
   await server?.close();

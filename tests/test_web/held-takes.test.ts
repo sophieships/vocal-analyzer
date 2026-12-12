@@ -73,7 +73,6 @@ async function browser(t: TestContext, locks: LockManager | null) {
     core: profileCore,
     store,
     identity: { id: 'praat', version: '1' },
-    exercises: unused,
     editTranscript: unused,
     runtime: {
       // An analysis that runs until the application stops it.

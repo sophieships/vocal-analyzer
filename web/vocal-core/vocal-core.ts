@@ -133,6 +133,7 @@ export interface VocalCore {
     standard: SibilantBand | null;
     wide: SibilantBand | null;
   };
+  exerciseLibraryJson(this: void, request: string): string;
   exerciseTargetProfileJson(this: void, request: string): string;
   /** Smoothed cepstral peak prominence in dB, or null for an undefined measurement. */
   extractCpps(samples: Mono, sampleRateHz: number): number | null;
@@ -295,6 +296,7 @@ export async function loadVocalCore(
       return { standard: band(0), wide: band(8) };
     },
     goalProfileJson: (request) => profileJson(request, () => core.goal_profile_run()),
+    exerciseLibraryJson: (request) => profileJson(request, () => core.exercise_library_run()),
     extractCpps(samples, sampleRateHz) {
       if (!Number.isInteger(sampleRateHz) || sampleRateHz < 0 || sampleRateHz > 0xffffffff) {
         throw new RangeError('Expected an unsigned integer sample rate.');

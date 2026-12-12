@@ -162,13 +162,9 @@ const decision = createRecapDecision({
   },
   watchSavedAnalysis: (jobId, name) => watchSavedAnalysis(savedFollow, jobId, name),
   consentSignal,
-  // An exercise list built from saved recordings waits for the analyzer, so it loads once the
-  // download Save asked for has brought it.
   analyzerAgreed: async (signal) => {
     if (await runtimeUsableWithoutAsking()) return true;
-    const agreed = await confirmPracticeDownload(ui, signal);
-    if (agreed) void library.loadExercises();
-    return agreed;
+    return confirmPracticeDownload(ui, signal);
   },
 });
 const figures = createTakeFigures({ state, ui });
@@ -186,7 +182,6 @@ const { applyFeedbackMode } = fading;
 const library = createLibraryLoader({
   state,
   ui,
-  runtimeUsable: runtimeUsableWithoutAsking,
   updateExerciseInfo: () => updateExerciseInfo(surface),
   applyActiveStage: () => applyActiveStage(surface),
   railLocked: () => railLocked(state),
@@ -219,7 +214,6 @@ const surface: PracticeSurface = {
   fading,
   library,
   decision,
-  consentSignal,
   setStatus,
 };
 

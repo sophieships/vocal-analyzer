@@ -1,6 +1,6 @@
 // A new device downloads the analysis runtime only for an action that needs it, once the user
 // agrees: saving a Practice take or opening a saved report. Practice shows its targets and exercises
-// from the release's catalog, and a live take reads no runtime file: its analyzer is the
+// from the shared core, and a live take reads no runtime file: its analyzer is the
 // application's WebAssembly module, which hears a steady 200 Hz tone (playTone in browsers.mjs).
 import { expect, test } from './fixtures.mjs';
 import { readFile } from 'node:fs/promises';
@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { fakeMicrophone, playTone } from './browsers.mjs';
 import { assembleRelease, site, takeLogged, watchRuntimeRequests } from './releases.mjs';
 import { runtimePackage } from './runtime/studio.mjs';
-import { restoreBackup, reportBackup } from './seed.mjs';
+import { backupFile, restoreBackup, reportBackup, SPEECH_REPORT } from './seed.mjs';
 
 test.use({ launchOptions: fakeMicrophone() });
 
@@ -19,6 +19,76 @@ test.beforeAll(async ({ browserName }) => {
   // Files of a kilobyte make the runtime a few kilobytes, which the consent sheet gives in KB.
   if (browserName !== 'webkit')
     assembled = await assembleRelease({ pyodide: true, assetBytes: 1000 });
+});
+
+test('Practice offers the picker and guided plan with analyzer requests blocked', async ({
+  context,
+  page,
+  browserName,
+}) => {
+  test.skip(browserName === 'webkit', 'WebKit cannot open the application store');
+  const { release, dir } = assembled;
+  const server = await site({ dir });
+  const requests = watchRuntimeRequests(context, release);
+  const runtime = release.runtimeManifestUrl.replace(/manifest\.json$/, '');
+  await context.route(
+    (url) => url.pathname.startsWith(runtime) || url.pathname.startsWith('/runtime-packages/'),
+    (route) => route.abort()
+  );
+  try {
+    const picker = page.getByRole('combobox', { name: 'Exercise', exact: true });
+    const plan = page.getByRole('button', { name: /^Today's session is ready/ });
+    await page.goto(server.url + '#practice');
+    await expect(picker.locator('option')).toHaveCount(10);
+    await expect(plan).toHaveText("Today's session is ready: Balanced");
+    const { config } = JSON.parse(
+      await readFile(new URL('../../web/app/application/catalog.json', import.meta.url), 'utf8')
+    );
+    const goal = 'androgynous_reference';
+    const settings = [
+      {
+        key: 'app-config',
+        value: {
+          ...config,
+          goal_profile: goal,
+          goal_profile_chosen: true,
+          analysis_settings: { ...config.analysis_settings, goal_profile: goal },
+        },
+      },
+    ];
+    const session = {
+      id: 'take-1',
+      filename: 'take.wav',
+      label: null,
+      timestamp: '2026-10-01T10:00:00Z',
+      has_audio: true,
+      result: SPEECH_REPORT,
+    };
+    for (const [pitch, title] of [
+      [{}, 'Lower pitch'],
+      [{ anchor: 160, low: 165 }, 'Higher pitch'],
+    ]) {
+      const preferences = { target_overrides: { pitch } };
+      await restoreBackup(
+        page,
+        server.url,
+        backupFile([session], { audio: true, settings, preferences })
+      );
+      await page.goto(server.url + '#practice');
+      await picker.selectOption('chant');
+      await expect(page.locator('#practice-view .va-practice__extras')).toContainText(
+        pitch.anchor ? '160 Hz' : '188.8 Hz'
+      );
+      // A revisit keeps today's session. A fresh page builds a plan from the restored anchor.
+      await page.reload();
+      await expect(plan).toHaveText("Today's session is ready: " + title);
+    }
+    await plan.click();
+    await expect(page.getByRole('heading', { name: 'Warmup, straw hum' })).toBeVisible();
+    expect(requests.list()).toEqual([]);
+  } finally {
+    await server.close();
+  }
 });
 
 test('opening Practice and a live take request no runtime file, and Save downloads the runtime only after the user agrees', async ({

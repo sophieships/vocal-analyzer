@@ -1,6 +1,6 @@
 # Acoustic worker ownership
 
-`BrowserAnalysisRuntime` serializes `analyze` and `presentReport` requests. Each
+`BrowserAnalysisRuntime` serializes `analyze`, `presentReport`, and `editTranscript` requests. Each
 request carries the store's job generation plus a unique request ID. The scheduler
 also maintains an internal worker epoch; termination invalidates every callback
 from that worker even when a retry reuses a store generation.
@@ -19,7 +19,7 @@ bytes are read. The next request recreates the worker lazily. Pipeline checkpoin
 also handle cancellation received during asynchronous initialization. Worker
 errors terminate its heap; successful requests delete Python globals and temporary
 files, collect Python garbage, and clear main-thread callbacks. WebAssembly memory
-never shrinks, so each `result` and `exercises-result` carries `heapBytes`, the
+never shrinks, so each `result` and `edit-transcript-result` carries `heapBytes`, the
 worker's memory size after the operation. Above 384 MiB the scheduler terminates the
 idle worker and the next request starts a new one; a 10 s take leaves about 290 MB
 and keeps its worker, a 60 s analysis leaves about 690 MB and retires it.
@@ -31,6 +31,10 @@ queued until the lease is released. The lease supplies the raw
 worker port to the typed live/inference protocol adapter. `release(true)` returns an
 idle worker to the scheduler for the next operation; `release()` terminates it. Either
 resumes queued work. Callers must release a lease in `finally`.
+
+The browser application builds the Practice picker and guided plan directly through
+`liveCore()` from the selected goal, band overrides, saved pitch summaries, and saved
+anchor. Opening Practice requires only the application shell.
 
 A live session runs in the WebAssembly core (`rust/crates/vocal-core-wasm`, loaded through
 `web/vocal-core/vocal-core.ts`), not in Pyodide: a live start loads no Python runtime, so
