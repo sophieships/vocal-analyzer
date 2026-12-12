@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import { profileCore } from './browser-application-fixture';
 import { resolveTargets } from '../../web/app/application/targets';
 
 // tests/test_web/test_target_resolver.py writes these cases from the Python resolution
@@ -16,13 +17,17 @@ const cases: TargetCase[] = process.env.VA_TARGET_CASES
   : [];
 
 for (const item of cases) {
-  test(`targets match Python for ${item.name}`, () => {
-    assert.deepStrictEqual(resolveTargets(item.config, item.preferences), item.expected);
+  test(`targets match Python for ${item.name}`, async () => {
+    assert.deepStrictEqual(
+      resolveTargets(item.config, item.preferences, await profileCore()),
+      item.expected
+    );
   });
 }
 
-test('an unknown goal profile is rejected', () => {
-  assert.throws(() => resolveTargets({ goal_profile: 'unknown_profile' as never }, {}), {
+test('an unknown goal profile is rejected', async () => {
+  const core = await profileCore();
+  assert.throws(() => resolveTargets({ goal_profile: 'unknown_profile' as never }, {}, core), {
     code: 'PROFILE_INVALID',
   });
 });

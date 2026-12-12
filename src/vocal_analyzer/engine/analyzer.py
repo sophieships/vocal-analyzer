@@ -76,8 +76,8 @@ from vocal_analyzer.engine.voice_quality_correction import (
 )
 from vocal_analyzer.models.profiles import (
     LEGACY_RESULT_PROFILE_KEY,
-    get_profile,
-    validate_profile_key,
+    profile_for,
+    validate_goal_profile_key,
 )
 from vocal_analyzer.models.results import (
     AnalysisResult,
@@ -134,7 +134,7 @@ class AnalysisConfig:
 
     def __post_init__(self) -> None:
         validate_pitch_bounds(self.pitch_floor, self.pitch_ceiling)
-        validate_profile_key(self.goal_profile)
+        validate_goal_profile_key(self.goal_profile)
         if self.sibilant_method not in VALID_SIBILANT_ANALYSIS_METHODS:
             raise ValueError(
                 "sibilant_method must be one of "
@@ -341,7 +341,7 @@ def analyze_workspace(
         clipping_fraction=clipping_fraction,
     )
     f0_tilt_coherence = compute_f0_tilt_coherence(
-        pitch_result, voice_quality, get_profile(config.goal_profile)
+        pitch_result, voice_quality, profile_for(config.goal_profile)
     )
     metric_evidence = build_metric_evidence(
         pitch_median_hz=pitch_result.median,

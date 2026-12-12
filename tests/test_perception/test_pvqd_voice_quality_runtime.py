@@ -339,7 +339,7 @@ def test_artifact_without_declared_methods_does_not_load():
     ids=["search", "surplus-pole-retry"],
 )
 def test_shipped_artifact_predicts_for_current_pipeline_result(retried, evidence_status, tier):
-    from vocal_analyzer.models.profiles import get_profile
+    from vocal_analyzer.models.profiles import profile_for
     from vocal_analyzer.summaries.presentation import present_metrics
 
     _load_default_pvqd_voice_quality_artifact.cache_clear()
@@ -357,7 +357,7 @@ def test_shipped_artifact_predicts_for_current_pipeline_result(retried, evidence
     assert "voice_quality_perception" not in result.metric_evidence
     stored = result.to_dict()["voice_quality_perception"]
     assert stored["evidence_status"] == evidence_status
-    payload = present_metrics(result, get_profile(result.goal_profile))
+    payload = present_metrics(result, profile_for(result.goal_profile))
     metric = next(m for m in payload["metrics"] if m["key"] == "voice_quality_perception")
     assert metric["extras"]["evidence_status"]["tier"] == tier
     summary = next(

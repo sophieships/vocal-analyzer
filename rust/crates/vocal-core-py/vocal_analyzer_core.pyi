@@ -6,6 +6,8 @@ from typing import Protocol
 import numpy as np
 import numpy.typing as npt
 
+def goal_profile_json(request: str) -> str: ...
+
 class StreamingDecimator:
     def __init__(
         self, *, source_rate_hz: int, target_rate_hz: int = 16000, num_taps: int = 201

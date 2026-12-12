@@ -18,7 +18,7 @@ from vocal_analyzer.models.profiles import (
     PITCH_METRIC,
     RESONANCE_METRIC,
     VoiceGoalProfile,
-    get_profile,
+    profile_for,
 )
 from vocal_analyzer.models.results import AnalysisResult, MetricEvidence
 from vocal_analyzer.summaries.metric_registry import render_reasons
@@ -187,7 +187,7 @@ def generate_summary(
     classifications for client-side display preferences.
     """
     if profile is None:
-        profile = get_profile(result.goal_profile)
+        profile = profile_for(result.goal_profile)
     parts: list[str] = []
 
     if not show_classification or not profile.classify_metrics:

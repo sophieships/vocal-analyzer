@@ -7,7 +7,7 @@ from rich.table import Table
 
 from vocal_analyzer.cli.display import console
 from vocal_analyzer.engine.method_versions import method_version
-from vocal_analyzer.models.profiles import VoiceGoalProfile, get_profile
+from vocal_analyzer.models.profiles import VoiceGoalProfile, profile_for
 from vocal_analyzer.models.results import AnalysisResult
 
 
@@ -21,7 +21,7 @@ def render_comparison(
 ) -> None:
     """Render a side-by-side comparison of two analysis results."""
 
-    profile = goal_profile or get_profile(result_b.goal_profile)
+    profile = goal_profile or profile_for(result_b.goal_profile)
 
     def _format_change(delta: float, unit: str) -> str:
         if delta > 0:

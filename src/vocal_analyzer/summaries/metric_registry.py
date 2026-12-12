@@ -24,7 +24,8 @@ from vocal_analyzer.models.profiles import (
     PITCH_METRIC,
     RESONANCE_METRIC,
     VoiceGoalProfile,
-    get_profile,
+    goal_profile_target_state,
+    profile_for,
 )
 from vocal_analyzer.models.results import AnalysisResult, MetricEvidence
 from vocal_analyzer.summaries.evidence_tiers import EVIDENCE_TIER_DEFINITIONS
@@ -379,7 +380,7 @@ def build_metric_displays(
     Profiles whose ``classify_metrics`` excludes a metric render that metric
     without a band classification (raw-value-only display).
     """
-    profile = goal_profile if goal_profile is not None else get_profile(result.goal_profile)
+    profile = goal_profile if goal_profile is not None else profile_for(result.goal_profile)
     displays: list[MetricDisplay] = []
 
     # ── PRIMARY ────────────────────────────────────────────────────────────
@@ -401,7 +402,9 @@ def build_metric_displays(
             tooltip=TOOLTIPS["f0"],
             extras={
                 **_evidence_extras(result.metric_evidence.get("pitch")),
-                "target_state": profile.target_state(PITCH_METRIC, result.pitch.median),
+                "target_state": goal_profile_target_state(
+                    profile, PITCH_METRIC, result.pitch.median
+                ),
                 "target_direction": profile.target_directions.get(PITCH_METRIC),
             },
         )
@@ -427,8 +430,8 @@ def build_metric_displays(
                 tooltip=TOOLTIPS["formant_dispersion"],
                 extras={
                     **_evidence_extras(result.metric_evidence.get("resonance")),
-                    "target_state": profile.target_state(
-                        RESONANCE_METRIC, whole.formant_dispersion_hz
+                    "target_state": goal_profile_target_state(
+                        profile, RESONANCE_METRIC, whole.formant_dispersion_hz
                     ),
                     "target_direction": profile.target_directions.get(RESONANCE_METRIC),
                 },

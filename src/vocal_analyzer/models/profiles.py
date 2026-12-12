@@ -14,9 +14,13 @@ existing measurements; it never re-measures.
 
 from __future__ import annotations
 
+import json
+import sys
 from collections.abc import Mapping
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
+from pathlib import Path
 from types import MappingProxyType
+from typing import Any
 
 from vocal_analyzer.models.ranges import (
     EXPRESSIVENESS_RANGES,
@@ -62,12 +66,6 @@ class VoiceGoalProfile:
     target_bands: Mapping[str, Range] = field(default_factory=dict)
     target_directions: Mapping[str, str] = field(default_factory=dict)
 
-    def target_state(self, metric: str, value: float | None) -> str | None:
-        band = self.target_bands.get(metric)
-        if value is None or band is None:
-            return None
-        return "in" if band.low <= value <= band.high else "below" if value < band.low else "above"
-
     def __post_init__(self) -> None:
         if not isinstance(self.metric_targets, MappingProxyType):
             object.__setattr__(
@@ -112,11 +110,7 @@ class VoiceGoalProfile:
                 f"entry: {sorted(missing_bands)}"
             )
         directions = self.target_directions or {
-            key: (
-                "center"
-                if key == EXPRESSIVENESS_METRIC
-                else {"feminine": "up", "masculine": "down", "androgynous": "center"}[label]
-            )
+            key: ("center" if key == EXPRESSIVENESS_METRIC else _DIRECTIONS[label])
             for key, label in self.target_labels.items()
         }
         object.__setattr__(self, "target_bands", MappingProxyType(dict(self.target_bands)))
@@ -132,97 +126,67 @@ _BANDS: Mapping[str, MetricRanges] = MappingProxyType(
     }
 )
 
-_REFERENCE_METRICS: frozenset[str] = frozenset({PITCH_METRIC, RESONANCE_METRIC})
+
+def _profile(data: dict[str, Any]) -> VoiceGoalProfile:
+    bands = data.pop("target_bands")
+    return VoiceGoalProfile(
+        **data,
+        metric_targets=_BANDS,
+        target_bands={name: Range(**band) for name, band in bands.items()},
+    )
 
 
-FEMININE_REFERENCE = VoiceGoalProfile(
-    key="feminine_reference",
-    display_name="Feminine reference",
-    description="Bands for pitch, resonance and expressiveness.",
-    metric_targets=_BANDS,
-    target_labels=MappingProxyType(
-        {
-            PITCH_METRIC: "feminine",
-            RESONANCE_METRIC: "feminine",
-            EXPRESSIVENESS_METRIC: "feminine",
-        }
-    ),
-    classify_metrics=_REFERENCE_METRICS,
-    target_bands=MappingProxyType(
-        {
-            PITCH_METRIC: Range("Feminine target", 165, 255),
-            RESONANCE_METRIC: Range("Feminine target", 1175, 1300),
-            EXPRESSIVENESS_METRIC: EXPRESSIVENESS_RANGES.feminine,
-        }
-    ),
-)
+def _request(action: str, **fields: object) -> Any:
+    request = json.dumps({"action": action, **fields})
+    if sys.platform == "emscripten":
+        from pyodide.ffi import JsException
 
-MASCULINE_REFERENCE = VoiceGoalProfile(
-    key="masculine_reference",
-    display_name="Masculine reference",
-    description="Bands for pitch, resonance and expressiveness.",
-    metric_targets=_BANDS,
-    target_labels=MappingProxyType(
-        {
-            PITCH_METRIC: "masculine",
-            RESONANCE_METRIC: "masculine",
-            EXPRESSIVENESS_METRIC: "masculine",
-        }
-    ),
-    classify_metrics=_REFERENCE_METRICS,
-    target_bands=MappingProxyType(
-        {
-            PITCH_METRIC: Range("Masculine target", 90, 155),
-            RESONANCE_METRIC: Range("Masculine target", 990, 1100),
-            EXPRESSIVENESS_METRIC: EXPRESSIVENESS_RANGES.masculine,
-        }
-    ),
-)
+        from __main__ import _goal_profile_json
 
-# The androgynous pitch target is the androgynous reference range itself:
-# 145-175 Hz, the range clinical guidance most often gives as gender-neutral
-# (Davies, Papp & Antoni 2015; ASHA Practice Portal), a convention without a
-# listener test behind it.
-ANDROGYNOUS_REFERENCE = VoiceGoalProfile(
-    key="androgynous_reference",
-    display_name="Androgynous reference",
-    description="Bands for pitch, resonance and expressiveness.",
-    metric_targets=_BANDS,
-    target_labels=MappingProxyType(
-        {
-            PITCH_METRIC: "androgynous",
-            RESONANCE_METRIC: "androgynous",
-            EXPRESSIVENESS_METRIC: "androgynous",
-        }
-    ),
-    classify_metrics=_REFERENCE_METRICS,
-    target_bands=MappingProxyType(
-        {
-            PITCH_METRIC: Range("Androgynous target", 145, 175),
-            RESONANCE_METRIC: Range("Androgynous target", 1100, 1175),
-            EXPRESSIVENESS_METRIC: EXPRESSIVENESS_RANGES.androgynous,
-        }
-    ),
-)
+        try:
+            return json.loads(_goal_profile_json(request))
+        except JsException as error:
+            if error.name != "RangeError":
+                raise
+            raise ValueError(error.message) from error
 
-CUSTOM_TRACKING_ONLY = VoiceGoalProfile(
-    key="custom_tracking_only",
-    display_name="Tracking only",
-    description="No bands; your numbers over time.",
-    metric_targets=_BANDS,
-    target_labels=MappingProxyType({}),
-    classify_metrics=frozenset(),
-)
+    from vocal_analyzer_core import goal_profile_json
+
+    return json.loads(goal_profile_json(request))
 
 
-BUILTIN_PROFILES: Mapping[str, VoiceGoalProfile] = MappingProxyType(
+# The isolated wheel build renders documentation before the native binding is installed.
+# Pyodide uses the same data, generated by scripts/dump_browser_catalog.py.
+_CATALOG = MappingProxyType(
     {
-        FEMININE_REFERENCE.key: FEMININE_REFERENCE,
-        MASCULINE_REFERENCE.key: MASCULINE_REFERENCE,
-        ANDROGYNOUS_REFERENCE.key: ANDROGYNOUS_REFERENCE,
-        CUSTOM_TRACKING_ONLY.key: CUSTOM_TRACKING_ONLY,
+        data["key"]: _profile(data)
+        for data in json.loads(Path(__file__).with_name("goal_profiles.json").read_text())
     }
 )
+
+
+def builtin_goal_profiles() -> Mapping[str, VoiceGoalProfile]:
+    return _CATALOG
+
+
+def validate_goal_profile_key(key: str) -> str:
+    validated: str = _request("validate", key=key)
+    return validated
+
+
+def profile_for(key: str) -> VoiceGoalProfile:
+    return _CATALOG[validate_goal_profile_key(key)]
+
+
+FEMININE_REFERENCE = _CATALOG["feminine_reference"]
+MASCULINE_REFERENCE = _CATALOG["masculine_reference"]
+ANDROGYNOUS_REFERENCE = _CATALOG["androgynous_reference"]
+CUSTOM_TRACKING_ONLY = _CATALOG["custom_tracking_only"]
+_DIRECTIONS = {
+    profile.target_labels[PITCH_METRIC]: profile.target_directions[PITCH_METRIC]
+    for profile in (FEMININE_REFERENCE, MASCULINE_REFERENCE, ANDROGYNOUS_REFERENCE)
+}
+
 
 # The profile a stored result carries when its payload has no ``goal_profile``
 # key, and the engine's default. Results analyzed under it omit the key, so it
@@ -235,34 +199,12 @@ LEGACY_RESULT_PROFILE_KEY = FEMININE_REFERENCE.key
 UNCHOSEN_PROFILE_KEY = CUSTOM_TRACKING_ONLY.key
 
 
-def validate_profile_key(key: str) -> str:
-    """Verify ``key`` matches a built-in profile, returning it unchanged.
-
-    Single source of truth for the profile-validation error message so all
-    entry points (CLI, web, config load/save, AnalysisConfig) report the
-    same wording. Callers wanting Rich/HTTP framing should catch
-    ``ValueError`` and reformat the exception text.
-    """
-    if key not in BUILTIN_PROFILES:
-        valid = ", ".join(sorted(BUILTIN_PROFILES))
-        raise ValueError(f"Unknown voice goal profile {key!r}. Valid profiles: {valid}.")
-    return key
-
-
-def get_profile(key: str) -> VoiceGoalProfile:
-    """Look up a built-in profile by key. Raises on unknown."""
-    return BUILTIN_PROFILES[validate_profile_key(key)]
-
-
-# --- Effective-profile resolution (the editability keystone) -----------------
-
-
 @dataclass(frozen=True)
 class BandOverride:
     """A user override of a metric's target band (low/high only).
 
     Kept in ``models`` (not the web layer's richer ``TargetOverride``, which
-    also carries an exercise ``anchor``) so ``resolve_effective_profile`` stays
+    also carries an exercise ``anchor``) so ``resolve_goal_profile`` stays
     a pure model operation with no web dependency. Either bound may be ``None``
     to leave that edge at the base profile's value.
     """
@@ -271,24 +213,25 @@ class BandOverride:
     high: float | None = None
 
 
-def resolve_effective_profile(
+def resolve_goal_profile(
     base: VoiceGoalProfile,
     overrides: Mapping[str, BandOverride] | None = None,
     *,
     show_classification: bool = True,
 ) -> VoiceGoalProfile:
-    """Resolve independent personal targets and reference-label display policy."""
-    targets = dict(base.target_bands)
-    for metric_key, override in (overrides or {}).items():
-        existing = targets.get(metric_key)
-        if existing is None:
-            continue
-        low = existing.low if override.low is None else override.low
-        high = existing.high if override.high is None else override.high
-        if low < high:
-            targets[metric_key] = replace(existing, low=low, high=high)
-    return replace(
-        base,
-        target_bands=targets,
-        classify_metrics=base.classify_metrics if show_classification else frozenset(),
+    return _profile(
+        _request(
+            "resolve",
+            key=base.key,
+            overrides={name: vars(bounds) for name, bounds in (overrides or {}).items()},
+            show_classification=show_classification,
+        )
     )
+
+
+def goal_profile_target_state(
+    profile: VoiceGoalProfile, metric: str, value: float | None
+) -> str | None:
+    band = profile.target_bands.get(metric)
+    state: str | None = _request("state", band=vars(band) if band else None, value=value)
+    return state

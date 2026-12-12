@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from vocal_analyzer.models.profiles import BUILTIN_PROFILES
+from vocal_analyzer.models.profiles import builtin_goal_profiles
 from vocal_analyzer.summaries.presentation import present_targets
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -49,7 +49,7 @@ def _browser_entry():
 def test_browser_target_resolver_matches_python(tmp_path, monkeypatch):
     entry = _browser_entry()
     cases = []
-    for profile in BUILTIN_PROFILES:
+    for profile in builtin_goal_profiles():
         for name, overrides in OVERRIDES.items():
             preferences = {"target_overrides": overrides}
             expected = present_targets(entry._profile(profile, preferences))
@@ -86,7 +86,7 @@ def _exercises_request(reports, goal_profile="feminine_reference"):
     return json.dumps({"reports": reports, "config": config, "preferences": {}})
 
 
-@pytest.mark.parametrize("goal_profile", sorted(BUILTIN_PROFILES))
+@pytest.mark.parametrize("goal_profile", sorted(builtin_goal_profiles()))
 def test_catalog_exercises_are_the_runtime_library_without_recordings(goal_profile):
     catalog = json.loads((REPO_ROOT / "web" / "app" / "application" / "catalog.json").read_text())
     entry = _browser_entry()

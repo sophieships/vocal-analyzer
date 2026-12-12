@@ -16,6 +16,7 @@ mod exercise_parsing;
 pub mod exercise_scoring;
 pub mod fft;
 pub mod formant_peaks;
+pub mod goal_profiles;
 pub mod json;
 pub mod levels;
 pub mod memo;

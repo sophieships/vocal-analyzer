@@ -10,6 +10,7 @@ import { createRequestCache } from './request-cache';
 import { settleUnchosenGoalProfile } from './goal-settlement';
 import { saveConfigUpdate } from './stored-config';
 import { resolveTargets } from './targets';
+import type { VocalCore } from '../../vocal-core/vocal-core';
 import { audioArtifact } from './operations';
 import { analyzableFile } from './upload-formats';
 import { browserPracticeRecords } from '../adapters/browser-practice-records';
@@ -31,6 +32,7 @@ import {
 
 export interface BrowserContext extends BrowserAnalysisContext {
   runtime: Pick<BrowserAnalysisRuntime, 'analyze' | 'presentReport' | 'cancel' | 'dispose'>;
+  core: () => Promise<VocalCore>;
   models?: AnalysisProvenance['models'];
   live?: Pick<ApplicationOperations, 'startLive'>;
   /** Asks the browser to keep stored recordings when the device runs low on space. */
@@ -242,7 +244,8 @@ export function createBrowserApplication(
       return { ...structuredClone(defaults.preferences), ...result.value };
     },
     async getTargets() {
-      return resolveTargets(await operations.getConfig(), (await readPreferences()).value);
+      const core = await (await contextForUse()).core();
+      return resolveTargets(await operations.getConfig(), (await readPreferences()).value, core);
     },
     async getExercises(runtimeUsable) {
       const ctx = await contextForUse();
