@@ -6,7 +6,16 @@ The evidence tiers themselves are in [validation.md](validation.md).
 - Saved pitch uses the [probabilistic tracker](../benchmarks/validation/PROB_PITCH.md).
   Median, spread and voiced-frame selection now use the Viterbi path. Pitch and
   expressiveness are method 2, percentile range is method 3, and the harmonic
-  resonance scale and F0/tilt coherence also change versions. Stored readings
+  resonance scale is method 3. The voiced frames change formant sampling
+  and sibilant exclusion. Median F0 changes harmonic measurements and the
+  adaptive bounds affect jitter, shimmer, HNR and intensity. The
+  [method table](design/measurement-methods.md#corridor-ceiling-search)
+  lists both ceiling settings for whole-recording and per-vowel formants,
+  dispersion, apparent tract length, corrected harmonics and coherence.
+  Raw H1–H2, local jitter and shimmer, HNR, intensity, estimated SNR, noise floor,
+  voiced level stability, voiced frame count,
+  sibilant counts and duration, and wide-band moments all move to method 2.
+  Canonical sibilant moments move to method 5. Stored readings
   keep their original methods. The packaged PVQD v3 model was trained with
   Praat pitch and declines these new inputs (`incompatible_model`). Existing
   saved predictions retain their model and evidence metadata.

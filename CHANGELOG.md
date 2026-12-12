@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- New saved analyses use Rust pitch tracking. CAPE-V predictions from
+  `pvqd-perception-v3` return `incompatible_model` until the pure-Rust v4
+  model ships. Existing saved predictions remain available.
+
 - CLI and report labels call the resonance value in centimeters **Apparent tract length**.
 
 ## v0.3.0 (2026-12-01)
