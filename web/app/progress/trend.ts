@@ -11,7 +11,12 @@ import { chartLegend, type LegendSample } from '../components/chart-legend';
 import { sectionHeader } from '../components/section-header';
 import { segmented } from '../components/segmented';
 import { methodBreaks, trendChart, type TrendPoint } from '../components/trend-chart';
-import { CHANNEL_DISPLAY, SIMILARITY_CHANNEL, channelBand } from '../metric-channels';
+import {
+  CHANNEL_DISPLAY,
+  RESONANCE_SCALE_CHANNEL,
+  SIMILARITY_CHANNEL,
+  channelBand,
+} from '../metric-channels';
 import { phoneLayout } from '../phone-layout';
 import { icon } from '../components/icons';
 import * as M from './trend-math';
@@ -62,14 +67,23 @@ export function trendSection(input: TrendInput): HTMLElement | null {
   if (!input.sessions.length && !input.practiceRecords.length) return null;
   const similarityPoints = M.similaritySeries(input.similarity);
   const offerSimilarity = similarityPoints.length >= 2;
+  const offerResonanceScale = input.sessions.some((s) => {
+    const value = s.headlines?.resonance_scale;
+    return value != null && isFinite(value);
+  });
   const channel =
     input.field === SIMILARITY_CHANNEL.key && offerSimilarity
       ? SIMILARITY_CHANNEL
-      : (CHANNEL_DISPLAY[input.field] ?? CHANNEL_DISPLAY.f0);
+      : input.field === RESONANCE_SCALE_CHANNEL.key && offerResonanceScale
+        ? RESONANCE_SCALE_CHANNEL
+        : (CHANNEL_DISPLAY[input.field] ?? CHANNEL_DISPLAY.f0);
   const similarity = channel.key === SIMILARITY_CHANNEL.key;
+  const resonanceScale = channel.key === RESONANCE_SCALE_CHANNEL.key;
   const metric = similarity
     ? 'similarity'
-    : (channel.target as 'pitch' | 'resonance' | 'expressiveness');
+    : resonanceScale
+      ? 'resonance'
+      : (channel.target as 'pitch' | 'resonance' | 'expressiveness');
   const noun = channel.label.toLowerCase();
   const days = input.range === 'all' ? null : Number(input.range);
   const inRange = <T extends M.TrendPoint>(points: T[]) =>
@@ -87,10 +101,15 @@ export function trendSection(input: TrendInput): HTMLElement | null {
         .sort((a, b) => Date.parse(a.t) - Date.parse(b.t));
   const recordings = inRange(everyRecording);
   const practice = inRange(M.practiceSeries(M.clusterPractice(input.practiceRecords), channel.key));
-  const rawBand = similarity ? null : channelBand(channel, input.targets);
+  const rawBand = similarity || resonanceScale ? null : channelBand(channel, input.targets);
   const band = rawBand ? { low: rawBand[0], high: rawBand[1] } : null;
   const cm = channel.key === 'formant_dispersion' && input.resonanceUnit === 'vtl_cm';
-  const format = (v: number) => (cm ? (SL.vtlCm(v) ?? 0).toFixed(1) : v.toFixed(channel.digits));
+  const format = (v: number) =>
+    resonanceScale
+      ? v.toFixed(2) + '×'
+      : cm
+        ? (SL.vtlCm(v) ?? 0).toFixed(1)
+        : v.toFixed(channel.digits);
   const unit = cm ? 'cm' : channel.unit;
 
   const header = sectionHeader({
@@ -103,6 +122,11 @@ export function trendSection(input: TrendInput): HTMLElement | null {
         onChange: input.onField,
         options: Object.values(CHANNEL_DISPLAY)
           .map((c) => ({ value: c.key, label: c.label }))
+          .concat(
+            offerResonanceScale
+              ? [{ value: RESONANCE_SCALE_CHANNEL.key, label: RESONANCE_SCALE_CHANNEL.label }]
+              : []
+          )
           .concat(offerSimilarity ? [{ value: SIMILARITY_CHANNEL.key, label: 'Similarity' }] : []),
       }),
       segmented({ label: 'Range', value: input.range, onChange: input.onRange, options: RANGES }),
@@ -174,6 +198,12 @@ export function trendSection(input: TrendInput): HTMLElement | null {
     notes.push('Practice takes show on the pitch view only.');
   }
   if (similarity) notes.push(similarityNote(input.similarity));
+  if (resonanceScale) {
+    notes.push(
+      'Dimensionless ratio (1.00× is the training mean; higher is brighter), with no target band. ' +
+        'Recordings under 3 s voiced, below 16 kHz, or on a single vowel withhold this reading.'
+    );
+  }
 
   const legend: Array<{ sample: LegendSample; label: string }> = [
     { sample: 'line', label: 'Recordings' },

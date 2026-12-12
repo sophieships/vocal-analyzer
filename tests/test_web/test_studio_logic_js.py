@@ -32,6 +32,8 @@ assert.strictEqual(L.familyOf({ key: 'totally_unknown' }), 'Other', 'unknown => 
 assert.strictEqual(L.isLead({ key: 'f0' }), true, 'f0 leads Pitch via fallback');
 assert.strictEqual(L.isLead({ key: 'formant_dispersion' }), true, 'dispersion leads Resonance');
 assert.strictEqual(L.isLead({ key: 'vtl_cm' }), false, 'vtl is not the resonance lead');
+assert.strictEqual(L.isLead({ key: 'resonance_scale' }), false, 'resonance_scale is not the lead');
+assert.strictEqual(L.familyOf({ key: 'resonance_scale' }), 'Resonance', 'resonance_scale family');
 assert.strictEqual(
   L.isLead({ key: 'f0', is_family_default: true, family: 'Pitch' }), true, 'server default',
 );

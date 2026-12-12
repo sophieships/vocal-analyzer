@@ -10,4 +10,9 @@ SCHEMA_VERSION = "2"
 # The metrics a session listing carries as headlines, in display order. Every
 # surface that lists or trends sessions (Home, Studio history and Compare, the
 # browser catalog) reads this set.
-SESSION_HEADLINE_KEYS: Final = ("f0", "formant_dispersion", "pitch_expressiveness")
+SESSION_HEADLINE_KEYS: Final = (
+    "f0",
+    "formant_dispersion",
+    "pitch_expressiveness",
+    "resonance_scale",
+)

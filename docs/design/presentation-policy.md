@@ -46,7 +46,9 @@ like D4, and it is never shown with a band or a score
 (`docs/science/resonance-estimators.md`). Practice's Take settings panel also shows two
 neutral, relative live readouts from `vocal-core` — streaming connected-speech `resonance_scale`
 (`%` and ratio) and personal vowel snapshot shift (`%` vs the learner's calibrated baseline) —
-neither of which is converted to D4 Hz/cm or shown with a band or score. There is no 0–100 resonance score:
+and Recordings, Progress, and Compare surface saved `resonance_scale` alongside canonical D4
+as a dimensionless ratio / relative `%` delta with explicit withholding reasons; none of these
+is converted to D4 Hz/cm or shown with a band or score. There is no 0–100 resonance score:
 resonance has a target range, and a score where 100 is best would reward overshoot.
 Dispersion bands are continuity-oriented, with weaker perceptual validation than
 speaking F0 (`docs/validation.md`).

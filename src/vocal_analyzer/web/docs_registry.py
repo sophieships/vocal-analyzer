@@ -42,6 +42,7 @@ _RAW: Final[dict[str, str]] = {
     "num_voiced_frames": "pitch#voiced",
     "per_vowel_coverage": "resonance#per-vowel-coverage",
     "resonance_f1_f3": "resonance#resonance-f1f3",
+    "resonance_scale": "resonance#resonance-scale",
     # ── Voice quality ─────────────────────────────────────────────
     "voice_quality": "quality#voice-quality-h1",
     "cpps_db": "quality#cpps",

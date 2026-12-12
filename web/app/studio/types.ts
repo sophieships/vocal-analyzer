@@ -25,6 +25,11 @@ export interface Metric extends MetricDisplay {
     segment_count?: number;
     vowel_class_count?: number;
     mean_stability?: number;
+    interval_low?: number;
+    interval_high?: number;
+    voiced_s?: number;
+    fit_rms_db?: number;
+    template_variety?: number;
     evidence_status?: EvidenceDefinition;
     unavailable_note?: string;
     reason?: string;

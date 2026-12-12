@@ -405,11 +405,59 @@ function methodNote(model: CompareModel, take: TakeKey, text: string) {
   });
 }
 
+function resonanceScaleRow(model: CompareModel) {
+  const cmp = C.compareResonanceScale(model.a, model.b);
+  if (!cmp) return null;
+  const labelA = dateOf(model, 'a');
+  const labelB = dateOf(model, 'b');
+  const fmt = (v: number | null) => (v == null ? '—' : v.toFixed(2) + '×');
+  const head = el('div', {
+    class: 'bs-head',
+    children: [
+      el('span', { class: 'bs-label', text: 'Resonance scale' }),
+      el('span', { class: 'bs-value', text: fmt(cmp.newer) }),
+    ],
+  });
+  let detail: HTMLElement | null = null;
+  if (cmp.changed) {
+    detail = methodNote(
+      model,
+      'a',
+      'The two recordings were measured with different resonance scale methods.'
+    );
+  } else if (cmp.deltaPct != null) {
+    const rounded = Math.round(cmp.deltaPct * 10) / 10;
+    const text = cmp.steady
+      ? 'steady since ' + labelA + ' (' + fmt(cmp.older) + ' → ' + fmt(cmp.newer) + ')'
+      : (rounded > 0 ? '+' + rounded.toFixed(1) + '% brighter' : rounded.toFixed(1) + '% darker') +
+        ' than ' +
+        labelA +
+        ' (' +
+        fmt(cmp.older) +
+        ' → ' +
+        fmt(cmp.newer) +
+        ')';
+    detail = delta({ kind: cmp.steady ? 'steady' : 'plain', text });
+  } else {
+    const notes: string[] = [];
+    if (cmp.older == null) notes.push(labelA + ': ' + (cmp.olderNote ?? 'not measured'));
+    if (cmp.newer == null) notes.push(labelB + ': ' + (cmp.newerNote ?? 'not measured'));
+    detail = el('p', { class: 'va-caption', text: 'Withheld — ' + notes.join('; ') + '.' });
+  }
+  return el('div', {
+    class: 'va-compare__row',
+    attrs: { 'data-metric': 'resonance_scale' },
+    children: [head, detail],
+  });
+}
+
 function movedSection(model: CompareModel) {
   const duration = Math.min(C.recordingDuration(model.a), C.recordingDuration(model.b));
   const rows = KEYS.map((key) => movedRow(model, key, duration)).filter(
     (row): row is HTMLDivElement => row !== null
   );
+  const scaleRow = resonanceScaleRow(model);
+  if (scaleRow) rows.push(scaleRow);
   const legend = chartLegend('neutral', [
     { sample: 'dot', label: dateOf(model, 'b') },
     { sample: 'older-dot', label: dateOf(model, 'a') },

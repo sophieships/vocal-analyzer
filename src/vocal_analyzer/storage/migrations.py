@@ -155,11 +155,54 @@ def _migration_4(conn: sqlite3.Connection) -> None:
             conn.execute("UPDATE jobs SET rerun_of = ? WHERE id = ?", (rerun_of, job_id))
 
 
+def _migration_5(conn: sqlite3.Connection) -> None:
+    """Cache saved ``resonance_scale`` alongside the other session headline columns.
+
+    Backfills from each job's ``result.json`` (checking ``metrics`` and falling back to
+    ``analysis.resonance_scale.scale`` for recordings analyzed before the display metric
+    existed). Unreadable blobs stay NULL until ``migrate --rebuild-index``.
+    """
+    conn.execute("ALTER TABLE jobs ADD COLUMN headline_resonance_scale REAL")
+    database = Path(conn.execute("PRAGMA database_list").fetchone()[2])
+    for (job_id,) in conn.execute("SELECT id FROM jobs WHERE status = 'done'").fetchall():
+        blob = database.parent / "jobs" / job_id / "result.json"
+        if not blob.exists():
+            continue
+        try:
+            payload = json.loads(blob.read_text(encoding="utf-8"))
+        except (OSError, ValueError, AttributeError) as exc:
+            logger.warning("jobs.db: headline_resonance_scale of %s left empty (%s).", job_id, exc)
+            continue
+        if not isinstance(payload, dict):
+            continue
+        scale: float | None = None
+        raw_metrics = payload.get("metrics")
+        if isinstance(raw_metrics, list):
+            for entry in raw_metrics:
+                if (
+                    isinstance(entry, dict)
+                    and entry.get("key") == "resonance_scale"
+                    and isinstance(entry.get("value"), (int, float))
+                ):
+                    scale = float(entry["value"])
+                    break
+        if scale is None:
+            analysis = payload.get("analysis")
+            raw_rs = analysis.get("resonance_scale") if isinstance(analysis, dict) else None
+            if isinstance(raw_rs, dict) and isinstance(raw_rs.get("scale"), (int, float)):
+                scale = float(raw_rs["scale"])
+        if scale is not None:
+            conn.execute(
+                "UPDATE jobs SET headline_resonance_scale = ? WHERE id = ?", (scale, job_id)
+            )
+
+
 MIGRATIONS: tuple[Callable[[sqlite3.Connection], None], ...] = (
     _migration_1,
     _migration_2,
     _migration_3,
     _migration_4,
+    _migration_5,
 )
 
 
