@@ -39,8 +39,9 @@ prose: clients translate them into copy, and stored packets and tests use the co
 
 ## Live and saved pitch
 
-Both paths run the same causal 55 Hz high-pass, periodicity observations and
-Viterbi transition costs in vocal-core. The default window is 50 ms with a
+Both paths use the same causal 55 Hz high-pass, selective 2.5 kHz low-pass
+for [noisy autocorrelation](../../benchmarks/validation/PROB_PITCH.md#noise-and-frication)
+and Viterbi transition costs in vocal-core. The default window is 50 ms with a
 10 ms hop. Live analysis uses fixed bounds (75–600 Hz by default) and commits
 each estimate after ten future hops. Saved analysis follows the full recording
 and normally refines a 60–700 Hz first pass with adaptive bounds. With identical
@@ -61,6 +62,9 @@ resonance follow capture. `frame.timestamp_s` marks the pitch center on the
 source clock, held at the initial timestamp during warmup. Pitch exercises
 use that center, resonance exercises use capture time. Sibilant periodicity
 uses the corresponding delayed audio when preview pitch is enabled.
+Practice gates the trailing 300 ms LPC median with the displayed pitch frame.
+Its center falls inside that window. At onset the display waits for two voiced
+packets. At offset the median can remain visible until delayed voicing stops.
 
 Live voicing requires both a voiced path and a matching window above the room
 level gate. Confidence uses the selected candidate's periodicity (high from

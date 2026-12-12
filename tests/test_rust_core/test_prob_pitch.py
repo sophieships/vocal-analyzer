@@ -157,3 +157,13 @@ def test_rumble_does_not_mask_voice_across_chunks_or_reset() -> None:
     smoother.reset()
     frames = [f for chunk in np.array_split(samples, 37) for f in smoother.push_samples(chunk)]
     assert frames + smoother.flush() == offline
+
+
+def test_quiet_near_floor_residue_does_not_seed_pitch() -> None:
+    t = np.arange(8000) / 16000
+    residue = 0.004 * np.sin(2 * np.pi * 65 * t)
+    quiet_voice = 0.004 * np.sin(2 * np.pi * 180 * t)
+    assert not any(f["voiced"] for f in vc.track_pitch_viterbi(residue, 16000))
+    for signal, hz in ((10 * residue, 65), (quiet_voice, 180)):
+        frames = vc.track_pitch_viterbi(signal, 16000)
+        assert all(f["f0_hz"] == pytest.approx(hz, abs=1) for f in frames)

@@ -235,6 +235,37 @@ impl PitchGrid {
             return None;
         }
 
+        let bins_per_hz = self.fft_size as f64 / f64::from(self.sample_rate_hz);
+        // Removing rumble exposes quiet residue close to the default pitch floor.
+        let low_bins = (80.0 * bins_per_hz) as usize;
+        if rms < 0.005 && power[..low_bins].iter().map(|p| p.re).sum::<f64>() > 0.5 * total_power {
+            return None;
+        }
+
+        // Broadband noise and voiced frication dilute periodicity. Apply a second-order
+        // Butterworth power response to the NACF only, retaining full harmonic evidence.
+        let start = ((4000.0 * bins_per_hz) as usize).min(n_spec);
+        let end = ((7500.0 * bins_per_hz) as usize).min(n_spec);
+        let band = &mag[start..end];
+        let sum = band.iter().sum::<f64>();
+        let band_power = power[start..end].iter().map(|p| p.re).sum::<f64>();
+        let diffuse = sum * sum;
+        // Require low-frequency voice energy so an isolated high tone in noise
+        // cannot start a new pitch contour solely because of the low-pass.
+        let voice_bins = (350.0 * bins_per_hz) as usize;
+        let voice = power[..voice_bins].iter().map(|p| p.re).sum::<f64>();
+        if voice > 0.04 * total_power
+            && diffuse > 0.08 * band.len() as f64 * total_power
+            && diffuse > 0.70 * band.len() as f64 * band_power
+        {
+            let cutoff = 2500.0 * bins_per_hz;
+            for (i, p) in power.iter_mut().enumerate() {
+                let ratio = i as f64 / cutoff;
+                let squared = ratio * ratio;
+                p.re /= 1.0 + squared * squared;
+            }
+        }
+
         let mut ac = fft::irfft(&power, self.fft_size).expect("positive FFT size");
         ac.truncate(self.win_len);
         let ac0 = ac[0];

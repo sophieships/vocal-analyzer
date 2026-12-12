@@ -59,10 +59,10 @@ def test_scale_caps_the_fit_but_counts_all_usable_frames() -> None:
     times = np.arange(len(pitch)) * 0.01 + track.times_s[0]
     measured = core.resonance_scale_batch(samples, 16000, times, pitch)
     assert isinstance(measured, dict)
-    assert measured["voiced_s"] == 66.22
-    assert measured["scale"] == 1.1029
-    assert measured["interval_low"] == 1.0986
-    assert measured["interval_high"] == 1.1064
+    assert measured["voiced_s"] == 67.10
+    assert measured["scale"] == 1.1022
+    assert measured["interval_low"] == 1.0974
+    assert measured["interval_high"] == 1.1062
 
 
 def test_scale_withholding_and_invalid_track() -> None:

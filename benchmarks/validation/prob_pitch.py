@@ -36,7 +36,7 @@ from benchmarks.validation.reference_tracks import (
 )
 from vocal_analyzer.benchmark_reader.paths import CORPUS_DIR, REPO_ROOT
 from vocal_analyzer.engine.audio import load_audio
-from vocal_analyzer.engine.pitch import adaptive_pitch_bounds
+from vocal_analyzer.engine.pitch import adaptive_pitch_bounds, extract_pitch_frame_track
 
 # Freeze the original three prompts per speaker even in a larger or partial cache.
 PTDB_PROMPTS = {
@@ -85,7 +85,7 @@ RELEASE, REPOSITORY, STIMULI, DIGEST = openglot.RELEASES[0]
 OPENGLOT_I = openglot.archive_spec(RELEASE, DIGEST)
 RATE = 16000
 HOP = ptdb_tug.REFERENCE_TIME_STEP_S
-METHODS = ("Praat", "Offline", "Stream")
+METHODS = ("Praat", "Offline", "Stream", "Base", "Saved")
 
 
 @dataclass(frozen=True)
@@ -266,7 +266,7 @@ def _timing(rate: int, packets: Iterator[tuple[float, float | None, list[dict]]]
     )
 
 
-def _estimates(sound: parselmouth.Sound) -> tuple[Track, Track, Track]:
+def _estimates(sound: parselmouth.Sound) -> tuple[Track, ...]:
     wide = sound.to_pitch_ac(pitch_floor=60, pitch_ceiling=700, very_accurate=True)
     floor, ceiling = adaptive_pitch_bounds(wide.selected_array["frequency"])
     praat = sound.to_pitch_ac(
@@ -277,7 +277,16 @@ def _estimates(sound: parselmouth.Sound) -> tuple[Track, Track, Track]:
     stream = _track([f for _, _, frames in _packets(audio, RATE) for f in frames])
     if not np.array_equal(stream.times_s, offline.times_s):
         raise ValueError("Streaming and offline frame times differ")
-    return Track(praat.xs(), praat.selected_array["frequency"]), offline, stream
+    # Saved Praat used its default hop, which depends on the adaptive floor.
+    base = sound.to_pitch_ac(pitch_floor=floor, pitch_ceiling=ceiling, very_accurate=True)
+    saved = extract_pitch_frame_track(sound)
+    return (
+        Track(praat.xs(), praat.selected_array["frequency"]),
+        offline,
+        stream,
+        Track(base.xs(), base.selected_array["frequency"]),
+        Track(saved.times_s, saved.frequencies_hz),
+    )
 
 
 def _report(name: str, clips: Iterator[Clip], expected: int) -> None:
@@ -332,7 +341,8 @@ def main() -> None:
     _report("PTDB-TUG", _ptdb(PTDB_PROMPTS), 54)
     _report("PTDB-TUG holdout", _ptdb(PTDB_HOLDOUT), 54)
     _report("ARCTIC", _arctic(), len(arctic_egg.ANCHORS))
-    _report("ARCTIC + white noise (5 dB SNR)", _arctic(snr_db=5), len(arctic_egg.ANCHORS))
+    for snr in (10, 5):
+        _report(f"ARCTIC + white noise ({snr} dB SNR)", _arctic(snr), len(arctic_egg.ANCHORS))
     _report("SVD", _svd(), 60)
     _report("vocadito", _singing(), 30)
     _report("WORLD", _world(), len(world_resynth.rows()))

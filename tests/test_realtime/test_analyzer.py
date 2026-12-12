@@ -6,7 +6,9 @@ import numpy as np
 import pytest
 
 from tests.helpers.streaming_audio import (
+    deterministic_noise,
     fricative_like_noise,
+    harmonic_complex,
     sine_wave,
     vowel_like_harmonic,
 )
@@ -295,6 +297,24 @@ def test_disabled_metrics_leave_their_packet_fields_empty() -> None:
     assert packets[0].resonance is None
 
 
+def test_streaming_pitch_keeps_breathy_voice_near_its_own_context() -> None:
+    strong = harmonic_complex(frequency_hz=170.0, amplitudes=(0.8, 0.15), duration_s=0.200)
+    tone = sine_wave(frequency_hz=178.0, duration_s=0.160, amplitude=0.12)
+    noise = deterministic_noise(duration_s=0.160, amplitude=0.10, seed=99)
+    analyzer = CoreStreamingAnalyzer(
+        RealtimeConfig(sample_rate_hz=16_000, enabled_metrics=("levels", "pitch"))
+    )
+    analyzer.accept_samples(strong.samples, sample_rate_hz=16_000, timestamp_s=0.0)
+    packets = analyzer.accept_samples(
+        np.concatenate([tone.samples + noise.samples, np.zeros(2560)]),
+        sample_rate_hz=16_000,
+        timestamp_s=0.2,
+    )
+    breathy = [p.frame.f0_hz for p in packets if 0.220 <= p.frame.timestamp_s < 0.360]
+    assert len(breathy) == 7
+    assert all(f0 is not None and 150.0 <= f0 <= 200.0 for f0 in breathy), breathy
+
+
 def test_voiced_frication_is_not_reported_as_sibilant_segments() -> None:
     """Frication over a voiced vowel should not count as a separate /s/."""
     sample_rate_hz = 44_100
@@ -302,12 +322,12 @@ def test_voiced_frication_is_not_reported_as_sibilant_segments() -> None:
         f0_hz=180.0, sample_rate_hz=sample_rate_hz, duration_s=0.3, amplitude=0.5
     ).samples.astype(np.float64)
     voice = vowel_like_harmonic(
-        f0_hz=180.0, sample_rate_hz=sample_rate_hz, duration_s=0.5, amplitude=0.4
+        f0_hz=180.0, sample_rate_hz=sample_rate_hz, duration_s=0.5, amplitude=0.2
     ).samples.astype(np.float64)
     frication = fricative_like_noise(
         sample_rate_hz=sample_rate_hz, duration_s=0.5, amplitude=0.5
     ).samples.astype(np.float64)
-    samples = np.concatenate([lead, voice + frication])
+    samples = np.concatenate([lead, voice + frication, np.zeros(round(0.16 * sample_rate_hz))])
 
     analyzer = CoreStreamingAnalyzer(
         RealtimeConfig(
@@ -317,8 +337,9 @@ def test_voiced_frication_is_not_reported_as_sibilant_segments() -> None:
     )
     packets = analyzer.accept_samples(samples, sample_rate_hz=sample_rate_hz, timestamp_s=0.0)
 
-    mixed = [p for p in packets if p.frame.timestamp_s >= 0.40]
-    assert mixed and all(p.frame.voiced for p in mixed), "mix must stay voiced"
+    mixed = [p for p in packets if 0.40 <= p.frame.timestamp_s < 0.80]
+    assert len(mixed) == 20
+    assert all(p.frame.voiced for p in mixed), "mix must stay voiced"
     last = next(p.sibilants for p in reversed(packets) if p.sibilants is not None)
     assert last.segment_count == 0, (last.segment_count, last.total_duration_s)
 
