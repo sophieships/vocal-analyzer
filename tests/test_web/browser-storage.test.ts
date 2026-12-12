@@ -426,7 +426,7 @@ test('losing IndexedDB while OPFS survives keeps every recording file and lists 
 
 test('a connection replaced by a newer database version asks the user to reload', async () => {
   const { store, options } = await setup();
-  const upgrade = options.indexedDB.open('vocal-analyzer', 7);
+  const upgrade = options.indexedDB.open('vocal-analyzer', 8);
   await new Promise<void>((resolve, reject) => {
     upgrade.onsuccess = () => {
       upgrade.result.close();

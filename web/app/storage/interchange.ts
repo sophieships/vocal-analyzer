@@ -1,3 +1,5 @@
+import { decodeSession } from './session-reports';
+import { isBlob, reportBlob } from '../application/analysis-report-payload';
 import { ApplicationError, validate } from '../application/contracts';
 import { jobRows, request, transaction } from './database';
 import { sha256 } from './blobs';
@@ -70,11 +72,6 @@ export async function exportArchive(store: BrowserStore, ids?: string[]): Promis
     invalid('Export contains too many recordings. Export a smaller selection.');
   const parts: Blob[] = [];
   const artifacts: Artifact[] = [];
-  // Rows go through the importer's conversion, so a backup holds only rows the importer accepts.
-  snapshot.sessions = snapshot.sessions.map((row) => {
-    validate('Session', row.session);
-    return currentSessionRow(row, 'reject');
-  });
   for (const row of snapshot.jobs) {
     validate('Job', row.job);
     validateProvenance(row.provenance);
@@ -94,19 +91,22 @@ export async function exportArchive(store: BrowserStore, ids?: string[]): Promis
   }
   // Audio ids are UUIDs, so a report's id never equals one.
   const sessions: ArchivedSession[] = [];
-  for (const [
-    index,
-    {
+  for (const [index, stored] of snapshot.sessions.entries()) {
+    const decoded = await decodeSession(stored);
+    const {
       session: { result, ...session },
       ...row
-    },
-  ] of snapshot.sessions.entries()) {
+    } = currentSessionRow(decoded, 'reject');
     if (result === null) {
       sessions.push({ ...row, session, resultId: null });
       continue;
     }
     validateJson(result);
-    const blob = new Blob([JSON.stringify(result)], { type: RESULT_MEDIA_TYPE });
+    // The legacy provenance conversion may have produced a different report.
+    const blob =
+      isBlob(stored.session.result) && decoded.session.result === result
+        ? stored.session.result
+        : reportBlob(result);
     if (blob.size > ARCHIVE_LIMITS.artifactBytes)
       invalid('A report exceeds the archive artifact limit.');
     const id = `result-${index + 1}`;

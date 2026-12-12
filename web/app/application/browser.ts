@@ -76,7 +76,7 @@ export function createBrowserApplication(
   }
   async function publish(id: string) {
     try {
-      const job = await (await contextForUse()).store.getJob(id);
+      const job = await (await contextForUse()).store.getJob(id, false);
       if (job.status === 'done') emit(id, { type: 'done', jobId: id });
       else if (job.status === 'error')
         emit(id, {
@@ -120,7 +120,7 @@ export function createBrowserApplication(
           for (const id of change.id ? [change.id] : listeners.keys()) void publish(id);
         }
       });
-      for (const job of await store.listJobs()) if (job.status === 'queued') void run(job.id);
+      for (const job of await store.listJobs('queued')) void run(job.id);
     })
     .catch((error) =>
       console.error('The browser application could not start its saved analysis queue.', error)
@@ -284,24 +284,22 @@ export function createBrowserApplication(
             target_directions: {},
             near_margins: { ...catalogData.near_margins },
           };
-      const jobs = await store.listJobs();
+      const jobs = await store.listJobs('error');
       return {
         items: sessions.map(({ summary, analysis }) => ({
           ...summary,
           ...captureSummary(analysis),
         })),
         next_cursor: null,
-        errored: jobs
-          .filter((job) => job.status === 'error')
-          .map((job) => ({
-            id: job.id,
-            label: job.label ?? null,
-            filename: job.filename ?? null,
-            timestamp: job.timestamp ?? job.created_at ?? '',
-            error: job.error?.message ?? 'Analysis failed.',
-            code: job.error?.code ?? null,
-            has_audio: true,
-          })),
+        errored: jobs.map((job) => ({
+          id: job.id,
+          label: job.label ?? null,
+          filename: job.filename ?? null,
+          timestamp: job.timestamp ?? job.created_at ?? '',
+          error: job.error?.message ?? 'Analysis failed.',
+          code: job.error?.code ?? null,
+          has_audio: true,
+        })),
         ...targets,
       };
     },

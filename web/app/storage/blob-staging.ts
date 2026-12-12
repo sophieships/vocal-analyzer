@@ -1,7 +1,7 @@
 import { ApplicationError } from '../application/contracts';
 import { storageError } from './blobs';
 import { jobRows, request, transaction, type StoreTransaction } from './database';
-import type { BrowserStore, ModelArtifact, Staging, StoredSession } from './types';
+import type { BrowserStore, ModelArtifact, Staging, SessionRow } from './types';
 
 type BlobStore = Pick<BrowserStore, 'database' | 'blobs' | 'now'>;
 type GarbageStore = BlobStore & { unindexedFiles: string[] };
@@ -71,9 +71,7 @@ export async function collectGarbage(store: GarbageStore): Promise<void> {
     ['staging', 'sessions', 'jobs', 'models'],
     'readwrite',
     async (tx) => {
-      const sessions: Array<StoredSession | null> = await request(
-        tx.objectStore('sessions').getAll()
-      );
+      const sessions: Array<SessionRow | null> = await request(tx.objectStore('sessions').getAll());
       const jobs = await jobRows(tx.objectStore('jobs'));
       const models: ModelArtifact[] = await request(tx.objectStore('models').getAll());
       const referenced = new Set([

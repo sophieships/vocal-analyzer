@@ -1,3 +1,4 @@
+import { summaryAnalysis } from '../application/analysis-report-payload';
 import { ApplicationError } from '../application/contracts';
 import type { TakeLogRecord } from '../application/take-log';
 import { storageError } from './blobs';
@@ -5,18 +6,20 @@ import { RECORD_KEY_PREFIX, readableSummaryOf, STORE_NAMES } from './types';
 import { currentSessionRow } from './session-provenance';
 import type { LegacySessionRow } from './session-provenance';
 import type {
+  Checkpoint,
   ModelArtifact,
   PreferencesSnapshot,
   Staging,
   StoreName,
   StoredJob,
-  StoredSession,
+  SessionRow,
   StoredSessionSummary,
 } from './types';
 
 interface StoreRows {
   jobs: StoredJob | null;
-  sessions: StoredSession | null;
+  analysis_journal: Checkpoint;
+  sessions: SessionRow | null;
   session_summaries: StoredSessionSummary;
   models: ModelArtifact;
   staging: Staging;
@@ -97,8 +100,22 @@ async function indexAnalysesByRecord(tx: StoreTransaction): Promise<void> {
     if (row) await request(sessions.put({ ...row, recordId }, key));
   }
 }
+/** Version 7 reads completed reports from their sessions. Keep a job's only copy if orphaned. */
+async function removeDuplicateReports(tx: StoreTransaction): Promise<void> {
+  const jobs = tx.objectStore('jobs');
+  const sessions = tx.objectStore('sessions');
+  for (const key of await request(jobs.index('status').getAllKeys('done'))) {
+    const row = await request(jobs.get(key));
+    if (!row || row.job.result === undefined || typeof row.sessionId !== 'string') continue;
+    const source = await request(sessions.get(row.sessionId));
+    if (!source?.session || (row.job.result && !source.session.result)) continue;
+    delete row.job.result;
+    await request(jobs.put(row, key));
+  }
+}
+
 export async function openDatabase(factory: IDBFactory, name: string): Promise<IDBDatabase> {
-  const opening = factory.open(name, 6);
+  const opening = factory.open(name, 7);
   opening.onupgradeneeded = (event) => {
     for (const store of STORE_NAMES) {
       if (!opening.result.objectStoreNames.contains(store)) opening.result.createObjectStore(store);
@@ -150,8 +167,24 @@ export async function openDatabase(factory: IDBFactory, name: string): Promise<I
     if (event.oldVersion < 6) {
       opening.transaction!.objectStore('jobs').createIndex('record_id', 'job.input.record_id');
       opening.transaction!.objectStore('sessions').createIndex('record_id', 'recordId');
-      // The record pass reads and writes whole rows, so it starts once the rewrites have finished.
-      void Promise.all(rewrites).then(() => indexAnalysesByRecord(opening.transaction!));
+    }
+    if (event.oldVersion < 7) {
+      const tx = opening.transaction!;
+      tx.objectStore('analysis_journal').createIndex('updatedAt', 'updatedAt');
+      tx.objectStore('jobs').createIndex('status', 'job.status');
+      // Pre-v3 databases build compact summaries below. Keep existing passage medians and keys.
+      if (event.oldVersion >= 3)
+        rewrite('session_summaries', (row) => {
+          const analysis = row.analysis as StoredSessionSummary['analysis'];
+          return analysis ? { ...row, analysis: summaryAnalysis(analysis) } : null;
+        });
+      // Each pass updates whole jobs. Run them in order so no pass restores another's old row.
+      void Promise.all(rewrites)
+        .then(async () => {
+          if (event.oldVersion < 6) await indexAnalysesByRecord(tx);
+          await removeDuplicateReports(tx);
+        })
+        .catch(() => tx.abort());
     }
     if (event.oldVersion < 3) {
       const summaries = opening.transaction!.objectStore('session_summaries');
