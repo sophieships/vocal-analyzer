@@ -60,8 +60,13 @@ function monoWav(file: File, audio: DecodedAudio, seconds?: number) {
     seconds === undefined ? audio.samples : audio.samples.subarray(0, seconds * sampleRate);
   // Requantizing a lossless FLAC to recorder PCM changes even 16-bit input.
   const lossless = extension === '.flac';
+  // The decoded channel is private. Each two-byte write follows its four-byte
+  // read, so packing the prefix in place never overwrites an unread sample.
+  const data = lossless
+    ? samples
+    : pcm16(samples, new Int16Array(samples.buffer, samples.byteOffset, samples.length));
   return recordingFile(
-    [lossless ? samples : pcm16(samples).buffer],
+    [data],
     samples.length,
     sampleRate,
     withoutAudioExtension(file.name) + '.wav',

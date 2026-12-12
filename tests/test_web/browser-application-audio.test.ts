@@ -87,7 +87,10 @@ class FakeOfflineAudioContext {
     const text = new TextDecoder().decode(bytes);
     const channels =
       text === '....ftypstereo'
-        ? [Float32Array.of(0.5, -0.25, 1), Float32Array.of(0.25, 0.25, 0)]
+        ? [
+            Float32Array.of(1, 0.5, -0.25, 1, -1.5, -0.5, 1).subarray(1, 6),
+            Float32Array.of(0.25, 0.25, 0, -1, -0.5),
+          ]
         : [
             new Float32Array(
               (text.startsWith('fLaC') && new DataView(bytes).getUint32(22)) || 3 * this.sampleRate
@@ -128,7 +131,10 @@ test('an M4A or FLAC upload is decoded to a mono WAV before it is stored and ana
     assert.equal(header.getUint16(22, true), 1);
     assert.equal(header.getUint32(24, true), 48000);
     // The two channels averaged, then scaled by 32767 and rounded half to even.
-    assert.deepEqual([...new Int16Array(await stored.slice(44).arrayBuffer())], [12288, 0, 16384]);
+    assert.deepEqual(
+      [...new Int16Array(await stored.slice(44).arrayBuffer())],
+      [12288, 0, 16384, -32767, -16384]
+    );
 
     await assert.rejects(
       app.startAnalysis(new File(['not audio'], 'memo.flac'), {}),

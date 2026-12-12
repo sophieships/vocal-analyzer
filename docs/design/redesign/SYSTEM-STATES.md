@@ -34,7 +34,7 @@ The shell includes the analyzer. Once the shell is cached, Practice, Save, uploa
 
 Uploads accept up to 30 minutes. The stored audio must also fit the backup format's 128 MiB per-file limit. When either limit is exceeded, offer the longest whole-second prefix that fits both limits. For PCM, account for the sample rate, bytes per frame and container overhead.
 
-When FLAC declares its sample count, check the size of the converted mono float WAV before decoding. For M4A, WebM and FLAC with an unknown sample count, check the decoded audio and prepare only the prefix that fits. Accepting the prefix requires no second decode. Store audio only after acceptance.
+When FLAC declares its sample count, check the size of the converted mono float WAV before decoding. For audio-only M4A and WebM, offer the shorter recording before decoding when the browser reports a duration more than half a second beyond the applicable limit. For unknown durations, video tracks and files near the limit, use the decoded sample count. Check the actual size before storage. Accepting the prefix requires no second decode. Store audio only after acceptance.
 
 Practice capture still ends at five minutes. An interrupted analysis can resume from a compatible checkpoint on retry. Settings offers a separate download for optional speaker similarity.
 
