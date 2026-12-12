@@ -343,6 +343,9 @@ def build_schema() -> dict:
                 ["sample_rate"],
             ),
             "resonance_scale_voiced_s": number,
+            "pitch_iqr_hz": number,
+            "sibilant_cog_hz": number,
+            "sibilant_duration_s": number,
             "headlines": {
                 "type": "object",
                 "propertyNames": {"enum": list(SESSION_HEADLINE_KEYS)},

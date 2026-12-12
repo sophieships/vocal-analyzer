@@ -6883,6 +6883,9 @@
         "method_versions": {
           "$ref": "#/$defs/HeadlineMethodVersions"
         },
+        "pitch_iqr_hz": {
+          "type": "number"
+        },
         "record_id": {
           "anyOf": [
             {
@@ -6894,6 +6897,12 @@
           ]
         },
         "resonance_scale_voiced_s": {
+          "type": "number"
+        },
+        "sibilant_cog_hz": {
+          "type": "number"
+        },
+        "sibilant_duration_s": {
           "type": "number"
         },
         "timestamp": {

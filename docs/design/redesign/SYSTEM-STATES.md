@@ -44,7 +44,7 @@ Rules for notices, undo bars, confirmation sheets, analyzer consent, microphone/
   - *Prompting:* Progress notice `"Waiting for your browser"` explaining permission, level monitoring, recording window, and privacy.
   - *Denied / missing:* Warning + recovery instructions in place of the gauge, **Try again**, and `"Add a recording instead"`.
   - *Mid-take disconnect or hidden tab:* Error (disconnect) or warning (hidden tab) preserving captured audio, offering **Discard** / **Review the take**.
-  - *No voice:* Warning `"No voice was heard in this take"` with **Back to exercises** and **Try again** circle.
+  - *No pitch samples or [sustained audible sibilants](PRACTICE.md#speech-details-after-the-rating):* Warning `"No voice was heard in this take"` with **Back to exercises** and **Try again** circle.
 - **Offline (browser):** Single `"You're offline"` notice listing available vs. online-only features; after `"Got it"`, a persistent `"Offline"` header/sidebar chip reopens it. Uploads without an installed analyzer queue as `"waits for a connection"`.
 - **Server unreachable / refused key (installed):** Auto-retrying error notice with **Try now** (last view remains readable at reduced opacity; server-dependent actions disable with `"needs the server"`). Refused access key shows `"Your access key wasn't accepted"` with **Open Remote access**.
 

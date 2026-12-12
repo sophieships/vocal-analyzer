@@ -17,10 +17,12 @@ import {
   SIMILARITY_CHANNEL,
   channelBand,
 } from '../metric-channels';
+import { speechDetails } from '../speech-details';
 import { earCalibration } from '../practice/ear-calibration';
 import { phoneLayout } from '../phone-layout';
 import { icon } from '../components/icons';
 import * as M from './trend-math';
+import { transferNotes } from './transfer';
 import * as F from '../recordings-format';
 import * as SL from '../settings-logic';
 import { el } from '../shared/dom-helpers';
@@ -64,7 +66,7 @@ export function trendDomain(
 }
 
 /** The trend section, or null before there is any recording or practice take. */
-export function trendSection(input: TrendInput): HTMLElement | null {
+export function trendSection(input: TrendInput) {
   if (!input.sessions.length && !input.practiceRecords.length) return null;
   const similarityPoints = M.similaritySeries(input.similarity);
   const offerSimilarity = similarityPoints.length >= 2;
@@ -102,7 +104,9 @@ export function trendSection(input: TrendInput): HTMLElement | null {
         .sort((a, b) => Date.parse(a.t) - Date.parse(b.t));
   const sessions = new Map(input.sessions.map((s) => [s.id, s]));
   const segment: NonNullable<Session['audio_info']>[] = [];
-  const recordings = inRange(everyRecording).map((point) => {
+  // The first visible recording can differ from a setup or method just outside the range.
+  let boundary = -Infinity;
+  const history = everyRecording.map((point, index) => {
     const capture = sessions.get(point.id)?.audio_info;
     let setupChange = '';
     if (capture) {
@@ -116,8 +120,11 @@ export function trendSection(input: TrendInput): HTMLElement | null {
       }
       segment.push(capture);
     }
+    if (setupChange || (index > 0 && point.method !== everyRecording[index - 1].method))
+      boundary = Date.parse(point.t);
     return { ...point, setupChange };
   });
+  const recordings = inRange(history);
   const transitions = recordings.filter((p) => p.setupChange);
   const selected = recordings.flatMap((p) => sessions.get(p.id) ?? []);
   const practice = inRange(M.practiceSeries(M.clusterPractice(input.practiceRecords), channel.key));
@@ -153,14 +160,28 @@ export function trendSection(input: TrendInput): HTMLElement | null {
     ],
   });
 
-  const notes: string[] = [];
+  const summaries: string[] = [];
   if (channel.key === 'f0') {
-    const calibration = earCalibration(
-      input.practiceRecords,
-      days == null ? undefined : input.now - days * DAY_MS
-    );
-    if (calibration) notes.push(calibration);
+    const since = days == null ? boundary : Math.max(input.now - days * DAY_MS, boundary);
+    const records = input.practiceRecords.filter((r) => Date.parse(r.timestamp) >= since);
+    const calibration = earCalibration(records);
+    if (calibration) summaries.push(calibration);
+    summaries.push(...transferNotes(records));
+    const visible = input.sessions.filter((s) => Date.parse(s.timestamp) >= since);
+    const pitch = visible.find((s) => s.pitch_iqr_hz != null);
+    const sibilants = visible.find((s) => s.sibilant_cog_hz != null);
+    for (const reading of new Set([pitch, sibilants])) {
+      if (!reading) continue;
+      const details = speechDetails(
+        reading === pitch ? reading.pitch_iqr_hz : null,
+        reading === sibilants ? reading.sibilant_cog_hz : null,
+        reading.sibilant_duration_s
+      );
+      if (details)
+        summaries.push('Saved reading · ' + F.dateLabel(reading.timestamp) + ' · ' + details);
+    }
   }
+  const notes: string[] = [];
   let body: Element;
   const drawn: TrendPoint[] = [...recordings, ...practice];
   if (!drawn.length) {
@@ -256,7 +277,7 @@ export function trendSection(input: TrendInput): HTMLElement | null {
     recordings.length && practice.length ? chartLegend(metric, legend) : null,
     pair ? compareLink(pair.aId, pair.bId, recordings) : null,
   ].filter((node) => node !== null);
-  return el('section', {
+  const chart = el('section', {
     class: 'va-trend',
     attrs: { 'data-block': 'progress_chart', 'aria-labelledby': 'progress-trend-title' },
     children: [
@@ -266,6 +287,7 @@ export function trendSection(input: TrendInput): HTMLElement | null {
       footer.length ? el('div', { class: 'va-trend__footer', children: footer }) : null,
     ],
   });
+  return { chart, summaries };
 }
 
 function toDomain(range: { lo: number; hi: number }): Domain {

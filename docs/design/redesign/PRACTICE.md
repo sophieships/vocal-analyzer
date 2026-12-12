@@ -28,6 +28,23 @@ Code comments cite these as `PRACTICE.md decision N`, so keep the numbers when y
 12. **Guided sessions:** Three stages (`warmup`, `drill`, `carryover`, per [Practice implementation](PRACTICE-IMPLEMENTATION.md)) rendered as a static header stepper (done in ink, current in `text.3`, upcoming in `surface.2`, neutral check markers; time shows as `"0:48 of 2:00"`). Tapping the stepper opens the session sheet (`"Switch to free practice"`). Carryover locks Blind (`"Blind for this stage"`). **Only Save advances** to the next stage; Discard keeps the current stage.
 13. **Blind mode:** Opens with `"Just you and your ear."` above a `"Listen for"` card with the exercise's cue, or `"Where the sound sits, and whether it feels easy"` when it has none. Uses only the transport input level and `"Recording"`.
 
+## Blind listening comparison
+
+Before the ear rating, a Blind recap with audio offers **Compare by ear**.
+The learner chooses a saved Practice take as a personal reference, newest first.
+Speaker enrollments contain embeddings and cannot supply audio. During the trial,
+hide the ordinary player and rating. Assign the reference to Clip A or Clip B
+at random once per take. Match whole-clip RMS across channels by attenuation,
+keeping both peaks at or below 0.98. If the matched RMS would fall below
+−55 dBFS or decoding fails, play both at original levels with a volume warning.
+Keep focus on the selected Play button during playback.
+
+After both clips finish, accept Clip A, Clip B or About the same. Lock that
+choice and identify the clips. The choice lasts only for this recap. Skipping
+the trial leaves the identities hidden. Restore the regular ear rating before
+revealing any measurements. Leaving or resolving the recap stops playback.
+Leaving Practice before starting the comparison preserves the offer.
+
 ## Blind ear ratings
 
 After a Blind rating is stored, the rating caption can show agreement with pitch
@@ -72,6 +89,19 @@ segment boundary count toward neither part. Exclude the first 300 ms of B
 from its resonance median because the trailing window can still contain A.
 Pitch counts immediately. Missing readings stay empty.
 The A/B medians last only for this recap.
+
+## Speech details after the rating
+
+Use all scored pitch samples in the take for the 5th–95th percentile range
+and the interquartile range in Hz. Exclude onset frames and ambiguous pitch.
+For sibilant brightness, use the live window of up to two seconds with the
+longest detected sibilant duration. Show its spectral centroid in Hz and the
+detected duration. Omit missing estimates. Neither detail has a band or live cue.
+
+Without pitch samples, a recap requires at least 100 ms of detected sibilants
+in one window and at least 100 ms of unvoiced frames at or above −50 dBFS
+while the detector reports sibilants. This recap has no pitch percentage or
+low-voice warning. Takes with pitch samples retain the usual silence warning.
 
 ## Contour exercises
 
