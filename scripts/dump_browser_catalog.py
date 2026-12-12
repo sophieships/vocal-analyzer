@@ -24,7 +24,7 @@ from vocal_analyzer.exercises.targets import (
     MAX_PITCH_TARGET_HZ,
     MIN_PITCH_TARGET_HZ,
     ExerciseTargetProfile,
-    derive_exercise_target_profile,
+    exercise_target_profile,
 )
 from vocal_analyzer.models.profiles import VoiceGoalProfile, builtin_goal_profiles
 from vocal_analyzer.models.session import SESSION_HEADLINE_KEYS
@@ -54,7 +54,7 @@ def browser_catalog() -> dict:
         family: {capability: False for capability in members}
         for family, members in config["capabilities"].items()
     }
-    profile = derive_exercise_target_profile([])
+    profile = exercise_target_profile([])
     return {
         "schema_version": 1,
         "config": config,

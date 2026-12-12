@@ -9,7 +9,7 @@ from functools import partial
 from typing import Final, Literal, TypeAlias
 
 from vocal_analyzer.exercises.models import ExerciseDefinition, ExerciseTargetPoint, StageKind
-from vocal_analyzer.exercises.targets import ExerciseTargetProfile, derive_exercise_target_profile
+from vocal_analyzer.exercises.targets import ExerciseTargetProfile, exercise_target_profile
 from vocal_analyzer.exercises.texts import STAIR_PHRASES, STANDARD_PASSAGE
 from vocal_analyzer.exercises.vowel_chains import VOWEL_CHAINS
 from vocal_analyzer.models.profiles import (
@@ -360,7 +360,7 @@ def present_exercise_library(
 ) -> dict[str, object]:
     """Materialize the public exercise library from saved history, the goal profile and the
     saved practice anchor (``target_overrides.pitch.anchor``)."""
-    profile = derive_exercise_target_profile(results, saved_pitch_anchor_hz=pitch_anchor_hz)
+    profile = exercise_target_profile(results, saved_pitch_anchor_hz=pitch_anchor_hz)
     exercises = build_exercise_library(profile, goal)
     return {
         "schema_version": EXERCISE_LIBRARY_SCHEMA_VERSION,

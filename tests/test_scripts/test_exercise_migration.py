@@ -88,3 +88,13 @@ def classify(key, value):
 """
 
     assert rewrite(source) == expected
+
+
+def test_codemod_rewrites_exercise_target_calls() -> None:
+    source = """from vocal_analyzer.exercises.targets import derive_exercise_target_profile
+profile = derive_exercise_target_profile(results, saved_pitch_anchor_hz=185)
+"""
+    expected = """from vocal_analyzer.exercises.targets import exercise_target_profile
+profile = exercise_target_profile(results, saved_pitch_anchor_hz=185)
+"""
+    assert rewrite(source) == expected

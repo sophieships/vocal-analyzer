@@ -13,6 +13,9 @@ class Binding(NamedTuple):
 
 
 IMPORTS = {
+    "vocal_analyzer.exercises.targets": {
+        "derive_exercise_target_profile": Binding("exercise_target_profile"),
+    },
     "vocal_analyzer.models.profiles": {
         "BUILTIN_PROFILES": Binding("builtin_goal_profiles", call_on_read=True),
         "get_profile": Binding("profile_for"),
@@ -59,7 +62,7 @@ def rewrite(source: str) -> str:
         if migrated:
             indent = " " * node.col_offset
             names = [ast.unparse(alias) for alias in migrated]
-            imports = f"from {BINDING_MODULE} import "
+            imports = f"from {node.module} import "
             if len(names) == 1:
                 imports += names[0]
             else:
