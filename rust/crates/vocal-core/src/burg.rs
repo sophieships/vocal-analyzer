@@ -37,6 +37,7 @@ pub struct Plan {
     order: usize,
     audio: SavedSignal,
     count: usize,
+    pub(crate) emitted: usize,
 }
 
 impl Plan {
@@ -70,6 +71,7 @@ impl Plan {
             order: 2 * formants,
             audio,
             count,
+            emitted: 0,
         })
     }
 
@@ -92,7 +94,7 @@ impl Plan {
         }
         if frames.is_empty() {
             frames
-                .try_reserve_exact(self.count)
+                .try_reserve_exact(self.count.min(audio.end / rate as usize * 100))
                 .map_err(|_| InvalidArgument("insufficient memory for Burg frames"))?;
         }
         let width = (WINDOW / dx).round() as usize;
@@ -121,7 +123,7 @@ impl Plan {
         let mut forward = vec![0.0; width];
         let mut backward = vec![0.0; width];
 
-        for i in frames.len()..(audio.end / rate as usize * 100).min(self.count) {
+        for i in self.emitted..(audio.end / rate as usize * 100).min(self.count) {
             let mut row = [0.0; 11];
             row[0] = frame_time(first, i as f64);
             let center = ((row[0] - first_sample) / dx) as usize + 1;
@@ -138,6 +140,7 @@ impl Plan {
                 }
             }
             frames.push(row);
+            self.emitted += 1;
         }
         Ok(())
     }

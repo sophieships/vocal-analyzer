@@ -50,6 +50,7 @@ pub mod ring_buffer;
 pub mod rolling_stats;
 pub mod roots;
 pub mod rounding;
+pub mod saved;
 pub mod segments;
 pub mod session;
 pub mod sibilant_batch;

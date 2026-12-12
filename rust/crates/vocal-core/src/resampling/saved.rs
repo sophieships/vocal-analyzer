@@ -103,7 +103,38 @@ pub(crate) struct Block<'a> {
 }
 
 impl Block<'_> {
+    // Limit the anti-alias transition to the last frequency bin. Broader
+    // transitions change voicing in quiet passages with energy near 8 kHz.
+    pub fn downsample(self, output: &mut Vec<f64>, len: usize) -> Result<(), InvalidArgument> {
+        use crate::fft::{irfft, rfft};
+        let n = (self.pcm.len() + 4096).next_power_of_two();
+        let edge = n as f64 * 8000. / self.source as f64;
+        let guard = usize::from(len <= (2. * edge) as usize);
+        let last = edge as usize - guard;
+        let mut spectrum = rfft(self.pcm, n)?;
+        spectrum.truncate(last + 1);
+        // A partial terminal band has room for the cosine component only.
+        if edge.fract() < 0.5 {
+            spectrum[last].im = 0.;
+        }
+        let filtered = irfft(&spectrum, n)?;
+        let mut block = Block {
+            pcm: &filtered[..self.pcm.len()],
+            ..self
+        };
+        output.extend_from_slice(block.interpolate(output.len()..block.end.min(len), 1., 48.));
+        Ok(())
+    }
+
     pub fn window(&mut self, range: Range<usize>) -> &[f64] {
+        self.interpolate(
+            range,
+            (self.target as f64 / self.source as f64).min(1.),
+            CROSSINGS,
+        )
+    }
+
+    fn interpolate(&mut self, range: Range<usize>, cutoff: f64, crossings: f64) -> &[f64] {
         if self.source == self.target {
             let offset = (-self.origin / (2 * self.target)) as usize;
             return &self.pcm[range.start - offset..range.end - offset];
@@ -119,8 +150,7 @@ impl Block<'_> {
             let phase = pos.rem_euclid(2 * self.target);
             let taps = &mut self.phases[phase as usize / 2];
             if taps.is_empty() {
-                let cutoff = (self.target as f64 / self.source as f64).min(1.0);
-                *taps = kaiser_sinc(cutoff, phase as f64 / (2 * self.target) as f64, CROSSINGS);
+                *taps = kaiser_sinc(cutoff, phase as f64 / (2 * self.target) as f64, crossings);
             }
             let start = base + 1 - taps.len() as i64 / 2;
             let center = self.pcm[base.max(0) as usize];

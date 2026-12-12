@@ -138,3 +138,20 @@ pub unsafe extern "C" fn batch_pitch(
 pub unsafe extern "C" fn batch_pitch_len(handle: *const Batch) -> usize {
     unsafe { &*handle }.inputs[0].len()
 }
+
+macro_rules! measurements {
+    ($($name:ident),*) => {$(
+        #[unsafe(export_name = concat!("saved_", stringify!($name)))]
+        pub extern "C" fn $name(b: &mut Batch) -> *const f64 {
+            let [x, y, args, _] = &b.inputs;
+            let Ok(out) = vocal_core::saved::measure(stringify!($name), x, y, args) else {
+                return ptr::null();
+            };
+            b.inputs[0] = out;
+            b.inputs[0].as_ptr()
+        }
+    )*}
+}
+measurements!(pitch_summary, clipping, levels);
+measurements!(score, corridor, medians, dispersion, vtl);
+measurements!(nuclei, stable, merge, classify, aggregate);
