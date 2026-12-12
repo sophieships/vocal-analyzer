@@ -81,10 +81,9 @@ def _complements(sound: parselmouth.Sound, pitch_floor_hz: float) -> dict[str, f
     }
 
 
-def measure_leg(
-    pressure: parselmouth.Sound, source: parselmouth.Sound | None, f0_hz: float | None
-) -> openglot.MeasurementLeg:
-    """Run the shipped extractors on the pressure clip and measure source controls separately."""
+def measure_pressure(pressure: parselmouth.Sound) -> tuple[dict[str, float | None], float | None]:
+    """Return microphone readings and the separate H1*-A3* diagnostic."""
+    h1_a3 = None
     pitch, voiced = extract_pitch(pressure)
     floor_hz = pitch.effective_floor_hz
     assert floor_hz is not None
@@ -109,7 +108,15 @@ def measure_leg(
         if harmonic:
             pressure_readings["raw_h1_h2_db"] = harmonic.raw_h1_h2_db
             pressure_readings["corrected_h1_h2_db"] = harmonic.corrected_h1_h2_db
+            h1_a3 = harmonic.h1_a3_db
+    return pressure_readings, h1_a3
 
+
+def measure_leg(
+    pressure: parselmouth.Sound, source: parselmouth.Sound | None, f0_hz: float | None
+) -> openglot.MeasurementLeg:
+    """Run the shipped extractors on the pressure clip and measure source controls separately."""
+    pressure_readings, _ = measure_pressure(pressure)
     cpps_f0 = pressure_readings["f0_hz"] if source is None else f0_hz
     leg: openglot.MeasurementLeg = {
         "rate_hz": int(pressure.sampling_frequency),

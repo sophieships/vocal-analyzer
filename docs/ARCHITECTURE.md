@@ -11,7 +11,7 @@ The same Python engine runs in two hosts:
 - **Installed app:** CLI and local FastAPI server on the user's machine (optionally reachable from another device on the user's tailnet). Uses SQLite (`jobs.db`), JSON/audio sidecars, `config.toml`, and `preferences.json`.
 - **Browser version:** Static site on Cloudflare Pages running the same TypeScript UI (`web/app/`) against a Pyodide Web Worker bundling Parselmouth/Praat WebAssembly (`web/browser-runtime/`). Keeps all recordings and settings in IndexedDB and OPFS on the user's device; works offline after one hash-verified analyzer download.
 
-Live feedback in both hosts runs a single Rust estimator core (`rust/crates/vocal-core`), compiled as a PyO3 binding for the server and bare WebAssembly for the browser ([ADR 0012](adr/0012-rust-estimator-core.md)).
+Live feedback, Practice exercises, and guided plans in both hosts use one Rust core (`rust/crates/vocal-core`), compiled as a PyO3 binding for the server and bare WebAssembly for the browser ([ADR 0012](adr/0012-rust-estimator-core.md)).
 
 ```mermaid
 flowchart LR
@@ -41,6 +41,8 @@ The CLI, FastAPI server, and browser worker are thin entrypoints over one shared
 
 A stopped live session never persists its preview packets as an `AnalysisResult`. It writes a WAV and submits a normal analysis job (or a held job started on Save) so history, Compare, and benchmarks stay anchored on the batch engine. The benchmark API router is strictly read-only.
 
+The browser worker times transcript edits against stored Whisper words without loading the analyzer. It reads WAV and AIFF samples in chunks. Web Audio decodes compressed formats on the page, where the browser exposes its codecs. Saved analysis receives mono PCM and its sample rate, with the original and stored file hashes kept separately.
+
 **Browser constraints accepted:** analysis and live capture cap at 5 minutes (lower if device RAM/storage constrains it); closing the tab can interrupt active work; shipped code and models are public; one acoustic worker avoids duplicating interpreter memory (live capture takes priority over queued analysis); service workers cache assets only and never run analysis; native-only features (Whisper transcription, forced alignment, CLI) remain in the installed app.
 
 ## 3. Package layout
@@ -55,7 +57,7 @@ Layering is enforced in CI by `.importlinter` (Python) and `web/.dependency-crui
 | `src/vocal_analyzer/storage/` | `JobStore` (SQLite index + `jobs/<id>/{job,result}.json` and audio), speaker `enrollments`, edited transcripts, and path resolution honoring `VOCAL_ANALYZER_DATA_DIR` / `VOCAL_ANALYZER_CONFIG_DIR` |
 | `src/vocal_analyzer/summaries/` | `metric_registry.build_metric_displays` (single profile-aware display contract for reports), `timeline_resonance.py` (single `Resonance (F1–F3)` track rule), `evidence_tiers.py`, `tooltips.py`, and `interpreter.py` |
 | `src/vocal_analyzer/realtime/` | Live-preview packet models (`realtime-packet-v2`), PCM transport, `PcmRecorder`, and `core_analyzer.py` (server adapter to Rust core) |
-| `src/vocal_analyzer/exercises/` | Guided practice definitions, adaptive targets, and scoring (migrating incrementally to Rust per [ADR 0012](adr/0012-rust-estimator-core.md)) |
+| `src/vocal_analyzer/exercises/` | Practice payload readers, scoring, and the installed adapter to the Rust exercise library ([ADR 0012](adr/0012-rust-estimator-core.md)) |
 | `src/vocal_analyzer/visualizations/` | Vowel-space SVG builders for HTML reports and web UI |
 | `src/vocal_analyzer/engine/` | Audio I/O, pitch, whole-recording and per-vowel formants, voice quality (CPPS, LTAS, H1\*−H2\*, H1\*−A3\*, jitter/shimmer), HNR, intensity, F0–tilt coherence, sibilant moments, optional Whisper transcription and alignment |
 | `src/vocal_analyzer/engine/neural/` | Optional ONNX manifest/cache/session and WeSpeaker cosine similarity; defers `onnxruntime` import until `is_available()`. Models live under `platformdirs.user_cache_dir` (`VOCAL_ANALYZER_MODEL_CACHE`) |

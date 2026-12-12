@@ -75,16 +75,16 @@ class FakeOfflineAudioContext {
   async decodeAudioData(bytes: ArrayBuffer) {
     const text = new TextDecoder().decode(bytes);
     const channels =
-      text === 'stereo'
+      text === '....ftypstereo'
         ? [Float32Array.of(0.5, -0.25, 1), Float32Array.of(0.25, 0.25, 0)]
-        : text === 'long'
+        : text.startsWith('fLaClong')
           ? [new Float32Array((ANALYSIS_MAX_SECONDS + 30) * 8000)]
           : null;
     if (!channels) throw new DOMException('Unable to decode audio data', 'EncodingError');
     return {
       length: channels[0].length,
       numberOfChannels: channels.length,
-      sampleRate: text === 'long' ? 8000 : this.sampleRate,
+      sampleRate: text.startsWith('fLaClong') ? 8000 : this.sampleRate,
       getChannelData: (channel: number) => channels[channel],
     };
   }
@@ -104,7 +104,7 @@ test('an M4A or FLAC upload is decoded to a mono WAV before it is stored and ana
   try {
     const app = createBrowserApplication(context);
     const accepted = await app.startAnalysis(
-      new File(['stereo'], 'Memo 1.M4A', { type: 'audio/mp4' }),
+      new File(['....ftypstereo'], 'Memo 1.M4A', { type: 'audio/mp4' }),
       {}
     );
     assert.equal(await terminal(app, accepted.job_id), 'done');
@@ -127,7 +127,7 @@ test('an M4A or FLAC upload is decoded to a mono WAV before it is stored and ana
 
     const cut = await startAnalysisWithinCap(
       app,
-      new File(['long'], 'long.flac'),
+      new File(['fLaClong', new Uint8Array(14)], 'long.flac'),
       {},
       async () => true
     );

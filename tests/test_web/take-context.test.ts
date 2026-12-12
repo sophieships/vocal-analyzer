@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import catalog from '../../web/app/application/catalog.json';
+import { starterLibrary } from './browser-application-fixture';
 import { validate } from '../../web/app/application/contracts';
 import type {
   ExerciseDefinitionView,
@@ -14,10 +14,13 @@ import { recordingFile } from '../../web/app/application/wav';
 import { context, storage } from './take-context-fixture';
 
 const noBands = { targets: {}, target_directions: {}, near_margins: {} };
-const [definition] = validate('ExerciseLibrary', {
-  ...catalog.exercises.feminine_reference,
-  items: [definitionFixture],
-}).items;
+let definition: ExerciseDefinitionView;
+test.before(async () => {
+  [definition] = validate('ExerciseLibrary', {
+    ...(await starterLibrary()),
+    items: [definitionFixture],
+  }).items;
+});
 
 test('comparison uses exposure, definition, supplied text and goal identity, ignoring durations', () => {
   const first = context(),

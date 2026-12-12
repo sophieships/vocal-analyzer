@@ -4,7 +4,7 @@ import catalogData from './catalog.json';
 import { ANALYSIS_MAX_SECONDS, checkAnalysisLength } from './audio-length';
 import { ApplicationError, validate, validateSettings } from './contracts';
 import { catalogDefaults } from './catalog-defaults';
-import type { AnalysisReport, AnalysisSettings, Contracts } from './contracts';
+import type { AnalysisSettings, Contracts } from './contracts';
 import { inputHashes, jobProvenance } from './job-provenance';
 import type { AnalysisSource } from './job-provenance';
 import { createRequestCache } from './request-cache';
@@ -19,11 +19,7 @@ import type { ApplicationOperations, JobEvent, LiveCapture, TranscriptSource } f
 import { validatePreferencesPatch } from '../storage/preferences';
 import { sha256 } from '../storage/blobs';
 import type { AnalysisProvenance } from '../storage/types';
-import type {
-  BrowserAnalysisRuntime,
-  AnalysisTask,
-  TranscriptEditInput,
-} from '../worker/scheduler';
+import type { BrowserAnalysisRuntime, TranscriptEditInput } from '../worker/scheduler';
 import { noEditedTranscript, saveTranscriptEdit } from './browser-transcript';
 import {
   createBrowserAnalysis,
@@ -39,12 +35,7 @@ export interface BrowserContext extends BrowserAnalysisContext {
   /** Asks the browser to keep stored recordings when the device runs low on space. */
   requestPersistence?: () => Promise<unknown>;
   capabilities?: () => Promise<Contracts['AppConfig']['capabilities']>;
-  /** Builds the exercise library from saved reports with the analysis runtime, which downloads it when it is not on this device. */
-  exercises: (
-    reports: AnalysisReport[],
-    context: Pick<AnalysisTask, 'config' | 'preferences'>
-  ) => Promise<Contracts['ExerciseLibrary']>;
-  /** The edited transcript the analysis runtime's Python makes of a save, which downloads the runtime when it is not on this device. */
+  /** Times edited words in the worker without loading the analysis runtime. */
   editTranscript: (input: TranscriptEditInput) => Promise<Contracts['EditedTranscript']>;
   references?: Pick<
     ApplicationOperations,
@@ -250,25 +241,28 @@ export function createBrowserApplication(
     async getTargets() {
       return currentTargets(await (await contextForUse()).core());
     },
-    async getExercises(runtimeUsable) {
+    async getExercises() {
       const ctx = await contextForUse();
       const library = (await exercises.read(
         'library',
         async () => {
-          const analyses = (await ctx.store.listSessionSummaries()).flatMap(({ analysis }) =>
-            analysis ? [{ analysis }] : []
-          );
+          const pitches = (await ctx.store.listSessionSummaries())
+            .flatMap(({ analysis }) => (analysis ? [analysis.pitch] : []))
+            .slice(0, 100)
+            .map(({ median, min, max }) => ({ median, min, max }));
           const config = await operations.getConfig();
-          const preferences = (await readPreferences()).value;
-          // Without saved recordings or a saved pitch anchor the library is the catalog's: no runtime needed.
-          if (!analyses.length && preferences.target_overrides?.pitch?.anchor == null)
-            return defaults.exercises[config.goal_profile];
-          if (!(await runtimeUsable()))
-            throw new ApplicationError(
-              'CANCELLED',
-              'The exercise list needs the analyzer, which is not downloaded.'
-            );
-          return ctx.exercises(analyses.slice(0, 100), { config, preferences });
+          const { target_overrides } = (await readPreferences()).value;
+          const request = {
+            key: config.goal_profile,
+            overrides: target_overrides,
+            pitches,
+            saved_pitch_anchor_hz: target_overrides?.pitch?.anchor,
+          };
+          const core = await ctx.core();
+          return validate(
+            'ExerciseLibrary',
+            JSON.parse(core.exerciseLibraryJson(JSON.stringify(request)))
+          );
         },
         Infinity
       )) as Contracts['ExerciseLibrary'];
@@ -368,9 +362,9 @@ export function createBrowserApplication(
         transcriptSource
       );
     },
-    async putSessionTranscript(id, words, runtimeUsable) {
+    async putSessionTranscript(id, words) {
       const ctx = await contextForUse();
-      return saveTranscriptEdit(ctx.store, ctx.editTranscript, id, words, runtimeUsable);
+      return saveTranscriptEdit(ctx.store, ctx.editTranscript, id, words);
     },
     async submitHeldJob(id) {
       const { store } = await contextForUse();

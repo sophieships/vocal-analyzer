@@ -12,24 +12,8 @@ from tests.helpers.streaming_audio import (
     sine_wave,
     vowel_like_harmonic,
 )
-from vocal_analyzer.exercises.library import build_exercise_library
-from vocal_analyzer.exercises.targets import ExerciseTargetProfile
-from vocal_analyzer.models.profiles import FEMININE_REFERENCE
 from vocal_analyzer.realtime.core_analyzer import CoreStreamingAnalyzer
 from vocal_analyzer.realtime.models import RealtimeConfig
-
-
-def _exercise():
-    library = build_exercise_library(
-        ExerciseTargetProfile(
-            pitch_anchor_hz=180.0,
-            pitch_low_hz=150.0,
-            pitch_high_hz=220.0,
-            history_count=2,
-        ),
-        FEMININE_REFERENCE,
-    )
-    return {exercise.id: exercise for exercise in library}["constant-pitch"]
 
 
 def test_streaming_analyzer_level_gates_quiet_periodic_room_noise() -> None:
@@ -226,30 +210,6 @@ def test_streaming_analyzer_handles_common_sample_rates(sample_rate_hz: int) -> 
     assert packets[7].frame.timestamp_s == pytest.approx(0.035)
     assert packets[-1].timestamp_s == pytest.approx(0.180)
     assert packets[-1].frame.f0_hz == pytest.approx(180.0, abs=2.0)
-
-
-def test_streaming_analyzer_scores_configured_exercise_frames() -> None:
-    fixture = sine_wave(frequency_hz=180.0, sample_rate_hz=16_000, duration_s=0.200)
-    analyzer = CoreStreamingAnalyzer(
-        RealtimeConfig(
-            sample_rate_hz=fixture.sample_rate_hz,
-            enabled_metrics=("levels", "pitch"),
-            exercise=_exercise(),
-        )
-    )
-
-    packets = analyzer.accept_samples(
-        fixture.samples,
-        sample_rate_hz=fixture.sample_rate_hz,
-        timestamp_s=0.0,
-    )
-
-    scores = [packet.exercise for packet in packets if packet.exercise is not None]
-    assert len(scores) == len(packets)
-    assert scores[-1].exercise_id == "constant-pitch"
-    assert scores[-1].observed_value == pytest.approx(180.0, abs=2.0)
-    assert scores[-1].within_target is True
-    assert "target_met" in scores[-1].reasons
 
 
 def test_streaming_analyzer_windows_multi_hop_chunks_by_frame_position() -> None:

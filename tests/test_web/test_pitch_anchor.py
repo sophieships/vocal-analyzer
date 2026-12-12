@@ -2,15 +2,9 @@
 
 from __future__ import annotations
 
-import importlib.util
-import json
-from pathlib import Path
-
 import pytest
 
 from vocal_analyzer.exercises.targets import exercise_target_profile
-
-REPO_ROOT = Path(__file__).resolve().parents[2]
 
 
 def _items(library: dict) -> dict:
@@ -74,26 +68,3 @@ def test_the_exercise_list_materializes_the_saved_anchor(client):
     chant = _items(library)["chant"]
     assert [point["value"] for point in chant["targets"]] == [185.3, 185.3]
     assert (chant["tolerance"], chant["tolerance_unit"]) == (95.0, "cents")
-
-
-@pytest.mark.parametrize(("anchor", "materialized"), [(60.0, 60), (700.0, 700)])
-def test_the_browser_runtime_materializes_the_saved_anchor(anchor, materialized):
-    spec = importlib.util.spec_from_file_location(
-        "browser_entry", REPO_ROOT / "web" / "browser-runtime" / "browser_entry.py"
-    )
-    assert spec is not None and spec.loader is not None
-    entry = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(entry)
-    request = {
-        "reports": [],
-        "config": {"goal_profile": "feminine_reference"},
-        "preferences": {"target_overrides": {"pitch": {"anchor": anchor}}},
-    }
-
-    library = json.loads(entry.exercises_json(json.dumps(request)))
-
-    assert library["profile"]["pitch_anchor_source"] == "saved"
-    assert [point["value"] for point in _items(library)["constant-pitch"]["targets"]] == [
-        materialized,
-        materialized,
-    ]

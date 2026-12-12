@@ -4,11 +4,6 @@ import { parseRuntimeManifest, fetchVerifiedAsset } from '../packages/manifest';
 import type { Asset } from '../packages/manifest';
 
 export interface Pyodide {
-  FS: {
-    writeFile(path: string, bytes: Uint8Array): void;
-    unlink(path: string): void;
-    mkdirTree(path: string): void;
-  };
   globals: { set(name: string, value: unknown): void; delete(name: string): void };
   loadPackage(name: string): Promise<void>;
   unpackArchive(bytes: Uint8Array, format: 'zip', options: { extractDir: string }): void;

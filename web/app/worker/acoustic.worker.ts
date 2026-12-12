@@ -2,8 +2,10 @@ import { ApplicationError, validate } from '../application/contracts';
 import { parseWorkerRequest } from '../application/worker-protocol';
 import type { WorkerEvent, WorkerRequest } from '../application/worker-protocol';
 import { getRuntime, loadedApplicationSha256 } from './runtime';
+import { applyTranscriptEdit } from './transcript-edit';
+import { decodeAudio, type AudioInput } from '../application/audio-decode';
 import { mappedError } from './errors';
-import { liveCore, newCore } from './live-core';
+import { discardLiveCore, liveCore, newCore } from './live-core';
 import { handleLiveRequest } from './live-worker';
 import { handleSpeakerFeatures } from './speaker-feature-worker';
 import type { SpeakerFeatureRequest } from './speaker-feature-worker';
@@ -26,12 +28,7 @@ async function handle(data: unknown): Promise<void> {
     await handleLiveRequest(data, (message) => scope.postMessage(message));
     return;
   }
-  if (
-    data &&
-    typeof data === 'object' &&
-    'kind' in data &&
-    (data.kind === 'speaker-features' || data.kind === 'speaker-compare')
-  ) {
+  if (data && typeof data === 'object' && 'kind' in data && data.kind === 'speaker-features') {
     await handleSpeakerFeatures(data as SpeakerFeatureRequest);
     return;
   }
@@ -56,11 +53,17 @@ async function handle(data: unknown): Promise<void> {
     }
     if (request.type === 'release') return;
     if (busy) throw new ApplicationError('JOB_CONFLICT', 'The analyzer is busy.');
+    if (request.type === 'edit-transcript') {
+      terminal = {
+        ...identity,
+        type: 'edit-transcript-result',
+        result: validate('EditedTranscript', applyTranscriptEdit(request)),
+        heapBytes: 0,
+      };
+      return;
+    }
     if (
-      (request.type === 'analyze' &&
-        (!(envelope.bytes instanceof ArrayBuffer) ||
-          envelope.bytes.byteLength !== request.audio.byteLength ||
-          request.audio.kind !== 'audio')) ||
+      (request.type === 'analyze' && request.audio.kind !== 'audio') ||
       typeof envelope.manifestUrl !== 'string' ||
       (envelope.expectedApplicationSha256 != null &&
         typeof envelope.expectedApplicationSha256 !== 'string')
@@ -84,92 +87,64 @@ async function handle(data: unknown): Promise<void> {
       });
     const progress = (message: string) =>
       notifyProgress(message, 'analyzing', Math.min(0.95, 0.25 + stage++ * 0.25));
+    let pcm: Awaited<ReturnType<typeof decodeAudio>> | undefined;
+    if (request.type === 'analyze') {
+      notifyProgress('Decoding source recording', 'loading', 0);
+      pcm = await decodeAudio(
+        envelope.audio as AudioInput,
+        request.filename,
+        request.audio.byteLength ?? -1,
+        liveCore,
+        discardLiveCore
+      );
+      envelope.audio = undefined;
+    }
     const py = await getRuntime(
       new URL(envelope.manifestUrl, import.meta.url).href,
       envelope.expectedApplicationSha256 as string | undefined,
       (message) => notifyProgress(message, 'loading', 0)
     );
-    if (request.type !== 'edit-transcript') {
-      const core = await (request.type === 'analyze' ? newCore() : liveCore());
-      if (request.type === 'analyze') py.globals.set('_pitch_track', core.pitchTrack);
-      py.globals.set('_goal_profile_json', core.goalProfileJson);
-      if (request.type === 'exercises')
-        py.globals.set('_exercise_target_profile_json', core.exerciseTargetProfileJson);
-    }
+    const core = await (request.type === 'analyze' ? newCore() : liveCore());
+    if (request.type === 'analyze') py.globals.set('_pitch_track', core.pitchTrack);
+    py.globals.set('_goal_profile_json', core.goalProfileJson);
     emit({ ...identity, type: 'ready', capabilities: ['analysis', 'wav', 'mp3', 'aiff'] });
-    if (
-      request.type === 'present' ||
-      request.type === 'exercises' ||
-      request.type === 'edit-transcript'
-    ) {
+    if (request.type === 'present') {
       try {
-        const input =
-          request.type === 'present'
-            ? { report: request.report, config: request.config, preferences: request.preferences }
-            : request.type === 'exercises'
-              ? {
-                  reports: request.reports,
-                  config: request.config,
-                  preferences: request.preferences,
-                }
-              : { previous: request.previous, result: request.result, words: request.words };
-        const operation = {
-          present: 'present_json',
-          exercises: 'exercises_json',
-          'edit-transcript': 'edit_transcript_json',
-        }[request.type];
+        const input = {
+          report: request.report,
+          config: request.config,
+          preferences: request.preferences,
+        };
         py.globals.set('_browser_input', JSON.stringify(input));
         const encoded = await py.runPythonAsync(
-          `from browser_entry import ${operation}\n${operation}(_browser_input)`
+          'from browser_entry import present_json\npresent_json(_browser_input)'
         );
         if (typeof encoded !== 'string')
           throw new ApplicationError('CONTRACT_INVALID', 'Python report must be JSON.');
         const result = JSON.parse(encoded) as Record<string, unknown>;
         const heapBytes = py._module.HEAP8.length;
-        if (request.type === 'present')
-          terminal = {
-            ...identity,
-            type: 'result',
-            result: validate('AnalysisReport', result.report),
-            artifacts: [],
-            heapBytes,
-          };
-        else if (request.type === 'exercises')
-          terminal = {
-            ...identity,
-            type: 'exercises-result',
-            result: validate('ExerciseLibrary', result),
-            heapBytes,
-          };
-        else if ('error' in result) {
-          const error = validate('OperationError', result.error);
-          throw new ApplicationError(error.code, error.message);
-        } else
-          terminal = {
-            ...identity,
-            type: 'edit-transcript-result',
-            result: validate('EditedTranscript', result),
-            heapBytes,
-          };
+        terminal = {
+          ...identity,
+          type: 'result',
+          result: validate('AnalysisReport', result.report),
+          artifacts: [],
+          heapBytes,
+        };
       } finally {
         py.globals.delete('_browser_input');
-        if (request.type !== 'edit-transcript') py.globals.delete('_goal_profile_json');
-        if (request.type === 'exercises') py.globals.delete('_exercise_target_profile_json');
+        py.globals.delete('_goal_profile_json');
         await py.runPythonAsync('import gc; gc.collect(); None');
       }
       return;
     }
-    const filename = request.filename.replaceAll('\\', '/').split('/').pop()!;
-    const path = `/tmp/${crypto.randomUUID()}-${filename}`;
-    let written = false;
     try {
-      py.FS.writeFile(path, new Uint8Array(envelope.bytes as ArrayBuffer));
-      written = true;
-      envelope.bytes = undefined;
+      if (!pcm) throw new ApplicationError('CONTRACT_INVALID', 'Missing audio samples.');
+      py.globals.set('_browser_pcm', pcm.samples);
+      py.globals.set('_browser_rate', pcm.sampleRate);
+      pcm = undefined;
       py.globals.set(
         '_browser_input',
         JSON.stringify({
-          path,
           settings: request.settings,
           config: request.config,
           preferences: request.preferences,
@@ -190,7 +165,7 @@ async function handle(data: unknown): Promise<void> {
       py.globals.set('_browser_cancelled', () => cancelled);
       const encoded = await py.runPythonAsync(`
 from browser_entry import analyze_json
-analyze_json(_browser_input, _browser_progress, _browser_cancelled)
+analyze_json(_browser_input, _browser_pcm.to_py(), _browser_rate, _browser_progress, _browser_cancelled)
 `);
       if (typeof encoded !== 'string')
         throw new ApplicationError('CONTRACT_INVALID', 'Python report must be JSON.');
@@ -217,7 +192,8 @@ analyze_json(_browser_input, _browser_progress, _browser_cancelled)
       py.globals.delete('_pitch_track');
       py.globals.delete('_browser_progress');
       py.globals.delete('_browser_cancelled');
-      if (written) py.FS.unlink(path);
+      py.globals.delete('_browser_pcm');
+      py.globals.delete('_browser_rate');
       await py.runPythonAsync('import gc; gc.collect(); None');
     }
   } catch (error) {

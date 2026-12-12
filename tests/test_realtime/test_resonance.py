@@ -16,8 +16,8 @@ from vocal_analyzer_core import (
     inspect_frame_formants,
 )
 
+from tests.helpers.exercises import exercises_by_id
 from tests.helpers.streaming_audio import deterministic_noise, silence, vowel_like_harmonic
-from vocal_analyzer.exercises.library import LIVE_RESONANCE_TOLERANCE_HZ
 from vocal_analyzer.realtime.core_analyzer import CoreStreamingAnalyzer
 from vocal_analyzer.realtime.models import RealtimeConfig
 
@@ -209,7 +209,7 @@ def test_live_tolerance_covers_frame_spread_on_synthetic_vowels():
             for formants in ((400, 2000, 2800, 3300), (350, 900, 2200, 3200))
         ]
     )
-    assert np.percentile(deviations, 90) <= LIVE_RESONANCE_TOLERANCE_HZ
+    assert np.percentile(deviations, 90) <= exercises_by_id()["resonance-target"].tolerance
 
 
 def test_live_tolerance_covers_frame_spread_on_klattwerk_vowels():
@@ -228,7 +228,10 @@ def test_live_tolerance_covers_frame_spread_on_klattwerk_vowels():
             sample_rate_hz = rendered.getframerate()
             pcm = np.frombuffer(rendered.readframes(rendered.getnframes()), dtype="<i2")
         deviations.append(_deviations_from_take_median(pcm / 32768.0, sample_rate_hz))
-    assert np.percentile(np.concatenate(deviations), 90) <= LIVE_RESONANCE_TOLERANCE_HZ
+    assert (
+        np.percentile(np.concatenate(deviations), 90)
+        <= exercises_by_id()["resonance-target"].tolerance
+    )
 
 
 def test_live_dispersion_moves_with_pitch_when_formants_are_fixed():

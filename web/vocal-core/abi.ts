@@ -17,6 +17,12 @@ export interface CoreExports {
   saved_range(handle: number, length: number): number;
   saved_append(handle: number): number;
   saved_finish(handle: number): number;
+  mp3_new(length: number): number;
+  mp3_input(handle: number): number;
+  mp3_decode(handle: number): number;
+  mp3_output(handle: number): number;
+  mp3_rate(handle: number): number;
+  mp3_free(handle: number): void;
   batch_new(): number;
   batch_input(handle: number, slot: number, length: number): number;
   batch_pitch(
@@ -34,6 +40,7 @@ export interface CoreExports {
   batch_sibilants(handle: number, sourceRate: number): number;
   profile_input(length: number): number;
   goal_profile_run(): number;
+  exercise_library_run(): number;
   exercise_target_profile_run(): number;
   profile_len(): number;
   profile_free(): void;
@@ -98,6 +105,12 @@ export const EXPORTED_FUNCTIONS = [
   'saved_range',
   'saved_append',
   'saved_finish',
+  'mp3_new',
+  'mp3_input',
+  'mp3_decode',
+  'mp3_output',
+  'mp3_rate',
+  'mp3_free',
   'batch_new',
   'batch_input',
   'batch_free',
@@ -108,6 +121,7 @@ export const EXPORTED_FUNCTIONS = [
   'batch_sibilants',
   'profile_input',
   'goal_profile_run',
+  'exercise_library_run',
   'exercise_target_profile_run',
   'profile_len',
   'profile_free',
@@ -174,6 +188,7 @@ export function write(
   bytes: Uint8Array
 ): void {
   const pointer = input(bytes.length) >>> 0;
+  if (!pointer) throw new RangeError(lastError(core));
   new Uint8Array(core.memory.buffer, pointer, bytes.length).set(bytes);
 }
 

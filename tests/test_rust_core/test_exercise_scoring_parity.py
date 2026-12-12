@@ -1,9 +1,7 @@
 """The Rust exercise scorer reproduces ``exercises/scoring.py`` on every call the analyzer makes.
 
-The replay set carries no exercise, so the definitions come from the repo's own catalog,
-``build_exercise_library`` on the profile ``tests/test_realtime/test_analyzer.py`` uses
-(150/180/220 Hz), plus the narrow profile of
-``tests/test_exercises/test_separation_policy.py`` (168/180/192 Hz):
+The replay set carries no exercise. The definitions come from the shared core
+with wide (150/180/220 Hz) and narrow (168/180/192 Hz) pitch profiles.
 
 - ``constant-pitch`` and ``chant`` (cents, no separation policy);
 - ``pitch-stair`` (cents, ``scored``) and the narrow ``pitch-glide``
@@ -63,7 +61,7 @@ from typing import Any
 import pytest
 import vocal_analyzer_core
 
-from tests.test_rust_core.analyzer_config import exercise_library
+from tests.helpers.exercises import exercises_by_id
 from tests.test_rust_core.packet_fixture import packet_fixtures
 from vocal_analyzer.exercises import scoring
 from vocal_analyzer.exercises.models import (
@@ -94,13 +92,13 @@ def _looping(exercise: ExerciseDefinition, duration_s: float) -> ExerciseDefinit
 
 @cache
 def exercises() -> tuple[ExerciseDefinition, ...]:
-    library = exercise_library(150.0, 180.0, 220.0)
+    library = exercises_by_id(150.0, 180.0, 220.0)
     resonance = library["resonance-target"]
     return (
         library["constant-pitch"],
         library["chant"],
         library["pitch-stair"],
-        exercise_library(168.0, 180.0, 192.0)["pitch-glide"],
+        exercises_by_id(168.0, 180.0, 192.0)["pitch-glide"],
         library["phrase-read"],
         resonance,
         replace(
@@ -296,7 +294,7 @@ def test_the_binding_refuses_targets_the_definition_refuses(
 ) -> None:
     # The reference refuses these in __post_init__, so the binding gets them only from a
     # caller that builds the attributes by hand.
-    shipped = exercise_library(150.0, 180.0, 220.0)["resonance-target"]
+    shipped = exercises_by_id(150.0, 180.0, 220.0)["resonance-target"]
     assert shipped.targets == ()
     raw = SimpleNamespace(**{**vars(shipped), **changes})
     with pytest.raises(ValueError, match=message):

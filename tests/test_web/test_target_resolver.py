@@ -81,48 +81,6 @@ def test_browser_target_resolver_matches_python(tmp_path, monkeypatch):
     assert f"# pass {len(cases) + 1}" in completed.stdout, completed.stdout
 
 
-def _exercises_request(reports, goal_profile="feminine_reference"):
-    config = {"goal_profile": goal_profile}
-    return json.dumps({"reports": reports, "config": config, "preferences": {}})
-
-
-@pytest.mark.parametrize("goal_profile", sorted(builtin_goal_profiles()))
-def test_catalog_exercises_are_the_runtime_library_without_recordings(goal_profile):
-    catalog = json.loads((REPO_ROOT / "web" / "app" / "application" / "catalog.json").read_text())
-    entry = _browser_entry()
-    runtime_library = json.loads(entry.exercises_json(_exercises_request([], goal_profile)))
-    assert runtime_library == catalog["exercises"][goal_profile]
-
-
-def test_exercises_from_analysis_sections_match_full_reports(
-    tmp_path, sine_120hz, sine_170hz, sine_200hz
-):
-    entry = _browser_entry()
-    reports = []
-    for index, sound in enumerate((sine_120hz, sine_170hz, sine_200hz)):
-        audio = tmp_path / f"take-{index}.wav"
-        sound.scale_peak(0.5)
-        sound.save(str(audio), "WAV")
-        request = {
-            "path": str(audio),
-            "settings": {},
-            "config": {
-                "goal_profile": "feminine_reference",
-                "whisper_model": "base",
-                "whisper_backend": "auto",
-            },
-            "preferences": {},
-        }
-        response = json.loads(
-            entry.analyze_json(json.dumps(request), lambda _: None, lambda: False)
-        )
-        reports.append(response["report"])
-    full = json.loads(entry.exercises_json(_exercises_request(reports)))
-    projected = [{"analysis": report["analysis"]} for report in reports]
-    assert json.loads(entry.exercises_json(_exercises_request(projected))) == full
-    assert full != json.loads(entry.exercises_json(_exercises_request([])))
-
-
 def test_the_digest_fixture_is_a_definition_the_server_serves():
     # goal-fingerprint.test.ts digests this fixture as the definition the server serves.
     from vocal_analyzer.exercises.models import ExerciseDefinition

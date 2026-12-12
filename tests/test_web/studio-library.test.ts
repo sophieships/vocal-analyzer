@@ -118,7 +118,6 @@ test('a session saved in another tab shows in the Studio library without a reloa
     core: profileCore,
     store: studioTab,
     identity: { id: 'praat', version: '1' },
-    exercises: unused,
     editTranscript: unused,
     runtime: { analyze: unused, presentReport: unused, cancel() {}, dispose() {} },
   });
@@ -210,7 +209,6 @@ test("an analysis that fails in another tab shows as a Couldn't finish row, and 
     core: profileCore,
     store: studioTab,
     identity: { id: 'praat', version: '1' },
-    exercises: unused,
     editTranscript: unused,
     runtime: { analyze: unused, presentReport: unused, cancel() {}, dispose() {} },
   });

@@ -12,7 +12,7 @@ from fastapi.responses import JSONResponse
 from vocal_analyzer.capabilities import capabilities
 from vocal_analyzer.config import UserConfig, load_config, persist_config_update
 from vocal_analyzer.engine.transcription import SUPPORTED_BACKENDS, SUPPORTED_MODELS
-from vocal_analyzer.exercises.library import present_exercise_library
+from vocal_analyzer.exercises.library import exercise_library
 from vocal_analyzer.exercises.targets import MAX_PITCH_TARGET_HZ, MIN_PITCH_TARGET_HZ
 from vocal_analyzer.models.profiles import (
     UNCHOSEN_PROFILE_KEY,
@@ -174,7 +174,7 @@ def _get_exercises_sync() -> ExerciseLibraryView:
             )
             continue
     library = ExerciseLibraryView.model_validate(
-        present_exercise_library(
+        exercise_library(
             results, profile, pitch_anchor_hz=pitch.anchor if pitch is not None else None
         )
     )

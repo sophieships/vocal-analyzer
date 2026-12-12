@@ -1,3 +1,4 @@
+import { storedFileExtension } from './application/audio-layout';
 // The browser build's Settings sections, Storage and backup (storage use, backup export and
 // restore, files without a database entry) and Analyzer (the downloaded packages).
 import { device } from './application/bootstrap';
@@ -300,7 +301,7 @@ async function downloadUnindexed() {
     for (const id of ids) {
       const blob = await deviceOps.readUnindexedFile(id);
       const head = new Uint8Array(await blob.slice(0, 16).arrayBuffer());
-      downloadBlob(blob, 'vocal-analyzer-file-' + id + DL.storedFileExtension(head));
+      downloadBlob(blob, 'vocal-analyzer-file-' + id + storedFileExtension(head));
     }
     deviceUi.unindexedStatus.textContent =
       'Downloaded ' + ids.length + ' file' + (ids.length === 1 ? '' : 's') + '.';

@@ -1,3 +1,4 @@
+import { prepareAudio } from '../application/audio-decode';
 import { ApplicationError, validateSettings } from '../application/contracts';
 import type { AnalysisReport, AnalysisSettings, Contracts } from '../application/contracts';
 import {
@@ -50,12 +51,8 @@ export interface AnalysisTask {
 type PresentationTask = Omit<AnalysisTask, 'file' | 'settings' | 'provenance'> & {
   report: AnalysisReport;
 };
-type ExercisesTask = Pick<
-  AnalysisTask,
-  'jobId' | 'requestId' | 'generation' | 'config' | 'preferences'
-> & { reports: AnalysisReport[] };
 type EditTask = Pick<AnalysisTask, 'jobId' | 'requestId' | 'generation'> & TranscriptEditInput;
-type Result = AnalysisReport | Contracts['ExerciseLibrary'] | Contracts['EditedTranscript'];
+type Result = AnalysisReport | Contracts['EditedTranscript'];
 export interface LiveLease {
   /** Exclusive access ends at release. */
   worker: WorkerPort;
@@ -67,7 +64,7 @@ export interface LiveLease {
 }
 type Progress = (progress: Contracts['JobProgress']) => void;
 type Pending = {
-  task: AnalysisTask | PresentationTask | ExercisesTask | EditTask;
+  task: AnalysisTask | PresentationTask | EditTask;
   progress?: Progress;
   resolve: (result: Result) => void;
   reject: (error: unknown) => void;
@@ -126,25 +123,7 @@ export class BrowserAnalysisRuntime {
     });
   }
 
-  exercises(
-    reports: AnalysisReport[],
-    context: Pick<AnalysisTask, 'config' | 'preferences'>
-  ): Promise<Contracts['ExerciseLibrary']> {
-    if (this.closed)
-      return Promise.reject(new ApplicationError('WORKER_CLOSED', 'Runtime is closed.'));
-    const id = crypto.randomUUID();
-    return new Promise((resolve, reject) => {
-      this.queue.push({
-        task: { ...context, reports, jobId: id, requestId: id, generation: 0 },
-        resolve: (result) => resolve(result as Contracts['ExerciseLibrary']),
-        reject,
-        detach: () => {},
-      });
-      void this.pump();
-    });
-  }
-
-  /** The edited transcript the Python rule makes of `input.words`; queued behind analyses, after live capture. */
+  /** Time `input.words`; queued behind analyses, after live capture. */
   editTranscript(input: TranscriptEditInput): Promise<Contracts['EditedTranscript']> {
     if (this.closed)
       return Promise.reject(new ApplicationError('WORKER_CLOSED', 'Runtime is closed.'));
@@ -340,17 +319,8 @@ export class BrowserAnalysisRuntime {
           const event = parseWorkerEvent(data);
           if (!isCurrentEvent(event, pending.task)) return;
           if (event.type === 'progress') pending.progress?.(event.progress);
-          else if (
-            event.type === 'result' ||
-            event.type === 'exercises-result' ||
-            event.type === 'edit-transcript-result'
-          ) {
-            const expected =
-              'reports' in pending.task
-                ? 'exercises-result'
-                : 'words' in pending.task
-                  ? 'edit-transcript-result'
-                  : 'result';
+          else if (event.type === 'result' || event.type === 'edit-transcript-result') {
+            const expected = 'words' in pending.task ? 'edit-transcript-result' : 'result';
             if (event.type !== expected)
               throw new ApplicationError(
                 'CONTRACT_INVALID',
@@ -362,7 +332,14 @@ export class BrowserAnalysisRuntime {
           else if (event.type === 'error') {
             if (event.error.code === 'PACKAGE_FAILURE') this.options.onPackageFailure?.();
             this.resetWorker();
-            this.finish(undefined, new ApplicationError(event.error.code, event.error.message));
+            this.finish(
+              undefined,
+              new ApplicationError(
+                event.error.code,
+                event.error.message,
+                event.error.code === 'validation_failed' ? 422 : undefined
+              )
+            );
           }
         } catch (error) {
           this.resetWorker();
@@ -385,7 +362,7 @@ export class BrowserAnalysisRuntime {
           new ApplicationError('CONTRACT_INVALID', 'Worker response could not be decoded.')
         );
       };
-      const bytes = 'file' in pending.task ? await pending.task.file.arrayBuffer() : undefined;
+      const audio = 'file' in pending.task ? await prepareAudio(pending.task.file) : undefined;
       if (!current()) return;
       const { jobId, requestId, generation } = pending.task;
       const identity = { version: WORKER_PROTOCOL_VERSION, jobId, requestId, generation } as const;
@@ -402,7 +379,7 @@ export class BrowserAnalysisRuntime {
               audio: {
                 id: jobId,
                 kind: 'audio',
-                byteLength: bytes!.byteLength,
+                byteLength: audio instanceof Blob ? audio.size : audio!.samples.byteLength,
                 mediaType: pending.task.file.type,
               },
               ...(pending.task.speakerEmbedding
@@ -426,29 +403,25 @@ export class BrowserAnalysisRuntime {
                 type: 'present',
                 report: pending.task.report,
               }
-            : 'words' in pending.task
-              ? {
-                  ...identity,
-                  type: 'edit-transcript',
-                  previous: pending.task.previous,
-                  result: pending.task.result,
-                  words: pending.task.words,
-                }
-              : {
-                  ...identity,
-                  config: pending.task.config,
-                  preferences: pending.task.preferences,
-                  type: 'exercises',
-                  reports: pending.task.reports,
-                };
+            : {
+                ...identity,
+                type: 'edit-transcript',
+                previous: pending.task.previous,
+                result: pending.task.result,
+                words: pending.task.words,
+              };
       worker.postMessage(
         {
           request: parseWorkerRequest(request),
-          bytes,
-          manifestUrl: this.options.manifestUrl,
-          expectedApplicationSha256: this.options.expectedApplicationSha256,
+          audio,
+          ...('words' in pending.task
+            ? {}
+            : {
+                manifestUrl: this.options.manifestUrl,
+                expectedApplicationSha256: this.options.expectedApplicationSha256,
+              }),
         },
-        bytes ? [bytes] : []
+        audio && !(audio instanceof Blob) ? [audio.samples.buffer] : []
       );
     } catch (error) {
       if (!current()) return;

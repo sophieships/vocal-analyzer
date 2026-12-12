@@ -1,4 +1,4 @@
-(async () => {
+self.onmessage = async ({ data: inputs }) => {
   const started = performance.now();
   const observations = [];
   let pyodide;
@@ -58,17 +58,23 @@ json.dumps(dict(python=platform.python_version(), numpy=numpy.__version__,
     }
     observe('Runtime initialized');
     const fixtureBytes = await get('fixtures.json');
-    const fixtures = JSON.parse(new TextDecoder().decode(fixtureBytes));
     pyodide.FS.writeFile('/home/pyodide/fixtures.json', fixtureBytes);
-    const filenames = new Set(fixtures.map((fixture) => fixture.file));
+    const { decodeAudio } = await import('./audio-decode.js');
+    const decoded = new Map();
+    for (const [name, input] of inputs) {
+      const length = input instanceof Blob ? input.size : input.samples.byteLength;
+      decoded.set(name, await decodeAudio(input, name, length, async () => core));
+    }
+    pyodide.globals.set('browser_audio', (name) => decoded.get(name));
     const harnessFiles = [
+      'cmu-slt-a0001.wav',
       'report.py',
       'suite.py',
       'operations.py',
       'harness.json',
       'request-defaults.json',
     ];
-    for (const name of [...filenames, ...harnessFiles]) {
+    for (const name of harnessFiles) {
       pyodide.FS.writeFile(`/home/pyodide/${name}`, await get(name));
     }
     observe('Analyzing fixtures through the production entry point');
@@ -108,4 +114,4 @@ json.dumps(run_operations('/home/pyodide/cmu-slt-a0001.wav'), allow_nan=False)
   } catch (error) {
     postMessage({ status: 'failed', error: String(error), stack: error.stack, observations });
   }
-})();
+};

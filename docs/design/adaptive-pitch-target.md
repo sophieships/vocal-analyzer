@@ -12,8 +12,8 @@ with the take. The user-facing account is `docs/user/en/exercises.md`.
 
 | Concern | Code |
 |---|---|
-| Cents tolerances | `exercises/library.py` (`tolerance_unit="cents"`); scoring in `exercises/scoring.py` |
-| Saved anchor in target derivation | `rust/crates/vocal-core/src/exercise_targets.rs` (`exercises/targets.py` `exercise_target_profile(saved_pitch_anchor_hz=)`); read by `web/api.py` and `web/browser-runtime/browser_entry.py` |
+| Cents tolerances | `rust/crates/vocal-core/src/exercise_library.rs` (`ErrorUnit::Cents`); scoring in `exercises/scoring.py` |
+| Saved anchor in target derivation | `rust/crates/vocal-core/src/exercise_targets.rs` via `web/api.py` and `web/app/application/browser.ts` |
 | Write bounds | `web/api.py` preferences PATCH and `web/app/storage/preferences.ts` reject a new anchor outside 60–700 Hz (`catalog.json` `pitch_anchor_bounds_hz`); a stored one keeps its bounded read |
 | Step rule | `web/app/practice/adaptive-target.ts` (pure) |
 | Recap lines | `web/app/practice/cents-scoring.ts` |

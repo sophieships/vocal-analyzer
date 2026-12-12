@@ -53,11 +53,7 @@ export interface TypedWord {
 
 export interface ApplicationOperations {
   getTargets(): Promise<Contracts['Targets']>;
-  /**
-   * The browser build builds a library from saved recordings with the analysis runtime; when that
-   * needs the runtime, `runtimeUsable` says whether it may be used, and false rejects with `CANCELLED`.
-   */
-  getExercises(runtimeUsable: () => Promise<boolean>): Promise<Contracts['ExerciseLibrary']>;
+  getExercises(): Promise<Contracts['ExerciseLibrary']>;
   listPracticeRecords(): Promise<Contracts['PracticeRecordList']>;
   createPracticeRecord(
     record: Contracts['PracticeRecordCreate']
@@ -121,16 +117,8 @@ export interface ApplicationOperations {
     settings: AnalysisSettings,
     transcriptSource?: TranscriptSource
   ): Promise<Contracts['JobAccepted']>;
-  /**
-   * Replaces a session's edited transcript with `words`, in order, and returns what was stored. The
-   * browser build times the words with the analysis runtime; `runtimeUsable` says whether it may be
-   * used, and false rejects with `CANCELLED` and stores nothing.
-   */
-  putSessionTranscript(
-    id: string,
-    words: TypedWord[],
-    runtimeUsable: () => Promise<boolean>
-  ): Promise<Contracts['EditedTranscript']>;
+  /** Replaces a session's edited transcript and returns what was stored. */
+  putSessionTranscript(id: string, words: TypedWord[]): Promise<Contracts['EditedTranscript']>;
   submitHeldJob(id: string): Promise<Contracts['JobAccepted']>;
   /** Queued and running analyses, including jobs started by another page. */
   listActiveJobs(): Promise<Contracts['ActiveJobList']>;

@@ -1,4 +1,5 @@
 // Vowel chains and the live snapshot reference on Resonance target, in the booted Practice surface.
+import { starterLibrary } from './browser-application-fixture.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
@@ -8,7 +9,7 @@ import { closeTakeSettings, openTakeSettings } from '../web_golden/practice-take
 const catalog = JSON.parse(
   readFileSync(new URL('../../web/app/application/catalog.json', import.meta.url))
 );
-const chains = catalog.exercises.feminine_reference.items.find(
+const chains = (await starterLibrary()).items.find(
   (item) => item.id === 'resonance-target'
 ).sequences;
 

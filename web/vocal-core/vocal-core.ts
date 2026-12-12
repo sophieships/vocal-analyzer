@@ -107,6 +107,7 @@ export interface VocalCore {
     hop: number,
     window: number
   ): Float64Array;
+  decodeMp3(bytes: Uint8Array): { samples: Float32Array; sampleRate: number } | null;
   /** Regular F0 contour in Hz with zeros for unvoiced frames. */
   perturbation(
     pcm: Float64Array,
@@ -141,6 +142,7 @@ export interface VocalCore {
     standard: SibilantBand | null;
     wide: SibilantBand | null;
   };
+  exerciseLibraryJson(this: void, request: string): string;
   exerciseTargetProfileJson(this: void, request: string): string;
   /** Smoothed cepstral peak prominence in dB, or null for an undefined measurement. */
   extractCpps(samples: Mono, sampleRateHz: number): number | null;
@@ -253,6 +255,21 @@ export async function loadVocalCore(
         core.batch_pitch(handle, rate, floor, ceiling, hop, window)
       );
     },
+    decodeMp3(bytes) {
+      const handle = core.mp3_new(bytes.length) >>> 0;
+      if (!handle) throw new RangeError('Cannot allocate MP3 input.');
+      try {
+        const input = core.mp3_input(handle) >>> 0;
+        new Uint8Array(core.memory.buffer, input, bytes.length).set(bytes);
+        const length = core.mp3_decode(handle);
+        if (!length) return null;
+        const output = core.mp3_output(handle) >>> 0;
+        const samples = new Float32Array(core.memory.buffer, output, length).slice();
+        return { samples, sampleRate: core.mp3_rate(handle) };
+      } finally {
+        core.mp3_free(handle);
+      }
+    },
     perturbation(pcm, rate, f0, firstS, hopS) {
       const [jitter, shimmer] = batch(core, [pcm, f0], 2, (handle) =>
         core.batch_perturbation(handle, rate, firstS, hopS)
@@ -293,6 +310,7 @@ export async function loadVocalCore(
       return { standard: band(0), wide: band(8) };
     },
     goalProfileJson: (request) => profileJson(request, () => core.goal_profile_run()),
+    exerciseLibraryJson: (request) => profileJson(request, () => core.exercise_library_run()),
     extractCpps(samples, sampleRateHz) {
       if (!Number.isInteger(sampleRateHz) || sampleRateHz < 0 || sampleRateHz > 0xffffffff) {
         throw new RangeError('Expected an unsigned integer sample rate.');

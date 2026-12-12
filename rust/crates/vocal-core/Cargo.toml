@@ -9,6 +9,8 @@ publish.workspace = true
 
 [dependencies]
 libm.workspace = true
+# Pin the frame header API shared with nanomp3. Disable wide for scalar native/WASM parity.
+nanomp3-core = { version = "=0.2.0", default-features = false, features = ["layer12"] }
 
 [lints]
 workspace = true

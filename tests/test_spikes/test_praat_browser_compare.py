@@ -51,6 +51,7 @@ def suite(architecture: str) -> dict:
         "results": {
             "speech.wav": {
                 "status": "complete",
+                "audio": {"sample_rate": 16000, "samples": 16000, "sha256": "0" * 64},
                 "settings": {},
                 "elapsed_seconds": 1.0,
                 "report": report(),
@@ -71,6 +72,13 @@ def suites(native_architecture: str = "x86_64") -> tuple[dict, dict]:
 
 def browser_report(browser: dict) -> dict:
     return browser["result"]["results"]["speech.wav"]["report"]
+
+
+def test_decode_drift_fails_even_when_reports_match() -> None:
+    native, browser = suites()
+    browser["result"]["results"]["speech.wav"]["audio"]["sha256"] = "1" * 64
+    gate = compare.compare(native, browser, "x86_64")["gate"]
+    assert gate["failures"] == ["speech.wav: decoded audio differs"]
 
 
 def test_matching_reports_pass_and_record_the_evidence_identity() -> None:
