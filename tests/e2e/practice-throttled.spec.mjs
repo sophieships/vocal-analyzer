@@ -213,7 +213,9 @@ if (process.env.VOCAL_ANALYZER_RUN_THROTTLE === '1') {
         if (mode === 'calibrated') await chooseTakeSetting(page, 'Show', 'Both');
         if (mode === 'guided') {
           await chooseFeminineReference(page);
-          await page.getByRole('button', { name: /^Today's session is ready/ }).click();
+          await page
+            .getByRole('button', { name: "Today's session is ready: Higher pitch", exact: true })
+            .click();
           await expect(page.getByRole('heading', { name: 'Warmup, straw hum' })).toBeVisible();
           await page.getByRole('button', { name: 'Start', exact: true }).click();
         } else await startPracticeTake(page);
