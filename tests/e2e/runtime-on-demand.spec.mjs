@@ -7,6 +7,7 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fakeMicrophone, playTone } from './browsers.mjs';
 import { assembleRelease, site, takeLogged } from './releases.mjs';
+import { runtimePackage } from './runtime/studio.mjs';
 import { restoreBackup, reportBackup } from './seed.mjs';
 
 test.use({ launchOptions: fakeMicrophone() });
@@ -190,17 +191,13 @@ test('a saved report on a device without the runtime opens only after the user a
   }
 });
 
-test('delayed reading consent cannot interrupt Settings after navigation', async ({
-  context,
-  page,
-  browserName,
-}) => {
+async function whileReadingWaitsInSettings(page, browserName, check) {
   test.skip(browserName !== 'chromium', 'The delayed consent regression runs in Chromium');
   const server = await site(assembled);
   const manifest = new URL(assembled.release.runtimeManifestUrl, server.url).href;
   const requested = Promise.withResolvers();
   const resume = Promise.withResolvers();
-  await context.route(manifest, async (route) => {
+  await page.context().route(manifest, async (route) => {
     requested.resolve();
     await resume.promise;
     await route.continue();
@@ -217,10 +214,33 @@ test('delayed reading consent cannot interrupt Settings after navigation', async
     const sheet = page.getByRole('dialog', { name: 'Download the analyzer to this browser?' });
     await expect(sheet.waitFor({ state: 'attached', timeout: 1000 })).rejects.toThrow('Timeout');
     await expect(page.locator('#settings-view')).not.toHaveAttribute('inert', '');
-    await page.goBack();
-    await expect(sheet).toBeVisible();
+    await check(sheet);
   } finally {
     resume.resolve();
     await server.close();
   }
+}
+
+test('delayed reading consent cannot interrupt Settings after navigation', async ({
+  page,
+  browserName,
+}) => {
+  await whileReadingWaitsInSettings(page, browserName, async (sheet) => {
+    await page.goBack();
+    await expect(sheet).toBeVisible();
+  });
+});
+
+test('Back opens the saved reading without consent after installing the analyzer in Settings', async ({
+  page,
+  browserName,
+}) => {
+  await whileReadingWaitsInSettings(page, browserName, async (sheet) => {
+    const runtime = runtimePackage(page);
+    await runtime.getByRole('button', { name: 'Install' }).click();
+    await expect(runtime.getByRole('status')).toHaveText(/^Installed\. /);
+    await page.goBack();
+    await expect(page.locator('#reading-name')).toHaveText('take-1');
+    await expect(sheet).toHaveCount(0);
+  });
 });
