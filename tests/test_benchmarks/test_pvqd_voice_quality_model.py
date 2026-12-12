@@ -290,7 +290,9 @@ def test_trained_artifact_declares_the_feature_method_versions_it_saw() -> None:
         rows, targets, n_splits=3, bootstrap_iterations=5, random_seed=7
     )
 
-    assert report.to_artifact_dict()["method_versions"] == {
+    from vocal_analyzer.perception.features import FEATURE_METHOD_FIELDS
+
+    expected = dict.fromkeys(FEATURE_METHOD_FIELDS, "1") | {
         "corrected_h1_h2_db": "4",
         "h1_a3_db": "4",
         "formants.formant_dispersion_hz": "5",
@@ -302,6 +304,7 @@ def test_trained_artifact_declares_the_feature_method_versions_it_saw() -> None:
         "formants.per_vowel.evidence.vowel_class_count": "5",
         "formants.per_vowel.evidence.mean_stability": "5",
     }
+    assert report.to_artifact_dict()["method_versions"] == expected
 
 
 def test_training_refuses_rows_measured_with_different_methods() -> None:

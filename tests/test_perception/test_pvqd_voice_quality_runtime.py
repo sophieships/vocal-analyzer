@@ -428,6 +428,31 @@ def test_shipped_artifact_refuses_other_measurement_method(field):
     assert result.metric_evidence["voice_quality_perception"].reasons == ("incompatible_model",)
 
 
+@pytest.mark.parametrize(
+    "field",
+    [
+        "pitch.median",
+        "harmonicity.mean_hnr_db",
+        "voice_quality.cpps_db",
+        "voice_quality.raw_h1_h2_db",
+        "voice_quality.jitter_local_percent",
+        "voice_quality.shimmer_local_percent",
+        "voice_quality.alpha_ratio_db",
+        "voice_quality.hammarberg_index_db",
+        "voice_quality.spectral_slope_db_per_oct",
+    ],
+)
+def test_shipped_artifact_refuses_bumped_baseline_feature_method(field):
+    _load_default_pvqd_voice_quality_artifact.cache_clear()
+    artifact = load_pvqd_voice_quality_artifact()
+    result = _result()
+    result.analysis_method_version = {**CURRENT_PIPELINE_METHODS, field: "2"}
+
+    assert artifact is not None
+    assert predict_pvqd_voice_quality(result, artifact) is None
+    assert result.metric_evidence["voice_quality_perception"].reasons == ("incompatible_model",)
+
+
 SPEECH_WAV = Path(__file__).resolve().parents[2] / "spikes" / "fixtures" / "cmu-slt-a0001.wav"
 
 
