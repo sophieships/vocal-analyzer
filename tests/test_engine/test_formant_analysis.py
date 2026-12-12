@@ -10,6 +10,7 @@ from tests.test_engine.formant_helpers import (
     _COARSE_CANDIDATE_COUNT,
     _NarrowBandFormant,
     _plausible_score,
+    _TrackScore,
 )
 from vocal_analyzer.engine.formant_analysis import (
     CORRIDOR_CEILINGS_HZ,
@@ -18,7 +19,6 @@ from vocal_analyzer.engine.formant_analysis import (
     _select_formant_analysis_corridor,
     prepare_formant_analysis,
 )
-from vocal_analyzer.engine.formant_scoring import _TrackScore
 from vocal_analyzer.engine.formants import (
     extract_formants,
 )
@@ -80,7 +80,7 @@ def test_select_formant_analysis_corridor_skips_candidate_on_scoring_value_error
         raised["count"] += 1
         raise ValueError("degenerate scoring array")
 
-    monkeypatch.setattr("vocal_analyzer.engine.formant_scoring._score_formant_track", fake_score)
+    monkeypatch.setattr("tests.test_engine.formant_helpers._score_formant_track", fake_score)
 
     with caplog.at_level(logging.WARNING):
         selection = _select_formant_analysis_corridor(
@@ -114,7 +114,7 @@ def test_select_formant_analysis_corridor_propagates_unexpected_scoring_error(
     def fake_score(_formant, _voiced_times) -> _TrackScore:
         raise RuntimeError("unexpected scoring failure")
 
-    monkeypatch.setattr("vocal_analyzer.engine.formant_scoring._score_formant_track", fake_score)
+    monkeypatch.setattr("tests.test_engine.formant_helpers._score_formant_track", fake_score)
 
     with pytest.raises(RuntimeError, match="unexpected scoring failure"):
         _select_formant_analysis_corridor(
@@ -148,7 +148,7 @@ def test_select_formant_analysis_corridor_recovers_after_value_error(
             raise ValueError("degenerate scoring array")
         return _plausible_score(float(call["n"]))  # ascending cost: the first survivor wins
 
-    monkeypatch.setattr("vocal_analyzer.engine.formant_scoring._score_formant_track", fake_score)
+    monkeypatch.setattr("tests.test_engine.formant_helpers._score_formant_track", fake_score)
 
     selection = _select_formant_analysis_corridor(
         _FakeSound(),

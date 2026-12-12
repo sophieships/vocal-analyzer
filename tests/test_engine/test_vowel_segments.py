@@ -9,7 +9,6 @@ import pytest
 from vocal_analyzer.engine.pitch import VoicedFrameInfo, extract_pitch
 from vocal_analyzer.engine.vowel_segments import (
     _classify_vowel,
-    _expand_and_validate_segment,
     _merge_overlapping,
     compute_weighted_formants,
     detect_vowel_segments,
@@ -466,31 +465,20 @@ def test_measure_aligned_vowel_segments_excludes_out_of_band_survivors() -> None
     assert unguarded == []
 
 
-def test_expand_and_validate_segment_drops_out_of_band_f3() -> None:
-    """The heuristic detect path guards through _expand_and_validate_segment:
-    an out-of-band F3 is discarded while stable in-band F1/F2 keep the segment."""
+def test_heuristic_segment_drops_out_of_band_f3(monkeypatch) -> None:
+    from vocal_analyzer.engine.intensity import IntensityTrack
 
-    class _FlatIntensity:
-        def get_value(self, _time: float) -> float:
-            return 70.0
-
-    class _FlatSound:
-        def get_total_duration(self) -> float:
-            return 1.0
-
+    times = np.arange(100) * 0.01
+    intensity = IntensityTrack(None, 0.0, 0.01, 70 - 100 * (times - 0.5) ** 2)
+    monkeypatch.setattr(
+        "vocal_analyzer.engine.vowel_segments.intensity_track", lambda *_: intensity
+    )
     formant = _SequenceFormant(
         {1: [500.0] * 400, 2: [1600.0] * 400, 3: [14050.9] * 400},
     )
-
-    segment = _expand_and_validate_segment(
-        0.5,
-        _FlatIntensity(),  # type: ignore[arg-type]
-        formant,  # type: ignore[arg-type]
-        lambda _time: True,
-        _FlatSound(),  # type: ignore[arg-type]
-        ceiling_hz=6500.0,
-    )
-    assert segment is not None
+    sound = parselmouth.Sound(np.ones(16000), 16000)
+    voiced = VoicedFrameInfo(times, np.ones(100, dtype=bool), 100)
+    [segment] = detect_vowel_segments(sound, voiced, formant, ceiling_hz=6500.0)
     assert segment.f1 == 500.0
     assert segment.f3 is None
 

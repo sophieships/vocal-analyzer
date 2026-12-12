@@ -18,14 +18,14 @@ from __future__ import annotations
 import logging
 import math
 from collections.abc import Callable
+from dataclasses import astuple
 
 import numpy as np
 import parselmouth
 
-from vocal_analyzer.engine.formant_analysis import is_formant_within_ceiling
-from vocal_analyzer.engine.intensity import IntensityTrack, intensity_track
+from vocal_analyzer.engine.intensity import intensity_track
 from vocal_analyzer.engine.pitch import VoicedFrameInfo
-from vocal_analyzer.engine.saved import BurgTrack, burg
+from vocal_analyzer.engine.saved import BurgTrack, burg, measure, optional
 
 # The vowel-class center table and label lookup are pure dict data with no
 # acoustic dependencies, so they live in the stdlib-only leaf
@@ -50,26 +50,27 @@ from vocal_analyzer.models.results import (
 from vocal_analyzer.models.timeline import AlignedVowelSegment
 
 MIN_SEGMENT_DURATION = 0.03  # 30ms — short vowels can be this brief
-MIN_STABLE_FRAMES = 3
-MAX_FORMANT_CV = 0.15  # 15% coefficient of variation for "stable" segments
-REJECTION_CV = 0.30  # segments above this CV are rejected entirely
 logger = logging.getLogger(__name__)
 
 
-def _voicing_lookup(info: VoicedFrameInfo) -> Callable[[float], bool]:
+def _voicing_gap(info: VoicedFrameInfo) -> float:
     times = info.voiced_times
     indices = np.flatnonzero(info.voiced_mask)
     # Divide by frame-index separation so true unvoiced frames do not inflate
     # the pitch step. Half a step covers each voiced frame's own cell only:
     # even one missing pitch frame retains a full unvoiced cell between them.
     step = float(np.median(np.diff(times) / np.diff(indices))) if len(times) > 1 else 0.0
-    maximum_gap = step / 2.0
+    return step / 2.0 + 1e-12
+
+
+def _voicing_lookup(info: VoicedFrameInfo) -> Callable[[float], bool]:
+    times = info.voiced_times
+    maximum_gap = _voicing_gap(info)
 
     def is_voiced(time: float) -> bool:
         index = int(np.searchsorted(times, time))
         return any(
-            0 <= candidate < len(times)
-            and abs(float(times[candidate]) - time) <= maximum_gap + 1e-12
+            0 <= candidate < len(times) and abs(float(times[candidate]) - time) <= maximum_gap
             for candidate in (index - 1, index)
         )
 
@@ -131,27 +132,20 @@ def detect_vowel_segments(
     else:
         plausibility_ceiling = math.inf if ceiling_hz is None else ceiling_hz
 
-    nuclei = _find_intensity_peaks(intensity, sound)
-    if not nuclei:
-        return []
-
-    is_voiced = _voicing_lookup(voiced_info)
-
+    intervals = measure(
+        "nuclei",
+        intensity.values_db,
+        voiced_info.voiced_times,
+        intensity.first_time_s,
+        intensity.step_s,
+        sound.get_total_duration(),
+        _voicing_gap(voiced_info),
+    )
     segments = []
-    for nucleus_time in nuclei:
-        if not is_voiced(nucleus_time):
-            continue
-        segment = _expand_and_validate_segment(
-            nucleus_time,
-            intensity,
-            formant,
-            is_voiced,
-            sound,
-            ceiling_hz=plausibility_ceiling,
-        )
+    for start, end in intervals.reshape(-1, 2).tolist():
+        segment = _measure_segment(start, end, formant, plausibility_ceiling)
         if segment is not None:
             segments.append(segment)
-
     return _merge_overlapping(segments)
 
 
@@ -173,7 +167,6 @@ def measure_aligned_vowel_segments(
         return []
     plausibility_ceiling = math.inf if ceiling_hz is None else ceiling_hz
 
-    time_step = 0.005
     is_voiced = _voicing_lookup(voiced_info)
 
     measured: list[VowelSegment] = []
@@ -182,14 +175,8 @@ def measure_aligned_vowel_segments(
         end = min(segment.end, sound_duration)
         if end <= start or end - start < MIN_SEGMENT_DURATION:
             continue
-        measured_segment = _measure_aligned_vowel_segment(
-            segment,
-            start,
-            end,
-            formant,
-            is_voiced,
-            time_step=time_step,
-            ceiling_hz=plausibility_ceiling,
+        measured_segment = _measure_segment(
+            start, end, formant, plausibility_ceiling, is_voiced, segment
         )
         if measured_segment is not None:
             measured.append(measured_segment)
@@ -199,59 +186,27 @@ def measure_aligned_vowel_segments(
     return _merge_overlapping(measured)
 
 
-def _measure_aligned_vowel_segment(
-    aligned_segment: AlignedVowelSegment,
+def _measure_segment(
     start: float,
     end: float,
     formant: BurgTrack,
-    is_voiced: Callable[[float], bool],
-    *,
-    time_step: float,
     ceiling_hz: float,
+    is_voiced: Callable[[float], bool] | None = None,
+    aligned_segment: AlignedVowelSegment | None = None,
 ) -> VowelSegment | None:
-    sample_times = np.arange(start, end, time_step)
-    if len(sample_times) < MIN_STABLE_FRAMES:
+    rows = [
+        [formant.get_value_at_time(i, t) for i in (1, 2, 3)]
+        for t in np.arange(start, end, 0.005)
+        if is_voiced is None or is_voiced(t)
+    ]
+    data = measure("stable", rows, (), ceiling_hz)
+    if not len(data):
         return None
-
-    f1_vals, f2_vals, f3_vals = [], [], []
-    for t in sample_times:
-        if not is_voiced(float(t)):
-            continue
-        f1 = formant.get_value_at_time(1, float(t))
-        f2 = formant.get_value_at_time(2, float(t))
-        f3 = formant.get_value_at_time(3, float(t))
-        if is_formant_within_ceiling(f1, ceiling_hz) and is_formant_within_ceiling(f2, ceiling_hz):
-            f1_vals.append(f1)
-            f2_vals.append(f2)
-            if is_formant_within_ceiling(f3, ceiling_hz):
-                f3_vals.append(f3)
-
-    if len(f1_vals) < MIN_STABLE_FRAMES:
-        return None
-
-    f1_arr = np.array(f1_vals)
-    f2_arr = np.array(f2_vals)
-    f1_cv = float(np.std(f1_arr) / np.mean(f1_arr)) if np.mean(f1_arr) > 0 else 1.0
-    f2_cv = float(np.std(f2_arr) / np.mean(f2_arr)) if np.mean(f2_arr) > 0 else 1.0
-    avg_cv = (f1_cv + f2_cv) / 2
-    if avg_cv > REJECTION_CV:
-        return None
-
-    stability = max(0.0, min(1.0, 1.0 - avg_cv / MAX_FORMANT_CV))
-    trim = max(1, len(f1_arr) // 5)
-    center_f1 = f1_arr[trim:-trim] if len(f1_arr) > 2 * trim else f1_arr
-    center_f2 = f2_arr[trim:-trim] if len(f2_arr) > 2 * trim else f2_arr
-    f1_median = round(float(np.median(center_f1)), 1)
-    f2_median = round(float(np.median(center_f2)), 1)
-    f3_median = None
-    if f3_vals:
-        f3_arr = np.array(f3_vals)
-        f3_trim = max(1, len(f3_arr) // 5)
-        center_f3 = f3_arr[f3_trim:-f3_trim] if len(f3_arr) > 2 * f3_trim else f3_arr
-        f3_median = round(float(np.median(center_f3)), 1)
+    f1_median, f2_median, f3, stability = data.tolist()
+    f3_median = optional(f3)
     vowel_class = (
         aligned_segment.vowel_class
-        if aligned_segment.vowel_class in VALID_VOWEL_CLASS_NAMES
+        if aligned_segment is not None and aligned_segment.vowel_class in VALID_VOWEL_CLASS_NAMES
         else _classify_vowel(f1_median, f2_median)
     )
 
@@ -262,152 +217,7 @@ def _measure_aligned_vowel_segment(
         f1=f1_median,
         f2=f2_median,
         f3=f3_median,
-        stability_score=round(stability, 3),
-        vowel_class=vowel_class,
-    )
-
-
-def _find_intensity_peaks(
-    intensity: IntensityTrack,
-    sound: parselmouth.Sound,
-) -> list[float]:
-    """Find local intensity peaks that likely correspond to vowel nuclei."""
-    duration = sound.get_total_duration()
-    step = 0.01
-    start_time = intensity.first_time_s
-    times = np.arange(start_time, duration - step, step)
-
-    if len(times) < 3:
-        return []
-
-    values = np.array([intensity.get_value(t) for t in times])
-    valid_mask = ~np.isnan(values)
-    if not np.any(valid_mask):
-        return []
-
-    min_valid = np.nanmin(values)
-    values = np.where(valid_mask, values, min_valid)
-
-    # Adaptive threshold: mean + 0.3 * std selects louder portions
-    threshold = np.mean(values[valid_mask]) + 0.3 * np.std(values[valid_mask])
-
-    peaks = []
-    min_spacing = 0.05  # 50ms minimum between peaks
-    last_peak_time = -1.0
-
-    for i in range(1, len(values) - 1):
-        if values[i] > threshold and values[i] >= values[i - 1] and values[i] >= values[i + 1]:
-            t = float(times[i])
-            if t - last_peak_time >= min_spacing:
-                peaks.append(t)
-                last_peak_time = t
-
-    return peaks
-
-
-def _expand_and_validate_segment(
-    nucleus_time: float,
-    intensity: IntensityTrack,
-    formant: BurgTrack,
-    is_voiced: Callable[[float], bool],
-    sound: parselmouth.Sound,
-    *,
-    ceiling_hz: float,
-) -> VowelSegment | None:
-    """Expand a vowel nucleus into a segment and validate formant stability."""
-    step = 0.005  # 5ms expansion steps
-    duration = sound.get_total_duration()
-
-    nucleus_intensity = intensity.get_value(nucleus_time)
-    if math.isnan(nucleus_intensity):
-        return None
-
-    # Expand while intensity stays within 6 dB of nucleus and region is voiced
-    local_threshold = nucleus_intensity - 6.0
-
-    start = nucleus_time
-    while start - step > 0:
-        t = start - step
-        val = intensity.get_value(t)
-        if math.isnan(val) or val < local_threshold or not is_voiced(t):
-            break
-        start = t
-
-    end = nucleus_time
-    while end + step < duration:
-        t = end + step
-        val = intensity.get_value(t)
-        if math.isnan(val) or val < local_threshold or not is_voiced(t):
-            break
-        end = t
-
-    seg_duration = end - start
-    if seg_duration < MIN_SEGMENT_DURATION:
-        return None
-
-    # Sample formants within the segment
-    sample_times = np.arange(start, end, 0.005)
-    if len(sample_times) < MIN_STABLE_FRAMES:
-        return None
-
-    f1_vals, f2_vals, f3_vals = [], [], []
-    for t in sample_times:
-        f1 = formant.get_value_at_time(1, float(t))
-        f2 = formant.get_value_at_time(2, float(t))
-        f3 = formant.get_value_at_time(3, float(t))
-        if is_formant_within_ceiling(f1, ceiling_hz) and is_formant_within_ceiling(f2, ceiling_hz):
-            f1_vals.append(f1)
-            f2_vals.append(f2)
-            if is_formant_within_ceiling(f3, ceiling_hz):
-                f3_vals.append(f3)
-
-    if len(f1_vals) < MIN_STABLE_FRAMES:
-        return None
-
-    f1_arr = np.array(f1_vals)
-    f2_arr = np.array(f2_vals)
-
-    # Coefficient of variation for formant stability
-    f1_cv = float(np.std(f1_arr) / np.mean(f1_arr)) if np.mean(f1_arr) > 0 else 1.0
-    f2_cv = float(np.std(f2_arr) / np.mean(f2_arr)) if np.mean(f2_arr) > 0 else 1.0
-    avg_cv = (f1_cv + f2_cv) / 2
-
-    if avg_cv > REJECTION_CV:
-        return None
-
-    # Stability score: 1.0 at CV=0, 0.0 at CV=MAX_FORMANT_CV, clamped [0, 1].
-    # Segments above MAX_FORMANT_CV but below REJECTION_CV survive with zero weight.
-    stability = max(0.0, min(1.0, 1.0 - avg_cv / MAX_FORMANT_CV))
-
-    # Use stable center: trim outer 20% on each side to avoid transitions
-    f1_trim = max(1, len(f1_arr) // 5)
-    center_f1 = f1_arr[f1_trim:-f1_trim] if len(f1_arr) > 2 * f1_trim else f1_arr
-    center_f2 = f2_arr[f1_trim:-f1_trim] if len(f2_arr) > 2 * f1_trim else f2_arr
-
-    center_f3: np.ndarray | None = None
-    if f3_vals:
-        f3_arr = np.array(f3_vals)
-        f3_trim = max(1, len(f3_arr) // 5)
-        center_f3 = f3_arr[f3_trim:-f3_trim] if len(f3_arr) > 2 * f3_trim else f3_arr
-
-    f1_median = round(float(np.median(center_f1)), 1)
-    f2_median = round(float(np.median(center_f2)), 1)
-    f3_median = (
-        round(float(np.median(center_f3)), 1)
-        if center_f3 is not None and len(center_f3) > 0
-        else None
-    )
-
-    vowel_class = _classify_vowel(f1_median, f2_median)
-
-    return VowelSegment(
-        start_time=round(start, 4),
-        end_time=round(end, 4),
-        duration=round(seg_duration, 4),
-        f1=f1_median,
-        f2=f2_median,
-        f3=f3_median,
-        stability_score=round(stability, 3),
+        stability_score=stability,
         vowel_class=vowel_class,
     )
 
@@ -417,22 +227,8 @@ def _classify_vowel(f1: float, f2: float) -> VowelClassName:
 
     Uses normalized Euclidean distance to the nearest vowel class center.
     """
-    best_class: VowelClassName = "mid-central"
-    best_dist = float("inf")
-
-    # Normalize: F1 range ~250-900, F2 range ~800-2800
-    f1_range = 650.0
-    f2_range = 2000.0
-
-    for cls_name, cls_data in VOWEL_CLASSES.items():
-        f1_diff = (f1 - cls_data["f1_center"]) / f1_range
-        f2_diff = (f2 - cls_data["f2_center"]) / f2_range
-        dist = math.sqrt(f1_diff**2 + f2_diff**2)
-        if dist < best_dist:
-            best_dist = dist
-            best_class = cls_name
-
-    return best_class
+    centers = [(v["f1_center"], v["f2_center"]) for v in VOWEL_CLASSES.values()]
+    return tuple(VOWEL_CLASSES)[int(measure("classify", centers, (), f1, f2)[0])]
 
 
 def _merge_overlapping(segments: list[VowelSegment]) -> list[VowelSegment]:
@@ -441,30 +237,12 @@ def _merge_overlapping(segments: list[VowelSegment]) -> list[VowelSegment]:
         return segments
 
     ordered_segments = sorted(segments, key=lambda s: s.start_time)
-    merged = [ordered_segments[0]]
-
-    for seg in ordered_segments[1:]:
-        prev = merged[-1]
-        if seg.start_time <= prev.end_time + 0.01 and seg.vowel_class == prev.vowel_class:
-            # Keep formant values from the higher-stability segment
-            better = seg if seg.stability_score >= prev.stability_score else prev
-            new_end = max(prev.end_time, seg.end_time)
-            added = max(0.0, seg.end_time - max(prev.end_time, seg.start_time))
-            merged_duration = round(prev.duration + added, 4)
-            merged[-1] = VowelSegment(
-                start_time=prev.start_time,
-                end_time=new_end,
-                duration=merged_duration,
-                f1=better.f1,
-                f2=better.f2,
-                f3=better.f3,
-                stability_score=better.stability_score,
-                vowel_class=better.vowel_class,
-            )
-        else:
-            merged.append(seg)
-
-    return merged
+    names = tuple(VOWEL_CLASSES)
+    rows = [(*astuple(s)[:7], names.index(s.vowel_class)) for s in ordered_segments]
+    return [
+        VowelSegment(a, b, d, f1, f2, optional(f3), score, names[int(k)])
+        for a, b, d, f1, f2, f3, score, k in measure("merge", rows).reshape(-1, 8).tolist()
+    ]
 
 
 def summarize_by_vowel_class(
@@ -484,27 +262,18 @@ def summarize_by_vowel_class(
 
     summaries = []
     for cls_name, segs in sorted(groups.items()):
-        f1_values = np.array([s.f1 for s in segs])
-        f2_values = np.array([s.f2 for s in segs])
-        f3_values = np.array([s.f3 for s in segs if s.f3 is not None])
-
-        f1_med = round(float(np.median(f1_values)), 1)
-        f2_med = round(float(np.median(f2_values)), 1)
-        f3_med = round(float(np.median(f3_values)), 1) if len(f3_values) > 0 else None
-
+        values = _aggregate(segs)
         summaries.append(
             VowelClassSummary(
-                vowel_class=cls_name,
-                count=len(segs),
-                f1_median=f1_med,
-                f2_median=f2_med,
-                f3_median=f3_med,
-                f1_std=round(float(np.std(f1_values)), 1),
-                f2_std=round(float(np.std(f2_values)), 1),
+                cls_name, len(segs), values[3], values[6], optional(values[9]), values[4], values[7]
             )
         )
-
     return summaries
+
+
+def _aggregate(segments: list[VowelSegment]) -> np.ndarray:
+    rows = [[s.f1, s.f2, s.f3, s.stability_score, s.duration] for s in segments]
+    return measure("aggregate", rows)
 
 
 def compute_weighted_formants(
@@ -524,33 +293,14 @@ def compute_weighted_formants(
     if not segments:
         return 0.0, 0.0, None
 
-    weighted = [
-        (s, s.stability_score * s.duration) for s in segments if s.stability_score * s.duration > 0
-    ]
+    return weighted_summary(segments)[:3]
 
-    if not weighted:
+
+def weighted_summary(segments: list[VowelSegment]) -> tuple[float, float, float | None, float]:
+    values = _aggregate(segments)
+    if not values[0]:
         logger.warning(
             "Per-vowel formant analysis falling back to unweighted medians: no segment "
             "had a positive weight."
         )
-        f1s = [s.f1 for s in segments]
-        f2s = [s.f2 for s in segments]
-        f3s = [s.f3 for s in segments if s.f3 is not None]
-        return (
-            round(float(np.median(f1s)), 1),
-            round(float(np.median(f2s)), 1),
-            round(float(np.median(f3s)), 1) if f3s else None,
-        )
-
-    total_weight = sum(w for _, w in weighted)
-    f1_weighted = round(float(sum(s.f1 * w for s, w in weighted) / total_weight), 1)
-    f2_weighted = round(float(sum(s.f2 * w for s, w in weighted) / total_weight), 1)
-
-    f3_pairs = [(s.f3, w) for s, w in weighted if s.f3 is not None]
-    f3_weighted = (
-        round(float(sum(f3 * w for f3, w in f3_pairs) / sum(w for _, w in f3_pairs)), 1)
-        if f3_pairs
-        else None
-    )
-
-    return f1_weighted, f2_weighted, f3_weighted
+    return float(values[2]), float(values[5]), optional(values[8]), float(values[1])

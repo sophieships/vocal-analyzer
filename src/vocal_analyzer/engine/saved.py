@@ -63,3 +63,13 @@ def burg(
     frames[:, 0] += sound.xmin
     frames[frames == 0] = np.nan
     return BurgTrack(frames)
+
+
+def measure(name: str, x: object = (), y: object = (), *args: float) -> np.ndarray:
+    return core.saved_measure(
+        name, *(np.ascontiguousarray(a, dtype=float).ravel() for a in (x, y, args))
+    )
+
+
+def optional(value: float) -> float | None:
+    return None if math.isnan(value) else float(value)

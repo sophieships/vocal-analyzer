@@ -6,13 +6,13 @@ import pytest
 from tests.test_engine.formant_helpers import (
     _COARSE_CANDIDATE_COUNT,
     _NarrowBandFormant,
+    _score_formant_track,
 )
 from vocal_analyzer.engine.formant_analysis import (
     CORRIDOR_CEILINGS_HZ,
     CORRIDOR_COARSE_STRIDE,
     _select_formant_analysis_corridor,
 )
-from vocal_analyzer.engine.formant_scoring import _score_formant_track
 
 
 class _UnimodalCeilingSound:

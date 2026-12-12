@@ -6,7 +6,6 @@ import pytest
 
 from vocal_analyzer.engine.pitch import (
     PitchFrameTrack,
-    _std_dev_semitones,
     extract_pitch,
     extract_pitch_frame_track,
     summarize_pitch_frame_track,
@@ -146,6 +145,7 @@ def test_explicit_bounds_skip_adaptive(sine_200hz: parselmouth.Sound):
 def test_std_dev_semitones_uses_log_pitch_scale():
     voiced_values = np.array([100.0, 200.0, 400.0])
 
-    std_dev = _std_dev_semitones(voiced_values)
+    track = PitchFrameTrack(voiced_values, np.arange(3) * 0.01, 75.0, 600.0)
+    result, _ = summarize_pitch_frame_track(track)
 
-    assert std_dev == pytest.approx(9.797958971132712)
+    assert result.std_dev_semitones == 9.80
