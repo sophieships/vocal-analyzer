@@ -199,9 +199,11 @@ async function rowsAndWeeks() {
   assert.strictEqual(text(row.querySelector('.va-row__num')), '186 Hz');
   assert.ok(row.querySelector('.va-row__value .va-band-scale'), 'the value has its inline scale');
   assert.strictEqual(libRow(doc, 's3').querySelector('.va-row__value'), null, 'no pitch, no value');
-  assert.strictEqual(
-    row.querySelector('.va-row__end').getAttribute('aria-label'),
-    'Delete Harbour reading'
+  assert.deepStrictEqual(
+    [...row.querySelectorAll('.va-row__actions button')].map((node) =>
+      node.getAttribute('aria-label')
+    ),
+    ['More actions for Harbour reading', 'Delete Harbour reading']
   );
   assert.strictEqual(library(doc).querySelector('.va-library__latest'), null, 'no Latest link');
   assert.strictEqual(window.location.hash, '#recordings', "a phone's list opens nothing");
