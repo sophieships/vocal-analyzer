@@ -69,7 +69,7 @@ export function backupFile(sessions, { audio = false, settings = [], preferences
 
 // A backup of `result` (SPEECH_REPORT unless given) saved as `take-N.wav` (id `take-N`) at each
 // timestamp, each with the silent recording.
-export function reportBackup(timestamps, result = SPEECH_REPORT) {
+export function reportBackup(timestamps, result = SPEECH_REPORT, audio = true) {
   return backupFile(
     timestamps.map((timestamp, index) => ({
       id: `take-${index + 1}`,
@@ -79,7 +79,7 @@ export function reportBackup(timestamps, result = SPEECH_REPORT) {
       has_audio: true,
       result,
     })),
-    { audio: true }
+    { audio }
   );
 }
 

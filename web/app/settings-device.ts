@@ -34,14 +34,8 @@ let deviceOps: DeviceOperations | null = null;
 let onRestored: () => Promise<unknown> = () => Promise.resolve();
 // Called when what the sections' summaries name changed.
 let onChanged: () => void = () => undefined;
-// What the Summary rows name: the last storage reading, and the runtime's unpacked size, or null
-// when it is not downloaded, or 'damaged'; undefined until read.
-type StorageUsage = Awaited<ReturnType<DeviceOperations['usage']>>;
-const shown: { usage: StorageUsage | null; runtime: number | null | 'damaged' | undefined } = {
-  usage: null,
-  runtime: undefined,
-};
-
+const shown: { usage: Awaited<ReturnType<DeviceOperations['usage']>> | null } = { usage: null };
+type StorageUsage = NonNullable<typeof shown.usage>;
 export function deviceState() {
   return { ...shown, unindexed: unindexedCount() };
 }
@@ -149,29 +143,18 @@ export function buildDeviceSections(afterRestore: () => Promise<unknown>, change
   const runtime = [
     el('p', {
       class: 'va-caption',
-      text: 'Analysis runs in this browser with downloads from this site, stored with your recordings.',
+      text: 'The analyzer is included and works offline. Speaker similarity requires an optional download.',
     }),
     deviceUi.packages,
   ];
   return { storage, runtime };
 }
 
-// The runtime download that another surface or the update at startup runs, followed so the
-// Analyzer section shows the runtime once it is installed.
-let unwatchRuntimeDownload: (() => void) | null = null;
-
 export function loadDevice() {
   if (!device) return;
   return device().then(
     function (operations) {
       deviceOps = operations;
-      unwatchRuntimeDownload?.();
-      unwatchRuntimeDownload = operations.watchRuntimeDownload(function (progress) {
-        if (progress.state === 'installed') {
-          void renderPackages();
-          refreshUsage();
-        }
-      });
       refreshUsage();
       renderUnindexed();
       return renderPackages();
@@ -355,35 +338,7 @@ function renderPackages() {
         void renderPackages();
         refreshUsage();
       };
-      const runtimeControls = createPackageControls({
-        id: release.runtimeId,
-        manifestUrl: release.runtimeManifestUrl,
-        expectedManifestSha256: release.runtimeManifestSha256,
-        title: 'Analyzer',
-        heading: false,
-        installer: operations.packages,
-        remove: removeRuntime,
-        onChange: changed,
-      });
-      const statusRead = [runtimeControls.ready];
-      const runtime = installed.find(function (item) {
-        return item.id === release.runtimeId;
-      });
-      shown.runtime = !runtime
-        ? null
-        : runtime instanceof PackageDamagedError
-          ? 'damaged'
-          : DL.packageSizes(runtime.manifest).unpacked;
-      onChanged();
-      deviceUi.packages.appendChild(
-        el('div', {
-          attrs: { 'data-package': release.runtimeId },
-          children: [
-            runtimeControls.element,
-            el('p', { class: 'va-caption', text: DL.runtimeHelp(shown.runtime ?? null) }),
-          ],
-        })
-      );
+      const statusRead: Promise<unknown>[] = [];
       const speaker = release.speakerPackage;
       if (speaker) {
         const speakerControls = createPackageControls({
@@ -419,11 +374,7 @@ function renderPackages() {
       // A removal waiting on its undo bar keeps the package off the list.
       installed
         .filter(function (item) {
-          return (
-            item.id !== release.runtimeId &&
-            item.id !== speaker?.packageId &&
-            !pendingDeletes.isPending(packageKey(item.id))
-          );
+          return item.id !== speaker?.packageId && !pendingDeletes.isPending(packageKey(item.id));
         })
         .forEach(function (item) {
           const manifest = item instanceof PackageDamagedError ? null : item.manifest;
@@ -452,15 +403,6 @@ function renderPackages() {
       deviceUi.packages.textContent = 'The downloads could not be listed: ' + errorMessage(err);
     }
   );
-}
-
-// SETTINGS.md "Destructive actions": the current runtime asks first, since analyses need it; it
-// downloads again on the next analysis. True when it was removed.
-async function removeRuntime(): Promise<boolean> {
-  const operations = deviceOps;
-  if (!operations || !(await confirmSheet(DL.runtimeRemoveConfirm()))) return false;
-  await operations.packages.remove(operations.release.runtimeId);
-  return true;
 }
 
 const packageKey = (id: string) => 'package:' + id;

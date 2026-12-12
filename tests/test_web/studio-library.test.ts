@@ -132,8 +132,6 @@ test('a session saved in another tab shows in the Studio library without a reloa
       store: studioTab,
       packages: {} as PackageInstaller,
       release: {} as RuntimeRelease,
-      watchRuntimeDownload: () => () => {},
-      downloadRuntime: async () => {},
       speaker: {} as BrowserSpeakerInference,
     })
   );
@@ -230,8 +228,6 @@ test("an analysis that fails in another tab shows as a Couldn't finish row, and 
       store: studioTab,
       packages: {} as PackageInstaller,
       release: {} as RuntimeRelease,
-      watchRuntimeDownload: () => () => {},
-      downloadRuntime: async () => {},
       speaker: {} as BrowserSpeakerInference,
     })
   );

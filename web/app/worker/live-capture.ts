@@ -1,9 +1,9 @@
 import { APP_CANCELED } from '../shared/cancellation';
-import { ANALYSIS_MAX_SECONDS, liveLimitMessage } from '../application/audio-length';
+import { LIVE_MAX_SECONDS, liveLimitMessage } from '../application/audio-length';
 import { ApplicationError, validate, validateSettings } from '../application/contracts';
 import type { AnalysisSettings, Contracts, ErrorInfo } from '../application/contracts';
 import type { LiveCapture, LiveEvent } from '../application/operations';
-import type { BrowserAnalysisRuntime, LiveLease } from './scheduler';
+import { captured, type BrowserAnalysisRuntime, type LiveLease } from './scheduler';
 import { ARCHIVE_LIMITS } from '../storage/archive-format';
 import type { TakeLog } from '../storage/takes';
 import { LIVE_PROTOCOL, parseLiveResponse } from './live-protocol';
@@ -74,7 +74,7 @@ export interface BrowserLiveOptions {
 // archive artifact: 67,108,842 samples, which only binds above about 223.7 kHz at 300 s.
 export function maxRecordingSamples(sampleRate: number): number {
   return Math.min(
-    ANALYSIS_MAX_SECONDS * sampleRate,
+    LIVE_MAX_SECONDS * sampleRate,
     Math.floor((ARCHIVE_LIMITS.artifactBytes - WAV_HEADER_BYTES) / BYTES_PER_SAMPLE)
   );
 }
@@ -238,6 +238,14 @@ export function createBrowserLiveRuntime(options: BrowserLiveOptions) {
           return;
         }
         const file = recordingFile(chunks, sampleCount, sampleRate, 'realtime-session.wav');
+        // Preview packets can be dropped. Use the exact quantized capture that went into the WAV.
+        if (finalize?.mode === 'hold' && sampleCount <= 15 * sampleRate) {
+          const samples = new Float32Array(sampleCount);
+          let offset = 0;
+          for (const chunk of chunks)
+            for (const v of new Int16Array(chunk)) samples[offset++] = v / 32768;
+          captured.set(file, { samples, sampleRate });
+        }
         chunks = [];
         void options
           .finalize(

@@ -80,7 +80,6 @@ export function task(jobId: string): AnalysisTask {
 export function setup() {
   const workers: FakeWorker[] = [];
   const runtime = new BrowserAnalysisRuntime({
-    manifestUrl: 'https://example.test/runtime/manifest.json',
     createWorker: () => {
       const worker = new FakeWorker();
       workers.push(worker);
@@ -90,7 +89,7 @@ export function setup() {
   return { runtime, workers };
 }
 
-/** Bundle the worker with a fake Python runtime and a stub for its WebAssembly binding. */
+/** Bundle the worker with a stub for its WebAssembly binding. */
 export async function bundledWorker(): Promise<string> {
   const { build } = await import('esbuild');
   const bundled = await build({
@@ -103,10 +102,6 @@ export async function bundledWorker(): Promise<string> {
       {
         name: 'runtime-test',
         setup(builder) {
-          builder.onResolve({ filter: /^\.\/runtime$/ }, () => ({
-            path: 'runtime',
-            namespace: 'test',
-          }));
           builder.onResolve({ filter: /^\.\/live-core$/ }, () => ({
             path: 'live-core',
             namespace: 'live-core',
@@ -114,10 +109,6 @@ export async function bundledWorker(): Promise<string> {
           builder.onLoad({ filter: /.*/, namespace: 'live-core' }, () => ({
             contents:
               'export const liveCore = async () => ({ goalProfileJson() {} });\nexport const newCore = async () => ({ goalProfileJson() {}, pitchTrack() {} });\nexport function discardLiveCore() {}',
-          }));
-          builder.onLoad({ filter: /.*/, namespace: 'test' }, () => ({
-            contents:
-              'export const getRuntime = async () => globalThis.testPython;\nexport const loadedApplicationSha256 = () => "a".repeat(64);',
           }));
         },
       },

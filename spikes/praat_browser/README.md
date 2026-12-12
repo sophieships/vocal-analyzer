@@ -30,8 +30,8 @@ vowel regions, charts, settings and method provenance.
 - generated 80–350 Hz vowels, stereo 44.1 kHz and 48 kHz audio, noise,
   alternating voicing and clipping;
 - the speech recording repeated with 0.5 s silent gaps to 60 s (`speech-60s.wav`) and
-  to the browser's analysis cap (`speech-cap.wav`; `ANALYSIS_MAX_SECONDS` in
-  `web/app/application/audio-length.ts`, 300 s). The cap fixture sets the suite's
+  to the legacy 300 s Pyodide spike cap (`speech-cap.wav`, pinned to 300 s in
+  `fixtures.py`). The cap fixture sets the suite's
   duration: on the CI runner, with the cap at 300 s, Chromium analyzed it in 322 s and
   the whole suite in 434 s, WebKit in 325 s and 446 s (workflow run 43851077330, one
   run, runner load average 7–11); `run.cjs` waits up to 30 minutes for one engine.

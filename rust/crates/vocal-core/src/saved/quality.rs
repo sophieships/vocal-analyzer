@@ -6,11 +6,17 @@ pub fn estimate_clipping_fraction(x: &[f64], rate: f64) -> f64 {
         x.iter().copied().fold(f64::INFINITY, f64::min),
         x.iter().copied().fold(f64::NEG_INFINITY, f64::max),
     ];
+    let count = clipping_block(x, rate, rails, [0; 4])[0];
+    round(count as f64 / x.len().max(1) as f64, 6)
+}
+
+// Carry both run lengths and the distance since the last counted sample across blocks.
+pub fn clipping_block(x: &[f64], rate: f64, rails: [f64; 2], state: [usize; 4]) -> [usize; 4] {
+    let [mut count, mut gap, low, high] = state;
     let minimum = (rate * 40. / 1e6).ceil().max(2.) as usize;
-    let mut runs = [0; 2];
-    let mut end = 0;
-    let mut count = 0;
-    for (i, &v) in x.iter().enumerate() {
+    let mut runs = [low, high];
+    for &v in x {
+        gap += 1;
         for (run, rail) in runs.iter_mut().zip(rails) {
             if rail == 0. || (v - rail).abs() > 1e-8 + 1e-5 * rail.abs() {
                 *run = 0;
@@ -18,12 +24,12 @@ pub fn estimate_clipping_fraction(x: &[f64], rate: f64) -> f64 {
             }
             *run += 1;
             if *run >= minimum {
-                count += (i + 1 - end).min(*run);
-                end = i + 1;
+                count += gap.min(*run);
+                gap = 0;
             }
         }
     }
-    round(count as f64 / x.len().max(1) as f64, 6)
+    [count, gap, runs[0], runs[1]]
 }
 
 /// SNR, noise floor and voiced level IQR. Unmeasurable fields are NaN.

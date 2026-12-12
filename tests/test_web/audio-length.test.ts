@@ -326,4 +326,5 @@ test('a damaged MP3 that traps WASM reports INVALID_AUDIO and discards the trapp
   const mono = await decodeAudio(new Blob([valid]), 'mono.mp3', valid.byteLength, freshCore);
   assert.equal(mono.sampleRate, 16000);
   assert.equal(mono.samples.length, 54095);
+  assert.ok(mono.decoderHeap && mono.decoderHeap >= mono.samples.byteLength);
 });

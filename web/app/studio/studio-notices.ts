@@ -1,12 +1,10 @@
 import { ApplicationError, type Contracts, type ErrorInfo } from '../application/contracts';
-import type { DeviceOperations } from '../application/device';
 import { showAppError } from '../components/app-error-notice';
 import { emptyState } from '../components/empty-state';
 import { notice } from '../components/notice';
 import { focusBeforeNoticeRemoval, placeSheetNotice } from '../components/sheet';
 import { skeleton } from '../components/skeleton';
 import { failedState, jobFailure, stateLabel, TRY_AGAIN } from '../job-rows';
-import { showRuntimeDownload } from '../runtime-download';
 import { setControlLocked } from '../shared/control-lock';
 import { el, errorMessage } from '../shared/dom-helpers';
 
@@ -79,14 +77,13 @@ function focusTarget(node: HTMLElement) {
 
 export function studioNotices(slot: HTMLElement, actions: JobActions) {
   const shown = new Map<Subject, HTMLElement>();
-  // The followed job's notice while it runs, with its caption, and the runtime download line.
+  // The followed job's notice while it runs, with its caption.
   let job: {
     node: HTMLElement;
     name: string;
     caption: string;
     cancel: HTMLButtonElement | null;
   } | null = null;
-  let download = '';
 
   function insert(node: HTMLElement) {
     slot.prepend(node);
@@ -117,11 +114,9 @@ export function studioNotices(slot: HTMLElement, actions: JobActions) {
     if (focus) focusIfLost(focusTarget(node));
   }
 
-  // A download the followed job started reads in its caption; one the consent started has its own
-  // notice (runtime-consent.ts).
   function showCaption() {
     const caption = job?.node.querySelector('.va-notice__caption');
-    if (caption && job) caption.textContent = download || job.caption;
+    if (caption && job) caption.textContent = job.caption;
   }
 
   /** An error about the app or library, with Dismiss; it stays until dismissed or replaced. */
@@ -301,18 +296,6 @@ export function studioNotices(slot: HTMLElement, actions: JobActions) {
     /** Clears the open reading's notice when another reading opens or the reading closes. */
     clearReading() {
       put('reading', null);
-    },
-    /** Shows the analysis runtime download in the followed job's caption. */
-    followRuntimeDownload(operations: Pick<DeviceOperations, 'watchRuntimeDownload'>) {
-      return showRuntimeDownload(operations, {
-        get textContent() {
-          return download;
-        },
-        set textContent(value: string) {
-          download = value ?? '';
-          showCaption();
-        },
-      });
     },
   };
 }

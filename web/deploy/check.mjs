@@ -164,20 +164,16 @@ if (root) {
   assert.match(csp, /connect-src 'self';/);
   assert.match(entry.headers.get('content-type') || '', /^text\/html/);
   await entry.body.cancel();
-  const pyodideWorkers = delivery.files.filter((file) =>
-    file.path.startsWith('assets/pyodide-worker/')
+  const acousticWorkers = delivery.files.filter((file) =>
+    file.path.startsWith('assets/acoustic-worker/')
   );
-  assert.ok(pyodideWorkers.length, 'Release has no Pyodide worker');
+  assert.ok(acousticWorkers.length, 'Release has no acoustic worker');
   const speakerWorkers = delivery.files.filter((file) =>
     file.path.startsWith('assets/speaker-worker/')
   );
   assert.ok(speakerWorkers.length, 'Release has no speaker worker');
   for (const [file, scriptPolicy, name] of [
-    ...pyodideWorkers.map((file) => [
-      file,
-      "script-src 'self' blob: 'unsafe-eval' 'wasm-unsafe-eval';",
-      'Pyodide',
-    ]),
+    ...acousticWorkers.map((file) => [file, "script-src 'self' 'wasm-unsafe-eval';", 'Acoustic']),
     ...speakerWorkers.map((file) => [
       file,
       "script-src 'self' blob: 'wasm-unsafe-eval';",

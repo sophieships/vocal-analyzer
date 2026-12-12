@@ -1,11 +1,11 @@
 import { APP_CANCELED } from '../shared/cancellation';
 import { captureSummary } from './headlines';
 import catalogData from './catalog.json';
-import { ANALYSIS_MAX_SECONDS, checkAnalysisLength } from './audio-length';
+import { ANALYSIS_MAX_SECONDS, LIVE_MAX_SECONDS, checkAnalysisLength } from './audio-length';
 import { ApplicationError, validate, validateSettings } from './contracts';
-import { catalogDefaults } from './catalog-defaults';
+import { catalogDefaults as defaults } from './catalog-defaults';
 import type { AnalysisSettings, Contracts } from './contracts';
-import { inputHashes, jobProvenance } from './job-provenance';
+import { analysisTask, inputHashes, jobProvenance } from './job-provenance';
 import type { AnalysisSource } from './job-provenance';
 import { createRequestCache } from './request-cache';
 import { settleUnchosenGoalProfile } from './goal-settlement';
@@ -19,8 +19,13 @@ import { browserPracticeRecords } from '../adapters/browser-practice-records';
 import type { ApplicationOperations, JobEvent, LiveCapture, TranscriptSource } from './operations';
 import { validatePreferencesPatch } from '../storage/preferences';
 import { sha256 } from '../storage/blobs';
+import { ARCHIVE_LIMITS } from '../storage/archive-format';
 import type { AnalysisProvenance } from '../storage/types';
-import type { BrowserAnalysisRuntime, TranscriptEditInput } from '../worker/scheduler';
+import {
+  captured,
+  type BrowserAnalysisRuntime,
+  type TranscriptEditInput,
+} from '../worker/scheduler';
 import { noEditedTranscript, saveTranscriptEdit } from './browser-transcript';
 import {
   createBrowserAnalysis,
@@ -29,7 +34,8 @@ import {
 } from '../adapters/browser-analysis';
 
 export interface BrowserContext extends BrowserAnalysisContext {
-  runtime: Pick<BrowserAnalysisRuntime, 'analyze' | 'cancel' | 'dispose'>;
+  runtime: Pick<BrowserAnalysisRuntime, 'analyze' | 'cancel' | 'dispose'> &
+    Partial<Pick<BrowserAnalysisRuntime, 'prepare'>>;
   core: () => Promise<VocalCore>;
   models?: AnalysisProvenance['models'];
   live?: Pick<ApplicationOperations, 'startLive'>;
@@ -47,7 +53,6 @@ export interface BrowserContext extends BrowserAnalysisContext {
 export interface BrowserApplication extends ApplicationOperations {
   dispose(): void;
 }
-const defaults = catalogDefaults;
 const unavailable = (feature: string) =>
   new ApplicationError('CAPABILITY_UNAVAILABLE', `${feature} is unavailable in this browser.`);
 
@@ -139,7 +144,7 @@ export function createBrowserApplication(
     if (recordId !== undefined) validate('RecordId', recordId);
     const { store, identity, models, requestPersistence } = await contextForUse();
     const file = await analyzableFile(upload);
-    await checkAnalysisLength(file);
+    await checkAnalysisLength(file, ARCHIVE_LIMITS.artifactBytes);
     const provenance = jobProvenance(
       defaults.profiles,
       settings,
@@ -171,7 +176,12 @@ export function createBrowserApplication(
       file,
       provenance
     );
-    // A failed request leaves storage best-effort; the recording is already saved.
+    const pcm = captured.get(file);
+    if (pcm && accepted === id && !settings.speaker_reference) {
+      const job = { id, status: mode, filename: file.name };
+      const task = analysisTask(id, { job, generation: 0, audio: file, provenance }, identity);
+      current?.runtime.prepare?.({ ...task, pcm });
+    }
     if (requestPersistence)
       void requestPersistence().catch((error) =>
         console.warn('Persistent storage request failed', error)
@@ -179,12 +189,8 @@ export function createBrowserApplication(
     if (mode === 'queued' && accepted === id) void run(id);
     return { job_id: accepted };
   }
-  /**
-   * Reads preferences without changing the revision that `patchPreferences` checks. Only the
-   * public `getPreferences` and a successful patch set that revision, so a write is accepted only
-   * when it is based on the latest preferences the caller has read. Reads made for targets,
-   * exercises, reports or job provenance must not mark a stale edit form as current.
-   */
+  // Only public reads and successful patches advance the edit revision. Internal reads must
+  // leave stale forms stale.
   async function readPreferences() {
     const snapshot = await (await contextForUse()).store.getPreferences();
     return { snapshot, value: { ...structuredClone(defaults.preferences), ...snapshot.value } };
@@ -223,7 +229,7 @@ export function createBrowserApplication(
         live: !!ctx.live,
         cancel: true,
         analysisMaxSeconds: ANALYSIS_MAX_SECONDS,
-        liveMaxSeconds: ANALYSIS_MAX_SECONDS,
+        liveMaxSeconds: LIVE_MAX_SECONDS,
         optional: (await operations.getConfig()).capabilities,
       };
     },

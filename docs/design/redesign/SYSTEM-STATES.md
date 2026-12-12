@@ -1,13 +1,13 @@
 # System states
 
-Rules for notices, undo bars, confirmation sheets, analyzer consent, microphone/offline/server states, empty states, and shell interactions across all surfaces.
+Rules for notices, undo bars, confirmation sheets, microphone/offline/server states, empty states, and shell interactions across all surfaces.
 
 ## 1. Patterns
 
 - **Notice anatomy:** Icon · title · caption · optional body (progress bar only when a numeric progress exists, short list, or recovered-take player) · at most two actions (recovering action first; end-aligned on desktop, left-aligned below text on phones).
   - Icons always indicate notice **kind**, never subject: progress = arc, warning = `triangle-alert`, error = `circle-x`, offline = `wifi-off`, finished = `check` (`text.2`, never green).
 - **Undo bar:** Used for reversible removals (failed-job or empty-state delete, recovered take discard/remove, speaker reference delete, stray-file delete, older-analyzer removal, **Reset to the standard gauges**, Settings band reset). Acts immediately and holds the removed item's slot for 8 s (pausing on focus or hover; a second removal or leaving the screen commits the first).
-- **Confirm sheet / dialog:** Used for actions that change app capability, overwrite settings, or permanently discard unsaved audio: removing the current analyzer, restoring a backup (followed by 8 s undo bar), discarding an unsaved/undownloaded Practice take (`"Keep it"` / `"Discard the take"`), and deleting from the Recordings list ([Confirm delete](RECORDINGS-COMPONENTS.md#confirm-delete), immediate with no undo bar). Both buttons are Secondary, the non-destructive action comes first and takes focus, and nothing is red.
+- **Confirm sheet / dialog:** Used for actions that change app capability, overwrite settings, or permanently discard unsaved audio: restoring a backup (followed by 8 s undo bar), discarding an unsaved/undownloaded Practice take (`"Keep it"` / `"Discard the take"`), and deleting from the Recordings list ([Confirm delete](RECORDINGS-COMPONENTS.md#confirm-delete), immediate with no undo bar). Both buttons are Secondary, the non-destructive action comes first and takes focus, and nothing is red.
 - **Sheets and modals:** Bottom sheet on phones; dialog (or anchored popover for Explain, falling back to bottom when space runs out) on desktop over `--scrim` (`rgba(8,8,12,.55)` dark, `rgba(27,26,33,.35)` light). `Tab` wraps inside; `Escape` or backdrop click closes and restores focus to opener; navigation closes open sheets and blocks file drops while open. Notices or Undo bars triggered while a sheet is open mount inside the topmost sheet and return to the page when closed.
 
 ## 2. Notice placement and stacking
@@ -27,25 +27,21 @@ Rules for notices, undo bars, confirmation sheets, analyzer consent, microphone/
 
 ## 4. Specific flows
 
-### Analyzer download consent (browser build)
+### Bundled analyzer (browser build)
 
-- Adding a file, re-analyzing a recording and choosing **Save and analyze** in Practice recap or take recovery require the analyzer.
-- Opening saved readings, editing transcript words, comparing recordings and changing profiles or bands work offline without the analyzer, including after restoring a backup. Live Practice also opens and starts without a download.
-- **Sheet:** `"Download the analyzer to this browser?"` with facts for **Size** (actual compressed transfer bytes from the release manifest, e.g., `"<N> MB; updates download only the parts that change"`), **Kept** (`"In this browser, for later visits and offline use, until this site's data is cleared"`), **Privacy** ([Voice and copy](DESIGN-VOICE.md#where-audio-goes)), and **For** (`"Analyzing the takes you save and the files you add"`). Actions: **Download and continue** / **Not now**. One prompt at a time across surfaces.
-- **After consent:** Transitions to progress notice `"Downloading the analyzer"` (`"5.0 of <N> MB"`), automatically resuming the waiting analysis or save on completion. Failed downloads display `"The download stopped at <X> of <N> MB"` with **Try again** (resumes without re-asking) or **Not now**; insufficient quota shows `"This browser has no room for the analyzer. Free some space, then try again."`
-- **After "Not now":** Practice keeps the recap with Save focused. If reading the download size fails, announces `"Couldn't get the analyzer's download size. Try again."`
-- **Upgrades:** Devices that previously completed an analyzer install update silently on new releases (copying unchanged parts and removing the previous version); removing the analyzer in Settings revokes that consent.
-- The Practice picker and guided session load without the analyzer. If the list fails to load, show "Couldn't load exercises." and **Try again**.
+The shell includes the analyzer. Once the shell is cached, Practice, Save, uploads, re-analysis, readings, transcript edits, Compare and Progress work offline without an analyzer prompt. Practice may prepare a short take during recap. Save follows progress and supports cancellation while preparation runs. If preparation failed, Save starts a new analysis from the stored take. Discard leaves no saved report.
+
+Uploads accept up to 30 minutes. The stored audio must also fit the backup format's 128 MiB per-file limit. When either limit is exceeded, offer the longest whole-second prefix that fits both limits. For PCM, account for the sample rate, bytes per frame and container overhead. Practice capture still ends at five minutes. An interrupted analysis can resume from a compatible checkpoint on retry. Settings offers a separate download for optional speaker similarity.
 
 ### Take recovery, microphone, offline, and server states
 
-- **Take recovery:** Warning notice at top of Practice holding a player, waveform, duration, and download icon, with **Save and analyze** (triggers analyzer consent if needed) and **Discard** (immediate with 8 s Undo). After local download, reads `"Downloaded, not saved here"` with **Save and analyze** / **Remove from this browser** (undoable).
+- **Take recovery:** Warning notice at top of Practice holding a player, waveform, duration, and download icon, with **Save and analyze** and **Discard** (immediate with 8 s Undo). After local download, reads `"Downloaded, not saved here"` with **Save and analyze** / **Remove from this browser** (undoable).
 - **Microphone:**
   - *Prompting:* Progress notice `"Waiting for your browser"` explaining permission, level monitoring, recording window, and privacy.
   - *Denied / missing:* Warning + recovery instructions in place of the gauge, **Try again**, and `"Add a recording instead"`.
   - *Mid-take disconnect or hidden tab:* Error (disconnect) or warning (hidden tab) preserving captured audio, offering **Discard** / **Review the take**.
   - *No pitch samples or [sustained audible sibilants](PRACTICE.md#speech-details-after-the-rating):* Warning `"No voice was heard in this take"` with **Back to exercises** and **Try again** circle.
-- **Offline (browser):** Single `"You're offline"` notice listing available vs. online-only features; after `"Got it"`, a persistent `"Offline"` header/sidebar chip reopens it. Uploads without an installed analyzer queue as `"waits for a connection"`.
+- **Offline (browser):** Single `"You're offline"` notice listing available vs. online-only features; after `"Got it"`, a persistent `"Offline"` header/sidebar chip reopens it. Updates, external links and new model downloads need a connection.
 - **Server unreachable / refused key (installed):** Auto-retrying error notice with **Try now** (last view remains readable at reduced opacity; server-dependent actions disable with `"needs the server"`). Refused access key shows `"Your access key wasn't accepted"` with **Open Remote access**.
 
 ## 5. Shell rules touching states

@@ -458,6 +458,8 @@ const CASES = {
     const failed = snapshot(ctx);
     await ctx.click(ctx.ui.saveBtn);
     await settled();
+    // The journal read and completion transaction finish after recap closes.
+    for (let i = 0; i < 50 && !(await hasAnalysis(heldJobId)); i++) await drain();
     return {
       failed,
       saved: snapshot(ctx),

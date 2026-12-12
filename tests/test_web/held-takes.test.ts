@@ -89,8 +89,6 @@ async function browser(t: TestContext, locks: LockManager | null) {
     store,
     packages: {} as PackageInstaller,
     release: {} as RuntimeRelease,
-    watchRuntimeDownload: () => () => {},
-    downloadRuntime: async () => {},
     speaker: {} as BrowserSpeakerInference,
     locks,
     now: () => NOW,

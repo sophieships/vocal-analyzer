@@ -49,7 +49,6 @@ test('Re-analyze with your words analyzes the recording with the edited words', 
     .locator('#transcript-card')
     .getByRole('button', { name: 'Re-analyze with your words' })
     .click();
-  await page.getByRole('button', { name: 'Download and continue' }).click();
   await expect
     .poll(async () => (await storedSessions(page)).map((row) => row.session.id), {
       timeout: 240_000,

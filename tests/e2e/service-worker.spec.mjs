@@ -76,11 +76,11 @@ test('the sources page gives this site as the download origin', async ({ page, b
   await expect(page.locator('#origin')).toHaveText(new URL(baseURL).origin);
 });
 
-test('only the Pyodide worker may evaluate generated code', async ({ page }) => {
+test('the acoustic worker and page allow WASM and refuse generated JavaScript', async ({
+  page,
+}) => {
   await openInstalledApplication(page);
-  const probe = '/assets/pyodide-worker/pyodide-policy-probe.js';
-  // runtime.ts imports the Pyodide loader from a blob: URL; the loader evaluates generated
-  // JavaScript and compiles WebAssembly.
+  const probe = '/assets/acoustic-worker/pyodide-policy-probe.js';
   expect(
     await page.evaluate(
       (url) =>
@@ -91,7 +91,7 @@ test('only the Pyodide worker may evaluate generated code', async ({ page }) => 
         }),
       probe
     )
-  ).toEqual({ eval: true, blobModule: 'evaluates', webAssembly: true });
+  ).toEqual({ eval: false, blobModule: expect.stringMatching(/^refused/), webAssembly: true });
   // The same module run by the page gets the page's policy.
   expect(
     await page.evaluate(
@@ -224,7 +224,7 @@ test('a fresh worker times edits and extracts speaker features offline without t
   await openInstalledApplication(page);
   const delivery = JSON.parse(await readFile(releaseFile('delivery.json'), 'utf8'));
   const path = delivery.files.find((file) =>
-    /^assets\/pyodide-worker\/acoustic\.worker-[^/]+\.js$/.test(file.path)
+    /^assets\/acoustic-worker\/acoustic\.worker-[^/]+\.js$/.test(file.path)
   ).path;
   const requests = [];
   context.on('request', (req) => {

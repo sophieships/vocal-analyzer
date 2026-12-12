@@ -4,7 +4,7 @@ import { discardLiveCore, liveCore } from './live-core';
 import { LIVE_PROTOCOL, parseLiveRequest } from './live-protocol';
 import type { LiveResponse } from './live-protocol';
 
-/** The take's WebAssembly session; it holds the analyzer's memory until freed. */
+/** Preview may skip packets. Save uses the complete PCM retained by live-capture. */
 let session: { id: string; live: LiveSession } | undefined;
 let busy = false;
 

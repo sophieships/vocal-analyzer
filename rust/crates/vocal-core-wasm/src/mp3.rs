@@ -29,8 +29,10 @@ pub extern "C" fn mp3_input(mp3: &mut Mp3) -> *mut u8 {
 #[unsafe(no_mangle)]
 pub extern "C" fn mp3_decode(mp3: &mut Mp3) -> usize {
     // Bound expansion even for free-format streams that have no duration estimate.
-    let Ok((samples, rate)) = vocal_core::mp3::decode(&mp3.bytes, 2_usize.pow(28)) else {
-        return 0;
+    let (samples, rate) = match vocal_core::mp3::decode(&mp3.bytes, 2_usize.pow(28)) {
+        Ok(decoded) => decoded,
+        Err(vocal_core::mp3::INVALID) => return 0,
+        Err(_) => return usize::MAX,
     };
     mp3.samples = samples;
     mp3.rate = rate;

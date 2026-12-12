@@ -7,7 +7,6 @@ import { expect, skipFirstRun, test } from '../fixtures.mjs';
 import { RUNS, adaptiveTargetRun, backupBody, press } from '../adaptive-target.mjs';
 import { fakeMicrophone, toneMicrophone } from '../browsers.mjs';
 import { restoreBackup, openSettingsSection, skipWithoutFileSystem } from '../seed.mjs';
-import { runtimePackage } from './studio.mjs';
 
 test.use({ launchOptions: fakeMicrophone() });
 test.describe.configure({ mode: 'parallel' });
@@ -51,13 +50,7 @@ async function newProfile(browser, run) {
 const browserMode = (browser, run) => ({
   origin,
   stored,
-  // Install before the run so Save can analyze without a download prompt.
   async seedHistory(page, file) {
-    await page.goto(`${origin}#settings`);
-    await openSettingsSection(page, 'Analyzer', pressRow(page));
-    const runtime = runtimePackage(page);
-    await press(page, runtime.getByRole('button', { name: 'Install', exact: true }));
-    await expect(runtime.getByRole('status')).toHaveText(/^Installed\. /, { timeout: 240_000 });
     await restoreBackup(page, origin, file, pressRow(page));
   },
   // The export of this profile, imported into a new one.

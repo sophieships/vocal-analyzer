@@ -51,18 +51,8 @@ test('upload, a Practice take, backup export and reload request only static file
     await page.goto(`${server.url}/#recordings`);
     await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
 
-    // Upload: the fixture runtime has no Pyodide, so the analysis fails and the recording is
-    // kept as a "Couldn't finish" row.
+    // Silent input is retained as a failed upload.
     await page.locator('#file-input').setInputFiles({ ...silentWav(), name: 'audit-upload.wav' });
-    const consent = page.getByRole('dialog', { name: 'Download the analyzer to this browser?' });
-    await expect(consent).toBeVisible();
-    const manifest = assembled.release.runtimeManifestUrl;
-    const runtimeBase = manifest.replace(/manifest\.json$/, '');
-    const beforeConsent = served
-      .map(({ path }) => path)
-      .filter((path) => path.startsWith(runtimeBase) || path.startsWith('/runtime-packages/'));
-    expect([...new Set(beforeConsent)]).toEqual([manifest]);
-    await consent.getByRole('button', { name: 'Download and continue' }).click();
     const library = page.getByRole('region', { name: 'Recordings' });
     await expect(library.getByText("Couldn't finish")).toBeVisible({ timeout: 60_000 });
 
@@ -93,7 +83,7 @@ test('upload, a Practice take, backup export and reload request only static file
       location.hash = '#recordings';
     });
     await page.reload();
-    await expect(library.getByRole('button', { name: 'Try again audit-upload' })).toBeVisible();
+    await expect(library.getByRole('button', { name: 'Delete audit-upload' })).toBeVisible();
   } finally {
     await server.close();
   }
@@ -116,9 +106,9 @@ test('upload, a Practice take, backup export and reload request only static file
   });
   expect(offending).toEqual([]);
   expect(sockets).toEqual([]);
-  // The audit saw the page load and the runtime download.
   expect(served.some(({ path }) => path === '/')).toBe(true);
-  expect(served.some(({ path }) => path.endsWith('/manifest.json'))).toBe(true);
+  const runtime = assembled.release.runtimeManifestUrl.replace(/manifest\.json$/, '');
+  expect(served.filter(({ path }) => path.startsWith(runtime))).toEqual([]);
   // Pages redirects a page's .html address to the address without it, within the release.
   const notStatic = served.filter(
     ({ method, path, query, status, file, location }) =>

@@ -133,7 +133,7 @@ export interface VocalCore {
   sibilantBatch(
     pcm16kHz: Float64Array,
     voiced: Float64Array,
-    source: Float64Array,
+    source: Mono,
     sourceRate: number,
     windows?: Float64Array
   ): {
@@ -280,6 +280,7 @@ export async function loadVocalCore(
         const input = core.mp3_input(handle) >>> 0;
         new Uint8Array(core.memory.buffer, input, bytes.length).set(bytes);
         const length = core.mp3_decode(handle);
+        if (length < 0) throw new RangeError('Cannot allocate decoded MP3.');
         if (!length) return null;
         const output = core.mp3_output(handle) >>> 0;
         const samples = new Float32Array(core.memory.buffer, output, length).slice();
@@ -295,9 +296,18 @@ export async function loadVocalCore(
       return { jitter_local_percent: optional(jitter), shimmer_local_percent: optional(shimmer) };
     },
     sibilantBatch(pcm, voiced, source, rate, windows = new Float64Array()) {
-      const out = batch(core, [pcm, voiced, source, windows], 16, (handle) =>
-        core.batch_sibilants(handle, rate)
-      );
+      const out = batch(core, [pcm, voiced, new Float64Array(), windows], 16, (handle) => {
+        const step = 1 << 18;
+        for (let start = 0; ; start += step) {
+          const block = source.subarray(start, start + step + Math.ceil(rate * 0.025));
+          const last = start + block.length === source.length;
+          const ptr = core.batch_input(handle, 2, block.length) >>> 0;
+          if (!ptr) throw new RangeError('Cannot allocate sibilant input.');
+          new Float64Array(core.memory.buffer, ptr, block.length).set(block);
+          const result = core.batch_sibilants(handle, rate, start, last ? 0 : start + step);
+          if (last) return result;
+        }
+      });
       const band = (i: number) =>
         Number.isNaN(out[i])
           ? null

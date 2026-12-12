@@ -311,7 +311,7 @@ export async function writeAppFixture(
   { applicationMode = 'browser', dataNotices = true } = {}
 ) {
   await write(resolve(app, 'index.html'), '<!doctype html><title>App</title>');
-  await write(resolve(app, 'assets/pyodide-worker/acoustic.worker.js'), 'postMessage("ready");');
+  await write(resolve(app, 'assets/acoustic-worker/acoustic.worker.js'), 'postMessage("ready");');
   await write(resolve(app, 'assets/speaker-worker/speaker.worker.js'), 'postMessage("ready");');
   await write(resolve(app, 'licenses/fixture-LICENSE.txt'), APP_LICENSE);
   if (dataNotices) await write(resolve(app, 'licenses/DATA-NOTICES.md'), DATA_NOTICES);

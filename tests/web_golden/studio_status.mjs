@@ -1,7 +1,7 @@
 // jsdom harness for the Studio's notices and reading states (web/app/studio/studio-notices.ts),
 // driven the way app.ts drives them:
 //   1. the followed job: "Analyzing take.wav" with each phase as its caption, Cancel only where
-//      the page can stop the job, the analyzer download in its caption, and nothing once it ends;
+//      the page can stop the job, and nothing once it ends;
 //   2. a failed job: "Couldn't finish take.wav" with the reason, Try again only for a retryable
 //      code, and Delete; a cancelled job is a warning;
 //   3. the open reading: a missing id is an Empty state with Library, offline and other load
@@ -49,13 +49,6 @@ function fresh() {
     remove: (id, name) => calls.push('delete ' + id + ' ' + name),
     cancel: () => calls.push('cancel'),
   });
-  let download = () => {};
-  notices.followRuntimeDownload({
-    watchRuntimeDownload(listener) {
-      download = listener;
-      return () => {};
-    },
-  });
   return {
     window: dom.window,
     doc,
@@ -63,7 +56,6 @@ function fresh() {
     notices,
     calls,
     modules: dom.window.noticesModule,
-    download: (p) => download(p),
   };
 }
 
@@ -83,7 +75,7 @@ const press = (slot, label) =>
 const flush = () => new Promise((r) => setTimeout(r, 0));
 
 async function followedJob() {
-  const { slot, notices, calls, download } = fresh();
+  const { slot, notices, calls } = fresh();
   notices.follow('take.wav', 'Saving the recording…', { cancellable: false });
   assert.deepStrictEqual(read(slot), [
     ['progress', 'Analyzing take.wav', 'Saving the recording…', []],
@@ -111,27 +103,6 @@ async function followedJob() {
   notices.step('Connection interrupted. Reconnecting…');
   assert.strictEqual(read(slot)[0][2], 'Connection interrupted. Reconnecting…');
 
-  download({
-    state: 'downloading',
-    id: 'runtime',
-    receivedBytes: 5_000_000,
-    totalBytes: 25_000_000,
-  });
-  assert.deepStrictEqual(read(slot), [
-    ['progress', 'Analyzing take.wav', 'Downloading the analyzer: 5.0 MB of 25 MB', ['Cancel']],
-  ]);
-  download({
-    state: 'installed',
-    id: 'runtime',
-    receivedBytes: 25_000_000,
-    totalBytes: 25_000_000,
-  });
-  assert.strictEqual(
-    read(slot)[0][2],
-    'Connection interrupted. Reconnecting…',
-    'the step returns after the download'
-  );
-
   press(slot, 'Cancel');
   notices.setCancelBusy(true);
   assert.deepStrictEqual(calls, ['cancel']);
@@ -143,8 +114,6 @@ async function followedJob() {
   notices.done();
   assert.deepStrictEqual(read(slot), [], 'nothing shows once the job ends');
 
-  // Re-analysis names its verb. A download with no job followed is the consent's (runtime-consent.ts),
-  // so these notices add none.
   notices.follow('Oct 9', 'Waiting for the analyzer to start…', {
     verb: 'Re-analyzing',
     cancellable: false,
@@ -153,12 +122,6 @@ async function followedJob() {
     ['progress', 'Re-analyzing Oct 9', 'Waiting for the analyzer to start…', []],
   ]);
   notices.done();
-  download({
-    state: 'downloading',
-    id: 'runtime',
-    receivedBytes: 1_000_000,
-    totalBytes: 25_000_000,
-  });
   assert.deepStrictEqual(read(slot), []);
 }
 

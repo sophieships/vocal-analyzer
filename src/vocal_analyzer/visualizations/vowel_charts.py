@@ -28,7 +28,7 @@ _BORDER_SUBTLE = "#2A2E3D"
 
 
 def render_vowel_space_svg(
-    result: AnalysisResult,
+    result: AnalysisResult | None,
     *,
     size: int = 400,
 ) -> str:
@@ -37,8 +37,9 @@ def render_vowel_space_svg(
     Returns an empty string when no vowel segments are available so callers
     can keep the "no chart, no card" decision uniform across surfaces.
     """
-    segments = result.formants.vowel_segments
-    if not segments:
+    # The catalog needs the static chart with a slot for measured values.
+    segments = result.formants.vowel_segments if result is not None else []
+    if result is not None and not segments:
         return ""
 
     f2_min, f2_max = 800, 2800
@@ -148,7 +149,7 @@ def render_vowel_space_svg(
         + "\n"
         + "\n".join(ref_marks)
         + "\n"
-        + "\n".join(dots)
+        + ("\n".join(dots) if result is not None else "{dots}")
         + "\n"
         + "\n".join(ref_labels)
         + "\n</svg>"
@@ -156,7 +157,7 @@ def render_vowel_space_svg(
 
 
 def render_vowel_bars_svg(
-    result: AnalysisResult,
+    result: AnalysisResult | None,
     *,
     width: int = 500,
     height: int = 220,
@@ -165,8 +166,9 @@ def render_vowel_bars_svg(
 
     Returns an empty string when no vowel summaries are available.
     """
-    summaries = result.formants.vowel_summaries
-    if not summaries:
+    # The catalog needs the static chart with a slot for measured values.
+    summaries = result.formants.vowel_summaries if result is not None else []
+    if result is not None and not summaries:
         return ""
 
     pad_l, pad_r, pad_t, pad_b = 50, 20, 20, 40
@@ -237,6 +239,6 @@ def render_vowel_bars_svg(
         f'aria-label="Per-vowel F2 bar chart">\n'
         + "\n".join(y_ticks)
         + "\n"
-        + "\n".join(bars)
+        + ("\n".join(bars) if result is not None else "{bars}")
         + "\n</svg>"
     )

@@ -15,7 +15,7 @@ import { buildSync } from 'esbuild';
 const source = resolve(import.meta.dirname, 'src/vocal_analyzer/web/static');
 const apiTarget = process.env.VOCAL_ANALYZER_API_URL || 'http://127.0.0.1:8642';
 const publicDir = resolve(import.meta.dirname, 'node_modules/.cache/vocal-public');
-const pyodideLoader = resolve(import.meta.dirname, 'web/app/worker/runtime.ts');
+const acousticWorker = resolve(import.meta.dirname, 'web/app/worker/acoustic.worker.ts');
 const speakerWorker = resolve(import.meta.dirname, 'web/app/inference/speaker.worker.ts');
 
 // Copy static PWA assets, icons and third-party license texts into the release.
@@ -201,14 +201,14 @@ export default defineConfig({
         ],
       },
       output: {
-        // Workers that load Pyodide, and the ONNX Runtime speaker worker, go to their own
+        // The acoustic worker and the ONNX Runtime speaker worker, go to their own
         // directories. The release serves each directory with a Content-Security-Policy that
         // allows what its worker evaluates (web/deploy/headers.mjs).
         entryFileNames: (chunk) =>
           chunk.name === 'service-worker'
             ? 'package-service-worker.js'
-            : chunk.moduleIds.includes(pyodideLoader)
-              ? 'assets/pyodide-worker/[name]-[hash].js'
+            : chunk.moduleIds.includes(acousticWorker)
+              ? 'assets/acoustic-worker/[name]-[hash].js'
               : chunk.moduleIds.includes(speakerWorker)
                 ? 'assets/speaker-worker/[name]-[hash].js'
                 : 'assets/[name]-[hash].js',

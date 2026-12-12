@@ -1,4 +1,4 @@
-"""Reading, Compare and editing work offline. Uploads and reruns ask for consent."""
+"""Reading, Compare and editing work offline. Uploads and reruns need no download."""
 
 from __future__ import annotations
 
@@ -9,11 +9,10 @@ from tests.test_web.test_studio_app_dom import REPO_ROOT, run_studio_case
 HARNESS = REPO_ROOT / "tests" / "web_golden" / "studio_runtime_consent.mjs"
 
 CASES = [
-    "runtime-download-asks-first",
+    "upload-offline",
+    "rerun-offline",
     "reading-and-compare-offline",
     "words-edit-without-runtime-download",
-    "reanalyze-declined-leaves-words-editable",
-    "asks-again-after-runtime-removed",
 ]
 
 
