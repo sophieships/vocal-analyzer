@@ -25,7 +25,6 @@ export function captureSummary(analysis: AnalysisReport['analysis'] | null) {
     effective_bandwidth_hz,
     estimated_snr_db,
     noise_floor_dbfs,
-    spl_stability_db,
   } = analysis.audio_info;
   return {
     audio_info: {
@@ -34,7 +33,6 @@ export function captureSummary(analysis: AnalysisReport['analysis'] | null) {
       effective_bandwidth_hz,
       estimated_snr_db,
       noise_floor_dbfs,
-      spl_stability_db,
     },
     resonance_scale_voiced_s: analysis.resonance_scale?.voiced_s,
   };

@@ -24,5 +24,4 @@ CAPTURE_FIELDS: Final = (
     "effective_bandwidth_hz",
     "noise_floor_dbfs",
     "estimated_snr_db",
-    "spl_stability_db",
 )

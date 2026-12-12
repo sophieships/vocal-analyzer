@@ -848,7 +848,6 @@ export type EstimatedSnrDb1 = number | null;
 export type NoiseFloorDbfs1 = number | null;
 export type SampleRate1 = number;
 export type SetupFingerprint3 = string | null;
-export type SplStabilityDb1 = number | null;
 export type Label4 = string;
 export type SessionId3 = string;
 export type Similarity = number;
@@ -3037,7 +3036,6 @@ export interface SessionSummary {
     noise_floor_dbfs?: NoiseFloorDbfs1;
     sample_rate: SampleRate1;
     setup_fingerprint?: SetupFingerprint3;
-    spl_stability_db?: SplStabilityDb1;
   };
   duration_seconds?: number | null;
   filename?: string | null;

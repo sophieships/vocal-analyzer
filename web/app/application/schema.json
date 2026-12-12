@@ -6794,18 +6794,6 @@
               ],
               "default": null,
               "title": "Setup Fingerprint"
-            },
-            "spl_stability_db": {
-              "anyOf": [
-                {
-                  "type": "number"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null,
-              "title": "Spl Stability Db"
             }
           },
           "required": [
