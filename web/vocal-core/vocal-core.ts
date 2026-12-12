@@ -119,19 +119,6 @@ export interface VocalCore {
     jitter_local_percent: number | null;
     shimmer_local_percent: number | null;
   };
-  /** Preprocessed 16 kHz PCM with F0, F1–F3 and B1–B3 in Hz. */
-  harmonics(
-    pcm: Float64Array,
-    rate: number,
-    f0: number,
-    formants: Float64Array,
-    bandwidths: Float64Array
-  ): {
-    raw_h1_h2_db: number | null;
-    corrected_h1_h2_db: number | null;
-    h1_a3_db: number | null;
-    raw_h1_h2_suppressed_at_high_f0: boolean;
-  };
   /** Aligned mono inputs and sorted voiced times in seconds. */
   sibilantBatch(
     pcm16kHz: Float64Array,
@@ -282,20 +269,6 @@ export async function loadVocalCore(
         core.batch_perturbation(handle, rate, firstS, hopS)
       );
       return { jitter_local_percent: optional(jitter), shimmer_local_percent: optional(shimmer) };
-    },
-    harmonics(pcm, rate, f0, formants, bandwidths) {
-      const [raw, corrected, a3, suppressed] = batch(
-        core,
-        [pcm, formants, bandwidths],
-        4,
-        (handle) => core.batch_harmonics(handle, rate, f0)
-      );
-      return {
-        raw_h1_h2_db: optional(raw),
-        corrected_h1_h2_db: optional(corrected),
-        h1_a3_db: optional(a3),
-        raw_h1_h2_suppressed_at_high_f0: suppressed === 1,
-      };
     },
     sibilantBatch(pcm, voiced, source, rate, windows = new Float64Array()) {
       const out = batch(core, [pcm, voiced, source, windows], 16, (handle) =>

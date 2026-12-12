@@ -1,9 +1,7 @@
 //! PVQD v4 stores the fitted weights in acoustic units, including the intercepts.
 use super::*;
 
-const MODEL: &str = include_str!(
-    "../../../../../src/vocal_analyzer/perception/artifacts/pvqd_voice_quality_v4.json"
-);
+const MODEL: &str = include_str!("../../assets/pvqd_voice_quality_v4.json");
 
 const COVERAGE: f64 = 0.8;
 const CRITICAL: [&str; 4] = [

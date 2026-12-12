@@ -52,10 +52,12 @@ pub extern "C" fn saved_stage2_run(recording: &crate::acoustics::Recording) -> *
 }
 
 fn run(operation: impl FnOnce(&str) -> Result<String, WireError>) -> *const u8 {
-    let mut bytes = buffer();
-    let request = std::str::from_utf8(&bytes).map_err(|error| WireError(error.to_string()));
-    match request.and_then(operation) {
+    // A WebAssembly trap cannot unwind a held lock before the host calls profile_free.
+    let request = std::mem::take(&mut *buffer());
+    let input = std::str::from_utf8(&request).map_err(|error| WireError(error.to_string()));
+    match input.and_then(operation) {
         Ok(json) => {
+            let mut bytes = buffer();
             *bytes = json.into_bytes();
             bytes.as_ptr()
         }

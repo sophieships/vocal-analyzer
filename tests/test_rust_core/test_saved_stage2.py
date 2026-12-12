@@ -29,6 +29,7 @@ from vocal_analyzer.perception.pvqd_voice_quality import (
     load_pvqd_voice_quality_artifact,
 )
 
+MODEL = REPO / "src/vocal_analyzer/perception" / PVQD_VOICE_QUALITY_ARTIFACT_RESOURCE
 WASM = Path(os.environ.get("VOCAL_CORE_WASM", REPO / "web/vocal-core/vocal_core_wasm.wasm"))
 NODE = """
 import assert from 'node:assert/strict';
@@ -154,10 +155,13 @@ def _run(action, **fields):
     return json.loads(core.saved_stage2_json(json.dumps({"action": action, **fields})))
 
 
+def test_packaged_pvqd_models_are_byte_identical():
+    assert (REPO / "rust/crates/vocal-core/assets" / MODEL.name).read_bytes() == MODEL.read_bytes()
+
+
 @pytest.mark.requires_node
 def test_model_pins_and_eligibility(replay):
-    model = REPO / "src/vocal_analyzer/perception" / PVQD_VOICE_QUALITY_ARTIFACT_RESOURCE
-    artifact = json.loads(model.read_text())
+    artifact = json.loads(MODEL.read_text())
     assert _run("pvqd_contract")["artifact"] == artifact
     assert artifact["model"]["feature_names"] == list(FEATURE_NAMES)
     pins = artifact["method_versions"]

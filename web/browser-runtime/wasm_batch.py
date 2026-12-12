@@ -59,17 +59,6 @@ def ltas(*args):
     return _fields("ltas", *args) or None
 
 
-def harmonics(samples, rate, pitch, formants, bandwidths):
-    return _call(
-        "harmonics",
-        samples,
-        rate,
-        pitch,
-        np.asarray(formants, dtype=float),
-        np.asarray(bandwidths, dtype=float),
-    )
-
-
 def perturbation(*args):
     return _call("perturbation", *args)
 

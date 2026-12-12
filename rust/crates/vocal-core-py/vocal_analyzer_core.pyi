@@ -504,13 +504,6 @@ def ltas(samples: npt.ArrayLike, sample_rate_hz: int) -> Ltas | None: ...
 def perturbation(
     samples: npt.ArrayLike, rate: float, f0: npt.ArrayLike, first_s: float, hop_s: float
 ) -> dict[str, float | None]: ...
-def harmonics(
-    samples: npt.ArrayLike,
-    rate: float,
-    f0: float,
-    formants: Sequence[float],
-    bandwidths: Sequence[float],
-) -> dict[str, float | bool | None]: ...
 
 class _SibilantBand(TypedDict):
     center_of_gravity_hz: float

@@ -36,7 +36,6 @@ export interface CoreExports {
   batch_pitch_len(this: void, handle: number): number;
   batch_free(handle: number): void;
   batch_perturbation(handle: number, rate: number, firstS: number, hopS: number): number;
-  batch_harmonics(handle: number, rate: number, f0: number): number;
   batch_sibilants(handle: number, sourceRate: number): number;
   profile_input(length: number): number;
   saved_stage2_run(recording: number): number;
@@ -119,7 +118,6 @@ export const EXPORTED_FUNCTIONS = [
   'batch_pitch',
   'batch_pitch_len',
   'batch_perturbation',
-  'batch_harmonics',
   'batch_sibilants',
   'profile_input',
   'saved_stage2_run',

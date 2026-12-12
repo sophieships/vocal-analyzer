@@ -97,6 +97,10 @@ pub(super) fn build(action: &str, d: &Json) -> Json {
             .map(|p| text(p.1))
             .collect::<Vec<_>>()
     };
+    // Pitch already passed the voiced-frame check. Resonance loses one level per
+    // caveat, down to unavailable. Keep measured voice quality visible at low
+    // confidence even when caveats stack. Missing LTAS or perturbation adds a
+    // reason only, since these complement the primary harmonic measurements.
     let resonance = if low {
         unavailable(RATE)
     } else if !d.flag("has_formant_dispersion") {
@@ -148,6 +152,8 @@ pub(super) fn build(action: &str, d: &Json) -> Json {
     } else {
         quality.clone()
     };
+    // Speaker similarity is descriptive and cannot verify identity. Sibilants
+    // need word or phone agreement with the energy detector to earn high confidence.
     let speaker = d.field("speaker_similarity_reason").string();
     let similarity = if d.flag("has_speaker_similarity") {
         record("moderate", vec![text("descriptive_cue")])
