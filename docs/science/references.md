@@ -33,6 +33,6 @@ entry gives the record and the files that cite it.
 ## Sibilants
 
 - Forrest K, Weismer G, Milenkovic P, Dougall RN (1988). Statistical analysis of word-initial voiceless obstruents: preliminary data. *Journal of the Acoustical Society of America* 84(1), 115–123. [doi:10.1121/1.396977](https://doi.org/10.1121/1.396977)
-  Cited in `engine/sibilants.py`.
+  Cited in `benchmarks/sibilants.py`.
 - Jongman A, Wayland R, Wong S (2000). Acoustic characteristics of English fricatives. *Journal of the Acoustical Society of America* 108(3), 1252–1263. [doi:10.1121/1.1288413](https://doi.org/10.1121/1.1288413)
-  Cited in `engine/sibilants.py`.
+  Cited in `benchmarks/sibilants.py`.

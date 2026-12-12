@@ -216,8 +216,7 @@ def collect_whole_recording_formants(
 
     if out_of_band:
         logger.warning(
-            "Discarded %d out-of-band formant reading(s) above the %.0f Hz Burg ceiling; "
-            "a nonzero count can indicate a defective Praat/BLAS build.",
+            "Discarded %d out-of-band formant reading(s) above the %.0f Hz Burg ceiling.",
             out_of_band,
             ceiling_hz,
         )
@@ -251,25 +250,21 @@ def extract_per_vowel_formants(
     if len(voiced_info.voiced_times) == 0:
         return None
 
-    try:
-        if aligned_vowel_segments:
-            segments = measure_aligned_vowel_segments(
-                aligned_vowel_segments,
-                voiced_info,
-                analysis.formant,
-                sound_duration=sound.get_total_duration(),
-                ceiling_hz=analysis.formant_ceiling_hz,
-            )
-        else:
-            segments = detect_vowel_segments(
-                sound,
-                voiced_info,
-                formant=analysis.formant,
-                ceiling_hz=analysis.formant_ceiling_hz,
-            )
-    except parselmouth.PraatError as exc:
-        logger.warning("Per-vowel formant analysis unavailable: %s", exc)
-        return None
+    if aligned_vowel_segments:
+        segments = measure_aligned_vowel_segments(
+            aligned_vowel_segments,
+            voiced_info,
+            analysis.formant,
+            sound_duration=sound.get_total_duration(),
+            ceiling_hz=analysis.formant_ceiling_hz,
+        )
+    else:
+        segments = detect_vowel_segments(
+            sound,
+            voiced_info,
+            formant=analysis.formant,
+            ceiling_hz=analysis.formant_ceiling_hz,
+        )
     if not segments:
         logger.info("Per-vowel formant analysis found no usable vowel segments.")
         return None

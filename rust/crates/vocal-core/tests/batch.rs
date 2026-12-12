@@ -42,15 +42,16 @@ fn high_pitch_suppresses_only_uncorrected_results() {
 fn wide_band_follows_the_detector_even_above_its_nyquist() {
     let pcm = tone(6000.0, 16000);
     let source = tone(9800.0, 48000);
-    let [standard, wide] = sibilant_batch(&pcm, &[], &source, 48000.0);
+    assert!(sibilant_batch(&pcm, &[], &source, 48000.0, &[0.0, 0.01])[0].is_none());
+    let [standard, wide] = sibilant_batch(&pcm, &[], &source, 48000.0, &[]);
     assert_eq!(standard.unwrap().peak_freq_hz, 6000.0);
     let wide = wide.unwrap();
     assert_eq!(wide.frame_count, 18);
     assert_eq!(wide.peak_freq_hz, 9800.0);
-    assert!(sibilant_batch(&pcm, &[], &pcm, 16000.0)[1].is_none());
+    assert!(sibilant_batch(&pcm, &[], &pcm, 16000.0, &[])[1].is_none());
     let voiced: Vec<_> = (0..20).map(|i| i as f64 / 100.0).collect();
     assert!(
-        sibilant_batch(&pcm, &voiced, &source, 48000.0)
+        sibilant_batch(&pcm, &voiced, &source, 48000.0, &[])
             .iter()
             .all(Option::is_none)
     );
@@ -62,5 +63,5 @@ fn later_voiced_peak_vetoes_early_weak_candidates() {
     pcm.iter_mut().for_each(|a| *a *= 0.001);
     pcm.extend(tone(6000.0, 16000));
     let voiced: Vec<_> = (18..40).map(|i| i as f64 / 100.0).collect();
-    assert!(sibilant_batch(&pcm, &voiced, &pcm, 16000.0)[0].is_none());
+    assert!(sibilant_batch(&pcm, &voiced, &pcm, 16000.0, &[])[0].is_none());
 }

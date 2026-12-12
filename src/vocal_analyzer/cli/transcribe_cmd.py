@@ -9,6 +9,7 @@ from typing import Annotated
 import typer
 
 from vocal_analyzer.cli.display import console
+from vocal_analyzer.cli.formant_option import MaxFormant
 from vocal_analyzer.config import load_config
 from vocal_analyzer.engine.install_hints import INSTALL_ALL_EXTRAS
 
@@ -53,15 +54,7 @@ def transcribe(
             ),
         ),
     ] = None,
-    max_formant: Annotated[
-        float | None,
-        typer.Option(
-            help=(
-                "Optional maximum formant frequency in Hz. "
-                "Leave unset to select the same optimal ceiling as full analysis."
-            )
-        ),
-    ] = None,
+    max_formant: MaxFormant = None,
     output_format: Annotated[
         str,
         typer.Option("--format", "-f", help="Output format: rich or json."),

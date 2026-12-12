@@ -10,6 +10,7 @@ from typing import Annotated
 import typer
 
 from vocal_analyzer.cli.display import console, render_analysis, render_markdown
+from vocal_analyzer.cli.formant_option import MaxFormant
 from vocal_analyzer.cli.presentation import load_preference_overrides, load_presentation_profile
 
 # Only the light, always-needed names are imported at module scope: the typer
@@ -65,15 +66,7 @@ def analyze(
             help="Pitch ceiling in Hz for F0 detection. Defaults to the saved analysis default."
         ),
     ] = None,
-    max_formant: Annotated[
-        float | None,
-        typer.Option(
-            help=(
-                "Optional maximum formant frequency in Hz. "
-                "Leave unset to automatically select an optimal ceiling via corridor search."
-            )
-        ),
-    ] = None,
+    max_formant: MaxFormant = None,
     formant_mode: Annotated[
         FormantAnalysisMode | None,
         typer.Option(

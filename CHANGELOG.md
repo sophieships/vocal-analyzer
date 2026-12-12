@@ -2,9 +2,10 @@
 
 ## Unreleased
 
-- New saved analyses use Rust pitch tracking. CAPE-V predictions from
-  `pvqd-perception-v3` return `incompatible_model` until the pure-Rust v4
-  model ships. Existing saved predictions remain available.
+- Saved analyses now use Rust acoustic estimators, including peak-to-peak
+  shimmer. Reanalyze older recordings before comparing changed measurements.
+  The retrained `pvqd-perception-v4` model restores CAPE-V predictions with
+  automatic formant-ceiling search. Existing saved predictions remain available.
 
 - CLI and report labels call the resonance value in centimeters **Apparent tract length**.
 

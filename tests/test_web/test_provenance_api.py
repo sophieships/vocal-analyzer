@@ -171,11 +171,11 @@ def test_held_take_analyses_with_the_ceiling_and_preprocessing_it_was_held_with(
     assert settings["preprocess"] is False
 
 
-def test_upload_refuses_a_formant_ceiling_above_nyquist(client):
+def test_upload_refuses_a_formant_ceiling_above_burg_limit(client):
     response = client.post(
         "/api/v1/jobs",
         files={"file": (WAV.name, BytesIO(WAV.read_bytes()), "audio/wav")},
-        data={"max_formant_hz": "8000.5"},
+        data={"max_formant_hz": "16000.5"},
     )
 
     assert response.status_code == 422, response.text

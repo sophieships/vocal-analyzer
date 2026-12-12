@@ -62,10 +62,8 @@ FEATURE_NAMES: Final[tuple[str, ...]] = (
 # features declares the exact versions it saw, and runtime prediction refuses
 # results measured differently — including pitch, HNR, CPPS, jitter, shimmer,
 # raw H1-H2, and LTAS, whose unrecorded baseline version is ``"1"``.
-# Dispersion and VTL versions also record whether the formant ceiling search ran,
-# which shifts every formant and harmonic feature. The flat whole-recording F1-F3
-# medians are left out: their version changes when only per-vowel formants exist,
-# and then those features are missing and imputed.
+# Use the nested whole-recording paths. In per-vowel mode the flat aliases
+# describe a different aggregate and the whole-recording inputs are imputed.
 FEATURE_TO_METHOD_FIELDS: Final[dict[str, tuple[str, ...]]] = {
     "pitch_mean_hz": ("pitch.mean",),
     "pitch_median_hz": ("pitch.median",),
@@ -83,25 +81,31 @@ FEATURE_TO_METHOD_FIELDS: Final[dict[str, tuple[str, ...]]] = {
     "pitch_dynamism_quotient": ("pitch.pitch_dynamism_quotient",),
     "hnr_mean_db": ("harmonicity.mean_hnr_db",),
     "voice_raw_h1_h2_db": ("voice_quality.raw_h1_h2_db",),
-    "voice_corrected_h1_h2_db": ("corrected_h1_h2_db",),
-    "voice_h1_a3_db": ("h1_a3_db",),
+    "voice_corrected_h1_h2_db": ("voice_quality.corrected_h1_h2_db",),
+    "voice_h1_a3_db": ("voice_quality.h1_a3_db",),
     "voice_cpps_db": ("voice_quality.cpps_db",),
     "voice_jitter_local_percent": ("voice_quality.jitter_local_percent",),
     "voice_shimmer_local_percent": ("voice_quality.shimmer_local_percent",),
     "voice_alpha_ratio_db": ("voice_quality.alpha_ratio_db",),
     "voice_hammarberg_index_db": ("voice_quality.hammarberg_index_db",),
     "voice_spectral_slope_db_per_oct": ("voice_quality.spectral_slope_db_per_oct",),
-    "whole_f1_median_hz": ("formants.formant_dispersion_hz",),
-    "whole_f2_median_hz": ("formants.formant_dispersion_hz",),
-    "whole_f3_median_hz": ("formants.formant_dispersion_hz",),
-    "whole_f4_median_hz": ("formants.formant_dispersion_hz",),
-    "whole_formant_dispersion_hz": ("formants.formant_dispersion_hz",),
-    "whole_vtl_cm": ("formants.vtl_cm",),
-    "whole_voiced_frames_per_second": ("formants.formant_dispersion_hz",),
+    "whole_f1_median_hz": ("formants.whole_recording.f1_median",),
+    "whole_f2_median_hz": ("formants.whole_recording.f2_median",),
+    "whole_f3_median_hz": ("formants.whole_recording.f3_median",),
+    "whole_f4_median_hz": ("formants.whole_recording.f4_median",),
+    "whole_formant_dispersion_hz": ("formants.whole_recording.formant_dispersion_hz",),
+    "whole_vtl_cm": ("formants.whole_recording.vtl_cm",),
+    "whole_voiced_frames_per_second": (
+        "formants.whole_recording.num_voiced_frames",
+        "audio_info.duration_seconds",
+    ),
     "per_vowel_f1_median_hz": ("formants.per_vowel.aggregate.f1_median",),
     "per_vowel_f2_median_hz": ("formants.per_vowel.aggregate.f2_median",),
     "per_vowel_f3_median_hz": ("formants.per_vowel.aggregate.f3_median",),
-    "per_vowel_segments_per_second": ("formants.per_vowel.evidence.segment_count",),
+    "per_vowel_segments_per_second": (
+        "formants.per_vowel.evidence.segment_count",
+        "audio_info.duration_seconds",
+    ),
     "per_vowel_class_count": ("formants.per_vowel.evidence.vowel_class_count",),
     "per_vowel_mean_stability": ("formants.per_vowel.evidence.mean_stability",),
     "ltas_alpha_minus_hammarberg_db": (
@@ -210,14 +214,16 @@ def export_feature_vector(result: AnalysisResult) -> FeatureVector:
     alpha_minus_hammarberg = (
         alpha - hammarberg if alpha is not None and hammarberg is not None else None
     )
+    # The pitch summary uses zero sentinels when the decoder finds no voiced frame.
+    voiced = result.pitch.median > 0
     values = (
-        result.pitch.mean,
-        result.pitch.median,
-        result.pitch.min,
-        result.pitch.max,
-        result.pitch.std_dev,
+        result.pitch.mean if voiced else None,
+        result.pitch.median if voiced else None,
+        result.pitch.min if voiced else None,
+        result.pitch.max if voiced else None,
+        result.pitch.std_dev if voiced else None,
         # The published model was trained on the span between the pitch extrema.
-        round(result.pitch.max - result.pitch.min, 1),
+        round(result.pitch.max - result.pitch.min, 1) if voiced else None,
         result.pitch.percentage_voiced,
         result.pitch.std_dev_semitones,
         result.pitch.p5_hz,

@@ -3,22 +3,23 @@
 Measurement-method changes that move stored numbers or a model's evidence tier.
 The evidence tiers themselves are in [validation.md](validation.md).
 
+- The [saved Rust estimators](design/measurement-methods.md) replace Praat
+  acoustic extraction. Burg uses a Kaiser-windowed FIR resampler and a 10 ms
+  frame grid. Pole assignments can move the corridor winner, corrected
+  harmonics, coherence and whole-recording or per-vowel medians. Dispersion
+  still fits the whole-recording medians. Shimmer now uses interpolated
+  peak-to-peak amplitudes in pulse-centered windows. Jitter uses the decoded
+  pitch contour. CPPS, HNR, intensity, LTAS and its bandwidth estimate
+  also receive new stamps. Sibilants, raw H1–H2, spectral tilt and resonance
+  scale retain their versions. Existing reports keep their original stamps.
+- [PVQD v4](validation-perceptual-models.md) restores predictions for the
+  default saved methods. Its held-out macro MAE rose from 11.06 to 11.27.
+  Only breathiness had lower held-out error. The training cohort includes
+  two recordings without voiced frames and six reduced-order retries.
 - Saved pitch uses the [probabilistic tracker](../benchmarks/validation/PROB_PITCH.md).
-  Median, spread and voiced-frame selection now use the Viterbi path. Pitch and
-  expressiveness are method 2, percentile range is method 3, and the harmonic
-  resonance scale is method 3. The voiced frames change formant sampling
-  and sibilant exclusion. Median F0 changes harmonic measurements and the
-  adaptive bounds affect jitter, shimmer, HNR and intensity. The
-  [method table](design/measurement-methods.md#corridor-ceiling-search)
-  lists both ceiling settings for whole-recording and per-vowel formants,
-  dispersion, apparent tract length, corrected harmonics and coherence.
-  Raw H1–H2, local jitter and shimmer, HNR, intensity, estimated SNR, noise floor,
-  voiced level stability, voiced frame count,
-  sibilant counts and duration, and wide-band moments all move to method 2.
-  Canonical sibilant moments move to method 5. Stored readings
-  keep their original methods. The packaged PVQD v3 model was trained with
-  Praat pitch and declines these new inputs (`incompatible_model`). Existing
-  saved predictions retain their model and evidence metadata.
+  Median, spread and voiced-frame selection use the Viterbi path. Pitch and
+  expressiveness are method 2 and percentile range is method 3. PVQD v3
+  required Praat pitch and declined these inputs.
 
 - Pitch range (`pitch.range`, method 2) is the 95th minus the 5th percentile of
   voiced F0, with linear interpolation between sorted frames. A single frame can
@@ -103,7 +104,7 @@ The evidence tiers themselves are in [validation.md](validation.md).
   the retry no longer alters method versions—it records
   `formants.reduced_order_search_ran` as a diagnostic instead, while still
   tagging affected PVQD predictions as `experimental`.
-- `pvqd-perception-v3` is trained on the 16 kHz features production
+- The earlier `pvqd-perception-v3` was trained on the 16 kHz features production
   computes; v2 was trained on 44.1 kHz features. The feature vector
   (`perception-feature-vector-v3`) enters two counts as rates per second of
   recording: `whole_voiced_frames_per_second` and

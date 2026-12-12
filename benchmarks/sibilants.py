@@ -1,9 +1,7 @@
 """Heuristic sibilant-like fricative detection and spectral moments.
 
-This module deliberately avoids required phone-recognition dependencies.
-The detector is an energy/ZCR heuristic for /s/-like high-frequency
-frication. ``engine/sibilant_stage.py`` runs it over the whole recording or
-inside transcript word windows or aligned /s z/ phone windows.
+The Python reference supplies frame decisions for the Rust parity tests
+and native-rate band comparisons on annotated recordings.
 """
 
 from __future__ import annotations

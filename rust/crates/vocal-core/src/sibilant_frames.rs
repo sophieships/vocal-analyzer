@@ -1,6 +1,6 @@
 //! Shared live and batch sibilant frame and segment decisions.
 //!
-//! Port of the parts of `src/vocal_analyzer/engine/sibilants.py` that
+//! Port of the parts of `benchmarks/sibilants.py` that
 //! the live accumulator uses: `MIN_SAMPLE_RATE_HZ`, `SibilantCandidateFrame`,
 //! `build_sibilant_frame_view` (with `sibilant_frame_frequency_view`, `_band_power` and
 //! `_zero_crossing_rate`), `decide_sibilant_candidate_frame` (with

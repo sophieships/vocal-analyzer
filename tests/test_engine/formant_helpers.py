@@ -53,7 +53,7 @@ class _CeilingSound:
         self.requested_ceilings: list[float] = []
         self.requested_fits: list[tuple[int, float]] = []
 
-    def to_formant_burg(self, **kwargs):
+    def fit(self, **kwargs):
         ceiling = kwargs["maximum_formant"]
         order = kwargs["max_number_of_formants"]
         self.requested_ceilings.append(ceiling)

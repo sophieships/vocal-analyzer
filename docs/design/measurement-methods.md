@@ -42,10 +42,10 @@ ceiling, the fields keep the corridor-off versions this section lists. In the `p
 formant mode the flat `formants.f1_median`–`f3_median` aliases hold the per-vowel
 aggregate and carry its stamp.
 
-Voiced-frame selection changes both the formant samples and the sibilant
-veto. The raw H1–H2 measurement uses median pitch, and the effective bounds
-feed perturbation, harmonicity and intensity. The following stamps apply
-with either ceiling setting.
+The saved Rust kernels run on mono PCM via PyO3 or a disposable WebAssembly
+instance. The probabilistic pitch contour selects voiced frames, excludes
+voiced sibilant candidates and supplies pulse-search periods. These stamps
+apply with either ceiling setting.
 
 | Measurement | Version |
 | --- | --- |
@@ -53,8 +53,20 @@ with either ceiling setting.
 | Canonical sibilant moments | 5 |
 | Wide-band moments, sibilant segment count and duration | 2 |
 | Raw H1–H2 and its `spectral_tilt` alias | 2 |
-| Local jitter and shimmer, mean HNR, mean intensity | 2 |
+| Local jitter and shimmer, mean HNR, mean intensity | 3 |
+| CPPS, LTAS alpha ratio, Hammarberg index, spectral slope and effective bandwidth | 2 |
 | Estimated SNR, noise floor and voiced level stability | 2 |
+
+Local jitter uses cross-correlation pulses from the saved pitch track. For
+shimmer, each window extends halfway from a pulse to its neighbors.
+An 8× Kaiser-windowed sinc interpolator refines the sampled maximum and
+minimum. Their difference gives the cycle amplitude. Local shimmer is the
+mean absolute change between neighboring amplitudes divided by their mean,
+in percent. Harmonic peaks come from the recording FFT, with corrections
+evaluated at 16 kHz. The LTAS averages linear power in 100 Hz bands and uses
+overlapping windows on long signals. The intensity contour uses a Kaiser
+window of 6.4 periods, stepped by 0.8 periods. Vowel detection samples it
+at a 75 Hz floor.
 
 ### Additive fields (`sibilants.wide_band` and `resonance_scale`)
 
@@ -65,13 +77,17 @@ with either ceiling setting.
   (`sibilants.wide_band.center_of_gravity_hz`, etc.) so leaf keys do not match them. Additive;
   `schema_version` stays `"2"`.
 - **`resonance_scale`:** Secondary harmonic-envelope template estimate alongside canonical
-  formant dispersion. Its six fields use the new F0 track and are stamped `"3"` under exact paths
+  formant dispersion. Its six fields use the Rust bulk fit and are stamped `"3"` under exact paths
   (`resonance_scale.scale`, etc.); see [`resonance-scale.md`](resonance-scale.md). Additive;
   `schema_version` stays `"2"`.
 
 ## Corridor ceiling search
 
-The corridor search ranks Burg fits over a grid of ceilings and selects one. The
+A fixed ceiling must be between 1,000 and 16,000 Hz, inclusive.
+Rust Burg LPC resamples to twice each ceiling with a Kaiser-windowed FIR
+filter and fits 50 ms Gaussian windows every 10 ms. Missing poles stay
+undefined. The timeline (`timeline_burg_f1_f3_v1`) and per-vowel summaries
+sample the selected track. The corridor search ranks fits over a grid of ceilings. The
 surplus-pole retry also evaluates one fewer pole pair when the original
 order's coarse winner has any F1–F3 median bandwidth above 600 Hz. The default original
 order is five pole pairs; the additional order is four. A broad fitted resonance can
@@ -99,21 +115,21 @@ they never change a stamp (ADR 0013). The formant result records them as
 
 The two columns cover fixed or disabled ceiling search and automatic search.
 Whole-recording measurements include their flat aliases. In per-vowel mode
-the flat F1–F3 aliases take the aggregate version. Versions through 8 were
+the flat F1–F3 aliases take the aggregate version. Versions through 12 were
 previously used for F1–F3 across the two modes, including branch-specific
 stamps, so the four current combinations use distinct higher numbers.
 
 | Stored measurement | Search off | Search on |
 | --- | ---: | ---: |
-| Whole-recording F1–F3 | 9 | 10 |
-| Per-vowel aggregate F1–F3 | 11 | 12 |
-| Whole-recording F4 | 5 | 6 |
-| Dispersion and apparent tract length | 6 | 7 |
-| Whole-recording and per-vowel ceilings | 4 | 5 |
-| Per-vowel segment count, vowel-class count and mean stability | 6 | 7 |
-| Per-vowel segments and class summaries, including timing and labels | 4 | 5 |
-| Corrected H1–H2 and H1–A3 | 5 | 6 |
-| F0/tilt coherence score and classification | 4 | 5 |
+| Whole-recording F1–F3 | 13 | 14 |
+| Per-vowel aggregate F1–F3 | 15 | 16 |
+| Whole-recording F4 | 7 | 8 |
+| Dispersion and apparent tract length | 8 | 9 |
+| Whole-recording and per-vowel ceilings | 6 | 7 |
+| Per-vowel segment count, vowel-class count and mean stability | 8 | 9 |
+| Per-vowel segments and class summaries, including timing and labels | 6 | 7 |
+| Corrected H1–H2 and H1–A3 | 7 | 8 |
+| F0/tilt coherence score and classification | 6 | 7 |
 
 The segment gate, stability weights, class assignment and merging all depend
 on the selected formant tracks, so the per-vowel changes include their coverage
@@ -121,20 +137,13 @@ and interval summaries. Corrected harmonic differences use the winning fit's
 frequencies and bandwidths; F0/tilt coherence uses corrected H1–H2. The stored
 timeline and transcript-segment formants also reuse that fit and carry its
 analysis provenance. Raw H1–H2, CPPS, HNR, LTAS measures, jitter, shimmer and
-pitch use extraction paths independent of the ceiling search. CPPS on recordings
-longer than 10 s is computed in chunks under the same version
-([chunked-cpps.md](chunked-cpps.md)).
+pitch use extraction paths independent of the ceiling search. The Rust CPPS kernel smooths the detrended cepstrum on a 2 ms grid.
+The [chunked Praat reference](chunked-cpps.md) remains a benchmark oracle.
 
-F0/tilt coherence uses the new pitch median and is version 4 without the
-search and 5 with it. The packaged PVQD v3 perception model pins the older
-pitch methods as well as the search methods. New results receive
-`incompatible_model` and no prediction. For compatible older inputs, a recording
-whose formant result records that the retry ran gets experimental CAPE-V
-predictions (severity, roughness, breathiness and strain), because only 5 rated
-recordings took the retry (`docs/validation.md`). Training lists those
-recordings in `reduced_order_retry_file_ids`. A recording whose F4 came from the
-four-formant refit gets experimental predictions too: none of the 296 rated
-recordings adopted it, and training lists any that do in `f4_refit_file_ids`.
+The packaged [PVQD v4 model](../validation-perceptual-models.md) requires
+the search-on methods. The training report lists the six recordings where
+the reduced-order search ran and records no adopted F4 refits. Both branches,
+missing diagnostics and imputed inputs carry experimental prediction evidence.
 
 In benchmark evaluation of the 600 Hz coarse-winner retry trigger, the retry
 ran on 5 of 296 PVQD recordings and changed 1 of 505 speech/control analyses;

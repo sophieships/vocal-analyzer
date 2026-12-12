@@ -68,14 +68,14 @@ exclude = [
 ]
 
 [tool.hatch.build.targets.wheel.force-include]
-"src/vocal_analyzer/perception/artifacts/pvqd_voice_quality_v3.json" = "vocal_analyzer/perception/artifacts/pvqd_voice_quality_v3.json"
+"src/vocal_analyzer/perception/artifacts/pvqd_voice_quality_v4.json" = "vocal_analyzer/perception/artifacts/pvqd_voice_quality_v4.json"
 "src/vocal_analyzer/engine/artifacts/resonance_scale_templates_v1.json" = "vocal_analyzer/engine/artifacts/resonance_scale_templates_v1.json"
 # PEP 561 marker so downstream consumers type-check against our annotations.
 "src/vocal_analyzer/py.typed" = "vocal_analyzer/py.typed"
 
 # Wheel force-includes must survive a source-distribution build too.
 [tool.hatch.build.targets.sdist.force-include]
-"src/vocal_analyzer/perception/artifacts/pvqd_voice_quality_v3.json" = "src/vocal_analyzer/perception/artifacts/pvqd_voice_quality_v3.json"
+"src/vocal_analyzer/perception/artifacts/pvqd_voice_quality_v4.json" = "src/vocal_analyzer/perception/artifacts/pvqd_voice_quality_v4.json"
 "src/vocal_analyzer/engine/artifacts/resonance_scale_templates_v1.json" = "src/vocal_analyzer/engine/artifacts/resonance_scale_templates_v1.json"
 
 [tool.pytest.ini_options]

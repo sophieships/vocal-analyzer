@@ -7,7 +7,8 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 import numpy as np
-import parselmouth
+
+from vocal_analyzer.engine.saved import BurgTrack
 
 # Cost added per NaN frame in ``_score_formant_track``, in the same
 # dimensionless units as the median-normalized roughness term. 4.0 is the
@@ -117,7 +118,7 @@ def _median_or_nan(values: np.ndarray) -> float:
 
 
 def _score_formant_track(
-    formant: parselmouth.Formant,
+    formant: BurgTrack,
     voiced_times: np.ndarray,
 ) -> _TrackScore:
     """Score a formant analysis by frame-to-frame F1-F3 roughness cost.
@@ -232,7 +233,7 @@ def _bandwidth_cost(bandwidths: FormantMedians) -> float:
 class _CorridorCandidate:
     """One scored ceiling inside a corridor search."""
 
-    formant: parselmouth.Formant
+    formant: BurgTrack
     formant_ceiling_hz: float
     track: _TrackScore
     plausible: bool

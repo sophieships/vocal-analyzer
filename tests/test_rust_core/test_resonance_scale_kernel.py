@@ -9,10 +9,10 @@ import numpy as np
 import parselmouth
 import vocal_analyzer_core
 
+from benchmarks.resonance_scale import reference as py_rs
+from benchmarks.resonance_scale.curve import curve_shape as py_curve_shape
 from tests.test_rust_core.replay import REPO
-from vocal_analyzer.engine import resonance_scale as py_rs
 from vocal_analyzer.engine.pitch import extract_pitch_frame_track
-from vocal_analyzer.engine.resonance_scale_curve import curve_shape as py_curve_shape
 
 SAMPLE_WAV = REPO / "web/app/sample/sample.wav"
 GEN_SCRIPT = REPO / "scripts/generate_resonance_scale_templates_rust.py"

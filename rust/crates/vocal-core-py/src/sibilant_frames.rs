@@ -1,4 +1,4 @@
-//! The `vocal_analyzer.engine.sibilants` frame and segment decisions the live path uses,
+//! The `benchmarks.sibilants` frame and segment decisions the live path uses,
 //! from `vocal_core::sibilant_frames`.
 
 use numpy::{AllowTypeChange, IntoPyArray, PyArray1, PyArrayLike1, PyUntypedArrayMethods};

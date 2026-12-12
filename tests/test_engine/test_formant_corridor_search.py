@@ -1,7 +1,7 @@
 """Tests for coarse-to-fine formant ceiling search."""
 
 import numpy as np
-import parselmouth
+import pytest
 
 from tests.test_engine.formant_helpers import (
     _COARSE_CANDIDATE_COUNT,
@@ -18,7 +18,7 @@ from vocal_analyzer.engine.formant_scoring import _score_formant_track
 class _UnimodalCeilingSound:
     """Fake sound whose per-ceiling roughness is unimodal with a unique minimum.
 
-    Each ``to_formant_burg`` call returns a fresh formant whose frame-to-frame
+    Each ``fit`` call returns a fresh formant whose frame-to-frame
     roughness grows with ``abs(ceiling - target_ceiling)``, so the roughness
     curve over ``CORRIDOR_CEILINGS_HZ`` has a single global minimum at
     ``target_ceiling``. Every requested ceiling is recorded for memoization
@@ -29,7 +29,7 @@ class _UnimodalCeilingSound:
         self.target_ceiling = target_ceiling
         self.requested_ceilings: list[float] = []
 
-    def to_formant_burg(self, **kwargs):
+    def fit(self, **kwargs):
         ceiling = kwargs["maximum_formant"]
         self.requested_ceilings.append(ceiling)
         amplitude = abs(ceiling - self.target_ceiling)
@@ -55,7 +55,7 @@ def _full_sweep_winner(sound, voiced_times: np.ndarray) -> float:
     best_ceiling: float | None = None
     best_score = float("inf")
     for ceiling in CORRIDOR_CEILINGS_HZ:
-        formant = sound.to_formant_burg(maximum_formant=float(ceiling), max_number_of_formants=5)
+        formant = sound.fit(maximum_formant=float(ceiling), max_number_of_formants=5)
         score = _score_formant_track(formant, voiced_times).roughness
         if score < best_score:
             best_score = score
@@ -128,7 +128,7 @@ class _TabledScoreSound:
         self.table = table
         self.requested_ceilings: list[float] = []
 
-    def to_formant_burg(self, **kwargs):
+    def fit(self, **kwargs):
         ceiling = kwargs["maximum_formant"]
         self.requested_ceilings.append(ceiling)
         amplitude = self.table[ceiling]
@@ -177,11 +177,11 @@ def test_coarse_to_fine_survives_refine_neighbor_failure():
         def __init__(self) -> None:
             self.requested_ceilings: list[float] = []
 
-        def to_formant_burg(self, **kwargs):
+        def fit(self, **kwargs):
             ceiling = kwargs["maximum_formant"]
             self.requested_ceilings.append(ceiling)
             if ceiling in odd_ceilings:
-                raise parselmouth.PraatError("refine neighbor blew up")
+                raise ValueError("refine neighbor blew up")
             amplitude = abs(ceiling - interior_winner)
 
             class _Formant(_NarrowBandFormant):
@@ -218,11 +218,11 @@ def test_coarse_to_fine_rescues_odd_ceilings_when_all_coarse_fail():
         def __init__(self) -> None:
             self.requested_ceilings: list[float] = []
 
-        def to_formant_burg(self, **kwargs):
+        def fit(self, **kwargs):
             ceiling = kwargs["maximum_formant"]
             self.requested_ceilings.append(ceiling)
             if ceiling in coarse_ceilings:
-                raise parselmouth.PraatError("coarse candidate blew up")
+                raise ValueError("coarse candidate blew up")
 
             class _Formant(_NarrowBandFormant):
                 def get_value_at_time(self, formant_index: int, _time: float) -> float:
@@ -243,3 +243,6 @@ def test_coarse_to_fine_rescues_odd_ceilings_when_all_coarse_fail():
     assert selection.formant_ceiling_hz == float(CORRIDOR_CEILINGS_HZ[1])
     # All nine ceilings were attempted, each exactly once.
     assert sorted(sound.requested_ceilings) == sorted(float(c) for c in CORRIDOR_CEILINGS_HZ)
+
+
+pytestmark = pytest.mark.usefixtures("fake_burg")

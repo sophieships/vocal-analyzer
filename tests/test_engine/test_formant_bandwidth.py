@@ -317,7 +317,7 @@ class _SteadyFit:
 
 
 class _SteadySound:
-    def to_formant_burg(self, *, max_number_of_formants, maximum_formant):
+    def fit(self, *, max_number_of_formants, maximum_formant):
         return _SteadyFit(max_number_of_formants)
 
 
@@ -479,3 +479,6 @@ def test_corridor_rejects_a_smoother_track_with_a_surplus_pole(monkeypatch: pyte
     assert selection is not None
     assert selection.formant_ceiling_hz == 5750.0
     assert selection.bandwidth == 0.0
+
+
+pytestmark = pytest.mark.usefixtures("fake_burg")

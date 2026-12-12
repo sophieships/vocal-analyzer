@@ -678,8 +678,8 @@
         "max_formant_hz": {
           "anyOf": [
             {
-              "exclusiveMinimum": 0,
-              "maximum": 8000.0,
+              "maximum": 16000,
+              "minimum": 1000,
               "type": "number"
             },
             {
@@ -5509,8 +5509,8 @@
         "max_formant_hz": {
           "anyOf": [
             {
-              "exclusiveMinimum": 0,
-              "maximum": 8000.0,
+              "maximum": 16000,
+              "minimum": 1000,
               "type": "number"
             },
             {

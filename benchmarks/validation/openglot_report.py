@@ -12,6 +12,7 @@ import parselmouth
 from scipy.fft import next_fast_len, rfft, rfftfreq
 
 from benchmarks.download import download_archive
+from benchmarks.praat_cpps import _CPPS_PITCH_CEILING_HZ, _CPPS_PITCH_FLOOR_HZ
 from benchmarks.reporting import write_json
 from benchmarks.validation import openglot
 from benchmarks.validation.openglot_tables import render_tables
@@ -22,8 +23,6 @@ from vocal_analyzer.engine.formant_analysis import prepare_formant_analysis
 from vocal_analyzer.engine.harmonicity import extract_hnr
 from vocal_analyzer.engine.pitch import extract_pitch
 from vocal_analyzer.engine.voice_quality import (
-    _CPPS_PITCH_CEILING_HZ,
-    _CPPS_PITCH_FLOOR_HZ,
     extract_corrected_voice_quality,
     extract_cpps,
     extract_ltas_measures,

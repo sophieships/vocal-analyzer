@@ -1,0 +1,12 @@
+{
+  "baseline_name": "gold-standard-v0.13-rust",
+  "failures": [],
+  "passed": true,
+  "run_dir": "benchmarks/.artifacts/runs/20261212T112553Z-b4d533bab",
+  "summary": {
+    "failure_count": 0,
+    "warning_count": 0
+  },
+  "total_files": 79,
+  "warnings": []
+}

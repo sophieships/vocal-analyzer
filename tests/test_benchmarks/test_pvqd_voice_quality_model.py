@@ -5,6 +5,7 @@ from copy import deepcopy
 from pathlib import Path
 from typing import cast
 
+import numpy as np
 import pytest
 
 from benchmarks.perception.pvqd_voice_quality import (
@@ -209,7 +210,7 @@ def test_train_pvqd_voice_quality_model_reports_validation_boundary() -> None:
     assert "not perceived gender" in report.validation_boundary
     assert payload["schema_version"] == PVQD_PERCEPTION_MODEL_SCHEMA_VERSION
     assert payload["model_name"] == "pvqd-voice-quality"
-    assert payload["model_version"] == "pvqd-perception-v3"
+    assert payload["model_version"] == "pvqd-perception-v4"
     assert payload["target_names"] == list(PVQD_VOICE_QUALITY_TARGET_NAMES)
     assert payload["cross_validation"]["n_splits"] == 3
     assert payload["held_out"]["n_samples"] >= 1
@@ -259,13 +260,12 @@ def test_pvqd_voice_quality_gate_raises_for_unblessable_fixture() -> None:
         assert_perception_gates_pass(report)
 
 
-# What a production analysis (formant ceiling search on) records (ADR 0013).
-CURRENT_PIPELINE_METHODS = {
-    "formants.formant_dispersion_hz": "5",
-    "formants.vtl_cm": "5",
-    "formants.f1_median": "7",
-    "formants.f2_median": "7",
-    "formants.f3_median": "7",
+# Distinct versions for inputs that earlier models treated as one method.
+FIXTURE_METHODS = {
+    "formants.whole_recording.formant_dispersion_hz": "5",
+    "formants.whole_recording.vtl_cm": "5",
+    "formants.whole_recording.f4_median": "8",
+    "formants.whole_recording.num_voiced_frames": "2",
     "center_of_gravity_hz": "4",
     "corrected_h1_h2_db": "4",
     "h1_a3_db": "4",
@@ -281,9 +281,7 @@ CURRENT_PIPELINE_METHODS = {
 
 def test_trained_artifact_declares_the_feature_method_versions_it_saw() -> None:
     file_ids = tuple(f"BL{index:02d}" for index in range(1, 7))
-    rows = tuple(
-        _row(file_id, analysis_method_version=CURRENT_PIPELINE_METHODS) for file_id in file_ids
-    )
+    rows = tuple(_row(file_id, analysis_method_version=FIXTURE_METHODS) for file_id in file_ids)
     targets = tuple(_target(file_id, float(index * 5)) for index, file_id in enumerate(file_ids))
 
     report = train_pvqd_voice_quality_model(
@@ -293,10 +291,12 @@ def test_trained_artifact_declares_the_feature_method_versions_it_saw() -> None:
     from vocal_analyzer.perception.features import FEATURE_METHOD_FIELDS
 
     expected = dict.fromkeys(FEATURE_METHOD_FIELDS, "1") | {
-        "corrected_h1_h2_db": "4",
-        "h1_a3_db": "4",
-        "formants.formant_dispersion_hz": "5",
-        "formants.vtl_cm": "5",
+        "voice_quality.corrected_h1_h2_db": "4",
+        "voice_quality.h1_a3_db": "4",
+        "formants.whole_recording.f4_median": "8",
+        "formants.whole_recording.num_voiced_frames": "2",
+        "formants.whole_recording.formant_dispersion_hz": "5",
+        "formants.whole_recording.vtl_cm": "5",
         "formants.per_vowel.aggregate.f1_median": "8",
         "formants.per_vowel.aggregate.f2_median": "8",
         "formants.per_vowel.aggregate.f3_median": "8",
@@ -309,8 +309,8 @@ def test_trained_artifact_declares_the_feature_method_versions_it_saw() -> None:
 
 def test_training_refuses_rows_measured_with_different_methods() -> None:
     rows = (
-        _row("BL01", analysis_method_version=CURRENT_PIPELINE_METHODS),
-        _row("BL02", analysis_method_version={**CURRENT_PIPELINE_METHODS, "h1_a3_db": "1"}),
+        _row("BL01", analysis_method_version=FIXTURE_METHODS),
+        _row("BL02", analysis_method_version={**FIXTURE_METHODS, "h1_a3_db": "1"}),
     )
     targets = (_target("BL01", 10.0), _target("BL02", 20.0))
 
@@ -323,7 +323,7 @@ def test_training_keeps_retry_and_refit_rows_and_lists_them() -> None:
     rows = tuple(
         _row(
             file_id,
-            analysis_method_version=CURRENT_PIPELINE_METHODS,
+            analysis_method_version=FIXTURE_METHODS,
             reduced_order_search_ran=file_id == "BL03",
             f4_refit_adopted=file_id in ("BL02", "BL05"),
         )
@@ -338,3 +338,22 @@ def test_training_keeps_retry_and_refit_rows_and_lists_them() -> None:
     assert report.file_count == 6
     assert report.to_dict()["reduced_order_retry_file_ids"] == ["BL03"]
     assert report.to_dict()["f4_refit_file_ids"] == ["BL02", "BL05"]
+
+
+def test_unvoiced_rated_recording_keeps_spectral_features(tmp_path):
+    import parselmouth
+
+    from benchmarks.perception.pvqd_voice_quality import unvoiced_analysis
+    from benchmarks.run import analysis_config_for_corridor
+    from vocal_analyzer.perception.features import export_feature_vector
+
+    path = tmp_path / "unvoiced.wav"
+    noise = np.random.default_rng(0).normal(0, 0.03, 32000)
+    parselmouth.Sound(noise, 16000).save(str(path), "WAV")
+    analysis = unvoiced_analysis(path, analysis_config_for_corridor("on"))
+    features = dict(zip(FEATURE_NAMES, export_feature_vector(analysis).values, strict=True))
+    assert features["pitch_percent_voiced"] == 0
+    assert np.isnan(features["pitch_median_hz"])
+    assert np.isnan(features["whole_f1_median_hz"])
+    assert np.isfinite(features["voice_cpps_db"])
+    assert np.isfinite(features["voice_alpha_ratio_db"])

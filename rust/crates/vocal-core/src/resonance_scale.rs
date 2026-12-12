@@ -1,4 +1,4 @@
-//! Harmonic-envelope resonance scale kernel (`engine/resonance_scale.py` & `resonance_scale_curve.py`).
+//! Harmonic-envelope resonance scale kernel (`benchmarks/resonance_scale/reference.py` & `resonance_scale_curve.py`).
 //!
 //! Pure scalar `f64`/`f32` + `libm`, zero `unsafe`, so arm64, x86_64 and wasm32 builds
 //! compute the exact same bits.
@@ -169,7 +169,7 @@ pub(crate) fn harmonic_window(
 
 /// Extract one voiced frame's harmonic levels from `samples_16k` centered at `center`.
 ///
-/// Mirrors `engine/resonance_scale.py::harmonic_frames`: a Hann window of four pitch periods
+/// Mirrors `benchmarks/resonance_scale/reference.py::harmonic_frames`: a Hann window of four pitch periods
 /// clamped to 25–50 ms (`half = round(clamp(2 / f0, 0.0125, 0.025) * rate)`), zero-padded to
 /// `N_FFT = 2048`, taking each harmonic's peak within `±0.2 * f0` of `k * f0`.
 pub fn extract_harmonic_frame(
@@ -233,7 +233,7 @@ pub fn extract_harmonic_frame(
 /// Best-template residual per harmonic (dB^2) and winning template index for one frame across
 /// all `NUM_SHIFTS = 49` whole-bin shifts (`-24..=24`).
 ///
-/// Matches `engine/resonance_scale.py::frame_costs` on the same harmonic frame and templates.
+/// Matches `benchmarks/resonance_scale/reference.py::frame_costs` on the same harmonic frame and templates.
 pub fn single_frame_costs(
     frame: &HarmonicFrame,
     templates: &[f32],
@@ -374,7 +374,7 @@ pub fn argmin(values: &[f64]) -> usize {
     best_i
 }
 
-/// Shape of a resonance-scale cost curve (`engine/resonance_scale_curve.py::CurveShape`).
+/// Shape of a resonance-scale cost curve (`benchmarks/resonance_scale/curve.py::CurveShape`).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct CurveShape {
     pub margin: f64,
