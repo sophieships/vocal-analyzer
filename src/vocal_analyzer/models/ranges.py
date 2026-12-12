@@ -14,7 +14,8 @@ Key sources:
 - Leung et al. (2018): F0 accounts for ~42% of gender perception variance
 - Gelfer & Bennett (2013), Davies et al. (2015), Holmberg et al. (2010):
   F0 boundary calibration
-- Pisanski & Rendall (2011): Formant dispersion and perceived masculinity
+- Pisanski & Rendall (2011): Listeners prioritize formants over F0 when rating
+  size, masculinity/femininity, and attractiveness in cue-conflict trials
 - Reby & McComb (2003): formant-dispersion regression method
 - Klatt & Klatt (1990): Spectral tilt (H1-H2) gender differences
 
@@ -148,7 +149,11 @@ PITCH_RANGES = MetricRanges(
 #   tendency ~990-1050 Hz
 # - Adult females: VTL ~14.0-17.5 cm → dispersion ~1000-1250 Hz, central
 #   tendency ~1120-1210 Hz
-# - ~15% formant-frequency sex difference (Pisanski & Rendall 2011)
+# - The ~15% adult formant-spacing gap between those central tendencies is
+#   this project's continuity-oriented heuristic (aligned with published adult
+#   vowel measurements such as Hillenbrand et al. 1995), not a figure from
+#   Pisanski & Rendall (2011), which measured 5-6% perceptual JNDs and
+#   cue-conflict prioritization of formants over F0.
 #
 # The displayed floor stays at 990 Hz from V2 Phase 2; Option B
 # widened the androgynous overlap zone from 1050-1150 to 1100-1175 to
