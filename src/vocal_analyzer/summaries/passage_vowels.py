@@ -15,7 +15,6 @@ from vocal_analyzer.engine.method_versions import (
     READING_VOWELS_METHOD_VERSION,
     method_version,
 )
-from vocal_analyzer.engine.pronunciation import base
 from vocal_analyzer.models.results import AnalysisResult
 from vocal_analyzer.models.timeline import AlignmentData
 
@@ -71,7 +70,7 @@ def reading_vowels(
 ) -> ReadingVowels:
     """One median triple per stressed or unstressed ARPAbet label per take."""
     labels = {
-        (round(v.start, 4), round(v.end, 4)): f"{base(v.label)}{v.stress}"
+        (round(v.start, 4), round(v.end, 4)): f"{v.label.rstrip('012')}{v.stress}"
         for v in alignment.vowel_segments
         if v.stress in (0, 1, 2)
     }

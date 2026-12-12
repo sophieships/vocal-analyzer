@@ -528,7 +528,8 @@ def _run_analysis(
             if (
                 isinstance(previous, dict)
                 and previous.get("vowels")
-                and previous.get("method_versions", {}).get("ctc_wav2vec2")
+                and isinstance(previous.get("method_versions"), dict)
+                and previous["method_versions"].get("ctc_wav2vec2")
             ):
                 web_result_blob["reading_vowels"] = previous
 
