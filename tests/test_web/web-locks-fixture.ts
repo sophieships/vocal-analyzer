@@ -32,16 +32,23 @@ export function memoryLocks(): LockManager {
       signal.addEventListener('abort', abort, { once: true });
     });
   return {
-    async request(name: string, options: LockOptions, callback: (lock: Lock | null) => unknown) {
+    async request<T>(
+      name: string,
+      optionsOrCallback: LockOptions | LockGrantedCallback<T>,
+      callback?: LockGrantedCallback<T>
+    ): Promise<Awaited<T>> {
+      const options = typeof optionsOrCallback === 'function' ? {} : optionsOrCallback;
+      const grant = typeof optionsOrCallback === 'function' ? optionsOrCallback : callback;
+      assert.ok(grant);
       const mode = options.mode ?? 'exclusive';
       while (conflicts(name, mode)) {
-        if (options.ifAvailable) return callback(null);
+        if (options.ifAvailable) return await grant(null);
         assert.ok(options.signal, 'Test must not wait for a lock that is already held');
         await wait(name, options.signal);
       }
       held.set(name, { mode, count: (held.get(name)?.count ?? 0) + 1 });
       try {
-        return await callback({ name, mode });
+        return await grant({ name, mode });
       } finally {
         const count = held.get(name)!.count - 1;
         if (count) held.set(name, { mode, count });
@@ -54,5 +61,5 @@ export function memoryLocks(): LockManager {
     async query() {
       return { held: [...held].map(([name, { mode }]) => ({ name, mode })), pending: [] };
     },
-  } as unknown as LockManager;
+  };
 }

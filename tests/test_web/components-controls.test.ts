@@ -324,7 +324,7 @@ test('a band handle steps by one with an arrow and ten with Shift, and saves onc
 
 test('a band handle stops one step short of the other edge and at the limits', () => {
   const { node } = editor({ band: { low: 250, high: 255 }, limits: { min: 80, max: 260 } });
-  const [low, high] = node.querySelectorAll('[role="slider"]') as unknown as HTMLElement[];
+  const [low, high] = node.querySelectorAll<HTMLElement>('[role="slider"]');
   key(low, 'ArrowRight', true);
   assert.equal(low.getAttribute('aria-valuenow'), '254');
   key(high, 'ArrowRight', true);
@@ -336,7 +336,7 @@ test('a band typed into a field saves, and one the check refuses says why and sa
   const { node, commits } = editor({
     validate: (band) => (band.low < band.high ? null : 'Not saved: your band is still 165–255 Hz'),
   });
-  const [low, high] = node.querySelectorAll('input') as unknown as HTMLInputElement[];
+  const [low, high] = node.querySelectorAll('input');
   assert.equal(nameOf(high), 'Pitch band, high edge');
   low.value = '300';
   low.dispatchEvent(new dom.window.Event('change'));

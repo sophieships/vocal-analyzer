@@ -4,7 +4,8 @@ import { ApplicationError } from '../../web/app/application/contracts';
 import catalog from '../../web/app/application/catalog.json';
 import { BrowserAnalysisRuntime } from '../../web/app/worker/scheduler';
 import type { AnalysisTask } from '../../web/app/worker/scheduler';
-import { bundledWorker, FakeWorker, flush, report, setup, task } from './browser-worker-fixture';
+import type { WorkerEvent } from '../../web/app/application/worker-protocol';
+import { FakeWorker, flush, report, runBundledWorker, setup, task } from './browser-worker-fixture';
 
 /** WebAssembly memory after an analysis of a 10 s take. */
 const heapBytes = 286e6;
@@ -365,13 +366,12 @@ test('a runtime file that fails its integrity check is reported as a package fai
 });
 
 test('worker publishes terminal result only after async Python cleanup permits the next job', async () => {
-  const { runInNewContext } = await import('node:vm');
-  const events: any[] = [];
+  const events: WorkerEvent[] = [];
   const files = new Map<string, Uint8Array>();
   const globals = new Map<string, unknown>();
-  const inputs: any[] = [];
+  const inputs: Pick<AnalysisTask, 'provenance'>[] = [];
   let finishCleanup: (() => void) | undefined;
-  const context: Record<string, any> = {
+  const dispatch = await runBundledWorker({
     ArrayBuffer,
     Uint8Array,
     URL,
@@ -385,31 +385,32 @@ test('worker publishes terminal result only after async Python cleanup permits t
       },
       globals,
       _module: { HEAP8: { length: heapBytes } },
-      runPythonAsync: async (code: string) =>
-        code.includes('gc.collect')
-          ? new Promise<void>((resolve) => {
-              finishCleanup = resolve;
-            })
-          : (inputs.push(JSON.parse(globals.get('_browser_input') as string)),
-            JSON.stringify({ report })),
+      runPythonAsync: async (code: string) => {
+        if (code.includes('gc.collect')) {
+          return new Promise<void>((resolve) => {
+            finishCleanup = resolve;
+          });
+        }
+        const input = globals.get('_browser_input');
+        assert.ok(typeof input === 'string');
+        inputs.push(JSON.parse(input) as (typeof inputs)[number]);
+        return JSON.stringify({ report });
+      },
     },
-    postMessage: (event: unknown) => events.push(event),
-  };
-  runInNewContext(await bundledWorker(), context);
+    postMessage: (event) => events.push(event),
+  });
   const send = (id: string) => {
     const { file, ...input } = task(id);
-    context.onmessage({
-      data: {
-        request: {
-          ...input,
-          version: 1,
-          type: 'analyze',
-          filename: file.name,
-          audio: { id, kind: 'audio', byteLength: 6 },
-        },
-        bytes: new ArrayBuffer(6),
-        manifestUrl: 'https://example.test/runtime.json',
+    dispatch({
+      request: {
+        ...input,
+        version: 1,
+        type: 'analyze',
+        filename: file.name,
+        audio: { id, kind: 'audio', byteLength: 6 },
       },
+      bytes: new ArrayBuffer(6),
+      manifestUrl: 'https://example.test/runtime.json',
     });
   };
   send('first');
@@ -479,6 +480,7 @@ test('speaker inputs cross the validated request boundary and malformed vectors 
   const result = runtime.analyze(input);
   await flush();
   const sent = workers[0].messages[0].request;
+  assert.equal(sent.type, 'analyze');
   assert.deepEqual(sent.speakerEmbedding, embedding);
   assert.deepEqual(sent.referenceEmbedding, embedding);
   assert.equal(sent.speakerUnavailableReason, 'model_not_installed');

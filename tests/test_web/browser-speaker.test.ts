@@ -20,6 +20,7 @@ import { embedding, FakeWorker, manifest, withWorkerGlobal } from './speaker-fix
 function setup(stall = false) {
   const order: string[] = [];
   const acoustic = new FakeWorker((worker, message) => {
+    assert.ok(message && typeof message === 'object' && 'kind' in message);
     assert.equal(message.kind, 'speaker-features');
     worker.reply({ kind: 'speaker-features', frames: 1, features: new Float32Array(80) });
   });
@@ -43,7 +44,7 @@ function setup(stall = false) {
     },
     async acquire() {
       return {
-        manifest: manifest as any,
+        manifest,
         async readAsset() {
           assert.equal(acoustic.terminated, true);
           order.push('asset');
@@ -234,14 +235,16 @@ test('reference and session cohorts survive reload while imported legacy records
       data.set(key, structuredClone(updater(data.get(key) as T | undefined)));
     },
   };
-  const inference = {
+  const { inference } = setup();
+  const methods = {
     async infer() {
       return embedding;
     },
-    async compare(_reference: unknown, embeddings: unknown[]) {
+    async compare(_reference, embeddings) {
       return embeddings.map(() => 1);
     },
-  } as unknown as BrowserSpeakerInference;
+  } satisfies Pick<BrowserSpeakerInference, 'infer' | 'compare'>;
+  Object.assign(inference, methods);
   const first = new BrowserSpeakerHistory(store, inference);
   await first.enroll(new File(['fixture'], 'test.wav'), 'Target');
   await first.saveSession({
@@ -271,7 +274,7 @@ test('reference and session cohorts survive reload while imported legacy records
 test('speaker capabilities distinguish absent, incompatible, failed, available, and unsupported', async () => {
   const original = Object.getOwnPropertyDescriptor(globalThis, 'Worker');
   Object.defineProperty(globalThis, 'Worker', { configurable: true, value: FakeWorker });
-  let installed: any = { manifest };
+  let installed: { manifest: typeof manifest } | null = { manifest };
   let failed = false;
   const inference = new BrowserSpeakerInference({
     manifestUrl: 'https://test.invalid/runtime/manifest.json',
@@ -324,7 +327,7 @@ test('cancellation during the scheduler reservation surfaces AbortError', async 
       },
       async acquire() {
         return {
-          manifest: manifest as any,
+          manifest,
           readAsset: async () => new Uint8Array(),
           release() {
             released = true;

@@ -278,21 +278,21 @@ test('a version 1 or version 2 database upgrades to version 6 with its provenanc
   }
 });
 
-test('an interrupted version 5 upgrade leaves version 4 and its rows, and the next open upgrades', async () => {
+test('an interrupted version 5 upgrade leaves version 4 and its rows, and the next open upgrades', async (t) => {
   const indexedDB = new IDBFactory();
   const original = row('one', stamped, legacyProvenance);
   await seed(indexedDB, 4, ALL_STORES, { one: original });
   // The tab closes after the upgrade has queued its rewrites, before they commit.
-  const closing = {
-    open(name: string, version?: number) {
-      const opening = indexedDB.open(name, version);
-      queueMicrotask(() =>
-        opening.addEventListener('upgradeneeded', () => opening.transaction!.abort())
-      );
-      return opening;
-    },
-  } as unknown as IDBFactory;
-  await assert.rejects(open(closing), { name: 'AbortError' });
+  const openDatabase = indexedDB.open.bind(indexedDB);
+  const closing = t.mock.method(indexedDB, 'open', (name: string, version?: number) => {
+    const opening = openDatabase(name, version);
+    queueMicrotask(() =>
+      opening.addEventListener('upgradeneeded', () => opening.transaction!.abort())
+    );
+    return opening;
+  });
+  await assert.rejects(open(indexedDB), { name: 'AbortError' });
+  closing.mock.restore();
   assert.deepEqual(await stored(indexedDB), { version: 4, rows: { one: original } });
   const store = await open(indexedDB);
   assert.deepEqual((await store.getSession('one')).result?.provenance, block(null));

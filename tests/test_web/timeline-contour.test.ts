@@ -14,18 +14,21 @@ type Call = [string, number[], number[]];
 function recorder() {
   const calls: Call[] = [];
   let dash: number[] = [];
-  const ctx = new Proxy({} as Record<string, unknown>, {
-    get: (_t, name: string) =>
-      name === 'setLineDash'
-        ? (pattern: number[]) => {
-            dash = pattern;
-          }
-        : (...args: number[]) => {
-            calls.push([name, args, dash]);
-          },
-    set: () => true,
-  });
-  return { ctx: ctx as unknown as CanvasRenderingContext2D, calls };
+  const ctx = new Proxy<Partial<CanvasRenderingContext2D>>(
+    {},
+    {
+      get: (_t, name: string) =>
+        name === 'setLineDash'
+          ? (pattern: number[]) => {
+              dash = pattern;
+            }
+          : (...args: number[]) => {
+              calls.push([name, args, dash]);
+            },
+      set: () => true,
+    }
+  );
+  return { ctx: ctx as CanvasRenderingContext2D, calls };
 }
 
 /** The path calls between beginPath and stroke, one list per stroke, with the dash it was stroked with. */

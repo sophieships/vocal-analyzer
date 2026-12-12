@@ -50,7 +50,7 @@ test('preferences saved with Home and Studio layouts read and save without them'
 test('a backup whose preferences carry Home and Studio layouts imports its other preferences', async () => {
   const source = await setup();
   await saved(source.store);
-  const archive = await rewriteArchive(await source.store.exportArchive(), (manifest: any) => {
+  const archive = await rewriteArchive(await source.store.exportArchive(), (manifest) => {
     manifest.preferences.layout = {
       home: [{ id: 'hero', type: 'hero' }],
       studio: [{ id: 'transcript', type: 'transcript' }],

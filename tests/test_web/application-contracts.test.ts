@@ -181,10 +181,11 @@ test('SSE tolerates keepalives, bounds reconnects and validates terminal identit
     }
   }
   const source = new Source();
+  const transport: Pick<EventSource, 'close'> = source;
   const events: string[] = [];
   const app = createHttpApplication({
     ...httpEnvironment(),
-    eventSource: () => source as unknown as EventSource,
+    eventSource: () => transport as EventSource,
   });
   app.watchJob('job', (event) => events.push(event.type));
   source.dispatchEvent(new MessageEvent('progress', { data: ': keepalive' }));
@@ -203,6 +204,26 @@ test('SSE tolerates keepalives, bounds reconnects and validates terminal identit
   assert.deepEqual(events, ['progress', 'reconnecting', 'error']);
   assert.equal(source.closed, true);
 });
+class FakeSocket extends EventTarget {
+  readyState: WebSocket['readyState'] = 1;
+  binaryType: BinaryType = 'blob';
+  onopen: ((event: Event) => void) | null = null;
+  onmessage: ((event: MessageEvent<unknown>) => void) | null = null;
+  onclose: ((event: CloseEvent) => void) | null = null;
+  onerror: ((event: Event) => void) | null = null;
+  sent: Parameters<WebSocket['send']>[0][] = [];
+  send(data: Parameters<WebSocket['send']>[0]) {
+    this.sent.push(data);
+  }
+  close() {
+    this.readyState = 3;
+  }
+  transport() {
+    const socket: Partial<WebSocket> = this;
+    return socket as WebSocket;
+  }
+}
+
 test('HTTP adapter consumes actual FastAPI Studio payloads', {
   skip: !process.env.VA_HTTP_FIXTURE,
 }, async () => {
@@ -249,18 +270,11 @@ test('HTTP adapter consumes actual FastAPI Studio payloads', {
   const progress = frames.find((frame) => frame.startsWith('event: snapshot'))!;
   validate('JobProgress', JSON.parse(progress.split('data: ')[1]));
   assert.ok(calls.length >= 8);
-  const socket = {
-    readyState: 1,
-    onopen: null,
-    onmessage: null,
-    onclose: null,
-    onerror: null,
-    send() {},
-    close(this: { readyState: number }) {
-      this.readyState = 3;
-    },
-  } as unknown as WebSocket;
-  const live = createHttpApplication({ ...httpEnvironment(), webSocket: () => socket });
+  const socket = new FakeSocket();
+  const live = createHttpApplication({
+    ...httpEnvironment(),
+    webSocket: () => socket.transport(),
+  });
   const events: string[] = [];
   live.startLive({}, (event) => events.push(event.type));
   for (const frame of fixture.liveMessages)
@@ -269,21 +283,9 @@ test('HTTP adapter consumes actual FastAPI Studio payloads', {
 });
 
 test('live operations preserve authenticated handshake, controls and invalid-message errors', () => {
-  const sent: (string | ArrayBuffer)[] = [];
   const events: string[] = [];
-  const socket = {
-    readyState: 1,
-    onopen: null,
-    onmessage: null,
-    onclose: null,
-    onerror: null,
-    send(data: string | ArrayBuffer) {
-      sent.push(data);
-    },
-    close(this: { readyState: number }) {
-      this.readyState = 3;
-    },
-  } as unknown as WebSocket;
+  const socket = new FakeSocket();
+  const { sent } = socket;
   const app = createHttpApplication({
     ...httpEnvironment(),
     origin: 'https://voice.test',
@@ -292,7 +294,7 @@ test('live operations preserve authenticated handshake, controls and invalid-mes
       assert.equal(url, 'wss://voice.test/api/v1/realtime/ws');
       assert.equal(protocols[0], 'vocal-realtime');
       assert.ok(protocols[1].startsWith('vocal-auth.'));
-      return socket;
+      return socket.transport();
     },
   });
   const capture = app.startLive(

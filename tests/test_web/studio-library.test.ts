@@ -167,7 +167,7 @@ test('a session saved in another tab shows in the Studio library without a reloa
 test('an older library answer arriving last does not replace a newer one', async () => {
   const { installApplication, studioLibrary } = await page();
   const answers: Array<(ids: string[]) => void> = [];
-  installApplication({
+  const operations: Pick<ApplicationOperations, 'listSessions' | 'listPracticeRecords'> = {
     listSessions: () =>
       new Promise((resolve) => {
         answers.push((ids) =>
@@ -182,8 +182,9 @@ test('an older library answer arriving last does not replace a newer one', async
           })
         );
       }),
-    listPracticeRecords: async () => ({ items: [] }),
-  } as unknown as ApplicationOperations);
+    listPracticeRecords: async () => ({ items: [], deleted_ids: [] }),
+  };
+  installApplication(operations as ApplicationOperations);
 
   const older = studioLibrary.refresh();
   const newer = studioLibrary.refresh();

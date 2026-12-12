@@ -12,6 +12,10 @@ import type { BrowserSpeakerInference } from '../../web/app/inference/speaker';
 import type { TakeRecovery } from '../../web/app/application/take-recovery';
 import { context, storage } from './take-context-fixture';
 
+const recovery: Partial<TakeRecovery> = {
+  save: async () => assert.fail('Unexpected recovery save'),
+};
+
 const requireGolden = createRequire(resolve(import.meta.dirname, '../web_golden/package.json'));
 const { JSDOM } = requireGolden('jsdom');
 const { window } = new JSDOM('<body><header></header></body>', { url: 'https://app.test/' });
@@ -93,11 +97,7 @@ test('a take whose record was deleted is offered for Download and Discard only',
   const { interruptedTake, renderTakeRecovery } = await import('../../web/app/take-recovery');
   const take = interruptedTake(
     { id: 'gone', startedAt: null, durationSeconds: 3, label: null, savable: true, deleted: true },
-    {
-      save: async () => {
-        throw new Error('unused');
-      },
-    } as unknown as TakeRecovery
+    recovery as TakeRecovery
   );
   assert.equal(take.save, null);
   assert.equal(
@@ -116,7 +116,10 @@ test('a Save refused because the record was deleted leaves Download and Discard'
   const { installDevice } = await import('../../web/app/application/bootstrap');
   const { renderTakeRecovery } = await import('../../web/app/take-recovery');
   // The analyzer is downloaded, so Save asks nothing.
-  installDevice({ runtimeDownloadSize: async () => 0 } as unknown as DeviceOperations);
+  const operations = {
+    runtimeDownloadSize: async () => 0,
+  } satisfies Pick<DeviceOperations, 'runtimeDownloadSize'>;
+  installDevice(operations as DeviceOperations);
   const region = renderTakeRecovery([
     {
       description: 'A live take was recorded but not saved.',
@@ -147,7 +150,7 @@ test('Save and analyze asks for the analyzer: Not now saves nothing, agreeing sa
   const { renderTakeRecovery } = await import('../../web/app/take-recovery');
   let installed = false;
   const downloads: (() => void)[] = [];
-  installDevice({
+  const operations: Partial<DeviceOperations> = {
     runtimeDownloadSize: async () => (installed ? 0 : 16_000_000),
     runtimeInstalled: async () => installed,
     earlierRuntimeStored: async () => false,
@@ -159,7 +162,8 @@ test('Save and analyze asks for the analyzer: Not now saves nothing, agreeing sa
           done();
         });
       }),
-  } as unknown as DeviceOperations);
+  };
+  installDevice(operations as DeviceOperations);
   let saves = 0;
   const region = renderTakeRecovery([
     {
@@ -214,7 +218,7 @@ test('a take started at 00:29 local time reads "12:29 am", as the recording rows
   const startedAt = new Date(new Date().getFullYear(), 9, 11, 0, 29).toISOString();
   const take = interruptedTake(
     { id: 'late', startedAt, durationSeconds: 3, label: null, savable: true, deleted: false },
-    {} as unknown as TakeRecovery
+    recovery as TakeRecovery
   );
   assert.equal(
     take.description,

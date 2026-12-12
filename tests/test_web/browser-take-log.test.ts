@@ -317,11 +317,20 @@ test('audio queued behind a stalled write fails the take instead of growing with
     grant = resolve;
   });
   const locks = {
-    request: async (name: string, _options: LockOptions, callback: (lock: Lock) => unknown) => {
+    async request<T>(
+      name: string,
+      optionsOrCallback: LockOptions | LockGrantedCallback<T>,
+      callback?: LockGrantedCallback<T>
+    ): Promise<Awaited<T>> {
+      const grant = typeof optionsOrCallback === 'function' ? optionsOrCallback : callback;
+      assert.ok(grant);
       await granted;
-      return callback({ name, mode: 'exclusive' } as Lock);
+      return await grant({ name, mode: 'exclusive' });
     },
-  } as unknown as LockManager;
+    async query() {
+      throw new Error('Unexpected lock query');
+    },
+  } satisfies LockManager;
   const log = await openTakeLog({ indexedDB: factory, locks });
   const failures: unknown[] = [];
   const writer = log.begin(take, (error) => failures.push(error));

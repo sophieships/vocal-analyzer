@@ -70,11 +70,11 @@ test('failed removal retains ownership and retries deletion', async (t) => {
     { sampleRate: 8000, maxSamples: 80000, settings: {}, label: null },
     failOnTakeError
   );
-  const remove = (log as any).deleteRows.bind(log);
+  const transaction = log.database.transaction.bind(log.database);
   let fail = true;
-  t.mock.method(log as any, 'deleteRows', async (id: string) => {
-    if (fail) throw new Error('delete failed');
-    await remove(id);
+  t.mock.method(log.database, 'transaction', (...args: Parameters<typeof transaction>) => {
+    if (fail && args[1] === 'readwrite') throw new Error('delete failed');
+    return transaction(...args);
   });
   await assert.rejects(writer.remove(), /delete failed/);
   assert.equal((await log.list()).length, 0);
