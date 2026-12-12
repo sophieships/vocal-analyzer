@@ -144,20 +144,36 @@ export class BrowserStore implements StoreMembers {
     validateJson(snapshot);
     if (!['queued', 'held'].includes(job.status))
       throw new ApplicationError('JOB_STATE', 'New jobs must be queued or held.');
+    const recordId = job.input?.record_id;
+    const existingTake = async (tx: StoreTransaction) => {
+      if (await request(tx.objectStore('tombstones').get(sessionId)))
+        throw new ApplicationError('SESSION_DELETED', 'This session was deleted.');
+      if (typeof recordId !== 'string' || !recordId) return;
+      const id = await request(tx.objectStore('jobs').index('record_id').getKey(recordId));
+      if (typeof id === 'string') return id;
+    };
+    // A recovered take can already be stored even when there is no room for a second copy.
+    // Check again in the publishing transaction in case another tab saved it meanwhile.
+    if (recordId) {
+      const previous = await transaction(
+        this.database,
+        ['jobs', 'tombstones'],
+        'readonly',
+        existingTake
+      );
+      if (previous !== undefined) return previous;
+    }
     const audioId = await this.stageBlob(audio);
+    let previous: string | undefined;
     try {
-      const accepted = await transaction(
+      previous = await transaction(
         this.database,
         ['jobs', 'sessions', 'tombstones', 'staging'],
         'readwrite',
         async (tx) => {
-          if (await request(tx.objectStore('tombstones').get(sessionId)))
-            throw new ApplicationError('SESSION_DELETED', 'This session was deleted.');
+          const sameTake = await existingTake(tx);
+          if (sameTake !== undefined) return sameTake;
           const existing = await jobRows(tx.objectStore('jobs'));
-          const sameTake = job.input?.record_id
-            ? existing.find((row) => row.job.input?.record_id === job.input!.record_id)
-            : undefined;
-          if (sameTake) return sameTake.job.id;
           if (
             existing.some((row) => row.sessionId === sessionId) ||
             (await request(tx.objectStore('sessions').get(sessionId)))
@@ -183,16 +199,18 @@ export class BrowserStore implements StoreMembers {
               job.id
             )
           );
-          return job.id;
         }
       );
-      if (accepted !== job.id) await this.discardStaged([audioId]);
-      else this.changed({ kind: 'jobs', id: job.id });
-      return accepted;
     } catch (error) {
       await this.discardStaged([audioId]);
       throw error;
     }
+    if (previous !== undefined) {
+      await this.discardStaged([audioId]);
+      return previous;
+    }
+    this.changed({ kind: 'jobs', id: job.id });
+    return job.id;
   }
   async hasAnalysis(id: string): Promise<boolean> {
     return transaction(

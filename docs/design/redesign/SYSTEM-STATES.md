@@ -23,6 +23,7 @@ Rules for notices, undo bars, confirmation sheets, microphone/offline/server sta
 - Titles state what happened in plain learner words; captions state impact, what is preserved, and the next action. Never apologize.
 - Errors name the reported condition (`"The file seems cut short"`), never speculative guess lists or traits of the user's voice.
 - Only offer **Try again** when retrying can succeed; otherwise link to the fix (`"Open Remote access"`).
+- If storage fills during analysis, the Recordings notice and failed row offer **Try again** after freeing space only when the audio was saved. A failed upload with no saved job offers **Dismiss**.
 - Denied microphone permission is a **warning**, not an error; red is reserved for failures (mic disconnect, unreachable server, refused key, stopped download).
 
 ## 4. Specific flows

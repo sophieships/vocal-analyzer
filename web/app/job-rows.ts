@@ -1,4 +1,4 @@
-import { jobFailure } from './application/job-failure';
+import { jobFailure, type AnalysisFailure } from './application/job-failure';
 import { el } from './shared/dom-helpers';
 export { jobFailure };
 
@@ -12,14 +12,12 @@ export { jobFailure };
 export const TRY_AGAIN = 'Try again';
 
 /** A failed analysis job as the lists show it. `error` is the reason; `code` is its failure code when known. */
-export interface FailedJob {
+export interface FailedJob extends AnalysisFailure {
   id: string;
   filename?: string | null;
   label?: string | null;
   timestamp?: string;
   error?: string | null;
-  code?: string | null;
-  has_audio?: boolean;
 }
 
 export type JobRowState = 'queued' | 'uploading' | 'analyzing' | 'failed' | 'cancelled';
@@ -46,14 +44,10 @@ export function failureReason(job: Pick<FailedJob, 'error'>): string {
   return job.error || 'Analysis failed.';
 }
 
-/**
- * True when Try again can succeed: the stored audio is still there (a missing
- * `has_audio`, from an older payload, counts as present) and the failure code,
- * when known, is one that a second run of the same recording can get past.
- */
-export function canTryAgain(job: Pick<FailedJob, 'code' | 'has_audio'>): boolean {
+/** A quota error can occur before saving. Only retry it when the job confirms saved audio. */
+export function canTryAgain(job: AnalysisFailure): boolean {
   if (job.has_audio === false) return false;
-  return !job.code || jobFailure({ code: job.code }).retryable;
+  return jobFailure(job).retryable;
 }
 
 const NO_AUDIO_HINT = 'The audio is gone, so this can only be deleted.';

@@ -1,4 +1,5 @@
-import { ApplicationError, type Contracts, type ErrorInfo } from '../application/contracts';
+import { ApplicationError, type Contracts } from '../application/contracts';
+import type { AnalysisFailure } from '../application/job-failure';
 import { showAppError } from '../components/app-error-notice';
 import { emptyState } from '../components/empty-state';
 import { notice } from '../components/notice';
@@ -172,7 +173,7 @@ export function studioNotices(slot: HTMLElement, actions: JobActions) {
      * The followed job failed: "Couldn't finish <name>" with the reason, Try again where retrying
      * can succeed, and Delete. A job the person cancelled is a warning.
      */
-    failed(jobId: string, error: Pick<ErrorInfo, 'code'> | undefined) {
+    failed(jobId: string, error: AnalysisFailure | undefined) {
       const name = job?.name ?? 'the recording';
       const failure = jobFailure(error);
       const cancelled = failedState({ code: error?.code }) === 'cancelled';
