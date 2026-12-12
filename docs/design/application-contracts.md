@@ -27,8 +27,9 @@ The HTTP server exposes no active-job cancellation endpoint; capabilities report
 
 `getCapabilities` reports each runtime's duration limits in seconds, `null` meaning
 none: `analysisMaxSeconds` for an upload and `liveMaxSeconds` for a live take. The
-browser reports 300 for both (`ANALYSIS_MAX_SECONDS` in `application/audio-length.ts`,
-whose comment gives the memory measurements behind it). The installed app reports no
+browser reports 1800 for uploads (`ANALYSIS_MAX_SECONDS` in `application/audio-length.ts`,
+also bounded by the backup archive artifact byte limit) and 300 for live takes
+(`LIVE_MAX_SECONDS`). The installed app reports no
 analysis limit and the realtime session's `DEFAULT_MAX_SESSION_DURATION_S` (600) as its
 live limit, which `scripts/dump_browser_catalog.py` writes into `catalog.json`
 (`installed_limits`) for the HTTP adapter. Uploads in both builds ask before cutting a

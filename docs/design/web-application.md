@@ -47,12 +47,13 @@ The UI calls one `ApplicationOperations` interface (`web/app/application/`), cho
 time by `VITE_APPLICATION_MODE`:
 
 - `http` (default): the FastAPI routers above.
-- `browser`: analysis in a Web Worker (`web/app/worker/`) on Pyodide with the pinned
-  Parselmouth build; sessions, recordings and preferences in IndexedDB and OPFS
-  (`web/app/storage/`); a service worker serves the hash-verified runtime package offline
-  (`web/app/packages/`). Speaker similarity in `web/app/inference/` is wired through
-  `web/app/application/browser-bootstrap.ts` and the acoustic worker. The release
-  publishes the pinned speaker model package and the user installs it under Settings;
-  until then the browser reports `model_not_installed`. Transcription there is unconnected; the browser reports no
-  transcription backend. Releases are assembled by `web/deploy/` ([the Pages release
+- `browser`: analysis in a Web Worker (`web/app/worker/`) on the bundled Rust
+  `vocal-core` WebAssembly module (`web/app/wasm/`); sessions, recordings, journal
+  checkpoints and preferences in IndexedDB and OPFS (`web/app/storage/`); a service
+  worker serves the app shell offline (`web/app/packages/`). Speaker similarity in
+  `web/app/inference/` is wired through `web/app/application/browser-bootstrap.ts` and
+  the acoustic worker. The release publishes the pinned speaker model package and the
+  user installs it under Settings; until then the browser reports `model_not_installed`.
+  Transcription there is unconnected; the browser reports no transcription backend.
+  Releases are assembled by `web/deploy/` ([the Pages release
   guide](../deploy/browser-pages-release.md)).
