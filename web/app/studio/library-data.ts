@@ -10,13 +10,18 @@ export async function listAll() {
     console.warn('The sample recording did not load; Recordings lists the rest.', error);
     return null;
   });
+  const data = await listSavedSessions();
+  const row = await sample;
+  return row ? { ...data, items: data.items.concat(row) } : data;
+}
+
+export async function listSavedSessions() {
   let data = await application.listSessions();
   while (data.next_cursor) {
     const page = await application.listSessions(data.next_cursor);
     data = { ...data, items: data.items.concat(page.items), next_cursor: page.next_cursor };
   }
-  const row = await sample;
-  return row ? { ...data, items: data.items.concat(row) } : data;
+  return data;
 }
 
 /**

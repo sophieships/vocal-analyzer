@@ -43,6 +43,7 @@ COLUMNS_AFTER_MIGRATION_1 = [
 COLUMNS_AFTER_MIGRATION_2 = [*COLUMNS_AFTER_MIGRATION_1, "record_id"]
 COLUMNS_AFTER_MIGRATION_4 = [*COLUMNS_AFTER_MIGRATION_2, "rerun_of"]
 COLUMNS_AFTER_MIGRATION_5 = [*COLUMNS_AFTER_MIGRATION_4, "headline_resonance_scale"]
+COLUMNS_AFTER_MIGRATION_6 = [*COLUMNS_AFTER_MIGRATION_5, "capture"]
 
 LEGACY_AUDIO = "/data/vocal-analyzer/sessions/03c66fe1/audio.wav"
 
@@ -133,11 +134,11 @@ def _rows_dump(db: Path) -> bytes:
     return "\n".join(repr(row) for row in rows).encode()
 
 
-def test_a_new_store_is_created_at_version_5_with_21_columns(tmp_path: Path) -> None:
+def test_a_new_store_is_created_at_version_6_with_22_columns(tmp_path: Path) -> None:
     JobStore(tmp_path)
 
-    assert _version(tmp_path / "jobs.db") == 5
-    assert _columns(tmp_path / "jobs.db") == COLUMNS_AFTER_MIGRATION_5
+    assert _version(tmp_path / "jobs.db") == 6
+    assert _columns(tmp_path / "jobs.db") == COLUMNS_AFTER_MIGRATION_6
 
 
 def test_the_migrations_complete_the_12_column_table_and_keep_every_value(
@@ -148,8 +149,8 @@ def test_the_migrations_complete_the_12_column_table_and_keep_every_value(
 
     JobStore(tmp_path)
 
-    assert _version(db) == 5
-    assert _columns(db) == COLUMNS_AFTER_MIGRATION_5
+    assert _version(db) == 6
+    assert _columns(db) == COLUMNS_AFTER_MIGRATION_6
     assert _read(db, "SELECT * FROM deleted_jobs") == []
     assert _read(db, "SELECT * FROM jobs ORDER BY id") == [
         (
@@ -166,6 +167,7 @@ def test_the_migrations_complete_the_12_column_table_and_keep_every_value(
             None,
             "2",
             0,
+            None,
             None,
             None,
             None,
@@ -197,6 +199,7 @@ def test_the_migrations_complete_the_12_column_table_and_keep_every_value(
             None,
             None,
             None,
+            None,
         ),
         (
             "c",
@@ -212,6 +215,7 @@ def test_the_migrations_complete_the_12_column_table_and_keep_every_value(
             "analysis_failed",
             "2",
             0,
+            None,
             None,
             None,
             None,
@@ -257,7 +261,7 @@ def test_a_row_from_before_the_headline_columns_lists_its_headlines_from_the_blo
 
     reopened = JobStore(tmp_path)
 
-    assert _columns(tmp_path / "jobs.db") == COLUMNS_AFTER_MIGRATION_5
+    assert _columns(tmp_path / "jobs.db") == COLUMNS_AFTER_MIGRATION_6
     job = reopened.get("session-1")
     assert job is not None
     assert job.result == result
@@ -279,7 +283,7 @@ def test_opening_a_migrated_store_again_changes_nothing(tmp_path: Path) -> None:
 
     JobStore(tmp_path)
 
-    assert _version(db) == 5
+    assert _version(db) == 6
     assert _dump(db) == after_first_open
 
 
@@ -287,12 +291,13 @@ def test_migration_2_fills_the_record_id_of_each_analysis_from_its_blob(tmp_path
     store = JobStore(tmp_path)
     store.create(Job.new(id="practice-take", input={"record_id": "7ec0bd00"}))
     store.create(Job.new(id="upload", input={}))
-    # Bring the table back to version 1, before the columns of migrations 2, 4, and 5 existed.
+    # Bring the table back to version 1, before the columns of migrations 2, 4, 5 and 6 existed.
     conn = store._connect()
     conn.execute("DROP INDEX idx_jobs_record_id")
     conn.execute("ALTER TABLE jobs DROP COLUMN record_id")
     conn.execute("DROP INDEX idx_jobs_rerun_of")
     conn.execute("ALTER TABLE jobs DROP COLUMN rerun_of")
+    conn.execute("ALTER TABLE jobs DROP COLUMN capture")
     conn.execute("ALTER TABLE jobs DROP COLUMN headline_resonance_scale")
     conn.execute("PRAGMA user_version = 1")
     conn.commit()
@@ -309,10 +314,11 @@ def test_migration_4_fills_the_rerun_of_each_rerun_from_its_blob(tmp_path: Path)
     store = JobStore(tmp_path)
     store.create(Job.new(id="rerun", input={"rerun_of": "take"}))
     store.create(Job.new(id="take", input={}))
-    # Bring the table back to version 3, before migrations 4 and 5 existed.
+    # Bring the table back to version 3, before migrations 4, 5 and 6 existed.
     conn = store._connect()
     conn.execute("DROP INDEX idx_jobs_rerun_of")
     conn.execute("ALTER TABLE jobs DROP COLUMN rerun_of")
+    conn.execute("ALTER TABLE jobs DROP COLUMN capture")
     conn.execute("ALTER TABLE jobs DROP COLUMN headline_resonance_scale")
     conn.execute("PRAGMA user_version = 3")
     conn.commit()
@@ -325,13 +331,19 @@ def test_migration_4_fills_the_rerun_of_each_rerun_from_its_blob(tmp_path: Path)
     ]
 
 
-def test_migration_5_backfills_headline_resonance_scale_from_result_blobs(tmp_path: Path) -> None:
+def test_migrations_backfill_scale_and_capture_from_result_blobs(tmp_path: Path) -> None:
     store = JobStore(tmp_path)
     store.create(Job.new(id="from-analysis", input={}, label="legacy.wav"))
     finish(
         store,
         "from-analysis",
-        result={"analysis": {"resonance_scale": {"scale": 1.075}}, "metrics": []},
+        result={
+            "analysis": {
+                "resonance_scale": {"scale": 1.075, "voiced_s": 8},
+                "audio_info": {"sample_rate": 16000},
+            },
+            "metrics": [],
+        },
     )
     store.create(Job.new(id="from-metrics", input={}, label="new.wav"))
     finish(
@@ -342,12 +354,16 @@ def test_migration_5_backfills_headline_resonance_scale_from_result_blobs(tmp_pa
     store.create(Job.new(id="withheld", input={}, label="vowel.wav"))
     finish(store, "withheld", result={"analysis": {}, "metrics": []})
     conn = store._connect()
+    conn.execute("ALTER TABLE jobs DROP COLUMN capture")
     conn.execute("ALTER TABLE jobs DROP COLUMN headline_resonance_scale")
     conn.execute("PRAGMA user_version = 4")
     conn.commit()
 
-    JobStore(tmp_path)
-
+    sessions, _ = JobStore(tmp_path).list_session_headlines()
+    assert next(row.capture for row in sessions if row.id == "from-analysis") == {
+        "audio_info": {"sample_rate": 16000},
+        "resonance_scale_voiced_s": 8,
+    }
     assert _read(
         tmp_path / "jobs.db", "SELECT id, headline_resonance_scale FROM jobs ORDER BY id"
     ) == [
@@ -378,16 +394,16 @@ def test_a_failing_migration_leaves_the_database_at_its_old_version(
 def test_a_database_from_a_newer_build_is_refused_untouched(tmp_path: Path) -> None:
     db = _pre_alter_db(tmp_path)
     conn = sqlite3.connect(db)
-    conn.execute("PRAGMA user_version = 6")
+    conn.execute("PRAGMA user_version = 7")
     conn.close()
     before = _dump(db)
 
     with pytest.raises(UnsupportedDatabaseVersionError) as raised:
         JobStore(tmp_path)
 
-    assert (raised.value.found, raised.value.supported) == (6, 5)
-    assert "schema version 6" in str(raised.value)
-    assert _version(db) == 6
+    assert (raised.value.found, raised.value.supported) == (7, 6)
+    assert "schema version 7" in str(raised.value)
+    assert _version(db) == 7
     assert _dump(db) == before
 
 
@@ -411,7 +427,7 @@ def test_the_snapshot_database_migrates_with_byte_identical_rows(tmp_path: Path)
 
     JobStore(tmp_path)
 
-    assert _version(db) == 5
+    assert _version(db) == 6
     assert _rows_dump(db) == before
     assert _read(db, "SELECT count(*) FROM jobs") == [(43,)]
     assert _read(db, "SELECT count(*) FROM jobs WHERE audio_path LIKE '%/sessions/%'") == [(11,)]

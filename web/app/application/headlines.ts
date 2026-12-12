@@ -16,3 +16,26 @@ export function sessionHeadlines(report: AnalysisReport): SessionHeadlines {
   }
   return headlines;
 }
+
+export function captureSummary(analysis: AnalysisReport['analysis'] | null) {
+  if (!analysis?.audio_info) return {};
+  const {
+    sample_rate,
+    setup_fingerprint,
+    effective_bandwidth_hz,
+    estimated_snr_db,
+    noise_floor_dbfs,
+    spl_stability_db,
+  } = analysis.audio_info;
+  return {
+    audio_info: {
+      sample_rate,
+      setup_fingerprint,
+      effective_bandwidth_hz,
+      estimated_snr_db,
+      noise_floor_dbfs,
+      spl_stability_db,
+    },
+    resonance_scale_voiced_s: analysis.resonance_scale?.voiced_s,
+  };
+}

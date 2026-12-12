@@ -500,5 +500,48 @@ const rsWithheld = doc.querySelector(
 assert.match(rsWithheld.textContent, /Withheld — Jun 24: not enough speech variety/);
 Compare.clear();
 
+const baseline = {
+  sample_rate: 16000,
+  setup_fingerprint: 'a'.repeat(32),
+  effective_bandwidth_hz: 6500,
+  noise_floor_dbfs: -50,
+  estimated_snr_db: 30,
+};
+for (const [change, reason] of [
+  [{ setup_fingerprint: 'b'.repeat(32) }, /microphone/],
+  [{ sample_rate: 32000 }, /sample rates/],
+  [{ effective_bandwidth_hz: 4000 }, /high frequencies/],
+  [{ noise_floor_dbfs: -35 }, /Background noise/],
+  [{ estimated_snr_db: 15 }, /balance between voice/],
+  [{}, null],
+]) {
+  Compare.render({
+    ...model,
+    a: {
+      ...model.a,
+      audio_info: baseline,
+      headlines: { f0: 120, formant_dispersion: 960, resonance_scale: 1 },
+    },
+    b: {
+      ...model.b,
+      audio_info: { ...baseline, ...change },
+      headlines: { f0: 190, formant_dispersion: 1220, resonance_scale: 0.92 },
+    },
+  });
+  const moved = doc.querySelector('.va-compare__moved');
+  if (reason) {
+    assert.match(moved.textContent, /Recording setup changed/);
+    assert.match(moved.textContent, reason);
+    assert.equal(moved.querySelectorAll('.va-delta').length, 0);
+    assert.equal(moved.querySelectorAll('.bs-dot').length, 4);
+    for (const v of ['120 Hz', '190 Hz', '960 Hz', '1220 Hz', '1.00×', '0.92×'])
+      assert.ok(moved.textContent.includes(v), v);
+  } else {
+    assert.equal(moved.querySelectorAll('.va-delta--inside').length, 2);
+    assert.match(moved.textContent, /8.0% darker/);
+  }
+  Compare.clear();
+}
+
 assert.strictEqual(sawError, false, 'no console/jsdom error across the whole run');
 process.stdout.write('OK\n');

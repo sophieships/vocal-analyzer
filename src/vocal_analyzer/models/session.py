@@ -16,3 +16,13 @@ SESSION_HEADLINE_KEYS: Final = (
     "pitch_expressiveness",
     "resonance_scale",
 )
+
+# Only these recording conditions belong in the listing. Paths and dates stay in the report.
+CAPTURE_FIELDS: Final = (
+    "sample_rate",
+    "setup_fingerprint",
+    "effective_bandwidth_hz",
+    "noise_floor_dbfs",
+    "estimated_snr_db",
+    "spl_stability_db",
+)

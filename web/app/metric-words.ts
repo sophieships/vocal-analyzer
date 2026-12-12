@@ -28,6 +28,16 @@ function outside(value: number, band: { low: number; high: number }) {
   return value < band.low ? band.low - value : value > band.high ? value - band.high : 0;
 }
 
+export function mdc95Hz(metric: 'pitch' | 'resonance', durationSeconds: number) {
+  // benchmarks/NO_CHANGE.md gives MDC95 in Hz at 3.7 s (same sentence) and 48 s (eight
+  // sentences). Interpolate as a power law: short^(1 - weight) * long^weight, where
+  // weight = log(duration / 3.7) / log(48 / 3.7). Clamp to the measured duration range.
+  const duration = Math.max(3.7, Math.min(48, durationSeconds));
+  const weight = Math.log(duration / 3.7) / Math.log(48 / 3.7);
+  const [short, long] = metric === 'pitch' ? [26.6, 7.56] : [157, 94];
+  return short ** (1 - weight) * long ** weight;
+}
+
 /**
  * The change since the previous recording as distance to the band. Without a band it is the raw
  * change. Expressiveness has no repeatability threshold, so Compare shows only its reading.
@@ -38,13 +48,7 @@ function deltaChange(
   durationSeconds: number
 ): { kind: DeltaKind; change: string } | null {
   if (read.value == null || read.prior == null || read.metric === 'expressiveness') return null;
-  // benchmarks/NO_CHANGE.md gives MDC95 in Hz at 3.7 s (same sentence) and 48 s (eight
-  // sentences). Interpolate as a power law: short^(1 - weight) * long^weight, where
-  // weight = log(duration / 3.7) / log(48 / 3.7). Clamp to the measured duration range.
-  const duration = Math.max(3.7, Math.min(48, durationSeconds));
-  const weight = Math.log(duration / 3.7) / Math.log(48 / 3.7);
-  const [short, long] = read.metric === 'pitch' ? [26.6, 7.56] : [157, 94];
-  if (absoluteChangeHz < short ** (1 - weight) * long ** weight)
+  if (absoluteChangeHz < mdc95Hz(read.metric, durationSeconds))
     return { kind: 'steady', change: 'steady' };
   if (!read.band) {
     const raw = distanceText(Math.abs(read.value - read.prior), read.unit);

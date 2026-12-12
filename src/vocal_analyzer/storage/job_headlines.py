@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any, Final
 
-from vocal_analyzer.models.session import SESSION_HEADLINE_KEYS
+from vocal_analyzer.models.session import CAPTURE_FIELDS, SESSION_HEADLINE_KEYS
 
 # Denormalized session-listing headline scalars, cached on each row so the web
 # session list can skip reading + json-parsing result.json per session.
@@ -51,3 +51,18 @@ def extract_headline_values(result: dict[str, Any] | None) -> tuple[float | None
             value = fallback_rs
         values.append(value)
     return tuple(values)
+
+
+def capture_summary(result: dict[str, Any] | None) -> dict[str, Any]:
+    """Recording conditions and usable scale duration for Progress."""
+    analysis = (result or {}).get("analysis")
+    if not isinstance(analysis, dict):
+        return {}
+    audio = analysis.get("audio_info")
+    scale = analysis.get("resonance_scale")
+    summary: dict[str, Any] = {}
+    if isinstance(audio, dict) and "sample_rate" in audio:
+        summary["audio_info"] = {key: audio[key] for key in CAPTURE_FIELDS if key in audio}
+    if isinstance(scale, dict) and "voiced_s" in scale:
+        summary["resonance_scale_voiced_s"] = scale["voiced_s"]
+    return summary

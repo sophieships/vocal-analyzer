@@ -11,4 +11,19 @@ the recording measured with the older method.
 - Header: "Compare Oct 9 and Oct 15" (the recordings' names when both fall on one day), which takes the focus, and a Quiet Close from 640 px; on a phone the header's Back reads Library. Leaving Compare returns to the library with focus on Select (and, from 1024 px, the latest recording open in the rail).
 - Shared transport: the Player, and a segmented "Hear Oct 9 / Hear Oct 15" that keeps the relative position and keeps playing only if the recording was playing. The newer recording is chosen on open. On a phone the Player docks as the strip.
 - "Over the recording": overlay on recording progress 0–100 % (pitch lane "Pitch (Hz)" with the pitch band, resonance lane "Resonance (F1–F3) in Hz", or "Resonance (F1–F3) in cm" with its values and ticks in cm when Settings says cm, decision B of 5 Nov 2026, with no band; in cm a higher F1–F3 spacing draws lower, as on the timeline); newer at full strength, older in the same hue at opacity 0.45 (`--chart-older-take-alpha`); a line legend in the section header.
-- "What moved": an inline band scale for pitch, resonance and expressiveness, with a dot for each recording and a two-dot legend. The pitch and resonance deltas say "steady" when the absolute difference in Hz is below the [interim MDC95 floor](../../validation.md#no-change-repeatability) for the shorter recording. Above that floor, the delta describes movement relative to the band ("30 Hz toward your band since Oct 9"), or the raw change in Tracking only. Expressiveness shows its measured value without a delta. When the method versions differ, or for resonance a formant setting recorded in both readings differs, show the "Method changed" chip, the reason ("The two recordings were measured with different analysis versions or settings.") and "Re-analyze Oct 9 the same way". Hide the older dot and delta. A notice follows re-analysis and Compare reopens with the new result.
+- "What moved": an inline band scale for pitch, resonance and expressiveness, with a dot for each recording and a two-dot legend. The pitch and resonance deltas say "steady" when the absolute difference in Hz is below the [interim MDC95 floor](../../validation.md#no-change-repeatability) for the shorter recording. Above that floor, the delta describes movement relative to the band ("30 Hz toward your band since Oct 9"), or the raw change in Tracking only. Expressiveness shows its measured value without a delta. When the method versions differ, or for resonance a formant setting recorded in both readings differs, show the "Method changed" chip, the reason ("The two recordings were measured with different analysis versions or settings.") and "Re-analyze Oct 9 the same way". Hide the delta. Hide the older dot unless recording conditions also differ. A notice follows re-analysis and Compare reopens with the new result.
+
+## Recording conditions
+
+When any [capture check](../../../benchmarks/NO_CHANGE.md#device-replay-and-direction)
+detects a mismatch, show “Recording setup changed” once under “What moved”.
+Explain each known difference in plain language. Keep the overlay, both dots on
+each band scale and both available values in the selected unit. Label the older
+value with its date or name. Keep method notes and missing-reading explanations.
+
+Withhold all pairwise judgments including “steady”, movement relative to a band,
+raw pitch direction in Tracking only and brighter or darker resonance scale.
+Pitch is less sensitive to the microphone, but its direction can still be misleading.
+With comparable conditions and matching methods, resonance scale shows both ratios
+and uses the [voiced-duration floor](../../../benchmarks/RESONANCE_SCALE.md) to
+distinguish steady readings from relative changes.

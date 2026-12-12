@@ -139,3 +139,21 @@ test('an M4A or FLAC upload is decoded to a mono WAV before it is stored and ana
     Reflect.deleteProperty(globalThis, 'OfflineAudioContext');
   }
 });
+
+test('the browser lists capture conditions without exposing the report path', async () => {
+  const { context } = await setup();
+  const analysis = structuredClone(report.analysis);
+  analysis.audio_info.setup_fingerprint = 'a'.repeat(32);
+  analysis.audio_info.effective_bandwidth_hz = 3400;
+  context.runtime.analyze = async () => ({ ...report, analysis });
+  const app = createBrowserApplication(context);
+  const { job_id } = await app.startAnalysis(new File(['source'], 'voice.wav'), {});
+  assert.equal(await terminal(app, job_id), 'done');
+  const info = (await app.listSessions()).items[0].audio_info!;
+  assert.equal(info.sample_rate, 16000);
+  assert.equal(info.setup_fingerprint, 'a'.repeat(32));
+  assert.equal(info.effective_bandwidth_hz, 3400);
+  assert.ok(!('file_path' in info));
+  app.dispose();
+  context.store.close();
+});

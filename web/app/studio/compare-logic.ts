@@ -1,3 +1,8 @@
+import {
+  CAPTURE_LEVEL_GAP_DB,
+  LOW_SAMPLE_RATE_SKIP_HZ,
+  NARROWBAND_MAX_HZ,
+} from '../application/acoustics.generated';
 import type { Band, CompareSide, CompareModel } from './types';
 import * as M from './timeline-math';
 
@@ -95,6 +100,49 @@ function valuesFromGrid(grid: OverlayGrid | null | undefined) {
   return grid ? grid.values.filter((v): v is number => v != null && !isNaN(v)) : [];
 }
 
+const reasons = {
+  setup_fingerprint_mismatch: 'The microphone or its settings differed.',
+  sample_rate_mismatch: 'The recording sample rates differed.',
+  effective_bandwidth_mismatch: 'One recording captured fewer high frequencies.',
+  noise_floor_mismatch: 'Background noise differed.',
+  snr_mismatch: 'The balance between voice and background noise differed.',
+};
+
+type Reason = keyof typeof reasons;
+type Capture = CompareSide['audio_info'];
+
+// Match compare_capture_conditions. Missing evidence says nothing about a change.
+export function captureMismatches(a: Capture, b: Capture): Reason[] {
+  if (!a || !b) return [];
+  const result: Reason[] = [];
+  if (a.setup_fingerprint && b.setup_fingerprint && a.setup_fingerprint !== b.setup_fingerprint)
+    result.push('setup_fingerprint_mismatch');
+  const low = Math.min(a.sample_rate, b.sample_rate);
+  const high = Math.max(a.sample_rate, b.sample_rate);
+  if ((low < LOW_SAMPLE_RATE_SKIP_HZ && high >= LOW_SAMPLE_RATE_SKIP_HZ) || high >= 2 * low)
+    result.push('sample_rate_mismatch');
+  const x = a.effective_bandwidth_hz,
+    y = b.effective_bandwidth_hz;
+  if (
+    x != null &&
+    y != null &&
+    Math.min(x, y) <= NARROWBAND_MAX_HZ &&
+    Math.max(x, y) > NARROWBAND_MAX_HZ
+  )
+    result.push('effective_bandwidth_mismatch');
+  const gap = (l?: number | null, r?: number | null) =>
+    l != null && r != null && Math.abs(l - r) >= CAPTURE_LEVEL_GAP_DB;
+  if (gap(a.noise_floor_dbfs, b.noise_floor_dbfs)) result.push('noise_floor_mismatch');
+  if (gap(a.estimated_snr_db, b.estimated_snr_db)) result.push('snr_mismatch');
+  return result;
+}
+
+export function setupReason(a: Capture, b: Capture) {
+  return captureMismatches(a, b)
+    .map((code) => reasons[code])
+    .join(' ');
+}
+
 export interface ResonanceScaleComparison {
   older: number | null;
   newer: number | null;
@@ -115,14 +163,14 @@ function resonanceScaleNote(side: CompareSide | null | undefined): string | null
 }
 
 function resonanceScaleVoicedSeconds(side: CompareSide | null | undefined): number | null {
-  const voiced = resonanceScaleMetric(side)?.extras?.voiced_s;
+  const voiced = side?.resonance_scale_voiced_s ?? resonanceScaleMetric(side)?.extras?.voiced_s;
   return typeof voiced === 'number' && Number.isFinite(voiced) && voiced > 0 ? voiced : null;
 }
 
 // Held-out same-speaker MDC95 floors in 100 * ln(ratio) percent from
 // benchmarks/RESONANCE_SCALE.md: 6.2% at 7.6 s usable voiced, 3.9% at 14.9 s,
 // and 2.6% at 31.6 s. Piecewise power-law interpolation clamped to [7.6, 31.6] s.
-function resonanceScaleMdc95Pct(voicedSeconds: number): number {
+export function resonanceScaleMdc95Pct(voicedSeconds: number): number {
   const clamped = Math.max(7.6, Math.min(31.6, voicedSeconds));
   if (clamped <= 14.9) {
     const w = Math.log(clamped / 7.6) / Math.log(14.9 / 7.6);
@@ -144,7 +192,14 @@ export function compareResonanceScale(
   const newerNote = newer == null ? resonanceScaleNote(b) : null;
   if (older == null && newer == null && olderNote == null && newerNote == null) return null;
   const changed = older != null && newer != null && methodChanged(a, b, 'resonance_scale');
-  if (changed || older == null || newer == null || older <= 0 || newer <= 0) {
+  if (
+    changed ||
+    captureMismatches(a?.audio_info, b?.audio_info).length ||
+    older == null ||
+    newer == null ||
+    older <= 0 ||
+    newer <= 0
+  ) {
     return {
       older,
       newer,

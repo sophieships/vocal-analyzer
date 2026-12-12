@@ -6,8 +6,7 @@
 change rule: a metric changed when the difference exceeds how far the same passage varies
 between days for the same voice on the same setup. Compare applies the 3.7 s and 48 s
 same-session MDC95 values as interim floors for pitch and formant dispersion
-([`docs/validation.md`](../docs/validation.md#no-change-repeatability)); multi-day strata remain
-unmeasured.
+([`docs/validation.md`](../docs/validation.md#no-change-repeatability)). The matched-sentence pilot below estimates variation across days.
 
 - **Strata** (`benchmarks/no_change_strata.py`). A stratum is a list of groups; a group is one
   speaker's recordings that should measure the same.
@@ -81,7 +80,65 @@ end to end, 14 s voiced on average, 60 recordings from 25 speakers.
   each PTDB-TUG speaker and four for each CMU ARCTIC speaker.
 - Formant dispersion separates speakers weakly at sentence length: the SD of speaker means is
   1.2 to 1.5 times the SEM, against 4.9 to 5.1 for median F0. At 48 s the ratios are 2.8 and 17.
-- All three corpora are read speech recorded in one session per speaker. Day-to-day and
-  device-to-device variation adds to these numbers; measuring it needs a `--groups-json` stratum
-  of recordings made on different days, or of recordings made on different devices under the
-  same conditions.
+
+## Matched sentence on different days
+
+The [Saarbrücken Voice Database](https://doi.org/10.5281/zenodo.16874898)
+(Pützer and Barry, Saarland University, CC BY 4.0) provides a small repeated-session
+sample. In `healthy.zip`, group `overview.csv` by `SprecherID` and require distinct
+`AufnahmeDatum` values. Of 13 speakers with multiple days, three have the same sentence
+available on at least two days. Their first and last sessions span 75, 545 and 776 days.
+
+To reproduce the pilot, decode each `<id>/sentences/<id>-phrase.nsp` with
+`benchmarks.validation.csl.read_csl` and save the original PCM and rate as WAV.
+Use `make bench-no-change NO_CHANGE_ARGS="--groups-json groups.json"` with one
+unordered stratum and three groups of session IDs (22, 1359), (46, 1579, 1605) and
+(1529, 1612). Each group has a distinct speaker. All seven recordings analyzed at
+`aa4a77334`, averaging 1.93 s total and 1.39 s voiced.
+
+| Metric | SEM | MDC95 | Speaker bootstrap 95% interval for MDC95 |
+|---|---:|---:|---:|
+| Median F0 (Hz) | 14.7 | 40.9 | 21.9–64.1 |
+| Median F0 (semitones) | 1.16 | 3.21 | 1.97–4.33 |
+| Formant dispersion (Hz) | 39.3 | 109 | 22.0–142 |
+| Apparent tract length (cm) | 0.44 | 1.22 | 0.29–1.58 |
+
+All seven fell short of the voiced time needed for resonance scale. The pilot mixes
+session effects with possible voice and setup changes. The small sample and shorter
+sentences preclude a direct estimate of the additional effect of elapsed days.
+Compare and Progress retain their same-session floors.
+
+## Device replay and direction
+
+Compare suppresses change text when known setup fingerprints differ, sample rates
+straddle 16 kHz or differ by a factor of at least two, one effective bandwidth is
+at most 4 kHz and the other exceeds it, or noise floors or estimated signal-to-noise
+ratios differ by at least 15 dB. Missing fields contribute no reason. Level stability
+is descriptive. Progress breaks the recordings line at these same boundaries.
+
+The replay check uses [Device Recorded VCTK (Small subset version)](https://doi.org/10.7488/ds/2316)
+(Sarfjoo and Yamagishi, CC BY 4.0). In the test split, take the first eight filenames
+in lexical order per speaker, office condition and channel in `test_ch_log.txt`.
+Pair the 16 kHz clean and replay WAVs by filename. Two speakers and four paths give
+64 pairs. Run the default analyzer on each file. Render Compare with pitch 165–255 Hz
+and resonance 1175–1300 Hz. Count “toward your band” and “moved inside” as false
+progress per available pitch or D4 pair. Count all available pairs in the denominator,
+including those with no change text.
+
+| Capture data supplied | Pairs flagged | False progress | Delta texts including steady |
+|---|---:|---:|---:|
+| None | 0/64 | 8/128 (6.25%) | 128/128 |
+| Measured conditions only | 6/64 | 8/128 (6.25%) | 116/128 |
+| Measured conditions and known path IDs | 64/64 | 0/128 (0%) | 0/128 |
+
+The last row assigns distinct fingerprints to the clean source and each replay path.
+The rate falls below 5% by withholding all cross-setup judgments. Both readings and
+dots remain. Acoustic checks alone missed most switches on these untagged uploads.
+
+For a positive control, multiply the Praat pitch tier of the first three clean files
+per group by 2^(5/12) and resynthesize by overlap-add. Use the same fingerprint and
+Tracking only. Compare reported higher pitch for all 24 pairs. For a natural contrast,
+compare neutral and angry RAVDESS speech at normal intensity, statement 1, repetition 1,
+for all 24 actors. Of 15 pitch differences reported without capture checks, 12 remained
+directional. Six pairs crossed the noise floor or signal-to-noise threshold, including
+three of those 15. A shared microphone alone cannot establish comparable levels.

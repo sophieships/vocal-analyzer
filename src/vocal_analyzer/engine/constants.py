@@ -23,6 +23,7 @@ from typing import Final
 # analyzer actually did.
 LOW_SAMPLE_RATE_SKIP_HZ: Final[int] = 16_000
 NARROWBAND_MAX_HZ: Final[int] = 4_000
+CAPTURE_LEVEL_GAP_DB: Final[int] = 15
 
 # Default F0 search bounds for a new analysis, and the range a caller may set.
 DEFAULT_PITCH_FLOOR_HZ: Final[float] = 75.0
