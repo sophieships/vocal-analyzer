@@ -9,6 +9,7 @@ from typing import Any
 
 from vocal_analyzer.models.profiles import builtin_goal_profiles
 from vocal_analyzer.storage.atomic import locked_file, move_aside_unparseable, read_json_for_rewrite
+from vocal_analyzer.storage.jobs import JobStore
 from vocal_analyzer.web import preferences
 from vocal_analyzer.web.analysis_workers import analysis_resources
 from vocal_analyzer.web.layout_types import LayoutBlock
@@ -169,15 +170,31 @@ def persist_preferences_patch(
         return updated
 
 
-def replace_recording_references(session_id: str, replacement: str | None = None) -> None:
-    """Re-analysis saves the same recording under a new ID. Deletion leaves no replacement."""
+def _move_references(path: Path, session_id: str, replacement: str | None) -> None:
+    stored, _ = read_json_for_rewrite(path, dict)
+    if stored is None:
+        return
+    current = preferences_from_dict(stored)
+    changes = {
+        goal: replacement
+        for goal, recording in current.reference_recordings.items()
+        if recording == session_id
+    }
+    if changes:
+        save_preferences(apply_patch(current, reference_recordings=changes), path)
+
+
+def clear_recording_references(session_id: str) -> None:
     path = preferences.get_preferences_path()
     with locked_file(path):
-        current = preferences.load_preferences(path)
-        changes = {
-            goal: replacement
-            for goal, recording in current.reference_recordings.items()
-            if recording == session_id
-        }
-        if changes:
-            save_preferences(apply_patch(current, reference_recordings=changes), path)
+        _move_references(path, session_id, None)
+
+
+def retire_rerun_source(store: JobStore, session_id: str, replacement: str) -> None:
+    """Leave the source for the boot sweep if saving its new reference fails."""
+    path = preferences.get_preferences_path()
+    with locked_file(path):
+        if store.has_saved_session(replacement):
+            _move_references(path, session_id, replacement)
+            # A concurrent patch must not select the source again before it disappears.
+            store.delete(session_id, remember=True)
