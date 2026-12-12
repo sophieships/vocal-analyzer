@@ -25,12 +25,12 @@ test('saving words sends the stored edit, the report and the words, and accepts 
     words,
   });
   await flush();
-  const { request, bytes } = workers[0].messages[0];
+  const { request, audio } = workers[0].messages[0];
   assert.equal(request.type, 'edit-transcript');
   assert.deepEqual(request.previous, edited);
   assert.deepEqual(request.result, report);
   assert.deepEqual(request.words, words);
-  assert.equal(bytes, undefined);
+  assert.equal(audio, undefined);
   workers[0].event({ type: 'edit-transcript-result', result: edited, heapBytes });
   await saved;
   const mismatched = runtime.editTranscript({ previous: null, result: null, words });

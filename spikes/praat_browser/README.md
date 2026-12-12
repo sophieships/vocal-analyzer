@@ -11,7 +11,8 @@ For each fixture, `report.py` builds the request that the application's acoustic
 worker (`web/app/worker/acoustic.worker.ts`) sends: the default configuration,
 preferences and analysis settings from `web/app/application/catalog.json`, the
 fixture's overrides of settings a user can change, and no installed speaker model.
-The entry point decodes the file with `load_audio`, resolves the settings with
+The probe supplies both engines the same mono PCM from the reference decoder.
+Production browser decoding is tested separately. The entry point resolves settings with
 `resolve_analysis_config` and returns the report or an `INVALID_AUDIO` error.
 The acoustic report includes metrics, evidence, summaries, timelines, acoustic
 vowel regions, charts, settings and method provenance.

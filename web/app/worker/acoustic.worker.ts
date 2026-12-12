@@ -3,6 +3,7 @@ import { parseWorkerRequest } from '../application/worker-protocol';
 import type { WorkerEvent, WorkerRequest } from '../application/worker-protocol';
 import { getRuntime, loadedApplicationSha256 } from './runtime';
 import { applyTranscriptEdit } from './transcript-edit';
+import { decodeAudio, type AudioInput } from '../application/audio-decode';
 import { mappedError } from './errors';
 import { liveCore } from './live-core';
 import { handleLiveRequest } from './live-worker';
@@ -67,10 +68,7 @@ async function handle(data: unknown): Promise<void> {
       return;
     }
     if (
-      (request.type === 'analyze' &&
-        (!(envelope.bytes instanceof ArrayBuffer) ||
-          envelope.bytes.byteLength !== request.audio.byteLength ||
-          request.audio.kind !== 'audio')) ||
+      (request.type === 'analyze' && request.audio.kind !== 'audio') ||
       typeof envelope.manifestUrl !== 'string' ||
       (envelope.expectedApplicationSha256 != null &&
         typeof envelope.expectedApplicationSha256 !== 'string')
@@ -94,6 +92,16 @@ async function handle(data: unknown): Promise<void> {
       });
     const progress = (message: string) =>
       notifyProgress(message, 'analyzing', Math.min(0.95, 0.25 + stage++ * 0.25));
+    let pcm: Awaited<ReturnType<typeof decodeAudio>> | undefined;
+    if (request.type === 'analyze') {
+      notifyProgress('Decoding source recording', 'loading', 0);
+      pcm = await decodeAudio(
+        envelope.audio as AudioInput,
+        request.filename,
+        request.audio.byteLength ?? -1
+      );
+      envelope.audio = undefined;
+    }
     const py = await getRuntime(
       new URL(envelope.manifestUrl, import.meta.url).href,
       envelope.expectedApplicationSha256 as string | undefined,
@@ -148,17 +156,14 @@ async function handle(data: unknown): Promise<void> {
       }
       return;
     }
-    const filename = request.filename.replaceAll('\\', '/').split('/').pop()!;
-    const path = `/tmp/${crypto.randomUUID()}-${filename}`;
-    let written = false;
     try {
-      py.FS.writeFile(path, new Uint8Array(envelope.bytes as ArrayBuffer));
-      written = true;
-      envelope.bytes = undefined;
+      if (!pcm) throw new ApplicationError('CONTRACT_INVALID', 'Missing audio samples.');
+      py.globals.set('_browser_pcm', pcm.samples);
+      py.globals.set('_browser_rate', pcm.sampleRate);
+      pcm = undefined;
       py.globals.set(
         '_browser_input',
         JSON.stringify({
-          path,
           settings: request.settings,
           config: request.config,
           preferences: request.preferences,
@@ -179,7 +184,7 @@ async function handle(data: unknown): Promise<void> {
       py.globals.set('_browser_cancelled', () => cancelled);
       const encoded = await py.runPythonAsync(`
 from browser_entry import analyze_json
-analyze_json(_browser_input, _browser_progress, _browser_cancelled)
+analyze_json(_browser_input, _browser_pcm.to_py(), _browser_rate, _browser_progress, _browser_cancelled)
 `);
       if (typeof encoded !== 'string')
         throw new ApplicationError('CONTRACT_INVALID', 'Python report must be JSON.');
@@ -205,7 +210,8 @@ analyze_json(_browser_input, _browser_progress, _browser_cancelled)
       py.globals.delete('_goal_profile_json');
       py.globals.delete('_browser_progress');
       py.globals.delete('_browser_cancelled');
-      if (written) py.FS.unlink(path);
+      py.globals.delete('_browser_pcm');
+      py.globals.delete('_browser_rate');
       await py.runPythonAsync('import gc; gc.collect(); None');
     }
   } catch (error) {

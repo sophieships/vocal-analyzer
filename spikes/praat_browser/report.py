@@ -18,6 +18,7 @@ os.environ.setdefault("VOCAL_ANALYZER_CONFIG_DIR", "/tmp/vocal-praat-spike/confi
 import numpy as np
 import parselmouth
 from browser_entry import analyze_json
+from vocal_analyzer.engine.audio import load_audio
 
 
 def environment():
@@ -32,10 +33,9 @@ def environment():
     }
 
 
-def analysis_request(path, defaults, settings):
+def analysis_request(defaults, settings):
     config = defaults["config"]
     return {
-        "path": str(path),
         "settings": config["analysis_settings"] | settings,
         "config": config,
         "preferences": defaults["preferences"],
@@ -46,8 +46,12 @@ def analysis_request(path, defaults, settings):
 def run_report(path, defaults, settings):
     """Return the entry point's outcome (``report`` or ``error``) and its duration."""
     start = time.perf_counter()
+    # The engine parity probe supplies identical reference PCM to both hosts.
+    sound = load_audio(path)
     encoded = analyze_json(
-        json.dumps(analysis_request(path, defaults, settings)),
+        json.dumps(analysis_request(defaults, settings)),
+        sound.values[0],
+        sound.sampling_frequency,
         lambda message: None,
         lambda: False,
     )

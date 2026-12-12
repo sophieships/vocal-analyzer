@@ -94,17 +94,12 @@ def test_catalog_exercises_are_the_runtime_library_without_recordings(goal_profi
     assert runtime_library == catalog["exercises"][goal_profile]
 
 
-def test_exercises_from_analysis_sections_match_full_reports(
-    tmp_path, sine_120hz, sine_170hz, sine_200hz
-):
+def test_exercises_from_analysis_sections_match_full_reports(sine_120hz, sine_170hz, sine_200hz):
     entry = _browser_entry()
     reports = []
-    for index, sound in enumerate((sine_120hz, sine_170hz, sine_200hz)):
-        audio = tmp_path / f"take-{index}.wav"
+    for sound in (sine_120hz, sine_170hz, sine_200hz):
         sound.scale_peak(0.5)
-        sound.save(str(audio), "WAV")
         request = {
-            "path": str(audio),
             "settings": {},
             "config": {
                 "goal_profile": "feminine_reference",
@@ -114,7 +109,13 @@ def test_exercises_from_analysis_sections_match_full_reports(
             "preferences": {},
         }
         response = json.loads(
-            entry.analyze_json(json.dumps(request), lambda _: None, lambda: False)
+            entry.analyze_json(
+                json.dumps(request),
+                sound.values[0],
+                sound.sampling_frequency,
+                lambda _: None,
+                lambda: False,
+            )
         )
         reports.append(response["report"])
     full = json.loads(entry.exercises_json(_exercises_request(reports)))

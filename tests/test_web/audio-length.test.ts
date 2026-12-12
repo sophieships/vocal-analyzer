@@ -1,3 +1,4 @@
+import { decodeAudio, prepareAudio } from '../../web/app/application/audio-decode';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
@@ -135,4 +136,89 @@ test('a file whose format is not read has no duration', async () => {
   await assert.rejects(firstSeconds(new File(['source'], 'voice.mp3'), 1), {
     code: 'INVALID_AUDIO',
   });
+});
+
+test('worker PCM decoding preserves the sample rate, AIFF byte order and stereo mean', async () => {
+  const input = aiff(Int16Array.of(-32768, 16384, 0).buffer);
+  const mono = await decodeAudio(input, input.name, input.size);
+  assert.equal(mono.sampleRate, 8000);
+  assert.deepEqual([...mono.samples], [-1, 0.5, 0]);
+  const original = await recordingFile(
+    [Int16Array.of(-32768, 16384, 8192, 0).buffer],
+    4,
+    44100,
+    'stereo.wav'
+  ).arrayBuffer();
+  const header = new DataView(original);
+  header.setUint16(22, 2, true);
+  header.setUint16(32, 4, true);
+  const stereo = new File([original], 'stereo.wav');
+  const decoded = await decodeAudio(stereo, stereo.name, stereo.size);
+  assert.equal(decoded.sampleRate, 44100);
+  assert.deepEqual([...decoded.samples], [-0.25, 0.125]);
+});
+
+test('worker reads long WAV files in slices and checks float samples before analysis', async () => {
+  const frames = 8000 * 60 * 30;
+  const bytes = new Int16Array(frames);
+  bytes[frames - 1] = -16384;
+  const file = recordingFile([bytes.buffer], frames, 8000, 'long.wav');
+  file.arrayBuffer = async () => assert.fail('full read');
+  const { samples } = await decodeAudio(file, file.name, file.size);
+  assert.equal(samples.length, frames);
+  assert.equal(samples.at(-1), -0.5);
+  const malformed = await recordingFile(
+    [Float32Array.of(NaN).buffer],
+    2,
+    16000,
+    'bad.wav'
+  ).arrayBuffer();
+  const header = new DataView(malformed);
+  header.setUint16(20, 3, true);
+  header.setUint16(32, 4, true);
+  header.setUint16(34, 32, true);
+  await assert.rejects(decodeAudio(new Blob([malformed]), 'bad.wav', malformed.byteLength), {
+    code: 'INVALID_AUDIO',
+    message: /non-finite/,
+  });
+  await assert.rejects(decodeAudio(new Blob(['bad']), 'bad.wav', 3), {
+    code: 'INVALID_AUDIO',
+    message: /Failed to load 'bad.wav'/,
+  });
+  await assert.rejects(prepareAudio(new File(['bad'], 'song.xyz')), {
+    code: 'INVALID_AUDIO',
+    message: /Unsupported format/,
+  });
+});
+
+test('native decoding uses the MP3 and FLAC stream rates and reuses the mono channel', async () => {
+  const channel = Float32Array.of(0.5, -0.25);
+  class Decoder {
+    constructor(
+      _channels: number,
+      _length: number,
+      readonly sampleRate: number
+    ) {}
+    async decodeAudioData() {
+      return { numberOfChannels: 1, sampleRate: this.sampleRate, getChannelData: () => channel };
+    }
+  }
+  Object.defineProperty(globalThis, 'OfflineAudioContext', { configurable: true, value: Decoder });
+  try {
+    const flac = new Uint8Array(42);
+    flac.set(text('fLaC'));
+    new DataView(flac.buffer).setUint32(18, 22050 << 12);
+    for (const [file, rate] of [
+      [mp3(3), 44100],
+      [new File([flac], 'take.flac'), 22050],
+      [new File(['a'], 'take.webm'), 48000],
+    ] as const) {
+      const audio = await prepareAudio(file);
+      assert.ok(!(audio instanceof Blob));
+      assert.equal(audio.sampleRate, rate);
+      assert.equal(audio.samples, channel);
+    }
+  } finally {
+    Reflect.deleteProperty(globalThis, 'OfflineAudioContext');
+  }
 });
