@@ -383,7 +383,7 @@ function movedRow(model: CompareModel, key: string, durationSeconds: number, mis
       changed
         ? methodNote(
             model,
-            'a',
+            olderMethodTake(model, key),
             'The two recordings were measured with different analysis versions or settings.'
           )
         : words
@@ -404,6 +404,12 @@ function pitchRangeNote(model: CompareModel) {
       ? 'Pitch range now measures the gap between the 5th and 95th percentiles of voiced pitch. The earlier method used the lowest and highest frames.'
       : 'The two recordings were measured with different pitch range methods.'
   );
+}
+
+function olderMethodTake(model: CompareModel, key: string): TakeKey {
+  const a = Number(model.a.method_versions?.[key] ?? 0);
+  const b = Number(model.b.method_versions?.[key] ?? 0);
+  return Number.isFinite(a) && Number.isFinite(b) && b < a ? 'b' : 'a';
 }
 
 function methodNote(model: CompareModel, take: TakeKey, text: string) {
@@ -439,7 +445,7 @@ function resonanceScaleRow(model: CompareModel, mismatch: boolean) {
   if (cmp.changed) {
     detail = methodNote(
       model,
-      'a',
+      olderMethodTake(model, 'resonance_scale'),
       'The two recordings were measured with different resonance scale methods.'
     );
   } else if (cmp.deltaPct != null) {
