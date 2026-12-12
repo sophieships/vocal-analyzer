@@ -62,10 +62,8 @@ writer reservation, then uses an
 Missing rows or mismatching attempts are silent no-ops, with no event published
 and no blob written; a worker whose attempt no longer matches the row is called
 fenced. The reservation serializes these writes against retries and deletion
-across threads and processes; reads take no reservation. The optional embedding
-sidecar checks the attempt with a plain read before writing, so a retry can
-fence its worker between that check and the write. Every reader ignores a stale
-sidecar beside a fenced row.
+across threads and processes. Publishing the optional speaker embedding holds
+the same writer reservation from the attempt check through the atomic file replace.
 
 The watchdog changes a running job (transcribing or analyzing) with no progress
 write for 30 minutes to error, and invalidates its attempt. A queued job is waiting
@@ -82,7 +80,9 @@ when a job or session API route is called, at most once every
 `WATCHDOG_MIN_SWEEP_INTERVAL_SECONDS` (30 s), so a held job outlives the 30
 minutes until the next sweep. Both deletes apply
 only while the row is still held, so a Save that has just queued the job keeps
-its audio. The realtime side of held takes is in
+its audio. The errored-job retention sweep matches the scanned row's status,
+attempt, and `updated_at` before deleting it and reclaiming its audio. The
+realtime side of held takes is in
 [the realtime API](../api/realtime.md#held-takes). A worker that later returns cannot overwrite a
 newer attempt's progress, result, terminal state, or embedding, even if a fresh
 store instance has opened the database. A deleted row cannot be resurrected.

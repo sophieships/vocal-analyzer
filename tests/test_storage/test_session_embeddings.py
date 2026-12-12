@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import json
+import sqlite3
+from contextlib import closing
 from pathlib import Path
 
 import pytest
@@ -34,6 +36,29 @@ def test_session_embedding_round_trip_is_job_local(tmp_path: Path) -> None:
     assert load_session_embedding(path) == embedding
     assert json.loads(path.read_text())["schema_version"] == 2
     assert path.stat().st_mode & 0o077 == 0
+
+
+def test_session_embedding_publication_reserves_sqlite_writer(tmp_path, monkeypatch):
+    store = JobStore(tmp_path)
+    store.create(Job.new(id="session"))
+    embedding = SessionEmbedding(embedding=(1.0, 0.0), model_name="model", model_version="version")
+
+    with closing(sqlite3.connect(store.db_path, timeout=0)) as other_writer:
+
+        def write_sidecar(path, vector):
+            with pytest.raises(sqlite3.OperationalError, match="database is locked"):
+                other_writer.execute("BEGIN IMMEDIATE")
+            save_session_embedding(path, vector)
+
+        monkeypatch.setattr(
+            "vocal_analyzer.storage.job_storage.save_session_embedding", write_sidecar
+        )
+
+        assert store.save_session_embedding_if_current("session", 0, embedding)
+
+        other_writer.execute("BEGIN IMMEDIATE")
+
+    assert load_session_embedding(store.session_embedding_path("session")).embedding == (1.0, 0.0)
 
 
 def test_schema_1_sidecar_loads_as_legacy(tmp_path: Path) -> None:

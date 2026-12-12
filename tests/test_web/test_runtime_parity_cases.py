@@ -103,9 +103,8 @@ def test_installed_a_failed_speaker_vector_save_completes_the_job_and_is_recompu
             patch(f"{WEB_RUNTIME}.try_compute_speaker_embedding", return_value=(EMBEDDING, None))
         )
         stack.enter_context(
-            patch.object(
-                session_embedding_sidecar,
-                "save_session_embedding",
+            patch(
+                "vocal_analyzer.storage.job_storage.save_session_embedding",
                 side_effect=OSError("disk full"),
             )
         )

@@ -17,6 +17,7 @@ from vocal_analyzer.engine.formant_analysis import (
     PreparedFormantAnalysis,
     _select_formant_analysis_corridor,
     prepare_formant_analysis,
+    select_formant_ceiling,
 )
 from vocal_analyzer.engine.formant_scoring import _TrackScore
 from vocal_analyzer.engine.formants import (
@@ -363,11 +364,30 @@ def test_prepare_formant_analysis_logs_and_reraises_praat_errors(
     assert "Burg formant analysis failed at 5250 Hz ceiling." in caplog.text
 
 
-@pytest.mark.parametrize("ceiling_hz", [0.0, -1.0])
-def test_prepared_analysis_rejects_a_non_positive_ceiling(
+@pytest.mark.parametrize("ceiling_hz", [float("nan"), float("inf"), float("-inf"), 0.0, -1.0])
+def test_select_formant_ceiling_rejects_invalid_override(ceiling_hz: float) -> None:
+    with pytest.raises(ValueError, match="max_formant must be positive"):
+        select_formant_ceiling(200.0, max_formant=ceiling_hz)
+
+
+@pytest.mark.parametrize("ceiling_hz", [float("nan"), float("inf"), float("-inf"), 0.0, -1.0])
+def test_prepared_analysis_rejects_an_invalid_ceiling(
     sine_200hz: parselmouth.Sound, ceiling_hz: float
 ):
     formant = sine_200hz.to_formant_burg(maximum_formant=5500.0)
 
     with pytest.raises(ValueError, match="formant_ceiling_hz must be positive"):
         PreparedFormantAnalysis(formant=formant, formant_ceiling_hz=ceiling_hz)
+
+
+def test_formant_ceiling_rejects_booleans():
+    from pydantic import ValidationError
+
+    from vocal_analyzer.engine.formant_analysis import validate_formant_ceiling
+    from vocal_analyzer.web.dto.analysis_settings import AnalysisSettings
+
+    for flag in (True, False):
+        with pytest.raises(ValueError, match="positive and finite"):
+            validate_formant_ceiling(flag, name="max_formant")
+        with pytest.raises(ValidationError):
+            AnalysisSettings.model_validate({"max_formant_hz": flag})

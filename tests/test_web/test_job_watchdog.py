@@ -7,8 +7,13 @@ import sqlite3
 from datetime import UTC, datetime
 from pathlib import Path
 
+import pytest
+
 from tests.helpers.web_api import _corrupt_job_result, _seed_job
+from vocal_analyzer.storage.job_rows import Job
+from vocal_analyzer.storage.jobs import JobStore
 from vocal_analyzer.web import analysis_runtime, job_maintenance
+from vocal_analyzer.web.analysis_workers import AnalysisResources
 from vocal_analyzer.web.dto.analysis_settings import AnalysisSettings
 
 STALE_AT = 0.0
@@ -86,6 +91,53 @@ def test_watchdog_leaves_a_new_attempt_that_kept_the_scanned_timestamp(client, m
     assert job is not None
     assert job.status == "analyzing"
     assert job.attempt == 2
+
+
+@pytest.mark.parametrize(
+    ("retry", "refresh_timestamp"),
+    [
+        pytest.param(True, True, id="fresh-failed-retry"),
+        pytest.param(True, False, id="attempt-changed"),
+        pytest.param(False, True, id="timestamp-changed"),
+    ],
+)
+def test_retention_sweep_preserves_changed_error_and_audio(
+    tmp_path, monkeypatch, retry, refresh_timestamp
+):
+    store = JobStore(tmp_path)
+    retry_store = JobStore(tmp_path)
+    expired = datetime(2026, 1, 1, tzinfo=UTC)
+    now = datetime(2026, 2, 1, tzinfo=UTC)
+    audio = store.artifact_path("retry", "take.wav")
+    store.create(Job.new(id="retry", audio_path=store.stored_audio_path(audio)))
+    audio.write_bytes(b"recorded audio")
+    assert store.advance("retry", expect=("queued", 0), to="error", updated_at=expired.isoformat())
+
+    original_list = store.list_by_status
+    updated_at = (now if refresh_timestamp else expired).isoformat()
+
+    def scan_then_change(status, **kwargs):
+        rows = original_list(status, **kwargs)
+        if retry:
+            assert retry_store.advance("retry", expect=("error", 1), to="queued", bump_attempt=True)
+            assert retry_store.advance(
+                "retry", expect=("queued", 2), to="error", updated_at=updated_at
+            )
+        else:
+            assert retry_store.update("retry", expected_attempt=1, updated_at=updated_at)
+        return rows
+
+    monkeypatch.setattr(store, "list_by_status", scan_then_change)
+
+    with AnalysisResources(store, executor=None).bind():
+        job_maintenance.prune_errored_jobs(retention_days=14, now=now.timestamp())
+
+    job = store.get("retry")
+    assert job is not None
+    assert (job.status, job.attempt) == ("error", 3 if retry else 1)
+    assert job.updated_at == updated_at
+    assert audio.parent.is_dir()
+    assert audio.read_bytes() == b"recorded audio"
 
 
 def test_a_submitted_job_waits_queued_until_its_worker_ends(client, analysis_executor, monkeypatch):
