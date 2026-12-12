@@ -5,7 +5,11 @@ from pathlib import Path
 from vocal_analyzer import pipeline
 from vocal_analyzer.engine.analyzer import AnalysisConfig
 from vocal_analyzer.engine.audio import load_audio
-from vocal_analyzer.models.profiles import BandOverride, get_profile, resolve_effective_profile
+from vocal_analyzer.models.profiles import (
+    BandOverride,
+    profile_for,
+    resolve_goal_profile,
+)
 
 REPO = Path(__file__).resolve().parents[1]
 FIXTURE = REPO / "spikes/fixtures/cmu-slt-a0001.wav"
@@ -70,8 +74,8 @@ METHOD_VERSIONS_WITHOUT_CEILING_SEARCH = {
 
 
 def _report(config, provenance):
-    profile = resolve_effective_profile(
-        get_profile("feminine_reference"),
+    profile = resolve_goal_profile(
+        profile_for("feminine_reference"),
         {"pitch": BandOverride(low=160, high=None)},
         show_classification=True,
     )

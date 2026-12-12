@@ -4,7 +4,7 @@ import { resolve } from 'node:path';
 import test, { type TestContext } from 'node:test';
 import { IDBFactory } from 'fake-indexeddb';
 import '../web_golden/worker-url.mjs';
-import { analyzeUntilStopped } from './browser-application-fixture';
+import { analyzeUntilStopped, profileCore } from './browser-application-fixture';
 import { memoryLocks } from './web-locks-fixture';
 import { createBrowserApplication } from '../../web/app/application/browser';
 import { createDeviceOperations, type RuntimeRelease } from '../../web/app/application/device';
@@ -70,6 +70,7 @@ async function browser(t: TestContext, locks: LockManager | null) {
     throw new Error('not used in this test');
   };
   const application = createBrowserApplication({
+    core: profileCore,
     store,
     identity: { id: 'praat', version: '1' },
     exercises: unused,

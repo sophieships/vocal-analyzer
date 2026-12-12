@@ -3,6 +3,7 @@ import { IDBFactory } from 'fake-indexeddb';
 import {
   GUIDED_EXERCISES,
   SAVED_REPORT,
+  profileCore,
   boot,
   drain,
   saved,
@@ -72,6 +73,7 @@ export function bootWithSavedRecording(runtime, libraries, exercises = () => GUI
         throw new Error('no analysis in this case');
       };
       return M.createBrowserApplication({
+        core: profileCore,
         store,
         identity: { id: 'absent-runtime', version: '1' },
         runtime: { analyze: unused, presentReport: unused, cancel() {}, dispose() {} },

@@ -30,7 +30,7 @@ from vocal_analyzer.engine.constants import (
     PITCH_FLOOR_MIN,
 )
 from vocal_analyzer.engine.transcription import SUPPORTED_BACKENDS, SUPPORTED_MODELS
-from vocal_analyzer.models.profiles import validate_profile_key
+from vocal_analyzer.models.profiles import validate_goal_profile_key
 from vocal_analyzer.models.speaker import sanitize_name
 from vocal_analyzer.pipeline import resolve_analysis_config
 from vocal_analyzer.web.dto._base import BaseDTO
@@ -186,7 +186,7 @@ class AnalysisSettings(BaseDTO):
         if value is None:
             return None
         # Mirrors the CLI: explicit values must be known built-ins.
-        return validate_profile_key(value)
+        return validate_goal_profile_key(value)
 
     @field_validator("whisper_model")
     @classmethod

@@ -80,6 +80,20 @@ def test_the_worker_request_provenance_becomes_the_report_block(tmp_path, sine_2
     assert block["method_versions"]["formants.per_vowel.evidence.segment_count"] == "5"
 
 
+def test_new_analysis_uses_the_job_goal_over_the_current_goal(tmp_path, sine_200hz):
+    report = _analyze(
+        tmp_path,
+        sine_200hz,
+        settings={"goal_profile": "masculine_reference"},
+        preferences={},
+        provenance=UNHASHED,
+    )
+    assert report["provenance"]["profile"]["key"] == "masculine_reference"
+    assert report["targets"]["pitch"] == {"low": 90, "high": 155}
+    pitch = next(metric for metric in report["metrics"] if metric["key"] == "f0")
+    assert pitch["extras"]["target_state"] == "above"
+
+
 def test_a_job_without_hashes_writes_null_hashes_and_no_rerun(tmp_path, sine_200hz):
     report = _analyze(
         tmp_path,

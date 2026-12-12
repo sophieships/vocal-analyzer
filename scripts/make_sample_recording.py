@@ -20,7 +20,10 @@ import parselmouth
 
 from vocal_analyzer.engine.audio import load_audio
 from vocal_analyzer.engine.transcription import DEFAULT_MODEL, transcribe_audio
-from vocal_analyzer.models.profiles import get_profile, resolve_effective_profile
+from vocal_analyzer.models.profiles import (
+    profile_for,
+    resolve_goal_profile,
+)
 from vocal_analyzer.pipeline import (
     PipelineCapabilities,
     analysis_settings_payload,
@@ -41,7 +44,7 @@ def join_corpus(corpus: Path, out: Path) -> None:
 
 def reading(audio: Path) -> dict:
     config = resolve_analysis_config({}, default_goal_profile=PROFILE)
-    profile = resolve_effective_profile(get_profile(PROFILE), {}, show_classification=True)
+    profile = resolve_goal_profile(profile_for(PROFILE), {}, show_classification=True)
     transcript = transcribe_audio(audio, DEFAULT_MODEL, language="en")
     output = run_analysis_pipeline(
         load_audio(audio),

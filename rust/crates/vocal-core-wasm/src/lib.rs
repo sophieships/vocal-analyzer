@@ -16,6 +16,7 @@
 mod allocations;
 #[cfg(target_family = "wasm")]
 mod analyzer;
+mod goal_profiles;
 mod prob_pitch;
 mod snapshot;
 

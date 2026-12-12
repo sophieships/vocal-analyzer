@@ -19,6 +19,9 @@
 
 interface CoreExports {
   readonly memory: WebAssembly.Memory;
+  goal_profile_input(length: number): number;
+  goal_profile_run(): number;
+  goal_profile_len(): number;
   last_error_ptr(): number;
   last_error_len(): number;
   live_allocation_bytes(): number;
@@ -59,6 +62,9 @@ interface CoreExports {
 }
 
 const EXPORTED_FUNCTIONS = [
+  'goal_profile_input',
+  'goal_profile_run',
+  'goal_profile_len',
   'last_error_ptr',
   'last_error_len',
   'live_allocation_bytes',
@@ -138,6 +144,7 @@ interface ProbPitchSmoother {
 }
 
 export interface VocalCore {
+  goalProfileJson(this: void, request: string): string;
   /** Throws a `RangeError` with the core's message for an invalid configuration. */
   createDecimator(sourceRateHz: number, targetRateHz: number, numTaps: number): Decimator;
   /** Throws an `Error` with the core's message for an invalid configuration. */
@@ -190,6 +197,12 @@ export async function loadVocalCore(
   // eslint-disable-next-line no-restricted-syntax -- WebAssembly exports validated above
   const core = exports as unknown as CoreExports;
   return {
+    goalProfileJson(request) {
+      write(core, (length) => core.goal_profile_input(length), encoder.encode(request));
+      const pointer = core.goal_profile_run();
+      if (!pointer) throw new RangeError(lastError(core));
+      return read(core, pointer, core.goal_profile_len());
+    },
     createDecimator(sourceRateHz, targetRateHz, numTaps) {
       const handle = core.decimator_new(sourceRateHz, targetRateHz, numTaps) >>> 0;
       if (handle === 0) {

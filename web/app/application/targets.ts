@@ -1,10 +1,10 @@
 import { sha256Hex } from './sha256';
 import catalog from './catalog.json';
-import { ApplicationError, validate } from './contracts';
+import { ApplicationError } from './contracts';
+import type { VocalCore } from '../../vocal-core/vocal-core';
 import type { Contracts } from './contracts';
 
 type Band = { low: number; high: number };
-const profiles = validate('Profiles', catalog.profiles);
 
 /**
  * A profile band with a saved override applied: each bound the override sets replaces the profile's,
@@ -19,21 +19,28 @@ export function effectiveBand(
   return low < high ? { low, high } : { low: base.low, high: base.high };
 }
 
-/**
- * Targets for the configured goal profile with the saved band overrides applied, and the
- * near margins, resolved from the catalog without the analysis runtime. Mirrors resolve_effective_profile
- * followed by present_targets; tests/test_web/test_target_resolver.py checks them against each other.
- */
+/** The browser resolves bands from the pinned core without loading the analyzer. */
 export function resolveTargets(
   config: Pick<Contracts['AppConfig'], 'goal_profile'>,
-  preferences: Pick<Contracts['Preferences'], 'target_overrides'>
+  preferences: Pick<Contracts['Preferences'], 'target_overrides'>,
+  core: VocalCore
 ): Contracts['Targets'] {
-  const profile = profiles.profiles.find((item) => item.key === config.goal_profile);
-  if (!profile) throw new ApplicationError('PROFILE_INVALID', 'Unknown goal profile.');
-  const overrides = preferences.target_overrides ?? {};
+  const request = {
+    action: 'resolve',
+    key: config.goal_profile,
+    overrides: preferences.target_overrides,
+  };
+  let profile: Contracts['Profiles']['profiles'][number];
+  try {
+    profile = JSON.parse(core.goalProfileJson(JSON.stringify(request))) as typeof profile;
+  } catch (error) {
+    if (error instanceof RangeError)
+      throw new ApplicationError('PROFILE_INVALID', 'Unknown goal profile.');
+    throw error;
+  }
   const band = (metric: string): Band | null => {
-    const base = profile.target_bands[metric];
-    return base ? effectiveBand(base, overrides[metric]) : null;
+    const range = profile.target_bands[metric];
+    return range ? { low: range.low, high: range.high } : null;
   };
   return {
     targets: {

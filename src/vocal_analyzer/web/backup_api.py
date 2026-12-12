@@ -31,7 +31,7 @@ from starlette.types import Receive, Scope, Send
 
 from vocal_analyzer import __version__
 from vocal_analyzer.config import load_config
-from vocal_analyzer.models.profiles import get_profile
+from vocal_analyzer.models.profiles import profile_for
 from vocal_analyzer.storage import restore_journal
 from vocal_analyzer.storage.backup_archive import (
     ARCHIVE_BYTES,
@@ -123,7 +123,7 @@ def _job_row(
     """An unfinished analysis as the browser keeps it: the job and what a retry analyzes with."""
     settings = {k: v for k, v in job.input.items() if k not in JOB_CONTEXT_KEYS}
     record_id = job.input.get("record_id")
-    profile = profile_view(get_profile(settings.get("goal_profile") or config["goal_profile"]))
+    profile = profile_view(profile_for(settings.get("goal_profile") or config["goal_profile"]))
     hashes = {k: job.input[k] for k in ("input_sha256", "rerun_of") if k in job.input}
     return {
         "job": {
