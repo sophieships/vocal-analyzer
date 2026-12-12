@@ -39,6 +39,7 @@ export function backupFile(sessions, { audio = false, settings = [], preferences
     format: 'vocal-analyzer-backup',
     version: 1,
     sessions: sessions.map((session) => ({
+      recordId: session.record_id ?? undefined,
       session,
       audioId: audio && session.has_audio ? 'take' : null,
       audioType: audio && session.has_audio ? 'audio/wav' : null,
