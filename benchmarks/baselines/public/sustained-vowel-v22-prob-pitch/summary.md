@@ -1,10 +1,10 @@
 # Benchmark Run
 
-- Timestamp: 2026-12-12T09:25:23.883022+00:00
+- Timestamp: 2026-12-12T10:01:11.791611+00:00
 - Suite: sustained-vowel
 - Lane: public-open
 - Corridor ceiling search: off
-- Git SHA: c73e02e863bc7d41a0b20655e465304562b3dc46
+- Git SHA: ef6c92022673c49161376970a74b1d1c61fa1aad
 - Branch: feat/prob-pitch-cutover
 - Dirty worktree: False
 - Machine: <machine>
