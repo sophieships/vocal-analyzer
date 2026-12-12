@@ -23,7 +23,7 @@ from vocal_analyzer.models.coercion import (
     deserialize_optional_positive,
     opt_bool,
 )
-from vocal_analyzer.models.profiles import BUILTIN_PROFILES, LEGACY_RESULT_PROFILE_KEY
+from vocal_analyzer.models.profiles import LEGACY_RESULT_PROFILE_KEY, builtin_goal_profiles
 from vocal_analyzer.models.resonance_scale import ResonanceScaleResult
 from vocal_analyzer.models.sibilant_moments import SibilantBandMoments, check_spectral_moments
 
@@ -1428,7 +1428,7 @@ class AnalysisResult:
                 continue
             metric_evidence[str(name)] = MetricEvidence.from_dict(value)
         raw_profile = data.get("goal_profile", LEGACY_RESULT_PROFILE_KEY)
-        if raw_profile not in BUILTIN_PROFILES:
+        if raw_profile not in builtin_goal_profiles():
             logger.warning(
                 "Unknown goal_profile %r in stored payload; falling back to %r.",
                 raw_profile,

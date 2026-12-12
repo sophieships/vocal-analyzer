@@ -71,3 +71,28 @@ test('tracking-only targets stay null and produce no near classification', async
   app.dispose();
   context.store.close();
 });
+
+test('Recordings keeps saved rows without bands when the core fails but Practice reports the failure', async (t) => {
+  const { context } = await setup();
+  const failure = new Error('WebAssembly unavailable');
+  const warn = t.mock.method(console, 'warn', () => {});
+  const app = createBrowserApplication({ ...context, core: () => Promise.reject(failure) });
+  t.after(() => {
+    app.dispose();
+    context.store.close();
+  });
+  await app.updateConfig({ goal_profile: 'feminine_reference' });
+  const { job_id } = await app.startAnalysis(new File(['source'], 'voice.wav'), {});
+  assert.equal(await terminal(app, job_id), 'done');
+
+  const sessions = validate('SessionList', await app.listSessions());
+  assert.deepEqual(
+    sessions.items.map((item) => item.id),
+    [job_id]
+  );
+  assert.deepEqual(sessions.targets, { pitch: null, resonance: null, expressiveness: null });
+  assert.deepEqual(sessions.target_directions, {});
+  assert.deepEqual(sessions.near_margins, { pitch: 1, resonance: 0.5, expressiveness: 0.5 });
+  assert.equal(warn.mock.calls[0].arguments[1], failure);
+  await assert.rejects(app.getTargets(), failure);
+});

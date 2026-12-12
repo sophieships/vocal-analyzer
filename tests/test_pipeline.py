@@ -15,7 +15,11 @@ from vocal_analyzer import pipeline
 from vocal_analyzer.engine.analyzer import AnalysisConfig
 from vocal_analyzer.engine.neural.manifest import WESPEAKER_VOXCELEB_RESNET34_MANIFEST
 from vocal_analyzer.installed_runtime import runtime_descriptor
-from vocal_analyzer.models.profiles import BandOverride, get_profile, resolve_effective_profile
+from vocal_analyzer.models.profiles import (
+    BandOverride,
+    profile_for,
+    resolve_goal_profile,
+)
 from vocal_analyzer.models.timeline import (
     AlignedVowelSegment,
     AlignmentData,
@@ -30,8 +34,8 @@ from vocal_analyzer.summaries.presentation import present_metrics
 def _inputs(config):
     return dict(
         config=config,
-        profile=resolve_effective_profile(
-            get_profile(config.goal_profile),
+        profile=resolve_goal_profile(
+            profile_for(config.goal_profile),
             {"pitch": BandOverride(low=160, high=250)},
             show_classification=True,
         ),
@@ -56,10 +60,10 @@ import numpy as np
 import parselmouth
 from vocal_analyzer.pipeline import run_analysis_pipeline, PipelineCapabilities
 from vocal_analyzer.engine.analyzer import AnalysisConfig
-from vocal_analyzer.models.profiles import get_profile
+from vocal_analyzer.models.profiles import profile_for
 sound = parselmouth.Sound(.3 * np.sin(2*np.pi*200*np.arange(24000)/16000), 16000)
 result = run_analysis_pipeline(sound, config=AnalysisConfig(),
-    profile=get_profile('feminine_reference'), show_classification=True,
+    profile=profile_for('feminine_reference'), show_classification=True,
     analysis_settings={}, capabilities=PipelineCapabilities()).report
 assert result['analysis']['pitch']['median'] > 190
 assert result['analysis']['voice_quality_perception']['model_name'] == 'pvqd-voice-quality'
@@ -222,7 +226,7 @@ def test_presentation_resolves_leaf_and_dotted_method_versions(sine_200hz):
         "pitch.median": "3",
         "std_dev_semitones": "5",
     }
-    shown = present_metrics(sample_result, get_profile(sample_result.goal_profile))
+    shown = present_metrics(sample_result, profile_for(sample_result.goal_profile))
     assert shown["method_versions"] == {
         "f0": "3",
         "formant_dispersion": "1",

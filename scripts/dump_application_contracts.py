@@ -17,7 +17,7 @@ from vocal_analyzer.engine.analyzer import (
     VALID_SPEAKER_SIMILARITY_METHODS,
 )
 from vocal_analyzer.engine.transcription import SUPPORTED_BACKENDS, SUPPORTED_MODELS
-from vocal_analyzer.models.profiles import BUILTIN_PROFILES
+from vocal_analyzer.models.profiles import builtin_goal_profiles
 from vocal_analyzer.models.results import AnalysisResult, FormantResult
 from vocal_analyzer.models.session import SESSION_HEADLINE_KEYS
 from vocal_analyzer.models.timeline import AlignmentData, TimelineData
@@ -112,7 +112,7 @@ def build_schema() -> dict:
         "backend": SUPPORTED_BACKENDS,
         "sibilant_method": VALID_SIBILANT_ANALYSIS_METHODS,
         "speaker_similarity_method": VALID_SPEAKER_SIMILARITY_METHODS,
-        "goal_profile": BUILTIN_PROFILES,
+        "goal_profile": builtin_goal_profiles(),
     }.items():
         definitions["AnalysisSettings"]["properties"][key] = {
             "anyOf": [{"enum": list(values)}, {"type": "null"}]

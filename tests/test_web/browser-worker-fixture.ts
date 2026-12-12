@@ -90,10 +90,7 @@ export function setup() {
   return { runtime, workers };
 }
 
-/**
- * acoustic.worker.ts bundled with a runtime module that hands it `globalThis.testPython`. The
- * live core's module URL is left empty: these tests send no live request.
- */
+/** Bundle the worker with a fake Python runtime and a stub for its WebAssembly binding. */
 export async function bundledWorker(): Promise<string> {
   const { build } = await import('esbuild');
   const bundled = await build({
@@ -110,12 +107,13 @@ export async function bundledWorker(): Promise<string> {
             path: 'runtime',
             namespace: 'test',
           }));
-          builder.onResolve({ filter: /\.wasm\?url$/ }, () => ({
-            path: 'module-url',
-            namespace: 'module-url',
+          builder.onResolve({ filter: /^\.\/live-core$/ }, () => ({
+            path: 'live-core',
+            namespace: 'live-core',
           }));
-          builder.onLoad({ filter: /.*/, namespace: 'module-url' }, () => ({
-            contents: 'export default "";',
+          builder.onLoad({ filter: /.*/, namespace: 'live-core' }, () => ({
+            contents:
+              'export const liveCore = async () => ({ goalProfileJson() {} });\nexport function discardLiveCore() {}',
           }));
           builder.onLoad({ filter: /.*/, namespace: 'test' }, () => ({
             contents:

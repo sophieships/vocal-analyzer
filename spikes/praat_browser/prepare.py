@@ -37,6 +37,18 @@ for name in ["index.html", "worker.js", "report.py", "suite.py"]:
     shutil.copyfile(Path(__file__).parent / name, args.output / name)
 shutil.copyfile(root / "web/browser-runtime/operations.py", args.output / "operations.py")
 shutil.copytree(args.runtime_dir, args.output / "runtime", dirs_exist_ok=True)
+core = root / "web/vocal-core"
+shutil.copyfile(core / "vocal_core_wasm.wasm", args.output / "vocal_core_wasm.wasm")
+subprocess.run(
+    [
+        "node", "--input-type=module", "-e",
+        "import { stripTypeScriptTypes } from 'node:module';"
+        "import { readFileSync, writeFileSync } from 'node:fs';"
+        "writeFileSync(process.argv[2], stripTypeScriptTypes(readFileSync(process.argv[1], 'utf8')));",
+        core / "vocal-core.ts", args.output / "vocal-core.js",
+    ],
+    check=True,
+)
 fixtures = write_fixtures(args.output, root / "spikes/fixtures")
 (args.output / "fixtures.json").write_text(json.dumps(fixtures))
 catalog = json.loads((root / "web/app/application/catalog.json").read_text())

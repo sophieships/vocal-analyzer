@@ -1,0 +1,708 @@
+{
+  "catalog": [
+    {
+      "key": "feminine_reference",
+      "display_name": "Feminine reference",
+      "description": "Bands for pitch, resonance and expressiveness.",
+      "target_labels": {
+        "pitch": "feminine",
+        "resonance": "feminine",
+        "expressiveness": "feminine"
+      },
+      "target_directions": {
+        "pitch": "up",
+        "resonance": "up",
+        "expressiveness": "center"
+      },
+      "classify_metrics": [
+        "pitch",
+        "resonance"
+      ],
+      "target_bands": {
+        "pitch": {
+          "label": "Feminine target",
+          "low": 165,
+          "high": 255
+        },
+        "resonance": {
+          "label": "Feminine target",
+          "low": 1175,
+          "high": 1300
+        },
+        "expressiveness": {
+          "label": "Continuity target",
+          "low": 3.0,
+          "high": 6.0
+        }
+      }
+    },
+    {
+      "key": "masculine_reference",
+      "display_name": "Masculine reference",
+      "description": "Bands for pitch, resonance and expressiveness.",
+      "target_labels": {
+        "pitch": "masculine",
+        "resonance": "masculine",
+        "expressiveness": "masculine"
+      },
+      "target_directions": {
+        "pitch": "down",
+        "resonance": "down",
+        "expressiveness": "center"
+      },
+      "classify_metrics": [
+        "pitch",
+        "resonance"
+      ],
+      "target_bands": {
+        "pitch": {
+          "label": "Masculine target",
+          "low": 90,
+          "high": 155
+        },
+        "resonance": {
+          "label": "Masculine target",
+          "low": 990,
+          "high": 1100
+        },
+        "expressiveness": {
+          "label": "Continuity target",
+          "low": 3.0,
+          "high": 6.0
+        }
+      }
+    },
+    {
+      "key": "androgynous_reference",
+      "display_name": "Androgynous reference",
+      "description": "Bands for pitch, resonance and expressiveness.",
+      "target_labels": {
+        "pitch": "androgynous",
+        "resonance": "androgynous",
+        "expressiveness": "androgynous"
+      },
+      "target_directions": {
+        "pitch": "center",
+        "resonance": "center",
+        "expressiveness": "center"
+      },
+      "classify_metrics": [
+        "pitch",
+        "resonance"
+      ],
+      "target_bands": {
+        "pitch": {
+          "label": "Androgynous target",
+          "low": 145,
+          "high": 175
+        },
+        "resonance": {
+          "label": "Androgynous target",
+          "low": 1100,
+          "high": 1175
+        },
+        "expressiveness": {
+          "label": "Continuity target",
+          "low": 3.0,
+          "high": 6.0
+        }
+      }
+    },
+    {
+      "key": "custom_tracking_only",
+      "display_name": "Tracking only",
+      "description": "No bands; your numbers over time.",
+      "target_labels": {},
+      "target_directions": {},
+      "classify_metrics": [],
+      "target_bands": {}
+    }
+  ],
+  "resolve": [
+    [
+      {
+        "key": "feminine_reference",
+        "overrides": {
+          "pitch": {
+            "low": 150.125
+          },
+          "resonance": {
+            "high": 1400.25
+          },
+          "expressiveness": {
+            "low": null,
+            "high": 7.5
+          }
+        },
+        "show_classification": false
+      },
+      {
+        "key": "feminine_reference",
+        "display_name": "Feminine reference",
+        "description": "Bands for pitch, resonance and expressiveness.",
+        "target_labels": {
+          "pitch": "feminine",
+          "resonance": "feminine",
+          "expressiveness": "feminine"
+        },
+        "target_directions": {
+          "pitch": "up",
+          "resonance": "up",
+          "expressiveness": "center"
+        },
+        "classify_metrics": [],
+        "target_bands": {
+          "pitch": {
+            "label": "Feminine target",
+            "low": 150.125,
+            "high": 255
+          },
+          "resonance": {
+            "label": "Feminine target",
+            "low": 1175,
+            "high": 1400.25
+          },
+          "expressiveness": {
+            "label": "Continuity target",
+            "low": 3.0,
+            "high": 7.5
+          }
+        }
+      }
+    ],
+    [
+      {
+        "key": "masculine_reference",
+        "overrides": {
+          "pitch": {
+            "low": 80.01,
+            "high": 140.03
+          },
+          "expressiveness": {
+            "low": -0.0
+          },
+          "spectral_tilt": {
+            "low": 2
+          }
+        },
+        "show_classification": true
+      },
+      {
+        "key": "masculine_reference",
+        "display_name": "Masculine reference",
+        "description": "Bands for pitch, resonance and expressiveness.",
+        "target_labels": {
+          "pitch": "masculine",
+          "resonance": "masculine",
+          "expressiveness": "masculine"
+        },
+        "target_directions": {
+          "pitch": "down",
+          "resonance": "down",
+          "expressiveness": "center"
+        },
+        "classify_metrics": [
+          "pitch",
+          "resonance"
+        ],
+        "target_bands": {
+          "pitch": {
+            "label": "Masculine target",
+            "low": 80.01,
+            "high": 140.03
+          },
+          "resonance": {
+            "label": "Masculine target",
+            "low": 990,
+            "high": 1100
+          },
+          "expressiveness": {
+            "label": "Continuity target",
+            "low": -0.0,
+            "high": 6.0
+          }
+        }
+      }
+    ],
+    [
+      {
+        "key": "androgynous_reference",
+        "overrides": {
+          "pitch": {
+            "low": 190,
+            "high": 170
+          },
+          "resonance": {
+            "low": 1200
+          },
+          "expressiveness": {
+            "low": 5,
+            "high": 5
+          }
+        },
+        "show_classification": true
+      },
+      {
+        "key": "androgynous_reference",
+        "display_name": "Androgynous reference",
+        "description": "Bands for pitch, resonance and expressiveness.",
+        "target_labels": {
+          "pitch": "androgynous",
+          "resonance": "androgynous",
+          "expressiveness": "androgynous"
+        },
+        "target_directions": {
+          "pitch": "center",
+          "resonance": "center",
+          "expressiveness": "center"
+        },
+        "classify_metrics": [
+          "pitch",
+          "resonance"
+        ],
+        "target_bands": {
+          "pitch": {
+            "label": "Androgynous target",
+            "low": 145,
+            "high": 175
+          },
+          "resonance": {
+            "label": "Androgynous target",
+            "low": 1100,
+            "high": 1175
+          },
+          "expressiveness": {
+            "label": "Continuity target",
+            "low": 3.0,
+            "high": 6.0
+          }
+        }
+      }
+    ],
+    [
+      {
+        "key": "custom_tracking_only",
+        "overrides": {
+          "pitch": {
+            "low": 140,
+            "high": 200
+          }
+        },
+        "show_classification": true
+      },
+      {
+        "key": "custom_tracking_only",
+        "display_name": "Tracking only",
+        "description": "No bands; your numbers over time.",
+        "target_labels": {},
+        "target_directions": {},
+        "classify_metrics": [],
+        "target_bands": {}
+      }
+    ],
+    [
+      {
+        "key": "feminine_reference",
+        "overrides": {
+          "pitch": {
+            "high": 155
+          },
+          "resonance": {
+            "low": null
+          },
+          "unknown": {
+            "high": 5
+          }
+        },
+        "show_classification": true
+      },
+      {
+        "key": "feminine_reference",
+        "display_name": "Feminine reference",
+        "description": "Bands for pitch, resonance and expressiveness.",
+        "target_labels": {
+          "pitch": "feminine",
+          "resonance": "feminine",
+          "expressiveness": "feminine"
+        },
+        "target_directions": {
+          "pitch": "up",
+          "resonance": "up",
+          "expressiveness": "center"
+        },
+        "classify_metrics": [
+          "pitch",
+          "resonance"
+        ],
+        "target_bands": {
+          "pitch": {
+            "label": "Feminine target",
+            "low": 165,
+            "high": 255
+          },
+          "resonance": {
+            "label": "Feminine target",
+            "low": 1175,
+            "high": 1300
+          },
+          "expressiveness": {
+            "label": "Continuity target",
+            "low": 3.0,
+            "high": 6.0
+          }
+        }
+      }
+    ]
+  ],
+  "states": [
+    [
+      "feminine_reference",
+      "pitch",
+      null,
+      null
+    ],
+    [
+      "feminine_reference",
+      "pitch",
+      164.99999999999997,
+      "below"
+    ],
+    [
+      "feminine_reference",
+      "pitch",
+      165,
+      "in"
+    ],
+    [
+      "feminine_reference",
+      "pitch",
+      255,
+      "in"
+    ],
+    [
+      "feminine_reference",
+      "pitch",
+      255.00000000000003,
+      "above"
+    ],
+    [
+      "feminine_reference",
+      "pitch",
+      "NaN",
+      "above"
+    ],
+    [
+      "feminine_reference",
+      "resonance",
+      null,
+      null
+    ],
+    [
+      "feminine_reference",
+      "resonance",
+      1174.9999999999998,
+      "below"
+    ],
+    [
+      "feminine_reference",
+      "resonance",
+      1175,
+      "in"
+    ],
+    [
+      "feminine_reference",
+      "resonance",
+      1300,
+      "in"
+    ],
+    [
+      "feminine_reference",
+      "resonance",
+      1300.0000000000002,
+      "above"
+    ],
+    [
+      "feminine_reference",
+      "resonance",
+      "NaN",
+      "above"
+    ],
+    [
+      "feminine_reference",
+      "expressiveness",
+      null,
+      null
+    ],
+    [
+      "feminine_reference",
+      "expressiveness",
+      2.9999999999999996,
+      "below"
+    ],
+    [
+      "feminine_reference",
+      "expressiveness",
+      3.0,
+      "in"
+    ],
+    [
+      "feminine_reference",
+      "expressiveness",
+      6.0,
+      "in"
+    ],
+    [
+      "feminine_reference",
+      "expressiveness",
+      6.000000000000001,
+      "above"
+    ],
+    [
+      "feminine_reference",
+      "expressiveness",
+      "NaN",
+      "above"
+    ],
+    [
+      "feminine_reference",
+      "spectral_tilt",
+      3,
+      null
+    ],
+    [
+      "masculine_reference",
+      "pitch",
+      null,
+      null
+    ],
+    [
+      "masculine_reference",
+      "pitch",
+      89.99999999999999,
+      "below"
+    ],
+    [
+      "masculine_reference",
+      "pitch",
+      90,
+      "in"
+    ],
+    [
+      "masculine_reference",
+      "pitch",
+      155,
+      "in"
+    ],
+    [
+      "masculine_reference",
+      "pitch",
+      155.00000000000003,
+      "above"
+    ],
+    [
+      "masculine_reference",
+      "pitch",
+      "NaN",
+      "above"
+    ],
+    [
+      "masculine_reference",
+      "resonance",
+      null,
+      null
+    ],
+    [
+      "masculine_reference",
+      "resonance",
+      989.9999999999999,
+      "below"
+    ],
+    [
+      "masculine_reference",
+      "resonance",
+      990,
+      "in"
+    ],
+    [
+      "masculine_reference",
+      "resonance",
+      1100,
+      "in"
+    ],
+    [
+      "masculine_reference",
+      "resonance",
+      1100.0000000000002,
+      "above"
+    ],
+    [
+      "masculine_reference",
+      "resonance",
+      "NaN",
+      "above"
+    ],
+    [
+      "masculine_reference",
+      "expressiveness",
+      null,
+      null
+    ],
+    [
+      "masculine_reference",
+      "expressiveness",
+      2.9999999999999996,
+      "below"
+    ],
+    [
+      "masculine_reference",
+      "expressiveness",
+      3.0,
+      "in"
+    ],
+    [
+      "masculine_reference",
+      "expressiveness",
+      6.0,
+      "in"
+    ],
+    [
+      "masculine_reference",
+      "expressiveness",
+      6.000000000000001,
+      "above"
+    ],
+    [
+      "masculine_reference",
+      "expressiveness",
+      "NaN",
+      "above"
+    ],
+    [
+      "masculine_reference",
+      "spectral_tilt",
+      3,
+      null
+    ],
+    [
+      "androgynous_reference",
+      "pitch",
+      null,
+      null
+    ],
+    [
+      "androgynous_reference",
+      "pitch",
+      144.99999999999997,
+      "below"
+    ],
+    [
+      "androgynous_reference",
+      "pitch",
+      145,
+      "in"
+    ],
+    [
+      "androgynous_reference",
+      "pitch",
+      175,
+      "in"
+    ],
+    [
+      "androgynous_reference",
+      "pitch",
+      175.00000000000003,
+      "above"
+    ],
+    [
+      "androgynous_reference",
+      "pitch",
+      "NaN",
+      "above"
+    ],
+    [
+      "androgynous_reference",
+      "resonance",
+      null,
+      null
+    ],
+    [
+      "androgynous_reference",
+      "resonance",
+      1099.9999999999998,
+      "below"
+    ],
+    [
+      "androgynous_reference",
+      "resonance",
+      1100,
+      "in"
+    ],
+    [
+      "androgynous_reference",
+      "resonance",
+      1175,
+      "in"
+    ],
+    [
+      "androgynous_reference",
+      "resonance",
+      1175.0000000000002,
+      "above"
+    ],
+    [
+      "androgynous_reference",
+      "resonance",
+      "NaN",
+      "above"
+    ],
+    [
+      "androgynous_reference",
+      "expressiveness",
+      null,
+      null
+    ],
+    [
+      "androgynous_reference",
+      "expressiveness",
+      2.9999999999999996,
+      "below"
+    ],
+    [
+      "androgynous_reference",
+      "expressiveness",
+      3.0,
+      "in"
+    ],
+    [
+      "androgynous_reference",
+      "expressiveness",
+      6.0,
+      "in"
+    ],
+    [
+      "androgynous_reference",
+      "expressiveness",
+      6.000000000000001,
+      "above"
+    ],
+    [
+      "androgynous_reference",
+      "expressiveness",
+      "NaN",
+      "above"
+    ],
+    [
+      "androgynous_reference",
+      "spectral_tilt",
+      3,
+      null
+    ],
+    [
+      "custom_tracking_only",
+      "spectral_tilt",
+      3,
+      null
+    ]
+  ],
+  "invalid": "Unknown voice goal profile 'unknown'. Valid profiles: androgynous_reference, custom_tracking_only, feminine_reference, masculine_reference."
+}

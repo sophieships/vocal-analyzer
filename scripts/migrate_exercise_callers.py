@@ -15,13 +15,13 @@ class Binding(NamedTuple):
 IMPORTS = {
     "vocal_analyzer.models.profiles": {
         "BUILTIN_PROFILES": Binding("builtin_goal_profiles", call_on_read=True),
-        "get_profile": Binding("goal_profile"),
+        "get_profile": Binding("profile_for"),
         "validate_profile_key": Binding("validate_goal_profile_key"),
         "resolve_effective_profile": Binding("resolve_goal_profile"),
     },
 }
 METHODS = {"target_state": "goal_profile_target_state"}
-BINDING_MODULE = "vocal_analyzer_core"
+BINDING_MODULE = "vocal_analyzer.models.profiles"
 
 
 def rewrite(source: str) -> str:

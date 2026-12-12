@@ -1,6 +1,6 @@
 # ADR-0012: Run live estimators and Practice exercise rules in one bit-identical Rust core
 
-**Status:** Accepted (live estimators shipped; exercise-list and goal-profile migration in progress)
+**Status:** Accepted (live estimators and built-in goal profiles shipped, exercise-list migration in progress)
 
 ## Problem
 
@@ -13,7 +13,7 @@ Running live 20 ms preview estimators through Python/NumPy on the server and Pyo
    - `rust/crates/vocal-core-py`: PyO3 (`abi3` for Python ≥ 3.11) binding built via `maturin` during `uv sync`, imported as `vocal_analyzer_core`.
    - `rust/crates/vocal-core-wasm`: bare `wasm32-unknown-unknown` C ABI instantiated directly via `WebAssembly.instantiate` in `web/vocal-core/vocal-core.ts` (no `wasm-bindgen`). `make rust-wasm-pin` writes the shipped `web/vocal-core/vocal_core_wasm.wasm`, verified byte-for-byte in CI (`make rust-wasm-check`).
 2. **Ownership split (supersedes [ADR 0005](0005-python-owns-acoustic-rules.md) point 4 for live preview and Practice rules):**
-   - `rust/crates/vocal-core` owns live preview estimators (`realtime-packet-v2`, `live_lpc_f1_f3_v1`) and is incrementally absorbing Practice exercise selection, built-in goal profiles, band overrides, targets, cues, and guided plans (`make check-exercise-migration` tracks remaining Python callers via `practice.python_migration_sites`).
+   - `rust/crates/vocal-core` owns live preview estimators (`realtime-packet-v2`, `live_lpc_f1_f3_v1`), built-in goal profiles, band overrides, and band status checks. Practice exercise selection, exercise targets, cues, and guided plans are moving to the core (`make check-exercise-migration` tracks remaining Python callers via `practice.python_migration_sites`).
    - Python retains batch saved analysis, classification ranges, saved-report presentation, and transcript editing (running in Pyodide for the browser version).
 3. **Bit-identical cross-target reproducibility:** `vocal-core` uses IEEE scalar `f64`, `libm` with default features disabled (pure Rust transcendentals), and its own FFT and polynomial-root solver. `rust/clippy.toml` forbids platform `std` math methods across the workspace. Multithreading and architecture-specific SIMD (NEON/SSE2) are excluded to avoid `unsafe` code, per-architecture code paths, and summation-order divergence.
 4. **Live-path parity gate (extends [ADR 0007](0007-runtime-parity.md)):** Replay tests (`tests/test_rust_core/`) verify bit-for-bit identity between native PyO3 and WebAssembly builds (`test_wasm_bit_identity.py`) and hold every packet field within justified bounds against committed reference fixtures (`tests/fixtures/rust_core/`). Strict threshold decisions must match except at documented rounding ties.

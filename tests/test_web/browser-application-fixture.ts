@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { loadVocalCore } from '../../web/vocal-core/vocal-core';
 import { IDBFactory } from 'fake-indexeddb';
 import { memoryLocks } from './web-locks-fixture';
 import type { BrowserApplication, BrowserContext } from '../../web/app/application/browser';
@@ -7,6 +9,8 @@ import { openBrowserStore } from '../../web/app/storage/store';
 import type { BlobRepository } from '../../web/app/storage/blobs';
 import catalog from '../../web/app/application/catalog.json';
 
+export const profileCore = () =>
+  loadVocalCore(new WebAssembly.Module(readFileSync('web/vocal-core/vocal_core_wasm.wasm')));
 export const agree = async () => true;
 export const defaultExercises: BrowserContext['exercises'] = async () =>
   validate('ExerciseLibrary', catalog.exercises.feminine_reference);
@@ -86,6 +90,7 @@ export async function setup(locks: LockManager | null = memoryLocks()) {
       cancel() {},
       dispose() {},
     },
+    core: profileCore,
     exercises: defaultExercises,
     editTranscript: unexpectedTranscriptEdit,
   };

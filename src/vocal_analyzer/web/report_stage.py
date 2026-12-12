@@ -11,7 +11,10 @@ import parselmouth
 from vocal_analyzer.engine.analyzer import AnalysisConfig
 from vocal_analyzer.engine.neural.manifest import compute_sha256
 from vocal_analyzer.installed_runtime import runtime_descriptor
-from vocal_analyzer.models.profiles import get_profile, resolve_effective_profile
+from vocal_analyzer.models.profiles import (
+    profile_for,
+    resolve_goal_profile,
+)
 from vocal_analyzer.models.transcription import TranscriptResult
 from vocal_analyzer.pipeline import (
     PipelineCapabilities,
@@ -52,8 +55,8 @@ def run_report_stage(
     if rerun_of is None:
         input_sha256 = compute_sha256(audio_path)
     overrides = results_view._preference_overrides()
-    profile = resolve_effective_profile(
-        get_profile(config.goal_profile),
+    profile = resolve_goal_profile(
+        profile_for(config.goal_profile),
         overrides,
         show_classification=True,
     )

@@ -10,6 +10,7 @@ import { createRequestCache } from './request-cache';
 import { settleUnchosenGoalProfile } from './goal-settlement';
 import { saveConfigUpdate } from './stored-config';
 import { resolveTargets } from './targets';
+import type { VocalCore } from '../../vocal-core/vocal-core';
 import { audioArtifact } from './operations';
 import { analyzableFile } from './upload-formats';
 import { browserPracticeRecords } from '../adapters/browser-practice-records';
@@ -31,6 +32,7 @@ import {
 
 export interface BrowserContext extends BrowserAnalysisContext {
   runtime: Pick<BrowserAnalysisRuntime, 'analyze' | 'presentReport' | 'cancel' | 'dispose'>;
+  core: () => Promise<VocalCore>;
   models?: AnalysisProvenance['models'];
   live?: Pick<ApplicationOperations, 'startLive'>;
   /** Asks the browser to keep stored recordings when the device runs low on space. */
@@ -194,6 +196,9 @@ export function createBrowserApplication(
     const snapshot = await (await contextForUse()).store.getPreferences();
     return { snapshot, value: { ...structuredClone(defaults.preferences), ...snapshot.value } };
   }
+  async function currentTargets(core: VocalCore) {
+    return resolveTargets(await operations.getConfig(), (await readPreferences()).value, core);
+  }
   const operations: BrowserApplication = {
     getProfiles: () => new Promise((resolve) => resolve(structuredClone(defaults.profiles))),
     async getConfig() {
@@ -242,7 +247,7 @@ export function createBrowserApplication(
       return { ...structuredClone(defaults.preferences), ...result.value };
     },
     async getTargets() {
-      return resolveTargets(await operations.getConfig(), (await readPreferences()).value);
+      return currentTargets(await (await contextForUse()).core());
     },
     async getExercises(runtimeUsable) {
       const ctx = await contextForUse();
@@ -272,7 +277,17 @@ export function createBrowserApplication(
       const ctx = await contextForUse();
       const { store } = ctx;
       const sessions = await store.listSessionSummaries();
-      const targets = await operations.getTargets();
+      const core = await ctx.core().catch((error: unknown) => {
+        console.warn('Could not load goal profiles for Recordings', error);
+        return null;
+      });
+      const targets = core
+        ? await currentTargets(core)
+        : {
+            targets: { pitch: null, resonance: null, expressiveness: null },
+            target_directions: {},
+            near_margins: { ...catalogData.near_margins },
+          };
       const jobs = await store.listJobs();
       return {
         items: sessions.map((row) => row.summary),

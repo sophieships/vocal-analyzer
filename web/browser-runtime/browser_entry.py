@@ -18,7 +18,11 @@ from vocal_analyzer.models.edited_transcript import (
     apply_transcript_edit,
     utc_now,
 )
-from vocal_analyzer.models.profiles import BandOverride, get_profile, resolve_effective_profile
+from vocal_analyzer.models.profiles import (
+    BandOverride,
+    profile_for,
+    resolve_goal_profile,
+)
 from vocal_analyzer.models.results import AnalysisResult
 from vocal_analyzer.pipeline import (
     PipelineCancelledError,
@@ -39,8 +43,8 @@ def _overrides(preferences):
 
 
 def _profile(key, preferences):
-    return resolve_effective_profile(
-        get_profile(key), _overrides(preferences), show_classification=True
+    return resolve_goal_profile(
+        profile_for(key), _overrides(preferences), show_classification=True
     )
 
 
