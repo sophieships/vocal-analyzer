@@ -81,9 +81,8 @@ type LivePending = {
 };
 const cancelled = () => new ApplicationError('CANCELLED', 'Analysis canceled.');
 /**
- * A worker whose WebAssembly memory has grown past this size after an operation is terminated,
- * and the next operation starts a new one. The memory never shrinks, so an idle worker would keep
- * the peak of its largest analysis.
+ * The reported peak belongs to a disposable batch instance. Retire the worker after
+ * a large allocation to prompt reclamation once the separate live core is free.
  */
 const HEAP_RECYCLE_BYTES = 384 * 2 ** 20;
 /**
@@ -97,8 +96,11 @@ const WORKER_INACTIVITY_MS = 600_000;
 export class BrowserAnalysisRuntime {
   private queue: Pending[] = [];
   private active?: Pending;
-  private worker?: WorkerPort;
-  private workerLifetime = new AbortController();
+  private worker?: {
+    port: WorkerPort;
+    lifetime: AbortController;
+    policy: 'reuse' | 'retire';
+  };
   private vowelSnapshot?: AbortSignal;
   private epoch = 0;
   private closed = false;
@@ -234,54 +236,59 @@ export class BrowserAnalysisRuntime {
 
   private resetWorker(): void {
     ++this.epoch;
-    this.worker?.terminate();
+    const current = this.worker;
+    current?.port.terminate();
     this.worker = undefined;
     this.vowelSnapshot = undefined;
-    this.workerLifetime.abort();
-    this.workerLifetime = new AbortController();
+    current?.lifetime.abort();
   }
 
   /** A calibration spans live leases. Its own port keeps replies out of the current job. */
   openVowelSnapshot(signal: AbortSignal, lost: () => void): MessagePort {
     if (this.closed) throw new ApplicationError('WORKER_CLOSED', 'Runtime is closed.');
     const worker = this.getWorker();
-    this.workerLifetime.signal.addEventListener('abort', lost, { signal });
+    worker.lifetime.signal.addEventListener('abort', lost, { signal });
     // In installed mode the WebSocket owns capture. Calibration alone needs this worker.
     const standalone = !this.liveActive && !this.active;
-    if (standalone) this.idle(worker);
     const { port1, port2 } = new MessageChannel();
-    worker.postMessage({ kind: 'vowel-snapshot', port: port2 }, [port2]);
+    worker.port.postMessage({ kind: 'vowel-snapshot', port: port2 }, [port2]);
     this.vowelSnapshot = signal;
+    if (standalone) this.idle();
     signal.addEventListener(
       'abort',
       () => {
         if (this.vowelSnapshot !== signal) return;
         this.vowelSnapshot = undefined;
-        if (standalone && !this.liveActive && !this.active) this.resetWorker();
+        if (standalone) worker.policy = 'retire';
+        this.idle();
       },
-      { signal: this.workerLifetime.signal, once: true }
+      { signal: worker.lifetime.signal, once: true }
     );
     return port1;
   }
 
-  private getWorker(): WorkerPort {
+  private getWorker() {
     if (!this.worker) {
       if (!this.options.createWorker && typeof Worker === 'undefined')
         throw new ApplicationError(
           'UNSUPPORTED_BROWSER',
           'This browser cannot start the analyzer.'
         );
-      this.worker =
+      const port =
         this.options.createWorker?.() ??
         new Worker(new URL('./acoustic.worker.ts', import.meta.url), { type: 'module' });
+      this.worker = { port, lifetime: new AbortController(), policy: 'reuse' };
     }
     return this.worker;
   }
 
   /** Clears the last owner's callbacks; a crash while idle drops the worker. */
-  private idle(worker: WorkerPort): void {
-    worker.onmessage = null;
-    worker.onerror = worker.onmessageerror = () => {
+  private idle(): void {
+    const worker = this.worker;
+    if (!worker || this.active || this.liveActive) return;
+    if (worker.policy === 'retire' && !this.vowelSnapshot) return this.resetWorker();
+    worker.port.onmessage = null;
+    worker.port.onerror = worker.port.onmessageerror = () => {
       if (this.worker === worker) this.resetWorker();
     };
   }
@@ -290,7 +297,7 @@ export class BrowserAnalysisRuntime {
     const pending = this.active;
     this.active = undefined;
     clearTimeout(this.inactivity);
-    if (this.worker) this.idle(this.worker);
+    this.idle();
     if (pending) {
       pending.detach();
       if (error) pending.reject(error);
@@ -309,14 +316,14 @@ export class BrowserAnalysisRuntime {
         const worker = this.getWorker();
         let released = false;
         live.resolve({
-          worker,
+          worker: worker.port,
           release: (reusable = false) => {
             if (released) return;
             released = true;
             this.liveActive = false;
             // A worker replaced while leased was already terminated.
             if (this.worker === worker) {
-              if (reusable) this.idle(worker);
+              if (reusable) this.idle();
               else this.resetWorker();
             }
             void this.pump();
@@ -347,7 +354,8 @@ export class BrowserAnalysisRuntime {
     };
     restartLimit();
     try {
-      const worker = this.getWorker();
+      const owner = this.getWorker();
+      const worker = owner.port;
       worker.onmessage = ({ data, ports }) => {
         if (!current()) return;
         restartLimit();
@@ -371,7 +379,7 @@ export class BrowserAnalysisRuntime {
                 'CONTRACT_INVALID',
                 'Worker result does not match the requested operation.'
               );
-            if (event.heapBytes > HEAP_RECYCLE_BYTES) this.resetWorker();
+            if (event.heapBytes > HEAP_RECYCLE_BYTES) owner.policy = 'retire';
             this.finish(
               event.type === 'result' && event.reportBlob
                 ? { index: event.result, blob: event.reportBlob }

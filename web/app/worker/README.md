@@ -32,8 +32,9 @@ with the saved tracks. A completed job clears its journal entry.
 
 The second stage computes acoustics, evidence, voice quality, timeline and presentation.
 Long harmonics transforms combine strided FFTs on the full recording’s frequency grid. PCM and tracks still grow with
-duration. Imports stop at thirty minutes or 128 MiB of stored audio. The scheduler retires workers above
-384 MiB of WASM memory and terminates active computation on cancellation.
+duration. Imports stop at thirty minutes or 128 MiB of stored audio. If a batch reports a
+WebAssembly heap over 384 MiB, the scheduler retires the worker once any vowel calibration
+and active operation end. Canceling an active analysis still terminates the worker immediately.
 
 For held Practice takes up to fifteen seconds without a speaker reference, capture
 supplies the same quantized samples as the WAV. Preview packets can be dropped.

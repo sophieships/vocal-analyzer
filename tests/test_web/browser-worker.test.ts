@@ -48,6 +48,50 @@ test('cancel/retry recreates worker and rejects stale delivery even with same st
   runtime.dispose();
 });
 
+test('a large analysis delivers its result and retires before the next job', async (t) => {
+  const { runtime, workers } = setup();
+  t.after(() => runtime.dispose());
+  const large = runtime.analyze(task('long'));
+  const small = runtime.analyze(task('short'));
+  await flush();
+  workers[0].event({ type: 'result', result: report, artifacts: [], heapBytes: 512 * 2 ** 20 });
+  assert.deepEqual(await large, report);
+  await flush();
+  assert.ok(workers[0].terminated);
+  assert.equal(workers[1].messages[0].request.jobId, 'short');
+  workers[1].event({ type: 'result', result: report, artifacts: [], heapBytes });
+  assert.deepEqual(await small, report);
+});
+
+test('a large analysis preserves vowel calibration and retires after the last live owner', async (t) => {
+  const { runtime, workers } = setup();
+  const first = await runtime.reserveLive();
+  const session = new AbortController();
+  let lost = false;
+  const port = runtime.openVowelSnapshot(session.signal, () => {
+    lost = true;
+  });
+  t.after(() => {
+    session.abort();
+    port.close();
+    workers[0].messages[0].port.close();
+    runtime.dispose();
+  });
+  first.release(true);
+  const saved = runtime.analyze(task('long'));
+  await flush();
+  workers[0].event({ type: 'result', result: report, artifacts: [], heapBytes: 512 * 2 ** 20 });
+  assert.deepEqual(await saved, report);
+  assert.equal(lost, false);
+  const next = await runtime.reserveLive();
+  assert.equal(next.worker, first.worker);
+  session.abort();
+  assert.equal(workers[0].terminated, false);
+  next.release(true);
+  assert.equal(workers[0].terminated, true);
+  assert.equal(lost, false);
+});
+
 test('crashed workers fail active jobs and queued work restarts lazily', async () => {
   const { runtime, workers } = setup();
   const a = runtime.analyze(task('one'));

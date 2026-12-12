@@ -33,7 +33,8 @@ function settings({ settings: s, config }: Request) {
 function encode({ times, f0, rows, ...metadata }: Tracks) {
   const header = new TextEncoder().encode(JSON.stringify({ ...metadata, count: times.length }));
   const size = new Uint32Array([header.length]);
-  return new Blob([size, header, times.slice(), f0.slice(), rows.slice()]);
+  // Blob snapshots the views. The second stage still reads the original tracks.
+  return new Blob([size, header, times, f0, rows as BlobPart]);
 }
 
 async function restore(blob: Blob) {
