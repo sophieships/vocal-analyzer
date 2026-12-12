@@ -105,6 +105,7 @@ class AnalysisSettings(BaseDTO):
     optimize_formant_ceiling: bool | None = None
     goal_profile: str | None = None
     sibilant_method: str | None = None
+    passage_id: str | None = Field(default=None, max_length=128)
     passage_text: str | None = Field(default=None, max_length=2000)
     alignment_backend: Literal["transcript", "mfa", "ctc_wav2vec2"] | None = None
     alignment_language: str | None = None
@@ -129,6 +130,7 @@ class AnalysisSettings(BaseDTO):
         "goal_profile",
         "sibilant_method",
         "passage_text",
+        "passage_id",
         "alignment_backend",
         "alignment_language",
         "speaker_similarity_method",

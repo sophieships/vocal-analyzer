@@ -184,15 +184,16 @@ def test_passage_verification_filters_the_forced_path(monkeypatch, tmp_path):
     from vocal_analyzer.engine import pronunciation
     from vocal_analyzer.engine.passage_alignment import align_reading
 
-    # Two forced K AE T sequences with a blank between them. Only the first
-    # occurrence agrees with the independently transcribed words.
+    # Both transcript words sound like "cat". Only the first spelling matches.
     emissions = np.eye(4)[[1, 2, 2, 3, 0, 1, 2, 2, 3]] * 0.96 + 0.01
     backend = _ready_backend(monkeypatch, tmp_path, np.log(emissions))
     monkeypatch.setattr(ctc_alignment, "CtcWav2Vec2AlignmentBackend", lambda: backend)
-    monkeypatch.setattr(pronunciation, "load_lexicon", lambda: {"cat": ("K", "AE1", "T")})
-    transcript = _transcript("cat", "dog")
-    transcript.segments = [TranscriptSegment("cat", 0, 0.1), TranscriptSegment("dog", 0.1, 0.2)]
+    monkeypatch.setattr(
+        pronunciation, "load_lexicon", lambda: dict.fromkeys(("cat", "kat"), ("K", "AE1", "T"))
+    )
+    transcript = _transcript("cat", "kat")
+    transcript.segments = [TranscriptSegment("cat", 0, 0.1), TranscriptSegment("kat", 0.1, 0.2)]
 
     data = align_reading(tmp_path / "take.wav", transcript, "Cat cat.", "en")
     assert [p.word_index for p in data.phone_segments] == [0, 0, 0]
-    assert [(v.label, v.stress, v.word_text) for v in data.vowel_segments] == [("AE1", 1, "Cat")]
+    assert [(v.label, v.stress, v.word_text) for v in data.vowel_segments] == [("AE1", 1, "cat")]

@@ -226,3 +226,68 @@ def test_browser_presentation_matches_python():
     ]
     for (report, key, overrides), actual in zip(cases, browser_present(cases), strict=True):
         assert actual == _installed(report, key, overrides)
+
+
+@pytest.mark.requires_node
+@pytest.mark.live_python
+def test_passage_presentation_matches_installed_without_inference():
+    from vocal_analyzer.summaries.passage_vowels import present_vowel_baseline
+
+    goal = "feminine_reference"
+
+    def reading(scale=1, **fields):
+        return {
+            "goal_profile": goal,
+            "passage_id": "standard",
+            "token_count": 5,
+            "formant_mode": "both",
+            "optimize_formant_ceiling": False,
+            "max_formant_hz": 4500,
+            "method_versions": {"formants": "4", "reading_vowels": "2", "ctc_wav2vec2": "2"},
+            "vowels": {
+                label: [f * scale for f in (500, 1500, 2500)] for label in ("AE1", "AH0", "IY1")
+            },
+            **fields,
+        }
+
+    history = [
+        None,
+        3,
+        {},
+        *[
+            {"id": str(i), "timestamp": f"2026-01-0{i}T00:00:00Z", "reading": row}
+            for i, row in enumerate(
+                [
+                    reading(token_count=1),
+                    reading(passage_id="other"),
+                    reading(),
+                    reading(1.02),
+                    reading(0.98),
+                ],
+                1,
+            )
+        ],
+    ]
+    context = {"id": "6", "timestamp": "2026-01-06T00:00:00Z", "history": history}
+    cases = [
+        [{**SPEECH, "reading_vowels": r}, goal, {}, 1, context]
+        for r in [
+            reading(1.1),
+            reading(1.04),
+            reading(1.0001),
+            reading(max_formant_hz=6500),
+            {"vowels": None},
+        ]
+    ]
+    for (source, *_), report in zip(cases, browser_present(cases), strict=True):
+        expected = present_vowel_baseline(
+            source["reading_vowels"], "6", context["timestamp"], history, goal, 1
+        )
+        actual = report["vowel_baseline"]
+        assert report["analysis"] == source["analysis"]
+        assert actual["status"] == expected["status"]
+        assert actual["count"] == expected["count"]
+        assert actual.get("shift_percent") == pytest.approx(expected["shift_percent"])
+        assert [row["shift_percent"] for row in actual["matched"]] == pytest.approx(
+            [row["shift_percent"] for row in expected["matched"]]
+        )

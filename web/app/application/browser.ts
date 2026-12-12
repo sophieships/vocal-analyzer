@@ -363,6 +363,7 @@ export function createBrowserApplication(
         {
           ...settings,
           ...(original.result?.analysis_settings?.passage_text && {
+            passage_id: settings.passage_id ?? original.result.analysis_settings.passage_id,
             passage_text: settings.passage_text ?? original.result.analysis_settings.passage_text,
           }),
           setup_fingerprint: original.result?.analysis.audio_info.setup_fingerprint ?? null,

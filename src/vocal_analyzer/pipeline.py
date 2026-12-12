@@ -26,6 +26,7 @@ from vocal_analyzer.engine.method_versions import (
     ALIGNMENT_METHOD_VERSIONS,
     ANALYSIS_METHOD_VERSIONS,
     CONDITIONAL_METHOD_FIELDS,
+    READING_VOWELS_METHOD_VERSION,
     TRANSCRIPT_EDIT_METHOD_VERSION,
     method_version,
 )
@@ -254,7 +255,7 @@ def run_analysis_pipeline(
     }
     if alignment_data.phone_segments:
         analysis_kwargs["aligned_phone_segments"] = alignment_data.phone_segments
-    if alignment_data.vowel_segments or analysis_settings.get("passage_text"):
+    if alignment_data.vowel_segments or alignment_data.backend_name == "ctc_wav2vec2":
         analysis_kwargs["aligned_vowel_segments"] = alignment_data.vowel_segments
     result = analyze_workspace(workspace, **analysis_kwargs)
     selected_formant_ceiling = workspace.selected_formant_ceiling_hz
@@ -345,11 +346,9 @@ def run_analysis_pipeline(
             versions = report["provenance"]["method_versions"]
             versions["ctc_wav2vec2"] = ALIGNMENT_METHOD_VERSIONS["ctc_wav2vec2"]
             if analysis_settings.get("passage_text"):
-                versions["reading_vowels"] = "1"
+                versions["reading_vowels"] = READING_VOWELS_METHOD_VERSION
     if analysis_settings.get("passage_text"):
-        report["reading_vowels"] = asdict(
-            reading_vowels(result, alignment_data, config.goal_profile)
-        )
+        report["reading_vowels"] = asdict(reading_vowels(result, alignment_data, analysis_settings))
     if checkpoint is not None:
         checkpoint()
     return PipelineOutput(report=report, speaker_embedding=speaker_embedding)
@@ -409,6 +408,7 @@ def analysis_settings_payload(
     model: str,
     backend: str,
     passage_text: str | None = None,
+    passage_id: str | None = None,
     alignment_backend: str = "transcript",
     alignment_language: str = DEFAULT_ALIGNMENT_LANGUAGE,
 ) -> dict[str, object]:
@@ -417,6 +417,7 @@ def analysis_settings_payload(
     ``max_formant_hz`` is null when the analyzer chooses the formant ceiling itself.
     """
     return {
+        **({"passage_id": passage_id} if passage_id else {}),
         **({"passage_text": passage_text} if passage_text else {}),
         "pitch_floor": config.pitch_floor,
         "pitch_ceiling": config.pitch_ceiling,

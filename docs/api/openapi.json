@@ -304,6 +304,17 @@
             ],
             "title": "Optimize Formant Ceiling"
           },
+          "passage_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Passage Id"
+          },
           "passage_text": {
             "anyOf": [
               {
@@ -544,6 +555,17 @@
               }
             ],
             "title": "Optimize Formant Ceiling"
+          },
+          "passage_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Passage Id"
           },
           "passage_text": {
             "anyOf": [

@@ -161,6 +161,7 @@ export type AlignmentLanguage = string | null;
 export type FormantMode = ("whole" | "per_vowel" | "both") | null;
 export type MaxFormantHz = number | null;
 export type OptimizeFormantCeiling = boolean | null;
+export type PassageId = string | null;
 export type PassageText = string | null;
 export type PitchCeiling = number | null;
 export type PitchFloor = number | null;
@@ -205,7 +206,12 @@ export type ShortLabel = string;
 export type Tooltip = string;
 export type Unit = string;
 export type Value = number | null;
+export type FormantMode1 = string;
 export type GoalProfile1 = string;
+export type MaxFormantHz1 = number | null;
+export type OptimizeFormantCeiling1 = boolean;
+export type PassageId1 = string | null;
+export type TokenCount = number;
 export type RowEstimator = string;
 export type Series = [number, number | null][];
 export type Estimator = string;
@@ -257,7 +263,16 @@ export type VariationLog = number;
 export type Matched = VowelComparison[];
 export type MeanLogShift = number | null;
 export type ShiftPercent1 = number | null;
-export type Status = "unavailable" | "set_goal" | "outside_goal" | "building" | "baseline" | "comparison" | "no_match";
+export type Status =
+  | "unavailable"
+  | "set_goal"
+  | "outside_goal"
+  | "building"
+  | "baseline"
+  | "comparison"
+  | "no_match"
+  | "sparse"
+  | "incompatible";
 export type GoalProfile2 = string;
 export type GoalProfileChosen = boolean;
 export type GoalProfileOrigin = ("legacy_default" | "tracking_default") | null;
@@ -283,7 +298,7 @@ export type Type = string;
 export type BlockTypes = BlockType[];
 export type MaxBlocks = number;
 export type Surface = string;
-export type FormantMode1 = ("whole" | "both") | null;
+export type FormantMode2 = ("whole" | "both") | null;
 export type GoalProfile3 = string | null;
 export type PitchCeiling1 = number | null;
 export type PitchFloor1 = number | null;
@@ -396,7 +411,7 @@ export type StartedAt = string;
 export type ChainIndex1 = number | null;
 export type ChainStep1 = number | null;
 export type ChainVowel1 = string | null;
-export type PassageId = string | null;
+export type PassageId2 = string | null;
 export type SequenceId1 = string | null;
 export type StartSegmentId = string | null;
 export type TextIds = string[] | null;
@@ -842,11 +857,12 @@ export type ChannelCount1 = number;
 export type EnabledMetrics1 = (
   "levels" | "pitch" | "rolling_pitch" | "sibilants" | "quality" | "resonance" | "resonance_scale"
 )[];
-export type FormantMode2 = ("whole" | "per_vowel" | "both") | null;
-export type MaxFormantHz1 = number | null;
+export type FormantMode3 = ("whole" | "per_vowel" | "both") | null;
+export type MaxFormantHz2 = number | null;
 export type MinLevelDbfs1 = number;
-export type OptimizeFormantCeiling1 = boolean | null;
+export type OptimizeFormantCeiling2 = boolean | null;
 export type PacketDurationS1 = number;
+export type PassageId3 = string | null;
 export type PassageText1 = string | null;
 export type PitchCeiling2 = number | null;
 export type PitchCeilingHz1 = number;
@@ -2074,6 +2090,7 @@ export interface AnalysisSettings {
   max_formant_hz?: MaxFormantHz;
   model?: ("tiny" | "base" | "small" | "medium") | null;
   optimize_formant_ceiling?: OptimizeFormantCeiling;
+  passage_id?: PassageId;
   passage_text?: PassageText;
   pitch_ceiling?: PitchCeiling;
   pitch_floor?: PitchFloor;
@@ -2155,8 +2172,17 @@ export interface ReportProvenance {
   transcript_source?: "edited";
 }
 export interface ReadingVowels {
+  formant_mode: FormantMode1;
   goal_profile: GoalProfile1;
+  max_formant_hz: MaxFormantHz1;
+  method_versions: MethodVersions;
+  optimize_formant_ceiling: OptimizeFormantCeiling1;
+  passage_id: PassageId1;
+  token_count: TokenCount;
   vowels: Vowels;
+}
+export interface MethodVersions {
+  [k: string]: string;
 }
 export interface Vowels {
   /**
@@ -2326,7 +2352,7 @@ export interface BlockType {
   type: Type;
 }
 export interface ConfigUpdate {
-  formant_mode?: FormantMode1;
+  formant_mode?: FormantMode2;
   goal_profile?: GoalProfile3;
   pitch_ceiling?: PitchCeiling1;
   pitch_floor?: PitchFloor1;
@@ -2549,7 +2575,7 @@ export interface TakeSupplied {
   chain_index: ChainIndex1;
   chain_step: ChainStep1;
   chain_vowel: ChainVowel1;
-  passage_id?: PassageId;
+  passage_id?: PassageId2;
   sequence_id: SequenceId1;
   start_segment_id: StartSegmentId;
   text_ids: TextIds;
@@ -2978,14 +3004,15 @@ export interface RealtimeConfig1 {
   channel_count?: ChannelCount1;
   enabled_metrics?: EnabledMetrics1;
   exercise?: ExerciseDefinition | null;
-  formant_mode?: FormantMode2;
+  formant_mode?: FormantMode3;
   goal_profile?:
     ("feminine_reference" | "masculine_reference" | "androgynous_reference" | "custom_tracking_only") | null;
-  max_formant_hz?: MaxFormantHz1;
+  max_formant_hz?: MaxFormantHz2;
   min_level_dbfs?: MinLevelDbfs1;
   model?: ("tiny" | "base" | "small" | "medium") | null;
-  optimize_formant_ceiling?: OptimizeFormantCeiling1;
+  optimize_formant_ceiling?: OptimizeFormantCeiling2;
   packet_duration_s?: PacketDurationS1;
+  passage_id?: PassageId3;
   passage_text?: PassageText1;
   pitch_ceiling?: PitchCeiling2;
   pitch_ceiling_hz?: PitchCeilingHz1;

@@ -210,6 +210,7 @@ class _AnalysisPlan:
     whisper_backend: str
     alignment_backend: str
     passage_text: str | None
+    passage_id: str | None
     alignment_language: str
     # A rerun keeps the original session's input hash (ADR 0004).
     rerun_of: str | None = None
@@ -238,6 +239,7 @@ def _plan_analysis(settings: AnalysisSettings) -> _AnalysisPlan:
             default=user_config.whisper_backend,
         ),
         passage_text=settings.passage_text,
+        passage_id=settings.passage_id,
         alignment_backend=settings.resolved_alignment_backend(),
         alignment_language=settings.resolved_alignment_language(),
     )
@@ -276,6 +278,7 @@ def _submit_analysis(
             plan.alignment_language,
             attempt=job.attempt,
             passage_text=plan.passage_text,
+            passage_id=plan.passage_id,
             rerun_of=plan.rerun_of,
             input_sha256=plan.input_sha256,
             edited_transcript=plan.edited_transcript,
@@ -410,6 +413,7 @@ def _run_analysis(
     *,
     attempt: int,
     passage_text: str | None = None,
+    passage_id: str | None = None,
     rerun_of: str | None = None,
     input_sha256: str | None = None,
     edited_transcript: EditedTranscript | None = None,
@@ -500,6 +504,7 @@ def _run_analysis(
             model=effective_model,
             backend=effective_backend,
             passage_text=passage_text,
+            passage_id=passage_id,
             alignment_backend=requested_alignment_backend,
             alignment_language=resolved_alignment_language,
             transcript=transcript,
@@ -514,6 +519,18 @@ def _run_analysis(
         )
         session_embedding = output.speaker_embedding
         web_result_blob = output.report
+        if (
+            rerun_of
+            and (web_result_blob.get("alignment") or {}).get("backend_name") != "ctc_wav2vec2"
+        ):
+            source = _get_job_store().get(rerun_of)
+            previous = (source.result or {}).get("reading_vowels") if source else None
+            if (
+                isinstance(previous, dict)
+                and previous.get("vowels")
+                and previous.get("method_versions", {}).get("ctc_wav2vec2")
+            ):
+                web_result_blob["reading_vowels"] = previous
 
         if session_embedding is not None and not save_job_session_embedding(
             _get_job_store(),

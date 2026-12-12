@@ -10,7 +10,7 @@ from pathlib import Path
 
 from vocal_analyzer.engine.alignment import AlignmentRequest, build_alignment_data
 from vocal_analyzer.models.timeline import AlignmentData, SegmentLayerStatus
-from vocal_analyzer.models.transcription import TranscriptResult, TranscriptSegment
+from vocal_analyzer.models.transcription import TranscriptResult
 
 logger = logging.getLogger(__name__)
 
@@ -44,25 +44,19 @@ def align_reading(
         if not aligner.is_available():
             return fallback
         words = [word.text for word in transcript.segments]
-        prompt = transcript
-        if passage:
-            words = passage.split()
-            prompt = TranscriptResult(
-                passage, [TranscriptSegment(w, 0, 0) for w in words], "passage", []
-            )
+        # CTC must have one target per spoken word. Forcing unread lines into
+        # the audio would move every subsequent boundary.
         aligned = aligner.align(
-            AlignmentRequest(audio_path, prompt, language, pronounce(words, load_lexicon()))
+            AlignmentRequest(audio_path, transcript, language, pronounce(words, load_lexicon()))
         )
         if passage:
-            # Match occurrences in order, including repeated words. A forced phone on an
-            # inserted word can still bear a prompt label, so check the time as well.
             spoken = transcript.segments
             matches = SequenceMatcher(
-                None, list(map(_key, words)), [_key(w.text) for w in spoken], autojunk=False
+                None, list(map(_key, words)), list(map(_key, passage.split())), autojunk=False
             )
             kept = {
-                i + k: spoken[j + k]
-                for i, j, size in matches.get_matching_blocks()
+                i + k: spoken[i + k]
+                for i, _, size in matches.get_matching_blocks()
                 for k in range(size)
             }
 

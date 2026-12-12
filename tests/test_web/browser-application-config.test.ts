@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import type { ReadingVowels } from '../../web/app/application/generated';
 import { setup, terminal } from './browser-application-fixture';
 import { createBrowserApplication } from '../../web/app/application/browser';
 import catalog from '../../web/app/application/catalog.json';
@@ -328,13 +329,20 @@ test('restored reading medians and goal date reach presentation without an align
   await writer.updateConfig({ goal_profile: 'feminine_reference' });
   const started = (await writer.getConfig()).goal_set_at;
   assert.ok(started);
-  const reading = {
+  const reading: ReadingVowels = {
     goal_profile: 'feminine_reference',
-    vowels: { AE1: [500, 1500, 2500] as [number, number, number] },
+    vowels: { AE1: [500, 1500, 2500], IY1: [400, 1700, 2700], OW1: [480, 1450, 2400] },
+    passage_id: 'standard',
+    token_count: 6,
+    formant_mode: 'both',
+    max_formant_hz: 4500,
+    optimize_formant_ceiling: false,
+    method_versions: { formants: '4', reading_vowels: '2', ctc_wav2vec2: '2' },
   };
   const analyze = source.context.runtime.analyze;
   source.context.runtime.analyze = async (...args) => ({
     ...(await analyze(...args)),
+    analysis_settings: { passage_text: 'Cat', passage_id: 'standard' },
     reading_vowels: reading,
   });
   const { job_id } = await writer.startAnalysis(
@@ -349,6 +357,13 @@ test('restored reading medians and goal date reach presentation without an align
   const { result } = await app.getSession(job_id);
   assert.deepEqual(result?.reading_vowels, reading);
   assert.equal(result?.vowel_baseline?.status, 'building');
+  dest.context.runtime.analyze = async (...args) => ({
+    ...(await analyze(...args)),
+    reading_vowels: { ...reading, vowels: {}, token_count: 0, max_formant_hz: 6500 },
+  });
+  const rerun = await app.rerunSession(job_id, { max_formant_hz: 6500 });
+  assert.equal(await terminal(app, rerun.job_id), 'done');
+  assert.deepEqual((await app.getSession(rerun.job_id)).result?.reading_vowels, reading);
   app.dispose();
   writer.dispose();
   source.context.store.close();

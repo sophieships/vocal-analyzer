@@ -46,11 +46,15 @@ With **Formant mode** set to **Both** in Settings, the app also finds vowels in 
 
 ### Your vowel baseline
 
-After choosing a goal, read an English passage in **Phrase, read a line** and save the take. The installed app needs Whisper and the optional phone alignment model. Only vowels from words that match the passage and have measurable formants count. The browser can show comparisons from restored readings.
+[aligner]: {{ phone_aligner_setup }}
 
-Open **All measurements** → **Vowels** to see how many readings count. The first three usable readings for your goal form your baseline. Changing goals starts a new baseline. Later readings compare the same vowel with the same stress across all three, so a common vowel has the same weight as a rare one.
+In the installed app, [set up the optional phone aligner][aligner] and choose a goal. Read an English passage in **Phrase, read a line** and save the take. Only words that Whisper heard and that match the passage count. The browser version can compare readings restored from a backup.
 
-A positive percentage means the first three formants were higher on average. **Within baseline variation** means the difference was no larger than the spread in your first three readings. Three readings give only a rough estimate of that spread.
+Open **All measurements** → **Vowels**. The first three usable readings of the same passage for your goal form your baseline. Each needs at least five measured vowel sounds across three different vowel and stress labels. Use the same formant settings and measurement methods each time. Changing goals starts a new baseline.
+
+Later readings compare vowels that have the same stress in all four readings. Each vowel counts equally. A positive percentage means the first three formants were higher on average.
+
+**Within baseline variation** means the change stayed below your personal repeatability threshold. It depends on the spread of your three readings, with a minimum of about 1.5%. The average uses a wider threshold because several vowels can shift together. Three readings are too few to give a formal confidence interval.
 
 ### Whole recording and per vowel
 

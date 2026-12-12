@@ -78,6 +78,7 @@ def analyze_json(encoded, samples, sample_rate, progress, cancelled):
         resolved = analysis_settings_payload(
             config,
             passage_text=passage,
+            passage_id=settings.get("passage_id"),
             model=settings.get("model") or defaults["whisper_model"],
             backend=settings.get("backend") or defaults["whisper_backend"],
             alignment_backend=alignment_backend,

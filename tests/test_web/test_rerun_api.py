@@ -263,6 +263,7 @@ def test_rerun_session_threads_alignment_settings_to_worker(client, analysis_exe
         *,
         attempt,
         passage_text,
+        passage_id,
         rerun_of,
         input_sha256,
         edited_transcript,

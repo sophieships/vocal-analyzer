@@ -173,10 +173,16 @@ def test_browser_report_attaches_capture_setup_to_audio(sine_200hz):
     assert info["spl_stability_db"] == pytest.approx(0, abs=0.1)
 
 
-def test_local_reading_without_whisper_cannot_seed_baseline(sine_200hz):
-    report = _analyze(sine_200hz, settings={"passage_text": "A reading."})
-    assert report["reading_vowels"] == {"goal_profile": CONFIG["goal_profile"], "vowels": {}}
+def test_local_reading_without_whisper_cannot_seed_baseline():
+    import parselmouth
+
+    speech = parselmouth.Sound(str(REPO_ROOT / "spikes/fixtures/cmu-slt-a0001.wav"))
+    report = _analyze(speech, settings={"passage_text": "A reading."})
+    assert report["reading_vowels"]["goal_profile"] == CONFIG["goal_profile"]
+    assert report["reading_vowels"]["vowels"] == {}
+    assert report["reading_vowels"]["token_count"] == 0
     assert report["alignment"]["requested_backend"] == "ctc_wav2vec2"
     assert report["alignment"]["vowel_status"]["state"] == "unavailable"
     assert report["analysis"]["formants"]["whole_recording"]
-    assert "per_vowel" not in report["analysis"]["formants"]
+    assert report["analysis"]["formants"]["per_vowel"]["vowel_segments"]
+    assert report["vowel_space_svg"]

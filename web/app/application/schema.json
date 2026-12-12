@@ -723,6 +723,19 @@
           "default": null,
           "title": "Optimize Formant Ceiling"
         },
+        "passage_id": {
+          "anyOf": [
+            {
+              "maxLength": 128,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Passage Id"
+        },
         "passage_text": {
           "anyOf": [
             {
@@ -4548,9 +4561,50 @@
     },
     "ReadingVowels": {
       "properties": {
+        "formant_mode": {
+          "title": "Formant Mode",
+          "type": "string"
+        },
         "goal_profile": {
           "title": "Goal Profile",
           "type": "string"
+        },
+        "max_formant_hz": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Max Formant Hz"
+        },
+        "method_versions": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "Method Versions",
+          "type": "object"
+        },
+        "optimize_formant_ceiling": {
+          "title": "Optimize Formant Ceiling",
+          "type": "boolean"
+        },
+        "passage_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Passage Id"
+        },
+        "token_count": {
+          "title": "Token Count",
+          "type": "integer"
         },
         "vowels": {
           "additionalProperties": {
@@ -4575,7 +4629,13 @@
       },
       "required": [
         "goal_profile",
-        "vowels"
+        "vowels",
+        "token_count",
+        "passage_id",
+        "max_formant_hz",
+        "optimize_formant_ceiling",
+        "formant_mode",
+        "method_versions"
       ],
       "title": "ReadingVowels",
       "type": "object"
@@ -5623,6 +5683,19 @@
           "default": 0.02,
           "title": "Packet Duration S",
           "type": "number"
+        },
+        "passage_id": {
+          "anyOf": [
+            {
+              "maxLength": 128,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Passage Id"
         },
         "passage_text": {
           "anyOf": [
@@ -8608,7 +8681,9 @@
             "building",
             "baseline",
             "comparison",
-            "no_match"
+            "no_match",
+            "sparse",
+            "incompatible"
           ],
           "title": "Status",
           "type": "string"

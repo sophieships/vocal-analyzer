@@ -325,13 +325,14 @@ async function arm(surface: PracticeSurface, take: Take, { signal, dispatch }: E
       ui.storageNotice.textContent = SITE_STORAGE_BLOCKED;
       ui.storageNotice.hidden = false;
     }
+    const passage_id = state.take?.supplied.passage_id;
     const passage =
-      state.take?.supplied.passage_id &&
+      passage_id &&
       state.takeDefinition?.sequences
         ?.find((row) => row.id === state.take?.supplied.sequence_id)
         ?.segments.map((row) => row.text)
         .join(' ');
-    const reading = passage ? { passage_text: passage } : {};
+    const reading = passage ? { passage_id, passage_text: passage } : {};
     take.writer = await log.open(
       state.take!,
       {
@@ -362,7 +363,7 @@ async function arm(surface: PracticeSurface, take: Take, { signal, dispatch }: E
       ? state.takeDefinition
       : (state.exercisesById[state.exercise] ?? null);
     if (exercise) config.exercise = exercise;
-    if (passage) config.passage_text = passage;
+    Object.assign(config, reading);
     // The recap uses the same gated pitch samples as the summary.
     config.enabled_metrics = PRACTICE_METRICS;
     // Hold the finalized WAV for the Save decision instead of auto-running analysis; the label

@@ -45,6 +45,7 @@ def run_report_stage(
     rerun_of: str | None,
     input_sha256: str | None,
     passage_text: str | None = None,
+    passage_id: str | None = None,
     edited_word_count: int | None = None,
 ) -> PipelineOutput:
     """Build the report under the current profile overrides (ADR 0004).
@@ -75,6 +76,7 @@ def run_report_stage(
         analysis_settings=analysis_settings_payload(
             config,
             passage_text=passage_text,
+            passage_id=passage_id,
             model=model,
             backend=backend,
             alignment_backend=alignment_backend,

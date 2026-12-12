@@ -36,7 +36,7 @@ test('the vowel table distinguishes measured frequencies from reportable changes
   });
   assert.match(nodes[1]!.textContent!, /\+5\.0%/);
   const table = nodes.at(-1)!;
-  assert.match(table.textContent!, /AE1Within baseline variation/);
+  assert.match(table.textContent!, /AE1 \/æ\/ .*cat.*Within baseline variation/);
   assert.match(table.textContent!, /500 · 1600 · 2300/);
   assert.match(table.textContent!, /505 · 1616 · 2323/);
 });

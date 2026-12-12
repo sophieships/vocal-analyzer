@@ -315,6 +315,7 @@ async def rerun_session(
     settings = settings.model_copy(
         update={
             "setup_fingerprint": audio_info.get("setup_fingerprint"),
+            "passage_id": settings.passage_id or saved.get("passage_id"),
             "passage_text": settings.passage_text or saved.get("passage_text"),
         }
     )

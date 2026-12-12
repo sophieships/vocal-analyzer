@@ -466,3 +466,14 @@ def test_version_seven_refreshes_existing_progress_details(tmp_path: Path) -> No
         "sibilant_cog_hz": 6050,
         "sibilant_duration_s": 0.5,
     }
+
+
+def test_version_eight_adds_reading_storage_to_version_seven(tmp_path: Path) -> None:
+    store = JobStore(tmp_path)
+    conn = store._connect()
+    conn.execute("ALTER TABLE jobs DROP COLUMN reading_vowels")
+    conn.execute("PRAGMA user_version = 7")
+    conn.commit()
+    JobStore(tmp_path)
+    assert _version(tmp_path / "jobs.db") == 8
+    assert _columns(tmp_path / "jobs.db") == COLUMNS_AFTER_MIGRATION_8
