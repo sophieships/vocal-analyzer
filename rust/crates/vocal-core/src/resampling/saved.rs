@@ -21,12 +21,12 @@ fn i0(x: f64) -> f64 {
     }
 }
 
-fn kernel(cutoff: f64, phase: f64) -> Vec<f64> {
-    let radius = (CROSSINGS / cutoff).ceil() as i32;
+pub(crate) fn kaiser_sinc(cutoff: f64, phase: f64, crossings: f64) -> Vec<f64> {
+    let radius = (crossings / cutoff).ceil() as i32;
     let mut taps: Vec<_> = (1 - radius..=radius)
         .map(|i| {
             let x = (f64::from(i) - phase) * cutoff;
-            let u = x / CROSSINGS;
+            let u = x / crossings;
             if u.abs() > 1.0 {
                 return 0.0;
             }
@@ -120,7 +120,7 @@ impl Block<'_> {
             let taps = &mut self.phases[phase as usize / 2];
             if taps.is_empty() {
                 let cutoff = (self.target as f64 / self.source as f64).min(1.0);
-                *taps = kernel(cutoff, phase as f64 / (2 * self.target) as f64);
+                *taps = kaiser_sinc(cutoff, phase as f64 / (2 * self.target) as f64, CROSSINGS);
             }
             let start = base + 1 - taps.len() as i64 / 2;
             let center = self.pcm[base.max(0) as usize];

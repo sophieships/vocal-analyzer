@@ -36,24 +36,34 @@ def _frication(rate: int) -> np.ndarray:
 
 
 def test_shimmer_tracks_alternating_troughs_with_constant_peaks() -> None:
-    cycles = np.zeros((100, 160))
+    cycles = np.zeros((99, 160))
+    # Keep each trough inside its pulse window, away from the midpoint.
     cycles[:, 40] = 1
-    cycles[::2, 120] = -0.5
-    cycles[1::2, 120] = -0.8
-    result = vc.perturbation(cycles.ravel(), 16000, np.full(100, 100.0), 0.005, 0.01)
+    cycles[::2, 100] = -0.5
+    cycles[1::2, 100] = -0.8
+    result = vc.perturbation(cycles.ravel(), 16000, np.full(99, 100.0), 0.005, 0.01)
     # Peak-to-peak amplitudes alternate between 1.5 and 1.8, a change of 0.3 / 1.65.
     assert result["shimmer_local_percent"] == 18.182
+
+
+@pytest.mark.parametrize(("std", "expected"), [(0.0, 0.0), (0.03, 3.248)])
+def test_shimmer_of_fractional_period_pulses(std: float, expected: float) -> None:
+    phase = np.arange(64000) * 175 / 16000
+    t = phase % 1 - 0.5
+    # Independent gains give a mean absolute change of 3.248% of their mean.
+    gains = 1 + np.random.default_rng(42).normal(0, std, 700)
+    samples = np.cos(14 * np.pi * t) * np.exp(-100 * t**2) * gains[phase.astype(int)]
+    result = vc.perturbation(samples, 16000, np.full(400, 175.0), 0.005, 0.01)
+    assert result["shimmer_local_percent"] == pytest.approx(expected, abs=0.02)
 
 
 @pytest.mark.parametrize(
     ("speech", "jitter_bound", "shimmer_bound"),
     [
-        # One voiced run. Sampled peak-to-peak amplitudes differ by 0.015 percentage
-        # points from the oracle's shimmer on this smooth modulation.
         pytest.param(False, 0.01, 0.02, id="modulated-vowel"),
-        # The sample's 29 runs add pulse boundary differences. Observed gaps are
-        # 0.074 and 0.171 points, rounded up to the next tenth for this fixture.
-        pytest.param(True, 0.1, 0.2, id="speech"),
+        # On speech, the midpoint windows omit run endpoints. Across 29 runs
+        # jitter differs by 0.074 points and shimmer by 0.589 points.
+        pytest.param(True, 0.1, 0.6, id="speech"),
     ],
 )
 def test_local_variation_against_parselmouth(

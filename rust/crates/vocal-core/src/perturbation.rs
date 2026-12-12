@@ -1,11 +1,12 @@
 //! Local perturbation from a regularly sampled F0 contour. Pulse search follows the
 //! published Sound & Pitch cross-correlation method, in fractional sample coordinates.
 //!
-//! Shimmer uses peak-to-peak cycle amplitudes (Horii, 1980). For consecutive
-//! pulses t_i and t_{i+1}, A_i = max(x) - min(x) over PCM samples in the closed
-//! interval [t_i, t_{i+1}]. Local shimmer is 100 times the mean absolute change
+//! Shimmer uses peak-to-peak cycle amplitudes (Horii, 1980). Each window
+//! extends halfway to the adjacent pulses so a strong pulse belongs to one
+//! cycle. Local shimmer is 100 times the mean absolute change
 //! between neighboring amplitudes divided by their mean (Teixeira et al., 2013).
 
+use crate::resampling::kaiser_sinc;
 use crate::rounding::python_round;
 
 #[derive(Debug, Default)]
@@ -105,15 +106,39 @@ fn pulses(x: &[f64], rate: f64, hz: &[f64], first: f64, hop: f64) -> Vec<f64> {
     points
 }
 
-fn amplitude(x: &[f64], start: f64, end: f64) -> f64 {
-    let cycle = &x[start.ceil() as usize..=end as usize];
-    let mut low = cycle[0];
-    let mut high = low;
-    for &sample in &cycle[1..] {
-        low = low.min(sample);
-        high = high.max(sample);
+// Refine both extrema on an 8x grid without upsampling the whole recording.
+fn amplitude(x: &[f64], start: f64, end: f64, phases: &[Vec<f64>]) -> f64 {
+    let first = start.ceil() as usize;
+    let last = end as usize;
+    let (mut low, mut high) = (first, first);
+    for i in first..=last {
+        if x[i] < x[low] {
+            low = i;
+        }
+        if x[i] > x[high] {
+            high = i;
+        }
     }
-    high - low
+    let (mut min, mut max) = (x[low], x[high]);
+    for peak in [low, high] {
+        for i in peak.saturating_sub(1)..=peak {
+            let Some(offset) = (i + 1).checked_sub(phases[0].len() / 2) else {
+                continue;
+            };
+            let Some(samples) = x.get(offset..offset + phases[0].len()) else {
+                continue;
+            };
+            for (j, taps) in phases.iter().enumerate() {
+                let at = i as f64 + (j + 1) as f64 / 8.0;
+                if (start..=end).contains(&at) {
+                    let value = samples.iter().zip(taps).map(|(a, b)| a * b).sum();
+                    min = min.min(value);
+                    max = max.max(value);
+                }
+            }
+        }
+    }
+    max - min
 }
 
 #[derive(Default)]
@@ -154,6 +179,9 @@ pub fn perturbation(x: &[f64], rate: f64, f0: &[f64], first_s: f64, hop_s: f64) 
         return Perturbation::default();
     }
     let voiced = |&f: &f64| (50.0..=10000.0).contains(&f) && f <= rate / 4.0;
+    let phases: Vec<_> = (1..8)
+        .map(|i| kaiser_sinc(1.0, f64::from(i) / 8.0, 16.0))
+        .collect();
     // PCM sample zero is centered half a sample after the start of the sound.
     let mut first = first_s * rate - 0.5;
     for run in f0.chunk_by(|a, b| voiced(a) == voiced(b)) {
@@ -172,17 +200,15 @@ pub fn perturbation(x: &[f64], rate: f64, f0: &[f64], first_s: f64, hop_s: f64) 
                 previous = None;
                 continue;
             }
-            // Overlapping triples share one cycle in both denominators.
-            let prev = previous.unwrap_or_else(|| {
+            if previous.is_none() {
                 jitter.include(a);
-                let amp = amplitude(x, p[0], p[1]);
-                shimmer.include(amp);
-                amp
-            });
+            }
             jitter.include(b);
             jitter.compare(a, b);
-            let amp = amplitude(x, p[1], p[2]);
-            if amp.max(prev) <= 1.6 * amp.min(prev) {
+            let amp = amplitude(x, (p[0] + p[1]) / 2.0, (p[1] + p[2]) / 2.0, &phases);
+            if let Some(prev) = previous
+                && amp.max(prev) <= 1.6 * amp.min(prev)
+            {
                 shimmer.compare(prev, amp);
             }
             shimmer.include(amp);
@@ -193,4 +219,31 @@ pub fn perturbation(x: &[f64], rate: f64, f0: &[f64], first_s: f64, hop_s: f64) 
         jitter_local_percent: jitter.percent(),
         shimmer_local_percent: shimmer.percent(),
     }
+}
+
+#[test]
+fn fractional_period_sine_has_negligible_shimmer() {
+    let x: Vec<_> = (0..16000)
+        .map(|i| libm::sin(std::f64::consts::TAU * 173.0 * f64::from(i) / 16000.0))
+        .collect();
+    let result = perturbation(&x, 16000.0, &[173.0; 100], 0.005, 0.01);
+    assert!(result.shimmer_local_percent.unwrap() < 0.15);
+}
+
+#[test]
+fn adjacent_pulses_keep_their_own_gain() {
+    let x: Vec<_> = (0..32000)
+        .map(|i| {
+            let phase = f64::from(i) * 175.0 / 16000.0;
+            let t = phase.fract() - 0.5;
+            let gain = if (phase as usize).is_multiple_of(2) {
+                0.983
+            } else {
+                1.017
+            };
+            gain * libm::exp(-100.0 * t * t) * libm::cos(std::f64::consts::TAU * 7.0 * t)
+        })
+        .collect();
+    let result = perturbation(&x, 16000.0, &[175.0; 200], 0.005, 0.01);
+    assert!((result.shimmer_local_percent.unwrap() - 3.4).abs() < 0.02);
 }
