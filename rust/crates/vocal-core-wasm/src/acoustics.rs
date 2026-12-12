@@ -7,7 +7,7 @@ use vocal_core::{hnr, intensity, ltas};
 
 #[derive(Debug)]
 pub struct Recording {
-    samples: Vec<f64>,
+    pub(crate) samples: Vec<f64>,
     output: Vec<f64>,
 }
 

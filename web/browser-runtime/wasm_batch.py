@@ -31,6 +31,10 @@ def _fields(method: str, *args: Any) -> dict[str, Any]:
     }
 
 
+def saved_stage2_json(request, samples=None):
+    return _call("savedStage2Json", request, samples if samples is not None else np.empty(0))
+
+
 def burg_formants(samples, rate, ceiling, count):
     return np.asarray(_call("burgFormants", samples, rate, ceiling, count)).reshape(-1, 11)
 

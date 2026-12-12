@@ -39,6 +39,7 @@ COPY --from=uv /uv /usr/local/bin/
 ENV UV_PYTHON_DOWNLOADS=never
 WORKDIR /build
 COPY rust ./rust
+COPY src/vocal_analyzer/perception/artifacts ./src/vocal_analyzer/perception/artifacts
 RUN --mount=type=cache,target=/opt/rust/cargo/registry \
     --mount=type=cache,target=/root/.cache/uv \
     RUSTUP_TOOLCHAIN="$(cat /opt/rust/channel)" \

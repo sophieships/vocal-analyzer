@@ -18,6 +18,7 @@ have to interpret raw percentages.
 
 from __future__ import annotations
 
+from vocal_analyzer.engine.saved_stage2 import stage2
 from vocal_analyzer.models.profiles import (
     PITCH_METRIC,
     SPECTRAL_TILT_METRIC,
@@ -25,28 +26,12 @@ from vocal_analyzer.models.profiles import (
 )
 from vocal_analyzer.models.results import (
     F0TiltCoherence,
-    F0TiltCoherenceClass,
     PitchResult,
     VoiceQualityResult,
 )
 
 _MATCHED_THRESHOLD = 0.7
 _DIVERGENT_THRESHOLD = 0.3
-
-
-def _select_tilt_value(voice_quality: VoiceQualityResult) -> float | None:
-    """Prefer corrected H1*-H2*; fall back to raw H1-H2 only when usable.
-
-    Skip the raw fallback when ``raw_h1_h2_suppressed_at_high_f0`` is set
-    — the extractor has already flagged that raw value as unreliable at
-    high F0, and feeding it into coherence would silently contradict the
-    suppression contract honored elsewhere (e.g. ``preferred_h1_h2_db``).
-    """
-    if voice_quality.corrected_h1_h2_db is not None:
-        return voice_quality.corrected_h1_h2_db
-    if voice_quality.raw_h1_h2_suppressed_at_high_f0:
-        return None
-    return voice_quality.raw_h1_h2_db
 
 
 def compute_f0_tilt_coherence(
@@ -69,22 +54,17 @@ def compute_f0_tilt_coherence(
     """
     if voice_quality is None:
         return None
-    tilt_value = _select_tilt_value(voice_quality)
-    if tilt_value is None:
-        return None
     pitch_band = profile.metric_targets.get(PITCH_METRIC)
     tilt_band = profile.metric_targets.get(SPECTRAL_TILT_METRIC)
     if pitch_band is None or tilt_band is None:
         return None
 
-    pitch_pos = pitch_band.position(pitch.median)
-    tilt_pos = tilt_band.position(tilt_value)
-    score = 1.0 - abs(pitch_pos - tilt_pos)
-    classification: F0TiltCoherenceClass
-    if score >= _MATCHED_THRESHOLD:
-        classification = "matched"
-    elif score <= _DIVERGENT_THRESHOLD:
-        classification = "divergent"
-    else:
-        classification = "neutral"
-    return F0TiltCoherence(score=score, classification=classification)
+    raw, corrected = voice_quality.raw_h1_h2_db, voice_quality.corrected_h1_h2_db
+    data = stage2(
+        "coherence",
+        pitch=pitch_band.position(pitch.median),
+        raw=tilt_band.position(raw) if raw is not None else None,
+        corrected=tilt_band.position(corrected) if corrected is not None else None,
+        suppressed=voice_quality.raw_h1_h2_suppressed_at_high_f0,
+    )
+    return F0TiltCoherence(**data) if data else None

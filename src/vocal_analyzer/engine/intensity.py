@@ -6,6 +6,7 @@ import numpy as np
 import parselmouth
 
 from vocal_analyzer.engine.saved import core, pcm
+from vocal_analyzer.engine.saved_stage2 import stage2
 from vocal_analyzer.models.results import IntensityResult
 
 
@@ -39,4 +40,5 @@ def intensity_track(sound: parselmouth.Sound, min_pitch: float) -> IntensityTrac
 
 
 def extract_intensity(sound: parselmouth.Sound, *, min_pitch: float) -> IntensityResult:
-    return IntensityResult(mean_db=intensity_track(sound, min_pitch).mean_db)
+    samples, rate = pcm(sound)
+    return IntensityResult(mean_db=stage2("intensity", samples, rate=rate, floor=min_pitch))

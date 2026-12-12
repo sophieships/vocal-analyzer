@@ -31,6 +31,10 @@ fn kaiser(x: f64) -> f64 {
 
 /// A 6.4-period Kaiser window every 0.8 periods, with local DC removed.
 pub fn intensity(samples: &[f64], rate: u32, floor_hz: f64) -> Intensity {
+    measure(samples, rate, floor_hz, true)
+}
+
+pub(crate) fn measure(samples: &[f64], rate: u32, floor_hz: f64, contour: bool) -> Intensity {
     let rate = f64::from(rate);
     let dx = 1.0 / rate;
     let duration = samples.len() as f64 * dx;
@@ -46,7 +50,7 @@ pub fn intensity(samples: &[f64], rate: u32, floor_hz: f64) -> Intensity {
     let weights: Vec<_> = (0..=2 * half)
         .map(|i| kaiser((i as f64 - half as f64) / radius))
         .collect();
-    let mut values_db = Vec::with_capacity(count);
+    let mut values_db = Vec::with_capacity(if contour { count } else { 0 });
     let mut total = 0.0;
     let mut valid = 0;
     for i in 0..count {
@@ -74,7 +78,9 @@ pub fn intensity(samples: &[f64], rate: u32, floor_hz: f64) -> Intensity {
             total += db;
             valid += 1;
         }
-        values_db.push(db);
+        if contour {
+            values_db.push(db);
+        }
     }
     Intensity {
         mean_db: (valid > 0).then(|| python_round(total / f64::from(valid), 2)),
