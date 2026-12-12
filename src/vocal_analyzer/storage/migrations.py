@@ -31,6 +31,8 @@ import sqlite3
 from collections.abc import Callable
 from pathlib import Path
 
+from vocal_analyzer.storage.job_headlines import capture_summary
+
 logger = logging.getLogger(__name__)
 
 
@@ -197,12 +199,30 @@ def _migration_5(conn: sqlite3.Connection) -> None:
             )
 
 
+def _migration_6(conn: sqlite3.Connection) -> None:
+    """Backfill capture conditions without reanalyzing audio or changing saved reports."""
+    conn.execute("ALTER TABLE jobs ADD COLUMN capture TEXT")
+    database = Path(conn.execute("PRAGMA database_list").fetchone()[2])
+    for (job_id,) in conn.execute("SELECT id FROM jobs WHERE status = 'done'").fetchall():
+        blob = database.parent / "jobs" / job_id / "result.json"
+        if not blob.exists():
+            continue
+        try:
+            payload = json.loads(blob.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as exc:
+            logger.warning("jobs.db: capture of %s left empty (%s).", job_id, exc)
+            continue
+        if isinstance(payload, dict) and (capture := capture_summary(payload)):
+            conn.execute("UPDATE jobs SET capture = ? WHERE id = ?", (json.dumps(capture), job_id))
+
+
 MIGRATIONS: tuple[Callable[[sqlite3.Connection], None], ...] = (
     _migration_1,
     _migration_2,
     _migration_3,
     _migration_4,
     _migration_5,
+    _migration_6,
 )
 
 

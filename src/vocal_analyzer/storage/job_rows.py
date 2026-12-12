@@ -228,6 +228,7 @@ class SessionHeadline:
     audio_path: str | None
     headlines: dict[str, float]
     duration_seconds: float | None
+    capture: dict[str, Any]
     analysis_method_version: str | dict[str, str] = "1"
     # False for an entry saved without an analysis (its result is null).
     has_analysis: bool = True

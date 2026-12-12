@@ -123,6 +123,7 @@ def _list_sessions_sync(limit: int, cursor: str | None) -> JSONResponse:
                 "filename": session.filename,
                 "duration_seconds": session.duration_seconds,
                 "headlines": session.headlines,
+                **session.capture,
                 "method_versions": presentation.headline_method_versions(
                     session.analysis_method_version
                 ),

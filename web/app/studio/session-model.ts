@@ -1,7 +1,7 @@
 import type { CompareSide } from './types';
 import * as recFormat from '../recordings-format';
 import { metricValue } from './metric-value';
-import { sessionHeadlines } from '../application/headlines';
+import { captureSummary, sessionHeadlines } from '../application/headlines';
 import type { Contracts } from '../application/contracts';
 import type { AudioArtifact } from '../application/operations';
 
@@ -33,6 +33,7 @@ export function sessionModel(
     analysisSettings: result.provenance?.analysis_settings ?? result.analysis_settings,
     durationSeconds: metricValue(result, 'duration_seconds'),
     headlines: sessionHeadlines(result),
+    ...captureSummary(result.analysis),
     metrics: result.metrics || [],
     timeline: result.timeline || null,
     resonance: result.resonance_f1_f3?.series ?? null,

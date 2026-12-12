@@ -119,6 +119,20 @@ const midPoint = C.compareResonanceScale(makeScaleSide(1.0, 14.9), makeScaleSide
 assert.strictEqual(midPoint.steady, true, '3.5% shift at 14.9 s voiced is below 3.9% MDC95');
 assert.ok(Math.abs(midPoint.mdc95Pct - 3.9) < 1e-6);
 
+const a = { sample_rate: 15999, effective_bandwidth_hz: 4000, noise_floor_dbfs: -50,
+  estimated_snr_db: 25, setup_fingerprint: 'a'.repeat(32) };
+const b = { sample_rate: 16000, effective_bandwidth_hz: 4001, noise_floor_dbfs: -65,
+  estimated_snr_db: 40, setup_fingerprint: 'b'.repeat(32) };
+for (const [left, right] of [[a,b], [b,a]]) {
+  assert.deepStrictEqual(C.captureMismatches(left, right), [
+    'setup_fingerprint_mismatch', 'sample_rate_mismatch', 'effective_bandwidth_mismatch',
+    'noise_floor_mismatch', 'snr_mismatch',
+  ]);
+}
+assert.deepStrictEqual(C.captureMismatches(b, {sample_rate: 31999, noise_floor_dbfs: -51,
+  estimated_snr_db: 26, effective_bandwidth_hz: 8000}), []);
+assert.deepStrictEqual(C.captureMismatches(undefined, b), []);
+
 console.log('OK');
 """
 

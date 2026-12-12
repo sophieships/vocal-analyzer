@@ -1,0 +1,188 @@
+"""Saved acoustic kernels against public DSP oracles and the bare WASM module."""
+
+from __future__ import annotations
+
+import json
+import struct
+import subprocess
+
+import numpy as np
+import parselmouth
+import pytest
+import vocal_analyzer_core as vc
+
+from tests.test_rust_core.replay import REPO
+from tests.test_rust_core.test_wasm_bit_identity import WASM, _node
+from vocal_analyzer.engine.audio import load_audio, preprocess_audio
+from vocal_analyzer.engine.voice_quality_perturbation import extract_perturbation_measures
+
+pytestmark = pytest.mark.xdist_group("rust-core-wasm")
+
+
+def _voiced() -> np.ndarray:
+    t = np.arange(16000) / 16000
+    phase = 2 * np.pi * 175 * t + 1.75 * np.sin(12 * np.pi * t)
+    return (0.4 * np.sin(phase) + 0.2 * np.sin(2 * phase) + 0.1 * np.sin(5 * phase)) * (
+        1 + 0.12 * np.cos(16 * np.pi * t)
+    )
+
+
+def _frication(rate: int) -> np.ndarray:
+    t = np.arange(rate // 5) / rate
+    x = 0.5 * np.sin(12000 * np.pi * t) + 0.15 * np.sin(9600 * np.pi * t)
+    if rate > 16000:
+        x += 0.8 * np.sin(19600 * np.pi * t)
+    return x
+
+
+def test_shimmer_tracks_alternating_troughs_with_constant_peaks() -> None:
+    cycles = np.zeros((100, 160))
+    cycles[:, 40] = 1
+    cycles[::2, 120] = -0.5
+    cycles[1::2, 120] = -0.8
+    result = vc.perturbation(cycles.ravel(), 16000, np.full(100, 100.0), 0.005, 0.01)
+    # Peak-to-peak amplitudes alternate between 1.5 and 1.8, a change of 0.3 / 1.65.
+    assert result["shimmer_local_percent"] == 18.182
+
+
+@pytest.mark.parametrize(
+    ("speech", "jitter_bound", "shimmer_bound"),
+    [
+        # One voiced run. Sampled peak-to-peak amplitudes differ by 0.015 percentage
+        # points from the oracle's shimmer on this smooth modulation.
+        pytest.param(False, 0.01, 0.02, id="modulated-vowel"),
+        # The sample's 29 runs add pulse boundary differences. Observed gaps are
+        # 0.074 and 0.171 points, rounded up to the next tenth for this fixture.
+        pytest.param(True, 0.1, 0.2, id="speech"),
+    ],
+)
+def test_local_variation_against_parselmouth(
+    speech: bool, jitter_bound: float, shimmer_bound: float
+) -> None:
+    sound = (
+        preprocess_audio(load_audio(REPO / "web/app/sample/sample.wav"))
+        if speech
+        else parselmouth.Sound(_voiced(), 16000)
+    )
+    pitch = sound.to_pitch()
+    f0 = pitch.selected_array["frequency"]
+    if speech:
+        assert np.count_nonzero((f0[:-1] == 0) & (f0[1:] > 0)) > 1
+    oracle = extract_perturbation_measures(sound, pitch_floor_hz=75, pitch_ceiling_hz=600)
+    assert oracle is not None
+    result = vc.perturbation(sound.values[0], 16000, f0, pitch.x1, pitch.dx)
+    assert result["jitter_local_percent"] == pytest.approx(
+        oracle.jitter_local_percent, abs=jitter_bound
+    )
+    assert result["shimmer_local_percent"] == pytest.approx(
+        oracle.shimmer_local_percent, abs=shimmer_bound
+    )
+
+
+def test_corrected_harmonics_on_a_known_spectrum() -> None:
+    t = np.arange(16000) / 16000
+    x = (
+        0.4 * np.sin(250 * np.pi * t)
+        + 0.2 * np.sin(500 * np.pi * t)
+        + 0.1 * np.sin(6000 * np.pi * t)
+    )
+    assert vc.harmonics(x, 16000, 125, [500, 1500, 3000], [60, 90, 110]) == {
+        "raw_h1_h2_db": 6.02,
+        "corrected_h1_h2_db": 8.12,
+        "h1_a3_db": 2.9,
+        "raw_h1_h2_suppressed_at_high_f0": False,
+    }
+
+
+def test_source_rate_moments_include_the_high_peak() -> None:
+    result = vc.sibilant_batch(_frication(16000), [], _frication(44100), 44100)
+    assert result["wide"] == {
+        "center_of_gravity_hz": 8635.7,
+        "spread_hz": 1793.7,
+        "skewness": -0.919,
+        "kurtosis": 1.918,
+        "peak_freq_hz": 9804.4,
+        "frame_count": 18,
+        "segment_count": 1,
+        "total_duration_s": 0.195,
+    }
+
+
+def _bits(value: object) -> object:
+    if isinstance(value, dict):
+        return {key: _bits(v) for key, v in value.items()}
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        return struct.pack("<d", value).hex()
+    return value
+
+
+_LOAD_CORE = """
+import {readFileSync} from 'node:fs';
+import assert from 'node:assert/strict';
+import {loadVocalCore} from './web/vocal-core/vocal-core.ts';
+const core = await loadVocalCore(await WebAssembly.compile(readFileSync(process.argv[1])));
+"""
+
+
+@pytest.mark.requires_node
+def test_batch_recovers_after_failed_reservation() -> None:
+    script = (
+        _LOAD_CORE
+        + """
+const pcm = Float64Array.of(1, 0, 0, 0, 0, 0, 0, 0);
+// Fail the second reservation at wasm32's slice size limit without allocating 2 GiB in JS.
+const oversized = {length: 2 ** 28};
+assert.throws(() => core.perturbation(pcm, 16000, oversized, 0.005, 0.01),
+              {name: 'RangeError', message: 'Cannot allocate batch input.'});
+assert.deepEqual(core.liveAllocations(), {count: 0, bytes: 0});
+const empty = new Float64Array();
+const result = core.harmonics(pcm, 16000, 2000, empty, empty);
+assert.equal(result.raw_h1_h2_db, 0);
+assert.deepEqual(core.liveAllocations(), {count: 0, bytes: 0});
+"""
+    )
+    subprocess.run([_node(), "--input-type=module", "-e", script, str(WASM)], cwd=REPO, check=True)
+
+
+@pytest.mark.requires_node
+def test_batch_wasm_bit_identity_and_release() -> None:
+    node = _node()
+    voice, narrow, source = _voiced(), _frication(16000), _frication(44100)
+    native = {
+        "p": vc.perturbation(voice, 16000, np.full(100, 175.0), 0.005, 0.01),
+        "h": vc.harmonics(voice, 16000, 175, [500, 1500, 3000], [60, 90, 110]),
+        "raw": vc.harmonics(voice, 16000, 180, [], []),
+        "s": vc.sibilant_batch(narrow, [0.025], source, 44100),
+        "low": vc.sibilant_batch(narrow, [], narrow, 16000),
+    }
+    script = (
+        _LOAD_CORE
+        + """
+const [voice, narrow, source] = JSON.parse(readFileSync(0, 'utf8')).map(x => new Float64Array(x));
+const empty = new Float64Array();
+const pitch = new Float64Array(100).fill(175);
+let result;
+for (let i = 0; i < 3; i++) {
+  result = {
+    p: core.perturbation(voice, 16000, pitch, 0.005, 0.01),
+    h: core.harmonics(voice, 16000, 175,
+        Float64Array.of(500,1500,3000), Float64Array.of(60,90,110)),
+    raw: core.harmonics(voice, 16000, 180, empty, empty),
+    s: core.sibilantBatch(narrow, Float64Array.of(0.025), source, 44100),
+    low: core.sibilantBatch(narrow, empty, narrow, 16000),
+  };
+  assert.deepEqual(core.liveAllocations(), {count: 0, bytes: 0});
+}
+console.log(JSON.stringify(result, (_, v) => typeof v === 'number'
+    ? Buffer.from(Float64Array.of(v).buffer).toString('hex') : v));
+"""
+    )
+    run = subprocess.run(
+        [node, "--input-type=module", "-e", script, str(WASM)],
+        input=json.dumps([x.tolist() for x in (voice, narrow, source)]),
+        cwd=REPO,
+        check=True,
+        text=True,
+        capture_output=True,
+    )
+    assert json.loads(run.stdout) == _bits(native)

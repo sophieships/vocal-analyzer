@@ -339,9 +339,7 @@ function overlaySection(model: CompareModel) {
   };
 }
 
-// The headline value and both dots, plus a pitch or resonance delta when both methods match.
-// When methods differ, show "Method changed" and omit the older dot.
-function movedRow(model: CompareModel, key: string, durationSeconds: number) {
+function movedRow(model: CompareModel, key: string, durationSeconds: number, mismatch: boolean) {
   const channel = CHANNEL_DISPLAY[key];
   const newer = C.headlineValue(model.b, key);
   const older = C.headlineValue(model.a, key);
@@ -356,7 +354,7 @@ function movedRow(model: CompareModel, key: string, durationSeconds: number) {
   );
   const changed = C.methodChanged(model.a, model.b, key);
   const words =
-    changed || older == null || newer == null
+    mismatch || changed || older == null || newer == null
       ? null
       : HL.deltaWords(read, Math.abs(newer - older), durationSeconds, dateOf(model, 'a'));
   return el('div', {
@@ -372,10 +370,16 @@ function movedRow(model: CompareModel, key: string, durationSeconds: number) {
         reading,
         unit: channel.unit,
         fallback: { min: channel.min, max: channel.max },
-        older: changed ? null : older,
+        older: changed && !mismatch ? null : older,
         format:
           read.unit === 'cm' ? (hz: number) => HL.valueText(SL.vtlCm(hz) ?? 0, 'cm') : undefined,
       }),
+      mismatch && read.prior != null
+        ? el('p', {
+            class: 'va-caption',
+            text: dateOf(model, 'a') + ', ' + HL.valueText(read.prior, read.unit),
+          })
+        : null,
       changed
         ? methodNote(
             model,
@@ -405,7 +409,7 @@ function methodNote(model: CompareModel, take: TakeKey, text: string) {
   });
 }
 
-function resonanceScaleRow(model: CompareModel) {
+function resonanceScaleRow(model: CompareModel, mismatch: boolean) {
   const cmp = C.compareResonanceScale(model.a, model.b);
   if (!cmp) return null;
   const labelA = dateOf(model, 'a');
@@ -438,7 +442,7 @@ function resonanceScaleRow(model: CompareModel) {
         fmt(cmp.newer) +
         ')';
     detail = delta({ kind: cmp.steady ? 'steady' : 'plain', text });
-  } else {
+  } else if (!mismatch || cmp.newer == null || cmp.older == null) {
     const notes: string[] = [];
     if (cmp.older == null) notes.push(labelA + ': ' + (cmp.olderNote ?? 'not measured'));
     if (cmp.newer == null) notes.push(labelB + ': ' + (cmp.newerNote ?? 'not measured'));
@@ -447,16 +451,23 @@ function resonanceScaleRow(model: CompareModel) {
   return el('div', {
     class: 'va-compare__row',
     attrs: { 'data-metric': 'resonance_scale' },
-    children: [head, detail],
+    children: [
+      head,
+      mismatch && cmp.older != null
+        ? el('p', { class: 'va-caption', text: labelA + ', ' + fmt(cmp.older) })
+        : null,
+      detail,
+    ],
   });
 }
 
 function movedSection(model: CompareModel) {
   const duration = Math.min(C.recordingDuration(model.a), C.recordingDuration(model.b));
-  const rows = KEYS.map((key) => movedRow(model, key, duration)).filter(
+  const reason = C.setupReason(model.a.audio_info, model.b.audio_info);
+  const rows = KEYS.map((key) => movedRow(model, key, duration, !!reason)).filter(
     (row): row is HTMLDivElement => row !== null
   );
-  const scaleRow = resonanceScaleRow(model);
+  const scaleRow = resonanceScaleRow(model, !!reason);
   if (scaleRow) rows.push(scaleRow);
   const legend = chartLegend('neutral', [
     { sample: 'dot', label: dateOf(model, 'b') },
@@ -467,6 +478,18 @@ function movedSection(model: CompareModel) {
     attrs: { 'aria-label': 'What moved' },
     children: [
       sectionHeader({ title: 'What moved', controls: [legend] }),
+      reason
+        ? el('div', {
+            class: 'va-compare__method',
+            children: [
+              chip({ text: 'Recording setup changed' }),
+              el('p', {
+                class: 'va-caption',
+                text: reason + ' We can’t tell whether your voice changed.',
+              }),
+            ],
+          })
+        : null,
       ...(rows.length
         ? rows
         : [

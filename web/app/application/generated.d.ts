@@ -843,6 +843,11 @@ export type EmbeddingModelName2 = string;
 export type EmbeddingModelVersion2 = string;
 export type Name2 = string;
 export type References = ReferenceView1[];
+export type EffectiveBandwidthHz1 = number | null;
+export type EstimatedSnrDb1 = number | null;
+export type NoiseFloorDbfs1 = number | null;
+export type SampleRate1 = number;
+export type SetupFingerprint3 = string | null;
 export type Label4 = string;
 export type SessionId3 = string;
 export type Similarity = number;
@@ -3025,6 +3030,13 @@ export interface SessionList {
   };
 }
 export interface SessionSummary {
+  audio_info?: {
+    effective_bandwidth_hz?: EffectiveBandwidthHz1;
+    estimated_snr_db?: EstimatedSnrDb1;
+    noise_floor_dbfs?: NoiseFloorDbfs1;
+    sample_rate: SampleRate1;
+    setup_fingerprint?: SetupFingerprint3;
+  };
   duration_seconds?: number | null;
   filename?: string | null;
   has_analysis?: boolean;
@@ -3036,6 +3048,7 @@ export interface SessionSummary {
   label?: string | null;
   method_versions?: HeadlineMethodVersions;
   record_id?: string | null;
+  resonance_scale_voiced_s?: number;
   timestamp: string;
 }
 export interface SimilarityTrajectoryView {

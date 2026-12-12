@@ -15,6 +15,7 @@ import { prefs as P, resonanceUnit } from './prefs';
 import { trendSection, type TrendRange } from './progress/trend';
 import type { PracticeRecord } from './progress/trend-math';
 import { el } from './shared/dom-helpers';
+import { listSavedSessions } from './studio/library-data';
 import { focusRenderedRoute, parseRoute } from './studio/routes';
 import { uploadQueue } from './upload-queue';
 
@@ -129,7 +130,7 @@ async function load() {
   const epoch = ++state.epoch;
   const [prefsRead, sessions, practice, similarity] = await Promise.allSettled([
     P.load(),
-    application.listSessions(),
+    listSavedSessions(),
     application.listPracticeRecords(),
     application.similarityTrajectory(),
   ]);

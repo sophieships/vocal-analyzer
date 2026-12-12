@@ -1,0 +1,196 @@
+//! Local perturbation from a regularly sampled F0 contour. Pulse search follows the
+//! published Sound & Pitch cross-correlation method, in fractional sample coordinates.
+//!
+//! Shimmer uses peak-to-peak cycle amplitudes (Horii, 1980). For consecutive
+//! pulses t_i and t_{i+1}, A_i = max(x) - min(x) over PCM samples in the closed
+//! interval [t_i, t_{i+1}]. Local shimmer is 100 times the mean absolute change
+//! between neighboring amplitudes divided by their mean (Teixeira et al., 2013).
+
+use crate::rounding::python_round;
+
+#[derive(Debug, Default)]
+pub struct Perturbation {
+    pub jitter_local_percent: Option<f64>,
+    pub shimmer_local_percent: Option<f64>,
+}
+
+fn vertex(left: f64, peak: f64, right: f64) -> f64 {
+    if peak > left && peak >= right {
+        0.5 * (left - right) / (left - 2.0 * peak + right)
+    } else {
+        0.0
+    }
+}
+
+fn next_pulse(x: &[f64], at: f64, period: f64, direction: f64) -> Option<(f64, f64)> {
+    let start = (at - period / 2.0).ceil() as usize;
+    let end = (at + period / 2.0) as usize;
+    let cycle = x.get(start..=end)?;
+    let energy: f64 = cycle.iter().map(|v| v * v).sum();
+    let mut best = 0.0;
+    let mut shift = period;
+    let (mut left, mut mid) = (0.0, 0.0);
+    let low = (0.8 * period).floor() as usize;
+    let high = (1.2 * period).ceil() as usize;
+    for lag in low..=high {
+        let offset = start as isize + direction as isize * lag as isize;
+        let other = x.get(offset as usize..)?.get(..cycle.len())?;
+        let mut dot = 0.0;
+        let mut norm = 0.0;
+        for (&a, &b) in cycle.iter().zip(other) {
+            dot += a * b;
+            norm += b * b;
+        }
+        let right = if norm > 0.0 && energy > 0.0 {
+            dot / libm::sqrt(energy * norm)
+        } else {
+            0.0
+        };
+        if mid > best && mid > left && mid >= right {
+            best = mid;
+            shift = lag as f64 - 1.0;
+            if lag > low + 1 {
+                shift += vertex(left, mid, right);
+            }
+        }
+        (left, mid) = (mid, right);
+    }
+    if mid > best {
+        shift = high as f64;
+        best = mid;
+    }
+    Some((at + direction * shift, best))
+}
+
+fn pulses(x: &[f64], rate: f64, hz: &[f64], first: f64, hop: f64) -> Vec<f64> {
+    let last = hz.len() - 1;
+    let period = |at: f64| {
+        let i = ((at - first) / hop).clamp(0.0, last as f64);
+        let j = i as usize;
+        rate / (hz[j] + (i - j as f64) * (hz[(j + 1).min(last)] - hz[j]))
+    };
+    let center = first + hop * last as f64 / 2.0;
+    if !center.is_finite() || center < 0.0 || center >= x.len() as f64 {
+        return vec![];
+    }
+    let radius = period(center) / 2.0;
+    let range = (center - radius).ceil() as usize..x.len().min((center + radius) as usize + 1);
+    let Some(i) = range.max_by(|&a, &b| x[a].abs().total_cmp(&x[b].abs())) else {
+        return vec![];
+    };
+    let seed = i as f64
+        + vertex(
+            x[i.saturating_sub(1)].abs(),
+            x[i].abs(),
+            x[(i + 1).min(x.len() - 1)].abs(),
+        );
+    let mut points = vec![seed];
+    for dir in [-1.0, 1.0] {
+        let mut at = seed;
+        while let Some((next, score)) = next_pulse(x, at, period(at), dir) {
+            let outside = (next - center).abs() > hop * hz.len() as f64 / 2.0;
+            let threshold = if outside { 0.7 } else { 0.3 };
+            if score > threshold {
+                points.push(next);
+            }
+            if outside {
+                break;
+            }
+            at = next;
+        }
+        if dir < 0.0 {
+            points.reverse();
+        }
+    }
+    points
+}
+
+fn amplitude(x: &[f64], start: f64, end: f64) -> f64 {
+    let cycle = &x[start.ceil() as usize..=end as usize];
+    let mut low = cycle[0];
+    let mut high = low;
+    for &sample in &cycle[1..] {
+        low = low.min(sample);
+        high = high.max(sample);
+    }
+    high - low
+}
+
+#[derive(Default)]
+struct Variation {
+    sum: f64,
+    count: usize,
+    difference: f64,
+    pairs: usize,
+}
+
+impl Variation {
+    fn include(&mut self, value: f64) {
+        self.sum += value;
+        self.count += 1;
+    }
+
+    fn compare(&mut self, a: f64, b: f64) {
+        self.difference += (a - b).abs();
+        self.pairs += 1;
+    }
+
+    fn percent(&self) -> Option<f64> {
+        (self.pairs > 0 && self.sum > 0.0).then(|| {
+            python_round(
+                100.0 * (self.difference / self.pairs as f64) / (self.sum / self.count as f64),
+                3,
+            )
+        })
+    }
+}
+
+/// `first_s` is the first frame center. Zero or missing F0 splits voiced runs.
+pub fn perturbation(x: &[f64], rate: f64, f0: &[f64], first_s: f64, hop_s: f64) -> Perturbation {
+    let mut jitter = Variation::default();
+    let mut shimmer = Variation::default();
+    let hop = hop_s * rate;
+    if !hop.is_finite() || hop <= 0.0 || !first_s.is_finite() || !(1.0..=192000.0).contains(&rate) {
+        return Perturbation::default();
+    }
+    let voiced = |&f: &f64| (50.0..=10000.0).contains(&f) && f <= rate / 4.0;
+    // PCM sample zero is centered half a sample after the start of the sound.
+    let mut first = first_s * rate - 0.5;
+    for run in f0.chunk_by(|a, b| voiced(a) == voiced(b)) {
+        let start = first;
+        first += hop * run.len() as f64;
+        if !voiced(&run[0]) || start > x.len() as f64 || first < 0.0 {
+            continue;
+        }
+        let points = pulses(x, rate, run, start, hop);
+        let mut previous = None::<f64>;
+        for p in points.windows(3) {
+            let (a, b) = (p[1] - p[0], p[2] - p[1]);
+            let valid =
+                a.min(b) >= 0.0001 * rate && a.max(b) <= 0.02 * rate && a.max(b) <= 1.3 * a.min(b);
+            if !valid {
+                previous = None;
+                continue;
+            }
+            // Overlapping triples share one cycle in both denominators.
+            let prev = previous.unwrap_or_else(|| {
+                jitter.include(a);
+                let amp = amplitude(x, p[0], p[1]);
+                shimmer.include(amp);
+                amp
+            });
+            jitter.include(b);
+            jitter.compare(a, b);
+            let amp = amplitude(x, p[1], p[2]);
+            if amp.max(prev) <= 1.6 * amp.min(prev) {
+                shimmer.compare(prev, amp);
+            }
+            shimmer.include(amp);
+            previous = Some(amp);
+        }
+    }
+    Perturbation {
+        jitter_local_percent: jitter.percent(),
+        shimmer_local_percent: shimmer.percent(),
+    }
+}

@@ -4,7 +4,11 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from vocal_analyzer.engine.constants import LOW_SAMPLE_RATE_SKIP_HZ, NARROWBAND_MAX_HZ
+from vocal_analyzer.engine.constants import (
+    CAPTURE_LEVEL_GAP_DB,
+    LOW_SAMPLE_RATE_SKIP_HZ,
+    NARROWBAND_MAX_HZ,
+)
 from vocal_analyzer.models.results import AudioInfo
 
 
@@ -31,10 +35,10 @@ def compare_capture_conditions(a: AudioInfo, b: AudioInfo) -> CaptureComparison:
         lower, upper = sorted((a.effective_bandwidth_hz, b.effective_bandwidth_hz))
         if lower <= NARROWBAND_MAX_HZ < upper:
             reasons.append("effective_bandwidth_mismatch")
-    for left, right, threshold, reason in (
-        (a.noise_floor_dbfs, b.noise_floor_dbfs, 15, "noise_floor_mismatch"),
-        (a.estimated_snr_db, b.estimated_snr_db, 15, "snr_mismatch"),
+    for left, right, reason in (
+        (a.noise_floor_dbfs, b.noise_floor_dbfs, "noise_floor_mismatch"),
+        (a.estimated_snr_db, b.estimated_snr_db, "snr_mismatch"),
     ):
-        if left is not None and right is not None and abs(left - right) >= threshold:
+        if left is not None and right is not None and abs(left - right) >= CAPTURE_LEVEL_GAP_DB:
             reasons.append(reason)
     return CaptureComparison(tuple(reasons))

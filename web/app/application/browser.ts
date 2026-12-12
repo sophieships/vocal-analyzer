@@ -1,4 +1,5 @@
 import { APP_CANCELED } from '../shared/cancellation';
+import { captureSummary } from './headlines';
 import catalogData from './catalog.json';
 import { ANALYSIS_MAX_SECONDS, checkAnalysisLength } from './audio-length';
 import { ApplicationError, validate, validateSettings } from './contracts';
@@ -290,7 +291,10 @@ export function createBrowserApplication(
           };
       const jobs = await store.listJobs();
       return {
-        items: sessions.map((row) => row.summary),
+        items: sessions.map(({ summary, analysis }) => ({
+          ...summary,
+          ...captureSummary(analysis),
+        })),
         next_cursor: null,
         errored: jobs
           .filter((job) => job.status === 'error')

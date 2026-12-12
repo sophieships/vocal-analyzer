@@ -496,3 +496,27 @@ def intensity(
     samples: npt.ArrayLike, sample_rate_hz: int, *, min_pitch: float = 75.0
 ) -> Intensity: ...
 def ltas(samples: npt.ArrayLike, sample_rate_hz: int) -> Ltas | None: ...
+def perturbation(
+    samples: npt.ArrayLike, rate: float, f0: npt.ArrayLike, first_s: float, hop_s: float
+) -> dict[str, float | None]: ...
+def harmonics(
+    samples: npt.ArrayLike,
+    rate: float,
+    f0: float,
+    formants: Sequence[float],
+    bandwidths: Sequence[float],
+) -> dict[str, float | bool | None]: ...
+
+class _SibilantBand(TypedDict):
+    center_of_gravity_hz: float
+    spread_hz: float
+    skewness: float
+    kurtosis: float
+    peak_freq_hz: float
+    frame_count: int
+    segment_count: int
+    total_duration_s: float
+
+def sibilant_batch(
+    pcm_16khz: npt.ArrayLike, voiced_times: npt.ArrayLike, source: npt.ArrayLike, source_rate: float
+) -> dict[str, _SibilantBand | None]: ...

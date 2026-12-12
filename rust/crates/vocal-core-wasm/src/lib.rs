@@ -17,6 +17,7 @@ mod acoustics;
 mod allocations;
 #[cfg(target_family = "wasm")]
 mod analyzer;
+mod batch;
 mod prob_pitch;
 mod profiles;
 mod snapshot;
