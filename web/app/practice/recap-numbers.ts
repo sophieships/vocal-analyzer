@@ -7,7 +7,7 @@ import { delta } from '../components/delta';
 import { PLACEHOLDER } from '../components/live-gauge';
 import { speechDetails } from '../speech-details';
 import { statCell } from '../components/stat-cell';
-import type * as L from '../practice-logic';
+import * as L from '../practice-logic';
 import { clock } from '../recordings-format';
 import * as SL from '../settings-logic';
 import { el } from '../shared/dom-helpers';
@@ -128,23 +128,23 @@ export function recapNumbers(
       el('p', { class: 'va-caption', text: caption })
     );
     ui.summaryStats.replaceChildren(...cells);
-    const pitch = state.rollingPitch;
+    const pitch = state.pitchSamples;
     const s = state.sibilants;
-    const details = speechDetails(pitch?.iqr_f0_hz, s?.center_of_gravity_hz, s?.total_duration_s);
-    if (details) {
-      const range =
-        pitch?.p5_f0_hz != null && pitch.p95_f0_hz != null
-          ? 'Pitch range (5th–95th percentile) ' +
-            Math.round(pitch.p5_f0_hz) +
-            '–' +
-            Math.round(pitch.p95_f0_hz) +
-            ' Hz. '
-          : '';
+    if (pitch.length || s) {
+      const range = pitch.length
+        ? 'Whole take · Pitch range (5th–95th percentile) ' +
+          Math.round(L.percentile(pitch, 0.05)!) +
+          '–' +
+          Math.round(L.percentile(pitch, 0.95)!) +
+          ' Hz. ' +
+          speechDetails(L.percentile(pitch, 0.75)! - L.percentile(pitch, 0.25)!)
+        : '';
+      const brightness = s
+        ? 'Window with the most sibilant sound (up to 2 s) · ' +
+          speechDetails(null, s.center_of_gravity_hz, s.total_duration_s)
+        : '';
       ui.recapAfterNumbers.append(
-        el('p', {
-          class: 'va-caption',
-          text: 'Last usable live windows (up to 2 s each) · ' + range + details,
-        })
+        el('p', { class: 'va-caption', text: [range, brightness].filter(Boolean).join(' ') })
       );
     }
     const lane = recapLane(takeTrace, bands.target, audioS, ui.numbersBlock.clientWidth || 640);

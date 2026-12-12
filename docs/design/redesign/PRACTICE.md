@@ -90,12 +90,16 @@ The A/B medians last only for this recap.
 
 ## Speech details after the rating
 
-Use the most recent usable two-second window for each live estimate. Show
-the 5th–95th percentile pitch range and middle-half span in Hz. Independently
-show estimated sibilant brightness (spectral centroid in Hz) with the total
-detected duration in its window. Keep these neutral, with no new live cue or
-band. Omit missing estimates. A detected sibilant alone can open the recap
-without a pitch reading or a percentage in the band.
+Use all scored pitch samples in the take for the 5th–95th percentile range
+and the interquartile range in Hz. Exclude onset frames and ambiguous pitch.
+For sibilant brightness, use the live window of up to two seconds with the
+longest detected sibilant duration. Show its spectral centroid in Hz and the
+detected duration. Omit missing estimates. Neither detail has a band or live cue.
+
+Without pitch samples, a recap requires at least 100 ms of detected sibilants
+in one window and at least 100 ms of unvoiced frames at or above −50 dBFS
+while the detector reports sibilants. This recap has no pitch percentage or
+low-voice warning. Takes with pitch samples retain the usual silence warning.
 
 ## Contour exercises
 

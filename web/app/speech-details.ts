@@ -1,4 +1,4 @@
-// The saved analysis and the last usable live windows have different support.
+// Saved analysis and live estimates can cover different parts of a take.
 // Keep their source visible and the measurements independent of personal bands.
 export function speechDetails(
   iqr?: number | null,

@@ -71,8 +71,6 @@ export function createLiveReadouts(state: PracticeState): LiveReadouts {
 export function handlePacket(surface: PracticeSurface, packet: Contracts['RealtimePacket']) {
   const { state, run, readouts } = surface;
   const frame = packet.frame;
-  if (packet.rolling?.iqr_f0_hz != null) state.rollingPitch = packet.rolling;
-  if (packet.sibilants?.center_of_gravity_hz != null) state.sibilants = packet.sibilants;
   const resonance = (packet && packet.resonance) || null;
   const nowMs = Date.now();
   // Onset-gated voicing: the first voiced packet after silence straddles
@@ -96,6 +94,14 @@ export function handlePacket(surface: PracticeSurface, packet: Contracts['Realti
   if (state.trace.length > TRACE_LEN) state.trace.shift();
   state.takeTrace.push(scoredPitchF0);
   const frameS = frame.duration_s != null ? frame.duration_s : 0.02;
+  const s = packet.sibilants;
+  if (s?.center_of_gravity_hz != null) {
+    if ((s.total_duration_s ?? 0) > (state.sibilants?.total_duration_s ?? 0)) state.sibilants = s;
+    // The rolling detector uses relative power. Count only audible frames at the
+    // live voicing floor, never the overlapping durations of successive windows.
+    if (!frame.voiced && frame.rms_dbfs != null && frame.rms_dbfs >= -50)
+      state.audibleSibilantS += frameS;
+  }
   // Pitch dwell is per eligible voiced frame — ambiguous contextual holds
   // are omitted from both numerator and denominator.
   // No band targeted → no dwell tally. The tally scores against the take's

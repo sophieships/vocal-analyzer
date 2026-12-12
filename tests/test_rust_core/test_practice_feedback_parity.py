@@ -22,7 +22,6 @@ def test_practice_recap_packet_parity(tmp_path: Path) -> None:
     config["enabled_metrics"] = [
         "levels",
         "pitch",
-        "rolling_pitch",
         "sibilants",
         "resonance",
         "resonance_scale",
@@ -35,9 +34,6 @@ def test_practice_recap_packet_parity(tmp_path: Path) -> None:
         packet["sibilants"]["center_of_gravity_hz"] and packet["sibilants"]["total_duration_s"]
         for packet in packets
     )
-    assert any(
-        packet["rolling"]["p95_f0_hz"] > packet["rolling"]["p5_f0_hz"] > 0
-        and packet["rolling"]["iqr_f0_hz"] > 0
-        for packet in packets
-        if packet["rolling"]["p5_f0_hz"]
-    )
+    assert all(packet.get("rolling") is None for packet in packets)
+    pitches = {packet["frame"]["f0_hz"] for packet in packets if packet["frame"]["voiced"]}
+    assert len(pitches) > 1

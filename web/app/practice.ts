@@ -87,6 +87,7 @@ const state: PracticeState = {
   exercisesStale: false,
   exercisesKeepPlan: false,
   pitchSamples: [],
+  audibleSibilantS: 0,
   dispersionSamples: [],
   trace: [],
   resonanceTrace: [],

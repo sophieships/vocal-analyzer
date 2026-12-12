@@ -128,7 +128,11 @@ export async function finishSession(
   }
   run.endingFeedback = null;
   resetTransport(surface, writeError ? errorMessage(writeError) : end.message);
-  if (!summary.sampleCount && !state.sibilants) {
+  const sibilantsOnly =
+    summary.sampleCount === 0 &&
+    (state.sibilants?.total_duration_s ?? 0) >= 0.1 &&
+    state.audibleSibilantS >= 0.1;
+  if (!summary.sampleCount && !sibilantsOnly) {
     await endWithoutVoice(surface);
     return;
   }
@@ -139,7 +143,7 @@ export async function finishSession(
     ? 'Save or discard this take to return to free practice.'
     : 'Saving moves you to the next stage.';
   ui.saveHint.style.display = stageKind ? '' : 'none';
-  fillRecap(surface, recap, takeExercise || null, durationS);
+  fillRecap(surface, recap, takeExercise || null, sibilantsOnly);
   if (end.interruption) showInterruption(surface, end.interruption);
   else {
     const transportFocused = document.activeElement === ui.transportBtn;
@@ -212,9 +216,10 @@ function fillRecap(
   surface: PracticeSurface,
   recap: Recap,
   takeExercise: Exercise | null,
-  durationS: number
+  sibilantsOnly: boolean
 ) {
   const { state, ui } = surface;
+  const durationS = recap.duration;
   ui.summaryHeadline.textContent = takeLine(recap);
   surface.decision.resetRatingGate(
     recapNumbers(
@@ -233,8 +238,7 @@ function fillRecap(
     clippingFraction: state.audioS > 0 ? state.clippedS / state.audioS : 0,
   });
   ui.takeQualityNote.textContent = quality.reason || '';
-  ui.takeQualityNote.hidden =
-    !quality.reason || (!!state.sibilants && quality.kind === 'little-voice');
+  ui.takeQualityNote.hidden = !quality.reason || (sibilantsOnly && quality.kind === 'little-voice');
   ui.saveError.style.display = 'none';
   for (const nodes of registry.collect('recapNodes', recap, state.take)) {
     surface.slots.recapHeadline.append(...(nodes?.headline || []));

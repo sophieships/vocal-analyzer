@@ -37,7 +37,7 @@ def test_start_sends_the_full_exercise_definition_and_holds_the_take(flow) -> No
     picked exercise's full definition; the finalize request holds the WAV for
     the Save decision and names the session after the exercise. With or
     without an exercise, request the live and recap metrics."""
-    metrics = ["levels", "pitch", "rolling_pitch", "sibilants", "resonance", "resonance_scale"]
+    metrics = ["levels", "pitch", "sibilants", "resonance", "resonance_scale"]
     picked = flow["start_request_for_picked_exercise"]
     assert picked["exercise"]["id"] == "phrase-read"
     assert picked["exercise"]["targets"], "the definition's target contour must travel"

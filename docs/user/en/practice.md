@@ -83,12 +83,14 @@ Until you save or discard a take, Practice keeps a copy of it in the browser, so
 ### Pitch movement and sibilants
 
 After rating or skipping, look for **Pitch range** and the span of the middle
-half of your pitch. The range leaves out the lowest and highest 5% of voiced
-pitch readings. Try a sentence with several “s” sounds and listen for their
+half of your pitch. Both use pitch readings from the whole take. The range
+leaves out the lowest and highest 5% of those readings.
+
+Try a sentence with several “s” sounds and listen for their
 brightness. The centroid tells you where the detected sound energy is centered
 in Hz. The time beside it tells you how much of that sound was detected.
-Each estimate uses its last usable window of up to two seconds. A clear “s”
-can register even without a pitch reading.
+Practice uses the stretch of up to two seconds with the most sibilant sound.
+A clear, sustained “s” can register even without a pitch reading.
 
 ## Practice safely
 
