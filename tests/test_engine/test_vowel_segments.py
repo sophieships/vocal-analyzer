@@ -10,10 +10,10 @@ from vocal_analyzer.engine.pitch import VoicedFrameInfo, extract_pitch
 from vocal_analyzer.engine.vowel_segments import (
     _classify_vowel,
     _merge_overlapping,
-    compute_weighted_formants,
     detect_vowel_segments,
     measure_aligned_vowel_segments,
     summarize_by_vowel_class,
+    weighted_summary,
 )
 from vocal_analyzer.models.results import VowelSegment
 from vocal_analyzer.models.timeline import AlignedVowelSegment
@@ -152,7 +152,7 @@ def test_aggregate_of_nested_segments_stays_within_segment_values():
         ),
     ]
 
-    f1, f2, f3 = compute_weighted_formants(_merge_overlapping(segments))
+    f1, f2, f3, _ = weighted_summary(_merge_overlapping(segments))
 
     assert 800.0 <= f1 <= 900.0
     assert 1300.0 <= f2 <= 1400.0
@@ -176,7 +176,7 @@ def test_weighted_formants_ignore_segments_with_non_positive_duration():
         ),
     ]
 
-    assert compute_weighted_formants(segments) == (400.0, 1600.0, 2800.0)
+    assert weighted_summary(segments) == (400.0, 1600.0, 2800.0, 1.0)
 
 
 # --- Weighted formants tests ---
@@ -191,7 +191,7 @@ def test_weighted_formants_basic():
             0.2, 0.3, 0.1, f1=600.0, f2=1800.0, f3=3000.0, stability_score=1.0, vowel_class="open"
         ),
     ]
-    f1, f2, f3 = compute_weighted_formants(segments)
+    f1, f2, f3, _ = weighted_summary(segments)
     assert f1 == 500.0
     assert f2 == 1700.0
     assert f3 == 2900.0
@@ -207,13 +207,14 @@ def test_weighted_formants_stability_bias():
             0.2, 0.3, 0.1, f1=600.0, f2=1800.0, f3=3000.0, stability_score=0.9, vowel_class="open"
         ),
     ]
-    f1, f2, _f3 = compute_weighted_formants(segments)
+    f1, f2, _, stability = weighted_summary(segments)
+    assert stability == 0.5
     assert f1 > 500.0
     assert f2 > 1700.0
 
 
 def test_weighted_formants_empty():
-    assert compute_weighted_formants([]) == (0.0, 0.0, None)
+    assert weighted_summary([]) == (0.0, 0.0, None, 0.0)
 
 
 def test_weighted_formants_zero_stability_falls_back_to_median(
@@ -228,7 +229,7 @@ def test_weighted_formants_zero_stability_falls_back_to_median(
         ),
     ]
     with caplog.at_level(logging.WARNING):
-        f1, f2, f3 = compute_weighted_formants(segments)
+        f1, f2, f3, _ = weighted_summary(segments)
 
     assert f1 == 500.0  # median of 400, 600
     assert f2 == 1700.0
@@ -246,7 +247,7 @@ def test_weighted_formants_with_no_positive_f3_returns_none_for_f3():
         ),
     ]
 
-    f1, f2, f3 = compute_weighted_formants(segments)
+    f1, f2, f3, _ = weighted_summary(segments)
 
     assert f1 == 500.0
     assert f2 == 1700.0

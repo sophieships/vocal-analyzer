@@ -276,27 +276,10 @@ def _aggregate(segments: list[VowelSegment]) -> np.ndarray:
     return measure("aggregate", rows)
 
 
-def compute_weighted_formants(
-    segments: list[VowelSegment],
-) -> tuple[float, float, float | None]:
-    """Compute stability-weighted average formants across all segments.
-
-    Segments with higher stability scores and longer durations contribute
-    more to the final values. A segment with a non-positive weight is left
-    out, so the result stays within the range of the segment values. Falls
-    back to simple median if no weight is positive. Returns (0.0, 0.0, None)
-    when no segments are available.
-
-    Returns:
-        Tuple of (f1_weighted, f2_weighted, f3_weighted_or_none).
-    """
-    if not segments:
-        return 0.0, 0.0, None
-
-    return weighted_summary(segments)[:3]
-
-
 def weighted_summary(segments: list[VowelSegment]) -> tuple[float, float, float | None, float]:
+    """Return duration- and stability-weighted F1-F3 and mean stability."""
+    if not segments:
+        return 0.0, 0.0, None, 0.0
     values = _aggregate(segments)
     if not values[0]:
         logger.warning(

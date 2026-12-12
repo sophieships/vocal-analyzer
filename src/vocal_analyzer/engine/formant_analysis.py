@@ -124,27 +124,11 @@ def _select_formant_analysis_corridor(
     order, ceiling, roughness, identity, bandwidth, plausible_count, evaluated, retry, refit = (
         decision.tolist()
     )
-    if plausible_count == 0:
-        logger.warning(
-            "Corridor ceiling search found no plausible candidate among %d; "
-            "ranking by roughness alone.",
-            evaluated,
-        )
-    logger.info(
-        "Corridor ceiling search selected %.0f Hz "
-        "(roughness %.3f, identity %.3f, bandwidth %.3f, plausible %d/%d).",
-        ceiling,
-        roughness,
-        identity,
-        bandwidth,
-        plausible_count,
-        evaluated,
-    )
 
     def track(count: int) -> BurgTrack:
         return burg(sound, maximum_formant=ceiling, max_number_of_formants=count)
 
-    return _CorridorSelection(
+    selection = _CorridorSelection(
         track(int(order)),
         ceiling,
         roughness,
@@ -155,6 +139,23 @@ def _select_formant_analysis_corridor(
         bool(retry),
         track(4) if refit else None,
     )
+    if selection.plausible == 0:
+        logger.warning(
+            "Corridor ceiling search found no plausible candidate among %d; "
+            "ranking by roughness alone.",
+            selection.evaluated,
+        )
+    logger.info(
+        "Corridor ceiling search selected %.0f Hz "
+        "(roughness %.3f, identity %.3f, bandwidth %.3f, plausible %d/%d).",
+        selection.formant_ceiling_hz,
+        selection.score,
+        selection.identity,
+        selection.bandwidth,
+        selection.plausible,
+        selection.evaluated,
+    )
+    return selection
 
 
 def select_formant_ceiling(
