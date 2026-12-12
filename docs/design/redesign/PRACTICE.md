@@ -28,6 +28,24 @@ Code comments cite these as `PRACTICE.md decision N`, so keep the numbers when y
 12. **Guided sessions:** Three stages (`warmup`, `drill`, `carryover`, per [Practice implementation](PRACTICE-IMPLEMENTATION.md)) rendered as a static header stepper (done in ink, current in `text.3`, upcoming in `surface.2`, neutral check markers; time shows as `"0:48 of 2:00"`). Tapping the stepper opens the session sheet (`"Switch to free practice"`). Carryover locks Blind (`"Blind for this stage"`). **Only Save advances** to the next stage; Discard keeps the current stage.
 13. **Blind mode:** Opens with `"Just you and your ear."` above a `"Listen for"` card with the exercise's cue, or `"Where the sound sits, and whether it feels easy"` when it has none. Uses only the transport input level and `"Recording"`.
 
+## Blind ear ratings
+
+After a Blind rating is stored, the rating caption can show agreement with pitch
+on earlier saved takes. Skip omits this caption. The same summary appears on
+[Progress](PROGRESS.md#blind-ear-ratings) within the selected date range.
+
+Use only saved Blind takes with a rating from 1 to 5 and a measured pitch outcome.
+Exclude mixed feedback, unscored contours and resonance exercises. Use exercise
+adherence when available and time in the band for band-only or free practice.
+Compare consecutive eligible takes within each matching take context, exercise,
+band and outcome type. Older records without a context compare only with other
+such records by exercise and band.
+
+Count a match when the higher rating goes with a greater share of time on pitch.
+Omit ties. Show the count for the latest three comparisons across tasks, then
+the preceding three when available. Fewer than three comparisons show nothing.
+The rating concerns the whole voice, so the count describes association only.
+
 ## Same pitch, darker then brighter
 
 Each take starts at **A · Darker**. Say “ah”, press **Switch to B**, then repeat

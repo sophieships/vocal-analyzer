@@ -10,6 +10,7 @@ import { rating } from '../components/rating';
 import { setControlLocked } from '../shared/control-lock';
 import { el, errorMessage } from '../shared/dom-helpers';
 import type { TakeWriter } from '../application/take-log';
+import { earCalibration } from './ear-calibration';
 import { earHistory } from './recap-comparison';
 import type { PracticeState, PracticeUI } from './types';
 
@@ -82,7 +83,11 @@ export function createRecapRating(host: RecapRatingHost) {
       .then(
         () => {
           state.selfRating = value;
-          ratingControl.setCaption(value === null ? '' : (earHistory(state) ?? ''));
+          const calibration =
+            blind && !state.practiceRecordsFailed ? earCalibration(state.practiceRecords) : null;
+          ratingControl.setCaption(
+            value === null ? '' : [earHistory(state), calibration].filter(Boolean).join(' ')
+          );
           if (!shown) {
             shown = true;
             gate.remove();
