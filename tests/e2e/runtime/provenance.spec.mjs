@@ -6,32 +6,17 @@ import { readFileSync } from 'node:fs';
 import { expect, test } from '../fixtures.mjs';
 import { ROOT } from '../release-fixture.mjs';
 import { chooseFeminineReference } from '../releases.mjs';
+import { storedSessions } from '../seed.mjs';
 import { SPEECH_WAV, analyze } from './studio.mjs';
 
 const sha256 = (path) => createHash('sha256').update(readFileSync(path)).digest('hex');
 
 // The filename and report provenance of every saved session, read from IndexedDB.
 async function savedProvenance(page) {
-  return page.evaluate(
-    () =>
-      new Promise((resolve, reject) => {
-        const opening = indexedDB.open('vocal-analyzer');
-        opening.onerror = () => reject(opening.error);
-        opening.onsuccess = () => {
-          const reading = opening.result.transaction('sessions').objectStore('sessions').getAll();
-          reading.onerror = () => reject(reading.error);
-          reading.onsuccess = () => {
-            opening.result.close();
-            resolve(
-              reading.result.map((row) => ({
-                filename: row.session.filename,
-                provenance: row.session.result.provenance,
-              }))
-            );
-          };
-        };
-      })
-  );
+  return (await storedSessions(page)).map(({ session }) => ({
+    filename: session.filename,
+    provenance: session.result.provenance,
+  }));
 }
 
 test('a WAV and a FLAC upload each save a report whose provenance names the uploaded bytes', async ({

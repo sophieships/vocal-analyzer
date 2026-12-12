@@ -427,6 +427,14 @@ test('worker publishes terminal result only after async Python cleanup permits t
       .filter((event) => event.type === 'result')
       .every((event) => event.result.runtime_sha256 === 'a'.repeat(64))
   );
+  for (const event of events.filter((event) => event.type === 'result')) {
+    assert.ok(event.reportBlob instanceof Blob);
+    assert.equal(event.reportBlob.type, 'application/json');
+    assert.deepEqual(JSON.parse(await event.reportBlob.text()), {
+      ...report,
+      runtime_sha256: 'a'.repeat(64),
+    });
+  }
   // Each result reports the worker's WebAssembly memory, which the scheduler uses to retire it.
   assert.ok(
     events

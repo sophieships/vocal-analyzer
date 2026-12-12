@@ -7,23 +7,7 @@
 import { expect, test } from './fixtures.mjs';
 import { assembleRelease, site, watchRuntimeRequests, applicationCaches } from './releases.mjs';
 import { removeRuntime, runtimePackage } from './runtime/studio.mjs';
-import { SPEECH_REPORT, reportBackup, restoreBackup } from './seed.mjs';
-
-// The sessions in the application store (web/app/storage/README.md).
-const storedSessions = (page) =>
-  page.evaluate(async () => {
-    const done = (request) =>
-      new Promise((resolve, reject) => {
-        request.onsuccess = () => resolve(request.result);
-        request.onerror = () => reject(request.error);
-      });
-    const db = await done(indexedDB.open('vocal-analyzer'));
-    try {
-      return await done(db.transaction('sessions').objectStore('sessions').getAll());
-    } finally {
-      db.close();
-    }
-  });
+import { SPEECH_REPORT, reportBackup, restoreBackup, storedSessions } from './seed.mjs';
 
 test('a corrected word stays underlined after a reload, and Re-analyze with your words analyzes it', async ({
   page,

@@ -1,3 +1,4 @@
+import { summaryAnalysis } from '../application/analysis-report-payload';
 import { ApplicationError, validate, validateSettings } from '../application/contracts';
 import type { AnalysisSettings, Contracts } from '../application/contracts';
 import { session_headline_keys } from '../application/catalog.json';
@@ -18,6 +19,11 @@ export interface AnalysisProvenance {
   /** The session this analysis reruns, or null. */
   rerun_of?: string | null;
 }
+export type SessionRow = Omit<StoredSession, 'session'> & {
+  session: Omit<Contracts['Session'], 'result'> & { result: Contracts['Session']['result'] | Blob };
+  /** Practice sorts ties by analysis time without opening the report. */
+  analyzedAt?: string;
+};
 export interface StoredSession {
   session: Contracts['Session'];
   audioId: string | null;
@@ -35,7 +41,7 @@ export interface StoredSession {
   editedTranscript?: Contracts['EditedTranscript'];
 }
 /**
- * A saved session's list fields and its report's analysis section, kept in `session_summaries` beside
+ * A saved session's list fields and its report's capture and pitch aggregates, kept in `session_summaries` beside
  * the full row and written in the same transaction, so listing sessions never reads full reports.
  * `headlineKeys` records the catalog's `session_headline_keys` the headlines were computed for; listing
  * rebuilds a summary whose keys differ. `analysis` is null for a session saved without an analysis
@@ -75,7 +81,7 @@ export function summaryOf(
       headlines: sessionHeadlines(result),
       method_versions: result.method_versions,
     },
-    analysis: result.analysis,
+    analysis: summaryAnalysis(result.analysis),
     reading: result.reading_vowels,
     headlineKeys: [...session_headline_keys],
   };
@@ -118,6 +124,17 @@ export function isCurrentSummary(stored: StoredSessionSummary): boolean {
     stored.headlineKeys.length === session_headline_keys.length &&
     stored.headlineKeys.every((key, index) => key === session_headline_keys[index])
   );
+}
+export interface CheckpointIdentity {
+  runtimeVersion: string;
+  inputSha256: string;
+  settingsDigest: string;
+}
+type Json = string | number | boolean | null | Json[] | { [key: string]: Json };
+export interface Checkpoint extends CheckpointIdentity {
+  stage: string;
+  payload: Blob | Uint8Array | Json;
+  updatedAt: number;
 }
 export interface StoredJob {
   job: Contracts['Job'];
@@ -253,6 +270,7 @@ export const STORE_NAMES = [
   'sessions',
   'session_summaries',
   'jobs',
+  'analysis_journal',
   'tombstones',
   'practice_tombstones',
   'preferences',
