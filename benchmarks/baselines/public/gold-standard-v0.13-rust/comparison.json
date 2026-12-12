@@ -2,32 +2,11 @@
   "baseline_name": "gold-standard-v0.13-rust",
   "failures": [],
   "passed": true,
-  "run_dir": "benchmarks/.artifacts/runs/20261212T102822Z-8d2b19c16",
+  "run_dir": "benchmarks/.artifacts/runs/20261212T112553Z-b4d533bab",
   "summary": {
     "failure_count": 0,
-    "warning_count": 2
+    "warning_count": 0
   },
   "total_files": 79,
-  "warnings": [
-    {
-      "actual": 2.108,
-      "allowed": 0.5,
-      "comparator": "voice_quality_offline",
-      "delta": 1.922073463,
-      "entry_id": "synthetic-vq-clean-a",
-      "expected": 0.185926537,
-      "kind": "comparator_delta",
-      "metric": "voice_quality.shimmer_local_percent"
-    },
-    {
-      "actual": 2.159,
-      "allowed": 0.5,
-      "comparator": "voice_quality_offline",
-      "delta": 1.1094411499999999,
-      "entry_id": "synthetic-vq-breathy-a",
-      "expected": 1.04955885,
-      "kind": "comparator_delta",
-      "metric": "voice_quality.shimmer_local_percent"
-    }
-  ]
+  "warnings": []
 }

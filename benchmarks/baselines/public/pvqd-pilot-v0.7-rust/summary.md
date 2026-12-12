@@ -1,10 +1,10 @@
 # Benchmark Run
 
-- Timestamp: 2026-12-12T10:31:48.479232+00:00
+- Timestamp: 2026-12-12T11:29:18.669738+00:00
 - Suite: pvqd-pilot
 - Lane: gold-standard
 - Corridor ceiling search: off
-- Git SHA: 8d2b19c16438b05c796442827f41a637d87e2269
+- Git SHA: b4d533babfb60c6ad615e28ee4e5bfe52b8955ef
 - Branch: feat/saved-rust-cutover-pvqd-v4
 - Dirty worktree: False
 - Machine: <machine>

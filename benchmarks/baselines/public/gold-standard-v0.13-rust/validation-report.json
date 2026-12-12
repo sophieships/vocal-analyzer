@@ -60,12 +60,12 @@
   "counts": {
     "comparison_failures": 0,
     "comparison_info": 0,
-    "comparison_warnings": 2,
+    "comparison_warnings": 0,
     "result_rows": 79,
     "run_failures": 0,
     "summary_failure_count": 0,
     "summary_info_count": 0,
-    "summary_warning_count": 2
+    "summary_warning_count": 0
   },
   "entry_validation_boundaries": [
     {
@@ -682,7 +682,7 @@
       "n": 54
     }
   },
-  "run_dir": "benchmarks/.artifacts/runs/20261212T102822Z-8d2b19c16",
+  "run_dir": "benchmarks/.artifacts/runs/20261212T112553Z-b4d533bab",
   "run_metadata": {
     "artifact_dir": "<artifact-dir>",
     "baseline_version": "v0.6-arctic-egg-anchor",
@@ -696,12 +696,12 @@
     "git": {
       "branch": "feat/saved-rust-cutover-pvqd-v4",
       "dirty": false,
-      "sha": "8d2b19c16438b05c796442827f41a637d87e2269",
-      "short_sha": "8d2b19c16"
+      "sha": "b4d533babfb60c6ad615e28ee4e5bfe52b8955ef",
+      "short_sha": "b4d533bab"
     },
     "subset": "all",
     "suite": "gold-standard",
-    "timestamp": "2026-12-12T10:28:22.023233+00:00"
+    "timestamp": "2026-12-12T11:25:53.723220+00:00"
   },
   "schema_version": "validation-report-v2",
   "stressor_aggregate": {},
@@ -753,16 +753,16 @@
             "unchecked_count": 0
           },
           "voice_quality.shimmer_local_percent": {
-            "bias": 1.053589,
+            "bias": -0.345411,
             "expected_count": 3,
-            "fail_count": 2,
-            "mae": 1.053589,
-            "max_abs_error": 1.922073,
+            "fail_count": 0,
+            "mae": 0.345411,
+            "max_abs_error": 0.540749,
             "measured_count": 3,
             "missing_count": 0,
             "missing_rate": 0.0,
-            "pass_count": 1,
-            "rmse": 1.283476,
+            "pass_count": 3,
+            "rmse": 0.378852,
             "unchecked_count": 0
           }
         },
@@ -851,9 +851,9 @@
       },
       "voice_quality.shimmer_local_percent": {
         "evidence_tier": "externally anchored",
-        "max": 2.544,
-        "mean": 2.270333,
-        "min": 2.108,
+        "max": 1.874,
+        "mean": 0.871333,
+        "min": 0.026,
         "missing_count": 0,
         "missing_rate": 0.0,
         "n": 3

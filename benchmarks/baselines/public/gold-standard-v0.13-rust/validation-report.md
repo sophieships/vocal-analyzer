@@ -1,9 +1,9 @@
 # Validation Report
 
 - Suite: gold-standard
-- Run directory: `benchmarks/.artifacts/runs/20261212T102822Z-8d2b19c16`
-- Timestamp: 2026-12-12T10:28:22.023233+00:00
-- Git SHA: 8d2b19c16438b05c796442827f41a637d87e2269
+- Run directory: `benchmarks/.artifacts/runs/20261212T112553Z-b4d533bab`
+- Timestamp: 2026-12-12T11:25:53.723220+00:00
+- Git SHA: b4d533babfb60c6ad615e28ee4e5bfe52b8955ef
 - License lane: gold-standard
 - Comparison status: compared
 - Validation boundary: Acoustic benchmark evidence only. These reports do not claim perceptual, listener, gender-classification, pathology, diagnostic, clinical, or outcome validation.
@@ -13,7 +13,7 @@
 - Result rows: 79
 - Run failures: 0
 - Comparison failures: 0
-- Comparison warnings: 2
+- Comparison warnings: 0
 - Comparison info: 0
 
 ## Validation Scope
@@ -270,7 +270,7 @@
 - `voice_quality.hammarberg_index_db`: n=3, missing_rate=0.0, mean=11.4, min=11.37, max=11.42, tier=descriptive only
 - `voice_quality.spectral_slope_db_per_oct`: n=3, missing_rate=0.0, mean=-8.443333, min=-9.71, max=-6.99, tier=descriptive only
 - `voice_quality.jitter_local_percent`: n=3, missing_rate=0.0, mean=0.013, min=0.001, max=0.028, tier=externally anchored
-- `voice_quality.shimmer_local_percent`: n=3, missing_rate=0.0, mean=2.270333, min=2.108, max=2.544, tier=externally anchored
+- `voice_quality.shimmer_local_percent`: n=3, missing_rate=0.0, mean=0.871333, min=0.026, max=1.874, tier=externally anchored
 
 ## Voice-Quality Comparator Agreement
 
@@ -279,6 +279,6 @@
 - Statuses: ok=3
 - `voice_quality.cpps_db`: n=3, missing_rate=0.0, pass=3, fail=0, unchecked=0, bias=0.123333, mae=0.123333, rmse=0.132288, max_abs=0.19
 - `voice_quality.jitter_local_percent`: n=3, missing_rate=0.0, pass=3, fail=0, unchecked=0, bias=-0.002339, mae=0.002339, rmse=0.003053, max_abs=0.00502
-- `voice_quality.shimmer_local_percent`: n=3, missing_rate=0.0, pass=1, fail=2, unchecked=0, bias=1.053589, mae=1.053589, rmse=1.283476, max_abs=1.922073
+- `voice_quality.shimmer_local_percent`: n=3, missing_rate=0.0, pass=3, fail=0, unchecked=0, bias=-0.345411, mae=0.345411, rmse=0.378852, max_abs=0.540749
 - Confidence: high=3
 - Warnings: Recording lacks high frequencies, which can make resonance measurements less reliable.=3

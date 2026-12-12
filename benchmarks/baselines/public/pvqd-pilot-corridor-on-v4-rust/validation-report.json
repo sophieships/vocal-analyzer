@@ -1306,7 +1306,7 @@
     "No accent, dialect, language, device, or population robustness claim beyond the tested rows."
   ],
   "pitch_reference_aggregate": {},
-  "run_dir": "benchmarks/.artifacts/runs/20261212T102833Z-8d2b19c16",
+  "run_dir": "benchmarks/.artifacts/runs/20261212T112603Z-b4d533bab",
   "run_metadata": {
     "artifact_dir": "<artifact-dir>",
     "baseline_version": "pvqd-rated-v0.1",
@@ -1320,12 +1320,12 @@
     "git": {
       "branch": "feat/saved-rust-cutover-pvqd-v4",
       "dirty": false,
-      "sha": "8d2b19c16438b05c796442827f41a637d87e2269",
-      "short_sha": "8d2b19c16"
+      "sha": "b4d533babfb60c6ad615e28ee4e5bfe52b8955ef",
+      "short_sha": "b4d533bab"
     },
     "subset": "all",
     "suite": "pvqd-pilot",
-    "timestamp": "2026-12-12T10:28:33.568776+00:00"
+    "timestamp": "2026-12-12T11:26:03.917902+00:00"
   },
   "schema_version": "validation-report-v2",
   "stressor_aggregate": {},

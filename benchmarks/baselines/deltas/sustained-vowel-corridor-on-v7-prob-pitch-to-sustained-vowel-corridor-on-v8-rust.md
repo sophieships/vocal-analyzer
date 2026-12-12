@@ -35,7 +35,7 @@
 | `voice_quality.hammarberg_index_db` | 10 | +0.00 | +0.00 | 0.00 |
 | `voice_quality.jitter_local_percent` | 10 | +0.04 | +0.03 | 0.10 |
 | `voice_quality.raw_h1_h2_db` | 10 | +0.00 | +0.00 | 0.00 |
-| `voice_quality.shimmer_local_percent` | 10 | -0.42 | -0.21 | 2.64 |
+| `voice_quality.shimmer_local_percent` | 10 | -0.49 | -0.41 | 2.70 |
 | `voice_quality.spectral_slope_db_per_oct` | 10 | +0.00 | +0.00 | 0.00 |
 
 ## Classification flips

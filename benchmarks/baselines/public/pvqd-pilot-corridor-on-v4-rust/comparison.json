@@ -2,7 +2,7 @@
   "baseline_name": "pvqd-pilot-corridor-on-v4-rust",
   "failures": [],
   "passed": true,
-  "run_dir": "benchmarks/.artifacts/runs/20261212T102833Z-8d2b19c16",
+  "run_dir": "benchmarks/.artifacts/runs/20261212T112603Z-b4d533bab",
   "summary": {
     "failure_count": 0,
     "warning_count": 0

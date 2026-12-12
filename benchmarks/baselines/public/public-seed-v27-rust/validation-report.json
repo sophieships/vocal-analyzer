@@ -270,7 +270,7 @@
     "No accent, dialect, language, device, or population robustness claim beyond the tested rows."
   ],
   "pitch_reference_aggregate": {},
-  "run_dir": "benchmarks/.artifacts/runs/20261212T102817Z-8d2b19c16",
+  "run_dir": "benchmarks/.artifacts/runs/20261212T112550Z-b4d533bab",
   "run_metadata": {
     "artifact_dir": "<artifact-dir>",
     "baseline_version": "v1",
@@ -284,12 +284,12 @@
     "git": {
       "branch": "feat/saved-rust-cutover-pvqd-v4",
       "dirty": false,
-      "sha": "8d2b19c16438b05c796442827f41a637d87e2269",
-      "short_sha": "8d2b19c16"
+      "sha": "b4d533babfb60c6ad615e28ee4e5bfe52b8955ef",
+      "short_sha": "b4d533bab"
     },
     "subset": "all",
     "suite": "public-seed",
-    "timestamp": "2026-12-12T10:28:17.942964+00:00"
+    "timestamp": "2026-12-12T11:25:50.233469+00:00"
   },
   "schema_version": "validation-report-v2",
   "stressor_aggregate": {
@@ -502,9 +502,9 @@
               "n": 2
             },
             "voice_quality.shimmer_local_percent": {
-              "bias": 1.352,
-              "mae": 1.352,
-              "max_abs": 2.704,
+              "bias": 1.0885,
+              "mae": 1.0885,
+              "max_abs": 2.177,
               "n": 2
             },
             "voice_quality.spectral_slope_db_per_oct": {
@@ -931,9 +931,9 @@
               "n": 3
             },
             "voice_quality.shimmer_local_percent": {
-              "bias": -2.775667,
-              "mae": 2.775667,
-              "max_abs": 4.498,
+              "bias": -2.889333,
+              "mae": 2.889333,
+              "max_abs": 4.607,
               "n": 3
             },
             "voice_quality.spectral_slope_db_per_oct": {
@@ -1362,9 +1362,9 @@
               "n": 5
             },
             "voice_quality.shimmer_local_percent": {
-              "bias": 0.1584,
-              "mae": 0.1584,
-              "max_abs": 0.397,
+              "bias": 0.126,
+              "mae": 0.1272,
+              "max_abs": 0.288,
               "n": 5
             },
             "voice_quality.spectral_slope_db_per_oct": {
@@ -1791,9 +1791,9 @@
               "n": 2
             },
             "voice_quality.shimmer_local_percent": {
-              "bias": 0.1475,
-              "mae": 0.1475,
-              "max_abs": 0.295,
+              "bias": 0.1595,
+              "mae": 0.1595,
+              "max_abs": 0.319,
               "n": 2
             },
             "voice_quality.spectral_slope_db_per_oct": {
@@ -2222,9 +2222,9 @@
               "n": 3
             },
             "voice_quality.shimmer_local_percent": {
-              "bias": 0.288333,
-              "mae": 0.667667,
-              "max_abs": 0.797,
+              "bias": 0.864667,
+              "mae": 0.864667,
+              "max_abs": 1.175,
               "n": 3
             },
             "voice_quality.spectral_slope_db_per_oct": {
@@ -2654,9 +2654,9 @@
               "n": 3
             },
             "voice_quality.shimmer_local_percent": {
-              "bias": 0.955333,
-              "mae": 0.978,
-              "max_abs": 1.849,
+              "bias": 0.811667,
+              "mae": 0.811667,
+              "max_abs": 1.683,
               "n": 3
             },
             "voice_quality.spectral_slope_db_per_oct": {
@@ -3086,9 +3086,9 @@
               "n": 2
             },
             "voice_quality.shimmer_local_percent": {
-              "bias": -0.0375,
-              "mae": 0.0515,
-              "max_abs": 0.089,
+              "bias": 0.011,
+              "mae": 0.011,
+              "max_abs": 0.013,
               "n": 2
             },
             "voice_quality.spectral_slope_db_per_oct": {
@@ -3516,9 +3516,9 @@
               "n": 2
             },
             "voice_quality.shimmer_local_percent": {
-              "bias": 0.215667,
-              "mae": 0.215667,
-              "max_abs": 0.647,
+              "bias": 0.001,
+              "mae": 0.001,
+              "max_abs": 0.003,
               "n": 3
             },
             "voice_quality.spectral_slope_db_per_oct": {
@@ -4378,9 +4378,9 @@
               "n": 1
             },
             "voice_quality.shimmer_local_percent": {
-              "bias": 2.704,
-              "mae": 2.704,
-              "max_abs": 2.704,
+              "bias": 2.177,
+              "mae": 2.177,
+              "max_abs": 2.177,
               "n": 1
             },
             "voice_quality.spectral_slope_db_per_oct": {
@@ -4806,9 +4806,9 @@
               "n": 1
             },
             "voice_quality.shimmer_local_percent": {
-              "bias": -1.568,
-              "mae": 1.568,
-              "max_abs": 1.568,
+              "bias": -1.905,
+              "mae": 1.905,
+              "max_abs": 1.905,
               "n": 1
             },
             "voice_quality.spectral_slope_db_per_oct": {
@@ -5236,9 +5236,9 @@
               "n": 1
             },
             "voice_quality.shimmer_local_percent": {
-              "bias": -2.261,
-              "mae": 2.261,
-              "max_abs": 2.261,
+              "bias": -2.156,
+              "mae": 2.156,
+              "max_abs": 2.156,
               "n": 1
             },
             "voice_quality.spectral_slope_db_per_oct": {
@@ -5666,9 +5666,9 @@
               "n": 1
             },
             "voice_quality.shimmer_local_percent": {
-              "bias": -4.498,
-              "mae": 4.498,
-              "max_abs": 4.498,
+              "bias": -4.607,
+              "mae": 4.607,
+              "max_abs": 4.607,
               "n": 1
             },
             "voice_quality.spectral_slope_db_per_oct": {
@@ -6095,9 +6095,9 @@
               "n": 2
             },
             "voice_quality.shimmer_local_percent": {
-              "bias": 0.0885,
-              "mae": 0.0885,
-              "max_abs": 0.099,
+              "bias": 0.0475,
+              "mae": 0.0505,
+              "max_abs": 0.098,
               "n": 2
             },
             "voice_quality.spectral_slope_db_per_oct": {
@@ -6522,9 +6522,9 @@
               "n": 1
             },
             "voice_quality.shimmer_local_percent": {
-              "bias": 0.163,
-              "mae": 0.163,
-              "max_abs": 0.163,
+              "bias": 0.06,
+              "mae": 0.06,
+              "max_abs": 0.06,
               "n": 1
             },
             "voice_quality.spectral_slope_db_per_oct": {
@@ -6949,9 +6949,9 @@
               "n": 2
             },
             "voice_quality.shimmer_local_percent": {
-              "bias": 0.226,
-              "mae": 0.226,
-              "max_abs": 0.397,
+              "bias": 0.2375,
+              "mae": 0.2375,
+              "max_abs": 0.288,
               "n": 2
             },
             "voice_quality.spectral_slope_db_per_oct": {
@@ -7805,9 +7805,9 @@
               "n": 1
             },
             "voice_quality.shimmer_local_percent": {
-              "bias": 0.295,
-              "mae": 0.295,
-              "max_abs": 0.295,
+              "bias": 0.319,
+              "mae": 0.319,
+              "max_abs": 0.319,
               "n": 1
             },
             "voice_quality.spectral_slope_db_per_oct": {
@@ -8234,9 +8234,9 @@
               "n": 2
             },
             "voice_quality.shimmer_local_percent": {
-              "bias": 0.114,
-              "mae": 0.683,
-              "max_abs": 0.797,
+              "bias": 0.7095,
+              "mae": 0.7095,
+              "max_abs": 1.055,
               "n": 2
             },
             "voice_quality.spectral_slope_db_per_oct": {
@@ -8662,9 +8662,9 @@
               "n": 1
             },
             "voice_quality.shimmer_local_percent": {
-              "bias": 0.637,
-              "mae": 0.637,
-              "max_abs": 0.637,
+              "bias": 1.175,
+              "mae": 1.175,
+              "max_abs": 1.175,
               "n": 1
             },
             "voice_quality.spectral_slope_db_per_oct": {
@@ -9092,9 +9092,9 @@
               "n": 1
             },
             "voice_quality.shimmer_local_percent": {
-              "bias": -0.034,
-              "mae": 0.034,
-              "max_abs": 0.034,
+              "bias": 0.144,
+              "mae": 0.144,
+              "max_abs": 0.144,
               "n": 1
             },
             "voice_quality.spectral_slope_db_per_oct": {
@@ -9522,9 +9522,9 @@
               "n": 1
             },
             "voice_quality.shimmer_local_percent": {
-              "bias": 1.051,
-              "mae": 1.051,
-              "max_abs": 1.051,
+              "bias": 0.608,
+              "mae": 0.608,
+              "max_abs": 0.608,
               "n": 1
             },
             "voice_quality.spectral_slope_db_per_oct": {
@@ -9927,9 +9927,9 @@
               "n": 1
             },
             "voice_quality.shimmer_local_percent": {
-              "bias": 1.849,
-              "mae": 1.849,
-              "max_abs": 1.849,
+              "bias": 1.683,
+              "mae": 1.683,
+              "max_abs": 1.683,
               "n": 1
             },
             "voice_quality.spectral_slope_db_per_oct": {
@@ -10353,9 +10353,9 @@
               "n": 1
             },
             "voice_quality.shimmer_local_percent": {
-              "bias": -0.089,
-              "mae": 0.089,
-              "max_abs": 0.089,
+              "bias": 0.009,
+              "mae": 0.009,
+              "max_abs": 0.009,
               "n": 1
             },
             "voice_quality.spectral_slope_db_per_oct": {
@@ -10779,9 +10779,9 @@
               "n": 1
             },
             "voice_quality.shimmer_local_percent": {
-              "bias": 0.014,
-              "mae": 0.014,
-              "max_abs": 0.014,
+              "bias": 0.013,
+              "mae": 0.013,
+              "max_abs": 0.013,
               "n": 1
             },
             "voice_quality.spectral_slope_db_per_oct": {
@@ -11947,9 +11947,9 @@
               "n": 1
             },
             "voice_quality.shimmer_local_percent": {
-              "bias": 0.647,
-              "mae": 0.647,
-              "max_abs": 0.647,
+              "bias": 0.003,
+              "mae": 0.003,
+              "max_abs": 0.003,
               "n": 1
             },
             "voice_quality.spectral_slope_db_per_oct": {

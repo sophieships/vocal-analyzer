@@ -2,7 +2,7 @@
   "baseline_name": "pvqd-pilot-v0.7-rust",
   "failures": [],
   "passed": true,
-  "run_dir": "benchmarks/.artifacts/runs/20261212T103148Z-8d2b19c16",
+  "run_dir": "benchmarks/.artifacts/runs/20261212T112918Z-b4d533bab",
   "summary": {
     "failure_count": 0,
     "warning_count": 0

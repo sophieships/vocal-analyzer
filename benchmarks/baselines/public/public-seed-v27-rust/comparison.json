@@ -2,7 +2,7 @@
   "baseline_name": "public-seed-v27-rust",
   "failures": [],
   "passed": true,
-  "run_dir": "benchmarks/.artifacts/runs/20261212T102817Z-8d2b19c16",
+  "run_dir": "benchmarks/.artifacts/runs/20261212T112550Z-b4d533bab",
   "summary": {
     "failure_count": 0,
     "warning_count": 6
