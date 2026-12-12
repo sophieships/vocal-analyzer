@@ -177,6 +177,14 @@ def test_provenance_flag_with_json_output_prints_one_report() -> None:
     assert result.output.lstrip()[end:].strip() == ""
 
 
+@pytest.mark.parametrize("command", ["analyze", "transcribe"])
+@pytest.mark.parametrize("ceiling", ["999", "16001", "nan"])
+def test_invalid_formant_ceiling_is_a_usage_error(command: str, ceiling: str) -> None:
+    result = runner.invoke(app, [command, "input.wav", "--max-formant", ceiling])
+    assert result.exit_code == 2
+    assert "1000 to 16000 Hz" in result.output
+
+
 def test_block_records_a_fixed_formant_ceiling_and_no_preprocessing() -> None:
     result = runner.invoke(
         app,

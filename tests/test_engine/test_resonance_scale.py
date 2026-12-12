@@ -15,7 +15,7 @@ from benchmarks.resonance_scale.reference import (
     voiced_harmonic_frames,
 )
 from benchmarks.tube.corpus import Speaker, render_sentence
-from vocal_analyzer.engine.analyzer import analyze_file
+from vocal_analyzer.engine.analyzer import AnalysisConfig, analyze_file, analyze_sound
 from vocal_analyzer.engine.audio import preprocess_audio
 from vocal_analyzer.engine.pitch import PitchFrameTrack, extract_pitch_frame_track
 from vocal_analyzer.engine.resonance_scale import measure_resonance_scale
@@ -263,6 +263,17 @@ def test_audio_below_16_khz_has_no_estimate() -> None:
     track = PitchFrameTrack(np.zeros(99), np.arange(99) * 0.01 + 0.01, 75.0, 600.0)
 
     assert measure_resonance_scale(sound, track) == "sample_rate_below_16khz"
+
+
+@pytest.mark.parametrize(
+    ("rate", "reason"), [(11025, "sample_rate_below_16khz"), (22050, "too_few_voiced_frames")]
+)
+def test_fractional_pitch_hops_without_preprocessing(rate: int, reason: str) -> None:
+    samples = np.sin(2 * np.pi * 175 * np.arange(2 * rate) / rate)
+    result = analyze_sound(
+        parselmouth.Sound(samples, rate), config=AnalysisConfig(preprocess=False)
+    )
+    assert result.metric_evidence["resonance_scale"].reasons == (reason,)
 
 
 def test_one_sustained_vowel_has_no_estimate() -> None:

@@ -163,8 +163,7 @@ def extract_segment_formants(
         # sentinel does not, so it carries its own out-of-band signal.
         logger.warning(
             "Discarded %d out-of-band formant reading(s) above the %.0f Hz Burg ceiling "
-            "in per-word extraction; a nonzero count can indicate a defective Praat/BLAS "
-            "build.",
+            "in per-word extraction.",
             out_of_band,
             plausibility_ceiling,
         )

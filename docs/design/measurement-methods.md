@@ -50,16 +50,17 @@ apply with either ceiling setting.
 | Measurement | Version |
 | --- | --- |
 | Voiced frame count, including the flat alias | 2 |
-| Canonical sibilant moments | 6 |
-| Wide-band moments, sibilant segment count and duration | 3 |
-| Raw H1–H2 and its `spectral_tilt` alias | 3 |
+| Canonical sibilant moments | 5 |
+| Wide-band moments, sibilant segment count and duration | 2 |
+| Raw H1–H2 and its `spectral_tilt` alias | 2 |
 | Local jitter and shimmer, mean HNR, mean intensity | 3 |
 | CPPS, LTAS alpha ratio, Hammarberg index, spectral slope and effective bandwidth | 2 |
 | Estimated SNR, noise floor and voiced level stability | 2 |
 
 Local jitter uses cross-correlation pulses from the saved pitch track. For
-shimmer the amplitude of each cycle is the maximum minus minimum PCM sample
-between consecutive pulses, including both endpoints. Local shimmer is the
+shimmer, each window extends halfway from a pulse to its neighbors.
+An 8× Kaiser-windowed sinc interpolator refines the sampled maximum and
+minimum. Their difference gives the cycle amplitude. Local shimmer is the
 mean absolute change between neighboring amplitudes divided by their mean,
 in percent. Harmonic peaks come from the recording FFT, with corrections
 evaluated at 16 kHz. The LTAS averages linear power in 100 Hz bands and uses
@@ -72,16 +73,17 @@ at a 75 Hz floor.
 - **`sibilants.wide_band`:** Measures the same four spectral moments over 1–11 kHz
   (`band_low_hz`, `band_high_hz`) on the same accepted frames at the recording's native sample
   rate when the source rate is at least 22,050 Hz (detection and canonical 1–8 kHz moments
-  still run on the 16 kHz sound). Stamped `"3"` under exact paths
+  still run on the 16 kHz sound). Stamped `"2"` under exact paths
   (`sibilants.wide_band.center_of_gravity_hz`, etc.) so leaf keys do not match them. Additive;
   `schema_version` stays `"2"`.
 - **`resonance_scale`:** Secondary harmonic-envelope template estimate alongside canonical
-  formant dispersion. Its six fields use the Rust bulk fit and are stamped `"4"` under exact paths
+  formant dispersion. Its six fields use the Rust bulk fit and are stamped `"3"` under exact paths
   (`resonance_scale.scale`, etc.); see [`resonance-scale.md`](resonance-scale.md). Additive;
   `schema_version` stays `"2"`.
 
 ## Corridor ceiling search
 
+A fixed ceiling must be between 1,000 and 16,000 Hz, inclusive.
 Rust Burg LPC resamples to twice each ceiling with a Kaiser-windowed FIR
 filter and fits 50 ms Gaussian windows every 10 ms. Missing poles stay
 undefined. The timeline (`timeline_burg_f1_f3_v1`) and per-vowel summaries

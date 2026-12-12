@@ -76,7 +76,7 @@ def test_the_worker_request_provenance_becomes_the_report_block(sine_200hz):
     assert block["profile"]["overrides"] == {"pitch": {"low": 170.5, "high": 240}}
     assert block["profile"]["target_bands"]["pitch"] == {"low": 170.5, "high": 240}
     assert block["analysis_settings"]["goal_profile"] == "feminine_reference"
-    assert block["method_versions"]["spread_hz"] == "6"
+    assert block["method_versions"]["spread_hz"] == "5"
     assert block["method_versions"]["formants.per_vowel.evidence.segment_count"] == "9"
 
 
