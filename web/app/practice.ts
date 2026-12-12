@@ -379,7 +379,9 @@ window.addEventListener('hashchange', function () {
     activate();
     return;
   }
-  ui.closeComparison?.();
+  const audio = ui.recapPlayer?.audio;
+  if (audio && !audio.paused) audio.pause();
+  ui.closeComparison?.('leave');
   consentRoute.abort();
   consentRoute = new AbortController();
   // Navigating away mid-take used to leave the microphone hot with no

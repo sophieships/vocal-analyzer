@@ -35,13 +35,15 @@ The learner chooses a saved Practice take as a personal reference, newest first.
 Speaker enrollments contain embeddings and cannot supply audio. During the trial,
 hide the ordinary player and rating. Assign the reference to Clip A or Clip B
 at random once per take. Match whole-clip RMS across channels by attenuation,
-keeping both peaks at or below 0.98. If decoding or matching fails, offer
-both at original levels with a volume warning.
+keeping both peaks at or below 0.98. If the matched RMS would fall below
+−55 dBFS or decoding fails, play both at original levels with a volume warning.
+Keep focus on the selected Play button during playback.
 
 After both clips finish, accept Clip A, Clip B or About the same. Lock that
 choice and identify the clips. The choice lasts only for this recap. Skipping
 the trial leaves the identities hidden. Restore the regular ear rating before
 revealing any measurements. Leaving or resolving the recap stops playback.
+Leaving Practice before starting the comparison preserves the offer.
 
 ## Blind ear ratings
 

@@ -228,7 +228,7 @@ export interface PracticeUI {
   extras: HTMLDivElement;
   /** The recap's first line on a phone: "Pitch glide take, 1:24". */
   summaryHeadline: HTMLParagraphElement;
-  closeComparison?: () => void;
+  closeComparison?: (event?: 'leave' | 'skip') => void;
   recapPlayer: ReturnType<typeof takePlayer>;
   ratingBlock: HTMLDivElement;
   recapScales: HTMLDivElement;

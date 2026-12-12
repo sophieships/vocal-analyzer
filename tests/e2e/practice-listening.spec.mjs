@@ -91,7 +91,13 @@ for (const width of [390, 1280]) {
       await expect(recap.locator('.va-recap__numbers')).toHaveCount(0);
       const same = recap.getByRole('button', { name: 'About the same' });
       await expect(same).toBeDisabled();
-      await press('Play Clip A');
+      const playA = recap.getByRole('button', { name: 'Play Clip A' });
+      await expect(playA).toBeFocused();
+      await playA.press('Enter');
+      await expect(playA).toHaveAttribute('aria-disabled', 'true');
+      await expect(playA).toBeFocused();
+      await expect(playA).toBeEnabled();
+      await expect(playA).toBeFocused();
       await press('Play Clip B');
       await same.click();
       await expect(recap).toContainText(

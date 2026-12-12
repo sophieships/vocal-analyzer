@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { setHash } from '../web_golden/studio_app_harness.mjs';
 import { matchingGains } from '../../web/app/practice/listening-audio.ts';
 import { boot, deferred, drain } from './practice-registry-fixture.mjs';
 
@@ -13,6 +14,7 @@ test('match all channels without boosting or clipping either clip', () => {
   const [a, b] = matchingGains([buffer([1, 0, 0, 0]), buffer([0, 0], [1, 1])]);
   assert.equal(a, 0.98);
   assert.ok(Math.abs(a * 0.5 - b * Math.SQRT1_2) < 1e-8);
+  assert.equal(matchingGains([buffer([0.001]), buffer([1])]), null);
   assert.equal(matchingGains([buffer([0]), buffer([1])]), null);
   assert.equal(matchingGains([buffer([NaN]), buffer([1])]), null);
 });
@@ -143,4 +145,29 @@ test('late reference audio is released after Skip without opening a trial', asyn
   assert.equal(find('Play Clip A'), undefined);
   assert.equal(ui.ratingBlock.style.display, '');
   assert.equal(ui.numbersBlock.isConnected, false);
+});
+
+test('leaving pauses the player, preserves an offer and stops an active trial', async (t) => {
+  const { c, ui, find } = await trial(t, 0.2);
+  const audio = ui.recapPlayer.audio;
+  let paused = false;
+  Object.defineProperty(audio, 'paused', { get: () => paused });
+  audio.pause = () => {
+    paused = true;
+  };
+  await setHash(c.window, 'progress');
+  assert.equal(paused, true);
+  await c.activate();
+  let stopped = false;
+  c.window.Audio = class {
+    async play() {}
+    pause() {
+      stopped = true;
+    }
+    removeAttribute() {}
+  };
+  await c.click(find('Compare by ear'));
+  await c.click(find('Play Clip A'));
+  await setHash(c.window, 'progress');
+  assert.equal(stopped && c.released, true);
 });

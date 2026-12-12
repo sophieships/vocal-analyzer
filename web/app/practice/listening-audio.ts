@@ -14,7 +14,8 @@ export function matchingGains(buffers: AudioBuffer[]) {
     return { rms: Math.sqrt(energy / (buffer.length * buffer.numberOfChannels)), peak };
   });
   const target = Math.min(...levels.map(({ rms, peak }) => rms * Math.min(1, 0.98 / peak)));
-  if (!(target > 0)) return null;
+  // Below −55 dBFS, matching to room noise can make the other clip inaudible.
+  if (!(target >= 10 ** (-55 / 20))) return null;
   return levels.map(({ rms }) => target / rms);
 }
 

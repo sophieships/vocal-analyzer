@@ -1,6 +1,7 @@
 import type { AudioArtifact } from '../application/operations';
 import { button } from '../components/button';
 import { dateTimeLabel, exerciseName } from '../recordings-format';
+import { setControlLocked } from '../shared/control-lock';
 import { el } from '../shared/dom-helpers';
 import { createMachine } from '../shared/machine';
 import { preparePair, type Pair } from './listening-audio';
@@ -19,11 +20,13 @@ type Event =
   | { vote: string }
   | 'ended'
   | 'failed'
+  | 'leave'
   | 'skip';
 
 function step(state: Trial, event: Event): Trial {
   if (state.kind === 'finished') return state;
-  if (event === 'skip') return { kind: 'finished', text: '' };
+  if (event === 'leave' && state.kind === 'offer') return state;
+  if (event === 'skip' || event === 'leave') return { kind: 'finished', text: '' };
   if (event === 'failed')
     return { kind: 'finished', text: 'Couldn’t play both clips. You can still rate your take.' };
   if (event === 'ended')
@@ -123,7 +126,7 @@ export function offerListening(
       status.focus();
     } else if (state.kind === 'listen') {
       const { pair, playing, heard } = state;
-      for (const control of play) control.disabled = playing != null;
+      for (const control of play) setControlLocked(control, playing != null);
       for (const control of vote) control.disabled = playing != null || heard !== 3;
       status.textContent =
         (pair.matched ? 'Levels matched. ' : 'Original levels. Volume may differ. ') +
@@ -154,5 +157,5 @@ export function offerListening(
     action('Compare by ear', () => machine.dispatch({ start: select.value }))
   );
   ui.recapHeadline.append(root);
-  return () => machine.dispatch('skip');
+  return (event: 'leave' | 'skip' = 'skip') => machine.dispatch(event);
 }
