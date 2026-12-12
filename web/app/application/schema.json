@@ -6741,6 +6741,66 @@
     },
     "SessionSummary": {
       "properties": {
+        "audio_info": {
+          "properties": {
+            "effective_bandwidth_hz": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Effective Bandwidth Hz"
+            },
+            "estimated_snr_db": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Estimated Snr Db"
+            },
+            "noise_floor_dbfs": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Noise Floor Dbfs"
+            },
+            "sample_rate": {
+              "title": "Sample Rate",
+              "type": "integer"
+            },
+            "setup_fingerprint": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Setup Fingerprint"
+            }
+          },
+          "required": [
+            "sample_rate"
+          ],
+          "type": "object"
+        },
         "duration_seconds": {
           "anyOf": [
             {
@@ -6806,6 +6866,9 @@
               "type": "null"
             }
           ]
+        },
+        "resonance_scale_voiced_s": {
+          "type": "number"
         },
         "timestamp": {
           "type": "string"

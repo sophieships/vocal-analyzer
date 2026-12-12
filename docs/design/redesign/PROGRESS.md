@@ -13,14 +13,26 @@ Specification for the Progress trend page (`#progress`).
 ## Trend chart
 
 - **Controls:** Section header with two segmented controls on one row below the title:
-  - **Metric:** `Pitch` | `Resonance` | `Expressiveness` (adds `Similarity` when two or more speaker-similarity points exist, naming its reference below the chart with no band; on phones, segment side padding narrows to 6 px so all four fit on one row at 100% text).
+  - **Metric:** `Pitch` | `Resonance` | `Expressiveness` (adds `Resonance scale` for a saved ratio and `Similarity` when two or more speaker-similarity points exist, naming its reference below the chart with no band; on phones, segment side padding narrows to 6 px and labels wrap as needed).
   - **Range:** `30 days` | `90 days` | `All` (real time axis; 30 and 90 days span the full window through today, `All` spans first to latest point). Opens on `Pitch` and `All`.
 - **Band and y-axis:** Draws the active band as one `band.lane` strip with 1 px `--text-3` edges and right-aligned edge labels. Domain follows the band-scale rule (Design system §4: band ± one band width); values beyond the domain clamp to the edge (`data-overflow`). Values are whole-recording headlines (formant dispersion in Hz for resonance, formatted in cm when the resonance unit is cm). Under `Tracking only`, lines draw without a lane and the axis spans the plotted values ± 10% of their spread, labeling lowest and highest values on the right.
 - **Series and legend:**
   - Recordings draw as a solid line with dots (latest dot larger); practice days draw as a 5/5 dashed line with hollow dots on the `Pitch` view only (`Resonance` and `Expressiveness` note `"Practice takes show on the pitch view only."` when practice data exists).
   - Legend appears beneath the chart only when both lines are drawn: `"Recordings"`, `"Practice"`, and `"Your band"` (when a band exists).
-- **Compare shortcut:** Beside the legend, a Quiet link `"Hear Sep 1 against Oct 14"` opens Compare (`#recordings/<a>/vs/<b>`) for the farthest-apart eligible pair at least 14 days apart (two reading takes are eligible when their saved passages match). Dates are **month first** (`"Sep 1"`, adding the year when outside the current year, per Design system §7).
+- **Compare shortcut:** Beside the legend, a Quiet link `"Hear Sep 1 against Oct 14"` opens Compare (`#recordings/<a>/vs/<b>`) for the farthest-apart eligible pair at least 14 days apart with no known setup mismatch (two reading takes also require matching saved passages). Dates are **month first** (`"Sep 1"`, adding the year when outside the current year, per Design system §7).
 - **Single point:** One recording renders a single dot on the lane with `"Your trend starts with your next recording."`
+- **Recording conditions.** Within the selected range, compare each reading of the
+  selected metric with every earlier reading since the last setup change using
+  [Compare’s capture checks](COMPARE.md#recording-conditions). At the first mismatch,
+  keep all dots and start a new line segment at the current reading. Mark that
+  reading with a dashed vertical line. Use a neutral title such as “Pitch over time”.
+  Name the most recent transition date and explain the reasons below the chart.
+  Practice days lack capture metadata and remain a separate series.
+- **Measurement variation.** Show the approximate same-setup difference that can arise
+  from measurement variation for the latest two visible recordings, or one if alone.
+  Use Compare’s interim MDC95 for the shorter duration in pitch or D4 (Hz, including
+  when the axis shows cm). For resonance scale use the shorter usable voiced time
+  and an approximate percentage. Unknown durations use the shortest measured floor.
 - **Method-version boundaries:** When a metric's measurement method version changes between adjacent recordings, the line breaks at the boundary and labels it (`"Pitch measurement corrected: …"`).
 - **Layout:** On desktop (≥ 640 px), Progress fills the content width between the sidebar and its outer margin (48 px at ≥ 1280 px, 64 px at ≥ 1600 px) and one viewport height, with the chart taking the remaining vertical space (minimum 320 px). On phones, the chart is 208 px tall in one column.
 

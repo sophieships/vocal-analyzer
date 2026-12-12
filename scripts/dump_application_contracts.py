@@ -19,7 +19,7 @@ from vocal_analyzer.engine.analyzer import (
 from vocal_analyzer.engine.transcription import SUPPORTED_BACKENDS, SUPPORTED_MODELS
 from vocal_analyzer.models.profiles import builtin_goal_profiles
 from vocal_analyzer.models.results import AnalysisResult, FormantResult
-from vocal_analyzer.models.session import SESSION_HEADLINE_KEYS
+from vocal_analyzer.models.session import CAPTURE_FIELDS, SESSION_HEADLINE_KEYS
 from vocal_analyzer.models.timeline import AlignmentData, TimelineData
 from vocal_analyzer.models.transcription import TranscriptResult
 from vocal_analyzer.realtime.models import RealtimeConfig, RealtimePacket
@@ -338,6 +338,11 @@ def build_schema() -> dict:
             "filename": nullable(string),
             "timestamp": string,
             "duration_seconds": nullable(number),
+            "audio_info": obj(
+                {key: definitions["AudioInfo"]["properties"][key] for key in CAPTURE_FIELDS},
+                ["sample_rate"],
+            ),
+            "resonance_scale_voiced_s": number,
             "headlines": {
                 "type": "object",
                 "propertyNames": {"enum": list(SESSION_HEADLINE_KEYS)},

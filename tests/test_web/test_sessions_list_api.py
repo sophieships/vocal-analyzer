@@ -91,6 +91,13 @@ def test_sessions_endpoint_includes_methods_with_denormalized_headlines(client):
         result={
             "analysis": {
                 "pitch": {"median": 187.5},
+                "audio_info": {
+                    "sample_rate": 16000,
+                    "setup_fingerprint": "a" * 32,
+                    "file_path": "voice.wav",
+                    "effective_bandwidth_hz": 3400,
+                },
+                "resonance_scale": {"voiced_s": 8},
                 "analysis_method_version": {"formants.formant_dispersion_hz": "2"},
             },
             "metrics": [
@@ -111,6 +118,12 @@ def test_sessions_endpoint_includes_methods_with_denormalized_headlines(client):
     assert item["label"] == "voice.wav"
     assert item["filename"] == "voice.wav"
     assert item["duration_seconds"] == 12.5
+    assert item["audio_info"] == {
+        "sample_rate": 16000,
+        "setup_fingerprint": "a" * 32,
+        "effective_bandwidth_hz": 3400,
+    }
+    assert item["resonance_scale_voiced_s"] == 8
     assert item["headlines"] == {
         "f0": 187.5,
         "formant_dispersion": 1180.0,
