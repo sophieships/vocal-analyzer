@@ -3,18 +3,12 @@ benchmarks/perf/realtime.py	measure_exercise_scoring_latency: build_exercise_lib
 scripts/dump_browser_catalog.py	_exercises: build_exercise_library(profile, goal)
 scripts/dump_browser_catalog.py	_exercises: build_session_plan(profile, exercises, goal)
 scripts/dump_browser_catalog.py	browser_catalog: _exercises(profile, goal)
-scripts/dump_browser_catalog.py	browser_catalog: derive_exercise_target_profile([])
 scripts/dump_browser_catalog.py	from vocal_analyzer.exercises.library import build_exercise_library
 scripts/dump_browser_catalog.py	from vocal_analyzer.exercises.library import build_session_plan
-scripts/dump_browser_catalog.py	from vocal_analyzer.exercises.targets import derive_exercise_target_profile
 src/vocal_analyzer/exercises/__init__.py	export build_exercise_library
 src/vocal_analyzer/exercises/__init__.py	export build_session_plan
-src/vocal_analyzer/exercises/__init__.py	export derive_exercise_target_profile
 src/vocal_analyzer/exercises/__init__.py	from vocal_analyzer.exercises.library import build_exercise_library
 src/vocal_analyzer/exercises/__init__.py	from vocal_analyzer.exercises.library import build_session_plan
-src/vocal_analyzer/exercises/__init__.py	from vocal_analyzer.exercises.targets import derive_exercise_target_profile
-src/vocal_analyzer/exercises/library.py	from vocal_analyzer.exercises.targets import derive_exercise_target_profile
-src/vocal_analyzer/exercises/library.py	present_exercise_library: derive_exercise_target_profile(results, saved_pitch_anchor_hz=pitch_anchor_hz)
 src/vocal_analyzer/web/api.py	_get_exercises_sync: present_exercise_library(results, profile, pitch_anchor_hz=pitch.anchor if pitch is not None else None)
 src/vocal_analyzer/web/api.py	from vocal_analyzer.exercises.library import present_exercise_library
 web/app/application/browser.ts	return defaults.exercises[config.goal_profile];

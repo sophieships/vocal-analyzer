@@ -1,6 +1,6 @@
 //! Practice bands are independent of the classification ranges used in saved reports.
 
-use crate::exercise_parsing::{Result, boolean, fail, numeric, repr_str};
+use crate::exercise_parsing::{Result, boolean, fail, numeric, optional_number, repr_str};
 use crate::json::{Json, object, parse};
 
 #[derive(Clone, Copy, Debug)]
@@ -243,13 +243,6 @@ impl GoalProfile {
                 }),
             ),
         ])
-    }
-}
-
-fn optional_number(data: &Json, name: &str) -> Result<Option<f64>> {
-    match data.get(name) {
-        None | Some(Json::Null) => Ok(None),
-        value => numeric(name, value).map(Some),
     }
 }
 

@@ -11,7 +11,7 @@ from vocal_analyzer.exercises.models import (
     ExerciseTargetPoint,
 )
 from vocal_analyzer.exercises.scoring import score_exercise_frame, target_value_at
-from vocal_analyzer.exercises.targets import ExerciseTargetProfile, derive_exercise_target_profile
+from vocal_analyzer.exercises.targets import ExerciseTargetProfile, exercise_target_profile
 from vocal_analyzer.models.profiles import FEMININE_REFERENCE
 from vocal_analyzer.web.dto.exercises import ExerciseLibraryView
 
@@ -66,7 +66,7 @@ def test_constant_pitch_stays_scored_for_a_flat_voice_on_a_narrow_profile() -> N
 
 def _phrase_on_default_profile() -> ExerciseDefinition:
     """Phrase on the no-history profile: 160/180/200 Hz, so targets 180, 192, 180, 200."""
-    profile = derive_exercise_target_profile([])
+    profile = exercise_target_profile([])
     library = build_exercise_library(profile, FEMININE_REFERENCE)
     return {item.id: item for item in library}["phrase-read"]
 

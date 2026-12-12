@@ -2,6 +2,7 @@
 
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
+use vocal_core::exercise_targets::exercise_target_profile_json;
 use vocal_core::goal_profiles::goal_profile_json;
 use vocal_core::json::WireError;
 
@@ -13,18 +14,27 @@ fn buffer() -> MutexGuard<'static, Vec<u8>> {
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn goal_profile_input(len: usize) -> *mut u8 {
+pub extern "C" fn profile_input(len: usize) -> *mut u8 {
     let mut input = buffer();
     input.resize(len, 0);
     input.as_mut_ptr()
 }
 
-/// Result bytes until the next request, or null with the message in last_error_ptr.
+/// Result bytes until the next `profile_input` or `profile_free`, or null with the message in last_error_ptr.
 #[unsafe(no_mangle)]
 pub extern "C" fn goal_profile_run() -> *const u8 {
+    run(goal_profile_json)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn exercise_target_profile_run() -> *const u8 {
+    run(exercise_target_profile_json)
+}
+
+fn run(operation: fn(&str) -> Result<String, WireError>) -> *const u8 {
     let mut bytes = buffer();
     let request = std::str::from_utf8(&bytes).map_err(|error| WireError(error.to_string()));
-    match request.and_then(goal_profile_json) {
+    match request.and_then(operation) {
         Ok(json) => {
             *bytes = json.into_bytes();
             bytes.as_ptr()
@@ -34,6 +44,14 @@ pub extern "C" fn goal_profile_run() -> *const u8 {
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn goal_profile_len() -> usize {
+pub extern "C" fn profile_len() -> usize {
     buffer().len()
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn profile_free() {
+    *buffer() = Vec::new();
+    *crate::LAST_ERROR
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner) = String::new();
 }

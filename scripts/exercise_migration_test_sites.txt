@@ -1,36 +1,26 @@
 tests/e2e/release-fixture.mjs	${exercises ? `if (code.includes('exercises_json(')) return JSON.stringify(${JSON.stringify(exercises)}[JSON.parse(globals.get('_browser_input')).config.goal_profile]);` : ''}
 tests/e2e/release-fixture.mjs	exercises && (await readJson(resolve(ROOT, 'web/app/application/catalog.json'))).exercises;
-tests/test_benchmarks/test_realtime_perf.py	test_measure_exercise_scoring_latency_reports_exercise_packets: build_exercise_library(derive_exercise_target_profile([]), FEMININE_REFERENCE)
-tests/test_benchmarks/test_realtime_perf.py	test_measure_exercise_scoring_latency_reports_exercise_packets: derive_exercise_target_profile([])
+tests/test_benchmarks/test_realtime_perf.py	test_measure_exercise_scoring_latency_reports_exercise_packets: build_exercise_library(exercise_target_profile([]), FEMININE_REFERENCE)
 tests/test_benchmarks/test_realtime_perf.py	test_measure_exercise_scoring_latency_reports_exercise_packets: from vocal_analyzer.exercises.library import build_exercise_library
-tests/test_benchmarks/test_realtime_perf.py	test_measure_exercise_scoring_latency_reports_exercise_packets: from vocal_analyzer.exercises.targets import derive_exercise_target_profile
 tests/test_exercises/test_exercises.py	_by_id: build_exercise_library(_profile(), FEMININE_REFERENCE)
 tests/test_exercises/test_exercises.py	_plan_text: build_exercise_library(profile, goal)
 tests/test_exercises/test_exercises.py	_plan_text: build_session_plan(profile, library, goal)
 tests/test_exercises/test_exercises.py	from vocal_analyzer.exercises.library import build_exercise_library
 tests/test_exercises/test_exercises.py	from vocal_analyzer.exercises.library import build_session_plan
 tests/test_exercises/test_exercises.py	from vocal_analyzer.exercises.library import present_exercise_library
-tests/test_exercises/test_exercises.py	from vocal_analyzer.exercises.targets import derive_exercise_target_profile
 tests/test_exercises/test_exercises.py	test_built_in_library_contains_adaptive_exercises_and_ladder_kinds: build_exercise_library(_profile(), FEMININE_REFERENCE)
 tests/test_exercises/test_exercises.py	test_masculine_plan_features_the_pitch_glide_and_only_lowers: build_exercise_library(profile, MASCULINE_REFERENCE)
 tests/test_exercises/test_exercises.py	test_plan_without_history_features_a_scored_pitch_drill: present_exercise_library([], goal)
-tests/test_exercises/test_exercises.py	test_target_profile_derives_user_anchors_from_history: derive_exercise_target_profile(results)
-tests/test_exercises/test_exercises.py	test_target_profile_uses_defaults_without_history: derive_exercise_target_profile([])
-tests/test_exercises/test_exercises.py	test_target_profile_widens_single_sample_history_after_clamping: derive_exercise_target_profile(results)
 tests/test_exercises/test_separation_policy.py	_library: build_exercise_library(profile, FEMININE_REFERENCE)
 tests/test_exercises/test_separation_policy.py	_phrase_on_default_profile: build_exercise_library(profile, FEMININE_REFERENCE)
-tests/test_exercises/test_separation_policy.py	_phrase_on_default_profile: derive_exercise_target_profile([])
 tests/test_exercises/test_separation_policy.py	from vocal_analyzer.exercises.library import build_exercise_library
 tests/test_exercises/test_separation_policy.py	from vocal_analyzer.exercises.library import build_session_plan
-tests/test_exercises/test_separation_policy.py	from vocal_analyzer.exercises.targets import derive_exercise_target_profile
 tests/test_exercises/test_separation_policy.py	test_exercise_library_serves_each_policy_name: build_exercise_library(profile, FEMININE_REFERENCE)
 tests/test_exercises/test_separation_policy.py	test_exercise_library_serves_each_policy_name: build_session_plan(profile, exercises, FEMININE_REFERENCE)
 tests/test_exercises/test_session_plan.py	_library: present_exercise_library(results, goal)
 tests/test_exercises/test_session_plan.py	from vocal_analyzer.exercises.library import present_exercise_library
-tests/test_exercises/test_vowel_chains.py	_resonance_target: build_exercise_library(derive_exercise_target_profile([]), FEMININE_REFERENCE)
-tests/test_exercises/test_vowel_chains.py	_resonance_target: derive_exercise_target_profile([])
+tests/test_exercises/test_vowel_chains.py	_resonance_target: build_exercise_library(exercise_target_profile([]), FEMININE_REFERENCE)
 tests/test_exercises/test_vowel_chains.py	from vocal_analyzer.exercises.library import build_exercise_library
-tests/test_exercises/test_vowel_chains.py	from vocal_analyzer.exercises.targets import derive_exercise_target_profile
 tests/test_realtime/test_analyzer.py	_exercise: build_exercise_library(ExerciseTargetProfile(pitch_anchor_hz=180.0, pitch_low_hz=150.0, pitch_high_hz=220.0, history_count=2), FEMININE_REFERENCE)
 tests/test_realtime/test_analyzer.py	from vocal_analyzer.exercises.library import build_exercise_library
 tests/test_realtime/test_models.py	_exercise: build_exercise_library(profile, FEMININE_REFERENCE)
@@ -54,9 +44,6 @@ tests/test_web/practice-experimental-label.test.mjs	const shipped = catalog.exer
 tests/test_web/practice-pitch-target-fixture.mjs	const lib = structuredClone(catalog.exercises.feminine_reference);
 tests/test_web/practice-vowel-chains.test.mjs	const chains = catalog.exercises.feminine_reference.items.find(
 tests/test_web/take-context.test.ts	...catalog.exercises.feminine_reference,
-tests/test_web/test_pitch_anchor.py	from vocal_analyzer.exercises.targets import derive_exercise_target_profile
-tests/test_web/test_pitch_anchor.py	test_a_stored_anchor_outside_the_range_keeps_its_bounded_read: derive_exercise_target_profile([], saved_pitch_anchor_hz=stored)
-tests/test_web/test_pitch_anchor.py	test_saved_anchor_replaces_the_default_and_carries_its_source: derive_exercise_target_profile([], saved_pitch_anchor_hz=185.3)
 tests/test_web/test_pitch_anchor.py	test_the_browser_runtime_materializes_the_saved_anchor: entry.exercises_json(json.dumps(request))
 tests/test_web/test_practice_targets_js.py	test_practice_and_home_paint_the_profile_targets_without_the_runtime: catalog['exercises']
 tests/test_web/test_target_resolver.py	test_catalog_exercises_are_the_runtime_library_without_recordings: catalog['exercises']

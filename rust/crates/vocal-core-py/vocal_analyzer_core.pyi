@@ -6,6 +6,7 @@ from typing import Protocol
 import numpy as np
 import numpy.typing as npt
 
+def exercise_target_profile_json(request: str) -> str: ...
 def goal_profile_json(request: str) -> str: ...
 
 class StreamingDecimator:

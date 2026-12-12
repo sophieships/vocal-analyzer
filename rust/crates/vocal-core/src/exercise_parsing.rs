@@ -59,6 +59,13 @@ pub(crate) fn numeric(name: &str, value: Option<&Json>) -> Result<f64> {
     })
 }
 
+pub(crate) fn optional_number(data: &Json, name: &str) -> Result<Option<f64>> {
+    match data.get(name) {
+        None | Some(Json::Null) => Ok(None),
+        value => numeric(name, value).map(Some),
+    }
+}
+
 /// `parsing.string`.
 pub(crate) fn string(data: &Json, key: &str) -> Result<String> {
     match data.get(key) {
