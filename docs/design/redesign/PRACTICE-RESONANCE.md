@@ -2,7 +2,14 @@
 
 The maintainer's decisions A5 and A6 of 5 Nov 2026 (the resonance plan after the finding that the saved whole-recording resonance is unreliable on synthetic vowels). Practice's guided session and its cues stop reading the saved resonance, and the live resonance surfaces are labeled Experimental. Practice keeps the gauge's rules; Practice screens places the labels on the screens.
 
-- Today's session always drills Pitch glide. Its direction and the plan's title follow the goal ("Higher pitch" for a goal that raises pitch, "Lower pitch" for one that lowers it), and for the androgynous goal the recent pitch: below the band it raises, above it lowers, inside it or with no history it is "Balanced". The rationale names the pitch work and the band ("From your recent practice. Today works on raising pitch toward your band.") and never compares pitch with resonance.
+- Today's session always uses the same three stages and suggested times.
+  The pitch glide follows the profile's direction ("Higher pitch" or "Lower pitch").
+  For the androgynous profile with recording history, an anchor below the band selects "Higher pitch" and one above it selects "Lower pitch".
+  This profile uses "Balanced" when the anchor is inside the band or there is no recording history.
+  Tracking only always uses "Balanced".
+  The rationale describes the glide and identifies the source of the opening hum's pitch.
+  A saved practice anchor takes precedence over recent recordings.
+  Without either a saved anchor or a usable recorded pitch, the hum uses the default anchor.
 - The resonance cues (Resonance target's, and Phrase's while Phrase is defined) follow only a goal with a direction: brighter for feminine, warmer for masculine. The androgynous goal and tracking only get the neutral cues ("Try a brighter vowel, then a darker one, and listen to the difference.") whatever the saved resonance reads.
 - Resonance target prescribes no resonance value: its definition has no target points, so no value derived from the saved resonance reaches the exercise, its live frames or a take's record, and it draws no target line or band. Its reference is the person's own live snapshot (Your mark in Take settings). Records of older Resonance target takes load as they were saved.
 - Pitch stays the default gauge. The live resonance gauge and Resonance target stay reachable by choice and carry a neutral "Experimental" Chip (Core components, Chips): the gauge's after its name in the name row, Resonance target's after its title in the exercise picker. The chip is its own element, never part of the name or title.

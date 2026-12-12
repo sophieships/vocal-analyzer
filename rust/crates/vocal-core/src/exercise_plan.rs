@@ -28,31 +28,18 @@ pub fn direction(goal: &GoalProfile, metric: &str, anchor: Option<f64>) -> Direc
     }
 }
 
-fn story(direction: Direction, history: bool) -> (&'static str, &'static str, String) {
+fn story(direction: Direction, anchor_source: &str) -> (&'static str, &'static str, String) {
     let (id, title, aim) = match direction {
-        Direction::Raise => ("guided-lift", "Higher pitch", "raising pitch"),
-        Direction::Lower => ("guided-settle", "Lower pitch", "lowering pitch"),
-        Direction::Neutral => {
-            return (
-                "guided-balanced",
-                "Balanced",
-                if history {
-                    "From your recent practice. Today has no direction for pitch or resonance."
-                } else {
-                    "A starter session. It changes as you save takes."
-                }
-                .into(),
-            );
-        }
+        Direction::Raise => ("guided-lift", "Higher pitch", "raising pitch smoothly"),
+        Direction::Lower => ("guided-settle", "Lower pitch", "lowering pitch smoothly"),
+        Direction::Neutral => ("guided-balanced", "Balanced", "a smooth pitch glide"),
     };
-    let rationale = if history {
-        format!("From your recent practice. Today works on {aim} toward your band.")
-    } else {
-        format!(
-            "A starter session that works on {aim} toward your band. It changes as you save takes."
-        )
+    let hum = match anchor_source {
+        "history" => "The pitch for the opening hum comes from your recent recordings.",
+        "saved" => "The opening hum uses your saved practice anchor.",
+        _ => "The opening hum uses the default anchor.",
     };
-    (id, title, rationale)
+    (id, title, format!("Practice {aim}. {hum}"))
 }
 
 pub fn session_plan(
@@ -60,7 +47,7 @@ pub fn session_plan(
     pitch: Direction,
     profile: ExerciseTargetProfile,
 ) -> Json {
-    let (id, title, rationale) = story(pitch, profile.history_count > 0);
+    let (id, title, rationale) = story(pitch, profile.pitch_anchor_source);
     // Suggested time on each stage is independent of the duration of one repetition.
     let stages = [
         ("sovte-warmup", 120.0),

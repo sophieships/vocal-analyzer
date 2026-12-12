@@ -260,10 +260,7 @@ def test_the_picker_describes_the_selected_exercise_under_its_title(flow) -> Non
     }
 
 
-CONTEXT = (
-    "Higher pitch: A starter session that works on raising pitch toward your band. "
-    "It changes as you save takes."
-)
+CONTEXT = "Higher pitch: Practice raising pitch smoothly. The opening hum uses the default anchor."
 
 
 def test_the_session_header_and_sheet_move_between_stages_exit_and_drop_to_free(flow) -> None:
