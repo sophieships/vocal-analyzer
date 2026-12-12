@@ -6,28 +6,11 @@ import { expect, test } from './fixtures.mjs';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fakeMicrophone, playTone } from './browsers.mjs';
-import { assembleRelease, site, takeLogged } from './releases.mjs';
+import { assembleRelease, site, takeLogged, watchRuntimeRequests } from './releases.mjs';
 import { runtimePackage } from './runtime/studio.mjs';
 import { backupFile, restoreBackup, reportBackup, SPEECH_REPORT } from './seed.mjs';
 
 test.use({ launchOptions: fakeMicrophone() });
-
-// The runtime files `context` requests: `list` gives each path once in request order and `count`
-// every request. The context sees requests from the page, its workers and the service worker, so
-// a page request that the service worker forwards is seen twice.
-function watchRuntimeRequests(context, release) {
-  const runtimeBase = release.runtimeManifestUrl.replace(/manifest\.json$/, '');
-  const paths = new Set();
-  let count = 0;
-  context.on('request', (request) => {
-    const { pathname } = new URL(request.url());
-    if (pathname.startsWith(runtimeBase) || pathname.startsWith('/runtime-packages/')) {
-      paths.add(pathname);
-      count += 1;
-    }
-  });
-  return { list: () => [...paths], count: () => count };
-}
 
 // Assembling a release takes as long as the runner's load makes it, so it runs before the tests'
 // own time starts. Each test serves it on a port of its own, which is a new origin.

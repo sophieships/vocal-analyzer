@@ -6,6 +6,7 @@ components below. The build adds the repository's `DATA-NOTICES.md` beside them
 
 | File | Component | Used as | Source of the text |
 | --- | --- | --- | --- |
+| `nanomp3-core-LICENSE.txt` | [nanomp3-core](https://crates.io/crates/nanomp3-core) 0.2.0 (MIT) | MP3 decoding in vocal-core | `LICENSE-MIT` from the crate |
 | `ajv-LICENSE.txt` | [Ajv](https://github.com/ajv-validator/ajv) 8.20.0 (MIT) | Runtime code in the minified contract validators (`web/app/application/validators.js`) | `LICENSE` from the ajv 8.20.0 npm package, identical to the v8.20.0 tag |
 | `onnxruntime-web-LICENSE.txt` | [ONNX Runtime Web](https://www.npmjs.com/package/onnxruntime-web) 1.31.1 (MIT) | Runtime code in the speaker-similarity worker (`assets/speaker.worker-*.js`), which runs the WebAssembly from the installed speaker package | `LICENSE` from the [ONNX Runtime 1.31.1 wheel](https://pypi.org/project/onnxruntime/1.31.1/#files) |
 | `onnxruntime-ThirdPartyNotices.txt` | Libraries compiled into ONNX Runtime 1.31.1 (Eigen, Abseil, Protocol Buffers, ONNX, Emscripten and others) | The same speaker-similarity WebAssembly | `ThirdPartyNotices.txt` from the [ONNX Runtime 1.31.1 wheel](https://pypi.org/project/onnxruntime/1.31.1/#files) |

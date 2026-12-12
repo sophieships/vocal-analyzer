@@ -18,7 +18,7 @@ def run_suite(directory, progress=None):
         case_id = case["id"]
         if progress is not None:
             progress(case_id)
-        outcome, elapsed = run_report(directory / filename, defaults, case["settings"])
+        outcome, elapsed, audio = run_report(directory / filename, defaults, case["settings"])
         if "error" in outcome:
             if case["expected"] != "rejected" or outcome["error"]["code"] != case["error_code"]:
                 raise AssertionError(f"{case_id}: unexpected error {outcome['error']}")
@@ -44,17 +44,19 @@ def run_suite(directory, progress=None):
         results[case_id] = {
             "status": "complete",
             "settings": case["settings"],
+            "audio": audio,
             "elapsed_seconds": elapsed,
             "report": report,
         }
     if progress is not None:
         progress("speech_repeat.wav")
-    outcome, elapsed = run_report(directory / SPEECH, defaults, {})
+    outcome, elapsed, audio = run_report(directory / SPEECH, defaults, {})
     if outcome["report"]["timeline"] != results[SPEECH]["report"]["timeline"]:
         raise AssertionError("Repeated speech changed its timeline in the same interpreter")
     results["speech_repeat.wav"] = {
         "status": "complete",
         "settings": {},
+        "audio": audio,
         "elapsed_seconds": elapsed,
         "report": outcome["report"],
     }

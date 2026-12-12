@@ -74,7 +74,6 @@ export function withSpeaker(
   const held: Array<() => void> = [];
   let reservations = 0;
   const speaker = new BrowserSpeakerInference({
-    manifestUrl: 'https://test.invalid/runtime/manifest.json',
     runtime: {
       reserveLive: (signal) => {
         reservations += 1;

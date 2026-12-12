@@ -18,6 +18,7 @@ mod allocations;
 #[cfg(target_family = "wasm")]
 mod analyzer;
 mod batch;
+mod mp3;
 mod prob_pitch;
 mod profiles;
 mod saved;

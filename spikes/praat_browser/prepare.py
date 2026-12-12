@@ -39,24 +39,27 @@ shutil.copyfile(root / "web/browser-runtime/operations.py", args.output / "opera
 shutil.copytree(args.runtime_dir, args.output / "runtime", dirs_exist_ok=True)
 core = root / "web/vocal-core"
 shutil.copyfile(core / "vocal_core_wasm.wasm", args.output / "vocal_core_wasm.wasm")
-for source_ts in sorted(core.glob("*.ts")):
-    if source_ts.name == "module-pin.ts":
-        continue
-    subprocess.run(
-        [
-            "node",
-            "--input-type=module",
-            "-e",
-            "import { stripTypeScriptTypes } from 'node:module';"
-            "import { readFileSync, writeFileSync } from 'node:fs';"
-            "const js = stripTypeScriptTypes(readFileSync(process.argv[1], 'utf8'))"
-            ".replace(/(from\\s+['\"]\\.\\/[^'\"]+)\\.ts(['\"])/g, '$1.js$2');"
-            "writeFileSync(process.argv[2], js);",
-            source_ts,
-            args.output / f"{source_ts.stem}.js",
-        ],
-        check=True,
-    )
+subprocess.run(
+    [
+        "node",
+        "-e",
+        """
+        require('esbuild').buildSync({
+          entryPoints: [
+            'web/vocal-core/vocal-core.ts',
+            'web/app/application/audio-decode.ts',
+            'web/app/application/upload-formats.ts',
+          ],
+          bundle: true, format: 'esm', splitting: true, entryNames: '[name]',
+          define: { 'import.meta.env': '{"VITE_APPLICATION_MODE":"browser"}' },
+          outdir: process.argv[1],
+        });
+        """,
+        args.output.resolve(),
+    ],
+    cwd=root,
+    check=True,
+)
 fixtures = write_fixtures(args.output, root / "spikes/fixtures")
 (args.output / "fixtures.json").write_text(json.dumps(fixtures))
 catalog = json.loads((root / "web/app/application/catalog.json").read_text())

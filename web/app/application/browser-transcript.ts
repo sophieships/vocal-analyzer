@@ -1,8 +1,7 @@
 /*
  * Editing the transcript in the browser build, as the installed app's PUT /sessions/{id}/transcript
- * and rerun with transcript_source "edited" do: a save runs the route's rule
- * (models/edited_transcript.apply_transcript_edit) in the analysis runtime's Python and stores what
- * it returns; a re-analysis with the person's words analyses the edit its source session holds when
+ * and rerun with transcript_source "edited" do. A save stores the words the worker times.
+ * A re-analysis with the person's words analyses the edit its source session holds when
  * the job runs, and the carried edit names that job as its consumer.
  */
 import { ApplicationError } from './contracts';
@@ -23,24 +22,28 @@ export const noEditedTranscript = () =>
     422
   );
 
-/**
- * Stores the edited transcript the runtime's `edit` makes of session `id`'s stored edit, report and
- * `words`, and returns it. When `runtimeUsable` resolves false nothing is stored and it rejects with
- * `CANCELLED`.
- */
 export async function saveTranscriptEdit(
   store: BrowserStore,
   edit: (input: TranscriptEditInput) => Promise<EditedTranscript>,
   id: string,
-  words: TypedWord[],
-  runtimeUsable: () => Promise<boolean>
+  words: TypedWord[]
 ): Promise<EditedTranscript> {
   const { session, editedTranscript } = await store.getSessionRecord(id);
-  if (!(await runtimeUsable()))
-    throw new ApplicationError(
-      'CANCELLED',
-      'Saving your words needs the analyzer, which is not downloaded.'
+  const errors: string[] = [];
+  if (words.length > 20_000)
+    errors.push(
+      `words: List should have at most 20000 items after validation, not ${words.length}`
     );
+  for (const [i, word] of words.entries()) {
+    for (const key of ['start', 'end'] as const)
+      if (word[key] != null && !Number.isFinite(word[key]))
+        errors.push(`words.${i}.${key}: Input should be a finite number`);
+    if ((word.start == null) !== (word.end == null))
+      errors.push(`words.${i}: a word's start and end are given together or not at all`);
+    else if (word.start != null && word.end != null && word.start > word.end)
+      errors.push(`words.${i}: a word's start must not be after its end`);
+  }
+  if (errors.length) throw new ApplicationError('validation_failed', errors.join('; '), 422);
   const edited = await edit({
     previous: editedTranscript ?? null,
     result: session.result ?? null,

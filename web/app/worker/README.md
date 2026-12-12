@@ -9,8 +9,10 @@ The application adapter saves the source `File` in the local store before callin
 `analyze`, renews its durable claim while running, and commits the result through
 `completeJob` with the original owner and generation. A false completion result
 means another claimant took over the job, the job was cancelled, or its session
-was deleted. The adapter discards that result and reports the job's stored state. The scheduler transfers a fresh `ArrayBuffer`; callers
-retain their original source for retries.
+was deleted. The adapter discards that result and reports the job's stored state. The scheduler sends PCM and MPEG blobs to the worker and transfers Web Audio
+samples for compressed sources that require a page decoder. The worker and
+installed loader use the same scalar MPEG decoder in `vocal-core`, with Praat's
+frame boundaries. Callers retain their original source for retries.
 
 `cancel` terminates active native computation. Queued work is removed before audio
 bytes are read. The next request recreates the worker lazily. Pipeline checkpoints
