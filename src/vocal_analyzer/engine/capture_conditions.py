@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from vocal_analyzer.engine.constants import LOW_SAMPLE_RATE_SKIP_HZ
+from vocal_analyzer.engine.constants import LOW_SAMPLE_RATE_SKIP_HZ, NARROWBAND_MAX_HZ
 from vocal_analyzer.models.results import AudioInfo
 
 
@@ -27,8 +27,11 @@ def compare_capture_conditions(a: AudioInfo, b: AudioInfo) -> CaptureComparison:
     low, high = sorted((a.sample_rate, b.sample_rate))
     if low < LOW_SAMPLE_RATE_SKIP_HZ <= high or high >= 2 * low:
         reasons.append("sample_rate_mismatch")
+    if a.effective_bandwidth_hz is not None and b.effective_bandwidth_hz is not None:
+        lower, upper = sorted((a.effective_bandwidth_hz, b.effective_bandwidth_hz))
+        if lower <= NARROWBAND_MAX_HZ < upper:
+            reasons.append("effective_bandwidth_mismatch")
     for left, right, threshold, reason in (
-        (a.effective_bandwidth_hz, b.effective_bandwidth_hz, 2000, "effective_bandwidth_mismatch"),
         (a.noise_floor_dbfs, b.noise_floor_dbfs, 15, "noise_floor_mismatch"),
         (a.estimated_snr_db, b.estimated_snr_db, 15, "snr_mismatch"),
     ):

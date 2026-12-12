@@ -16,13 +16,15 @@ from __future__ import annotations
 import logging
 from collections.abc import Callable
 from dataclasses import dataclass
-from math import isfinite
+from math import isfinite, sqrt
 from numbers import Real
 from typing import Final
 
+import numpy as np
 import parselmouth
 from parselmouth import praat
 
+from vocal_analyzer.engine.constants import NARROWBAND_MAX_HZ
 from vocal_analyzer.engine.voice_quality_primitives import _ltas_spectral_slope
 from vocal_analyzer.engine.voice_quality_spectra import _ltas_band_max, _ltas_band_mean
 
@@ -73,20 +75,44 @@ class PerturbationMeasures:
                 raise ValueError(f"{name} must be finite and non-negative when provided")
 
 
-def _effective_bandwidth_hz(ltas: parselmouth.Data, nyquist_hz: float) -> float | None:
-    """Highest 200 Hz band within 10 dB of the 2 to 3.2 kHz speech band.
-
-    Low harmonics dominate total speech power even on a wide channel. Use
-    upper speech as the reference and search down from the analysis ceiling
-    so a dip between formants cannot by itself signal a cutoff.
-    """
-    reference = _ltas_band_mean(ltas, (2000, 3200), nyquist_hz)
-    if reference is None:
+def _effective_bandwidth_hz(
+    levels_db: np.ndarray, nyquist_hz: float, duration_s: float
+) -> float | None:
+    """Detect a narrow channel in Praat's 100 Hz LTAS bins."""
+    if nyquist_hz <= NARROWBAND_MAX_HZ:
+        return nyquist_hz
+    if nyquist_hz < 7000 or not np.all(np.isfinite(levels_db[20:70])):
         return None
-    for high in range(min(8000, int(nyquist_hz) // 200 * 200), 2000, -200):
-        level = _ltas_band_mean(ltas, (high - 200, high), nyquist_hz)
-        if level is not None and level >= reference - 10:
-            return float(high - 100)
+
+    power = 10 ** (levels_db / 10)
+
+    def level(start: int, stop: int) -> float:
+        return float(10 * np.log10(np.mean(power[start:stop])))
+
+    reference = level(20, 32)
+    shoulder = level(32, 40)
+    ceiling = min(nyquist_hz, 8000.0)
+    if level(40, 46) > max(reference, shoulder) - 6:
+        return ceiling
+
+    floor = level(56, 70)
+    drop = reference - floor
+    edge = shoulder - floor
+    deep_cutoff = drop >= 40 and edge >= 20
+
+    # Noise after filtering can mask a deep cutoff. A flat or smoothly sloping
+    # floor has little variation in either bin levels or their differences.
+    # Short recordings average fewer FFT bins per 100 Hz, increasing scatter.
+    tail = levels_db[56:70]
+    scatter = min(np.std(tail), np.std(np.diff(tail)))
+    smooth_floor = scatter < max(0.2, 0.65 / sqrt(duration_s))
+    masked_cutoff = smooth_floor and drop >= 8 and level(46, 54) - floor < edge / 3
+    if not (deep_cutoff or masked_cutoff):
+        return ceiling
+
+    for high in range(40, 20, -2):
+        if level(high - 2, high) >= reference - 6:
+            return float((high - 1) * _LTAS_BANDWIDTH_HZ)
     return None
 
 
@@ -127,7 +153,9 @@ def extract_ltas_measures(sound: parselmouth.Sound) -> LtasMeasures | None:
         alpha_ratio_db=alpha_ratio_db,
         hammarberg_index_db=hammarberg_index_db,
         spectral_slope_db_per_oct=spectral_slope_db_per_oct,
-        effective_bandwidth_hz=_effective_bandwidth_hz(ltas, nyquist_hz),
+        effective_bandwidth_hz=_effective_bandwidth_hz(
+            praat.call(ltas, "To Matrix").values[0], nyquist_hz, sound.duration
+        ),
     )
 
 

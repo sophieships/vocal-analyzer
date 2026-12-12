@@ -10,6 +10,7 @@ category: getting-started
 
 - Your recordings, transcripts and results are kept on your own device, or on your own computer in the installed app. There is no account and no copy on a server run by anyone else.
 - The app downloads what it needs to measure your voice. None of these downloads sends your audio.
+- Saved results and backups can include an opaque, salted code that links takes made with the same microphone without storing its name.
 - Anyone who can open the app where you use it can open your recordings. A backup file holds your audio too.
 
 This page describes the browser version and the installed app separately. [Start here](/docs/#browser-version-or-installed-app) explains the difference.

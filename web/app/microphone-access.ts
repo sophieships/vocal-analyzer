@@ -61,10 +61,7 @@ export function openMicrophone(deviceId?: string): Promise<MediaStream> {
 const SALT_KEY = 'captureSetupSalt';
 
 /** Only the salted digest leaves this browser. Group IDs can rotate between page loads. */
-export async function setupFingerprint(
-  track: MediaStreamTrack,
-  sampleRate: number
-): Promise<string | undefined> {
+export async function setupFingerprint(track: MediaStreamTrack): Promise<string | undefined> {
   const { deviceId, groupId } = track.getSettings();
   if (!deviceId || !globalThis.crypto?.subtle) return;
   let id = deviceId;
@@ -83,7 +80,7 @@ export async function setupFingerprint(
   if (!readViewState(SALT_KEY)) writeViewState(SALT_KEY, crypto.randomUUID());
   const salt = readViewState(SALT_KEY);
   if (!salt) return;
-  const bytes = new TextEncoder().encode(JSON.stringify([salt, id, sampleRate]));
+  const bytes = new TextEncoder().encode(JSON.stringify([salt, id]));
   return (await sha256Hex(bytes)).slice(0, 32);
 }
 

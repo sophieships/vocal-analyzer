@@ -370,7 +370,16 @@ export function create(callbacks: RealtimeCallbacks = {}): RealtimeController {
           sample_rate_hz: Math.round(context.sampleRate),
           channel_count: 1,
         };
-        const fingerprint = await wait(setupFingerprint(acquired.getAudioTracks()[0], sampleRate));
+        let fingerprintTimer: ReturnType<typeof setTimeout>;
+        const deadline = new Promise<undefined>((resolve) => {
+          fingerprintTimer = setTimeout(() => resolve(undefined), 750);
+        });
+        const fingerprint = await wait(
+          Promise.race([
+            setupFingerprint(acquired.getAudioTracks()[0]).catch(() => undefined),
+            deadline,
+          ])
+        ).finally(() => clearTimeout(fingerprintTimer));
         if (fingerprint) config.setup_fingerprint = fingerprint;
         ({ liveMaxSeconds } = await wait(application.getCapabilities()));
         maxFrames =

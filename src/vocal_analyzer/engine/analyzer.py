@@ -33,6 +33,7 @@ from vocal_analyzer.engine.coherence import compute_f0_tilt_coherence
 from vocal_analyzer.engine.constants import (
     DEFAULT_PITCH_CEILING_HZ,
     DEFAULT_PITCH_FLOOR_HZ,
+    RECORDING_QUALITY_WARNING_OPENINGS,
     validate_pitch_bounds,
 )
 from vocal_analyzer.engine.constants import (
@@ -413,7 +414,11 @@ def analyze_workspace(
         reasons=() if hnr_result.mean_hnr_db is not None else ("no_valid_harmonicity_frames",),
     )
     attach_resonance_scale(result, sound, workspace.pitch_frame_track)
-    flag_low_bandwidth(result)
+    if flag_low_bandwidth(result):
+        opening = RECORDING_QUALITY_WARNING_OPENINGS["low_effective_bandwidth"]
+        result.measurement_warnings.append(
+            f"{opening}, which can make resonance measurements less reliable."
+        )
     attach_voice_quality_perception(
         result, enabled=config.enable_voice_quality_perception, file_path=audio_info.file_path
     )

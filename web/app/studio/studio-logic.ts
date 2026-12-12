@@ -122,9 +122,7 @@ export function isUnmeasured(m: Metric) {
   return m.value == null && !!(m.extras && m.extras.unavailable_note);
 }
 
-// Measurement warnings the registry tags with a reason code: noise, a sample
-// rate below 16 kHz, clipping, and high pitch for resonance. These change how
-// to read this take's numbers; every other warning stays out of Studio.
+// The registry tags recording-quality warnings with the corresponding evidence reason.
 export function recordingQualityNotes(metrics: Metric[]) {
   return metrics
     .filter(function (m) {
