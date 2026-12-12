@@ -1,0 +1,20 @@
+{
+  "artifact_dir": "<artifact-dir>",
+  "baseline_version": "v0.6-arctic-egg-anchor",
+  "corridor": "off",
+  "environment": {
+    "machine": "<machine>",
+    "parselmouth_version": "0.4.7",
+    "platform": "macOS-27.0.1-arm64-arm-64bit",
+    "python_version": "3.11.14"
+  },
+  "git": {
+    "branch": "feat/prob-pitch-cutover",
+    "dirty": false,
+    "sha": "f74ca0a18370508343c4e8be8c8f8f6c4d4acd7b",
+    "short_sha": "f74ca0a18"
+  },
+  "subset": "all",
+  "suite": "gold-standard",
+  "timestamp": "2026-12-12T09:24:35.710759+00:00"
+}
