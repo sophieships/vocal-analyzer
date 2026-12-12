@@ -10,8 +10,6 @@ entry gives the record and the files that cite it.
 
 - Heman-Ackah YD, Michael DD, Baroody MM, Ostrowski R, Hillenbrand J, Heuer RJ, Horman M, Sataloff RT (2003). Cepstral peak prominence: a more reliable measure of dysphonia. *Annals of Otology, Rhinology & Laryngology* 112(4), 324–333. [doi:10.1177/000348940311200406](https://doi.org/10.1177/000348940311200406)
   Cited in `engine/voice_quality.py`.
-- Buckley DP, Abur D, Stepp CE (2023). Normative values of cepstral peak prominence measures in typical speakers by sex, speech stimuli, and software type across the life span. *American Journal of Speech-Language Pathology* 32(4), 1565–1577. [doi:10.1044/2023_AJSLP-22-00264](https://doi.org/10.1044/2023_AJSLP-22-00264)
-  Cited in `engine/voice_quality.py`.
 - Klatt DH, Klatt LC (1990). Analysis, synthesis, and perception of voice quality variations among female and male talkers. *Journal of the Acoustical Society of America* 87(2), 820–857. [doi:10.1121/1.398894](https://doi.org/10.1121/1.398894)
   Cited in `models/ranges.py`.
 - Simpson AP (2012). The first and second harmonics should not be used to measure breathiness in male and female voices. *Journal of Phonetics* 40(3), 477–490. [doi:10.1016/j.wocn.2012.02.001](https://doi.org/10.1016/j.wocn.2012.02.001)
@@ -31,8 +29,6 @@ entry gives the record and the files that cite it.
 
 - Peterson GE, Barney HL (1952). Control methods used in a study of the vowels. *Journal of the Acoustical Society of America* 24(2), 175–184. [doi:10.1121/1.1906875](https://doi.org/10.1121/1.1906875)
   Cited in `engine/vowel_segments.py`.
-- Pisanski K, Rendall D (2011). The prioritization of voice fundamental frequency or formants in listeners' assessments of speaker size, masculinity, and attractiveness. *Journal of the Acoustical Society of America* 129(4), 2201–2212. [doi:10.1121/1.3552866](https://doi.org/10.1121/1.3552866)
-  Cited in `models/ranges.py`.
 
 ## Sibilants
 

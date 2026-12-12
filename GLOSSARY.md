@@ -18,7 +18,7 @@ The span between the 5th and 95th percentiles of voiced F0 in Hz (`pitch_range`,
 Resonant frequencies of the vocal tract, ordered from lowest to highest frequency in Hz. Extracted by Burg LPC via Parselmouth (Praat).
 
 **Formant dispersion (D4)**:
-The mean spacing between adjacent formants F1 through F4: `((F2 − F1) + (F3 − F2) + (F4 − F3)) / 3 = (F4 − F1) / 3`, in Hz (`formant_dispersion`). Canonical default metric for resonance across headlines, history, benchmarks, and Compare.
+The spacing between adjacent formants, in Hz (`formant_dispersion`): the least-squares slope of formant frequency against formant number. It is fitted to the whole-recording medians of F1–F4 and needs at least three of them. Canonical default metric for resonance across headlines, history, benchmarks, and Compare.
 
 **Apparent tract length (VTL)**:
 The resonance display in centimeters derived from formant spacing via an idealized uniform-tube model (`35000 / (2 × D4)` cm, `vtl_cm`). A display unit for resonance, never a 0–100 score. Bands shown in centimeters apply the same conversion.
@@ -27,7 +27,7 @@ The resonance display in centimeters derived from formant spacing via an idealiz
 Mean spacing across the first three formants, `(F3 − F1) / 2` in Hz (`resonance_f1_f3`), displayed on the live gauge, timeline, Compare lane, and saved-take card. Follows the resonance unit setting and is never shown with a band or score.
 
 **Whole-recording formants**:
-Medians of F1–F4 and D4 across all voiced frames of a recording. The continuity baseline for history, benchmarks, and comparisons.
+Medians of F1–F4 across all voiced frames of a recording, and the D4 computed from those medians. The continuity baseline for history, benchmarks, and comparisons.
 
 **Per-vowel formants**:
 Formant medians grouped by detected or aligned vowel nuclei and weighted by track stability. Additive to whole-recording formants and never a replacement for them.
