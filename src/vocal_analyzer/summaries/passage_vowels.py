@@ -26,7 +26,7 @@ Formants = tuple[float, float, float]
 class ReadingVowels:
     goal_profile: str
     vowels: dict[str, Formants]
-    token_count: int
+    token_count: int  # noqa: V107
     passage_id: str | None
     max_formant_hz: float | None
     optimize_formant_ceiling: bool
@@ -39,7 +39,7 @@ class VowelComparison:
     label: str
     baseline_hz: Formants  # noqa: V107
     current_hz: Formants  # noqa: V107
-    variation_log: float
+    variation_log: float  # noqa: V107
     shift_percent: float | None  # noqa: V107
 
 
