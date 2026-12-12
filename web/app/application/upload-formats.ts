@@ -25,7 +25,7 @@ export function isUploadableAudio(file: Pick<File, 'name'>): boolean {
 // Store a playable WAV for formats that cannot be cut directly by firstSeconds.
 export async function analyzableFile(file: File): Promise<File> {
   const audio = await prepareAudio(file);
-  if (audio instanceof Blob) return file;
+  if (!('samples' in audio)) return file;
   const { samples, sampleRate, extension } = audio;
   // Requantizing a lossless FLAC to recorder PCM changes even 16-bit input.
   const lossless = extension === '.flac';
