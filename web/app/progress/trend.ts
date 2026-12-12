@@ -21,6 +21,7 @@ import { earCalibration } from '../practice/ear-calibration';
 import { phoneLayout } from '../phone-layout';
 import { icon } from '../components/icons';
 import * as M from './trend-math';
+import { transferNotes } from './transfer';
 import * as F from '../recordings-format';
 import * as SL from '../settings-logic';
 import { el } from '../shared/dom-helpers';
@@ -155,11 +156,20 @@ export function trendSection(input: TrendInput): HTMLElement | null {
 
   const notes: string[] = [];
   if (channel.key === 'f0') {
-    const calibration = earCalibration(
-      input.practiceRecords,
-      days == null ? undefined : input.now - days * DAY_MS
+    const boundary = recordings
+      .filter(
+        (point, index) =>
+          point.setupChange || (index > 0 && point.method !== recordings[index - 1].method)
+      )
+      .at(-1);
+    const since = Math.max(
+      days == null ? -Infinity : input.now - days * DAY_MS,
+      boundary ? Date.parse(boundary.t) : -Infinity
     );
+    const records = input.practiceRecords.filter((r) => Date.parse(r.timestamp) >= since);
+    const calibration = earCalibration(records);
     if (calibration) notes.push(calibration);
+    notes.push(...transferNotes(records));
   }
   let body: Element;
   const drawn: TrendPoint[] = [...recordings, ...practice];

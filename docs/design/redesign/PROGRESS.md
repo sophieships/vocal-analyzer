@@ -42,6 +42,21 @@ The Pitch view includes the [Blind ear ratings](PRACTICE.md#blind-ear-ratings)
 summary under the chart. Both takes in each comparison must fall in the selected
 range. Omit the note on other metrics or without three eligible comparisons.
 
+## Blind retention and carryover
+
+On Pitch, count fully Blind takes on later local calendar days after a saved
+Guide or Glance take under the same goal. Use the capture start when available.
+Count spontaneous speech separately by the Carryover stage or exercise, including
+standalone attempts. A take can count in both. Omit empty groups. Ratings are
+optional. Limit all three Blind summaries to the selected range since the latest
+known pitch setup or method break. Practice alone cannot establish a setup change.
+
+For each group, match the latest take by the same context, band and pitch outcome
+rules as ear ratings. Show daily median time on the exercise target or in the band
+for the latest three comparable days, oldest first. With fewer days, give the
+count and explain that there is too little information for a trend. These are
+observations and do not establish lasting learning.
+
 ## Open
 
 - Future additions (monthly counts, standings over time, practice summary) wait on a dedicated Progress design pass; nothing here assumes them.

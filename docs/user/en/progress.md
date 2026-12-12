@@ -46,6 +46,17 @@ visible feedback don’t count. You’ll see the latest three comparisons and, w
 available, the previous three. Your ear can pick up other changes too, such as
 how bright your voice sounds.
 
+**Next-day Blind retention** counts Blind takes on a later day after Guide
+or Glance with the same goal. **Blind carryover in spontaneous speech** counts
+the Carryover exercise, including when you choose it yourself. Both use saved
+takes with the gauges hidden throughout, even if you skipped the rating.
+
+After three comparable days you’ll see the middle percentage for each day,
+oldest first. Look for how consistently you stayed in your band or followed
+the exercise target. The counts alone can’t tell you whether a change lasted.
+The listening summaries start over at a known pitch measurement or recording
+setup change within your selected dates.
+
 ## Compare
 
 In **Recordings**, press **Select**, choose two recordings and press **Compare**. Two **Phrase, read a line** takes must have used the same passage. If their passages differ, **Reading passages differ** appears and returns you to the list. Earlier reading takes count as standard. The page is titled with the two dates, older first, such as **Compare Oct 9 and Oct 15** (with their names when both are from one day). **Close**, or **Recordings** on a phone, returns to the list.

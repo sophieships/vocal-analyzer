@@ -5,21 +5,20 @@ import { contextKey } from './take-context';
 type RecordView = Partial<Contracts['PracticeRecord']>;
 type Observation = { rating: number; share: number; at: number; key: string };
 
-function observation(record: RecordView): Observation | null {
-  const { self_rating: rating, context, exercise_adherence: adherence } = record;
-  const at = Date.parse(record.timestamp ?? '');
-  if (
-    record.feedback_mode !== 'blind' ||
-    context?.feedback.intervals.some((row) => row.mode !== 'blind') ||
-    !Number.isFinite(at) ||
-    rating == null ||
-    !Number.isInteger(rating) ||
-    rating < 1 ||
-    rating > 5 ||
-    context?.score_method?.separation_policy === 'unscored-narrow-span'
-  )
-    return null;
+export function fullyBlind(record: RecordView) {
+  const feedback = record.context?.feedback;
+  return (
+    record.feedback_mode === 'blind' &&
+    (!feedback ||
+      (feedback.intervals.length
+        ? feedback.intervals.every((row) => row.mode === 'blind')
+        : feedback.saved_mode === 'blind'))
+  );
+}
 
+export function pitchOutcome(record: RecordView) {
+  const { context, exercise_adherence: adherence } = record;
+  if (context?.score_method?.separation_policy === 'unscored-narrow-span') return null;
   // A moving exercise's overall range is much wider than its contour. Prefer the
   // actual frame verdicts. Free practice and band-only takes have just the band.
   const exercise = context?.exercise?.id ?? record.exercise_id;
@@ -35,7 +34,23 @@ function observation(record: RecordView): Observation | null {
     record.target_high,
     adherence != null,
   ]);
-  return { rating, share, at, key };
+  return { share, key };
+}
+
+function observation(record: RecordView): Observation | null {
+  const rating = record.self_rating;
+  const at = Date.parse(record.timestamp ?? '');
+  if (
+    !fullyBlind(record) ||
+    !Number.isFinite(at) ||
+    rating == null ||
+    !Number.isInteger(rating) ||
+    rating < 1 ||
+    rating > 5
+  )
+    return null;
+  const outcome = pitchOutcome(record);
+  return outcome && { rating, at, ...outcome };
 }
 
 // The rating is ordinal and describes the whole voice. Compare directions of change
