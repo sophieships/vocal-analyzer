@@ -33,4 +33,4 @@ Specification for editing a reading's transcript in place. The user's correction
 ## Browser version
 
 - The browser version has no built-in transcription; editable transcripts arrive via recordings restored from an installed-app backup.
-- Word timing runs inside the browser's analyzer. If the browser has no analyzer, the first click on transcript words opens the analyzer download consent sheet (**Not now** leaves words untouched; **Download and continue** shows the download progress notice and opens the row once installed).
+- The browser times and saves edits locally, even if the analyzer was removed after opening the reading. Re-analysis requires the analyzer.

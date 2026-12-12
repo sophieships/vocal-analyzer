@@ -1,4 +1,4 @@
-// The browser asks before uploads, reruns and edits. Reading and Compare work without a download.
+// The browser asks before uploads and reruns. Reading, Compare and editing work without a download.
 //
 // Usage: node studio_runtime_consent.mjs <case>   (prints "OK" on success)
 
@@ -52,7 +52,6 @@ async function runtimeDownloadAsksFirst() {
     return undefined;
   });
   const { window, doc } = await boot(server);
-  // The report opens before the runtime is missing: opening one asks too (reportAsksBeforeRuntimeDownload).
   await setHash(window, 'recordings/s1');
   const runtime = absentRuntime();
   window.vaTestModules.installDevice(runtime.device);
@@ -131,10 +130,9 @@ async function readingAndCompareOffline() {
   assert.strictEqual(runtime.downloads.length, 0);
 }
 
-// The browser build times edited words with the runtime, so the first click on a row's words asks
-// for its download. Not now leaves the words as they were; after Download and continue the
-// download's notice stands with the reading's notices, and once it finishes the row opens.
-async function wordsAskBeforeRuntimeDownload() {
+// Transcript editing runs in TypeScript without the browser analyzer, so clicking a row's words
+// opens the editor directly with no consent sheet and no runtime download.
+async function wordsEditWithoutRuntimeDownload() {
   const words = [
     { text: 'Hi', start: 0.5, end: 0.9 },
     { text: 'there', start: 1.0, end: 1.4 },
@@ -170,35 +168,17 @@ async function wordsAskBeforeRuntimeDownload() {
 
   rowWords().click();
   await drain();
-  assert.strictEqual(
-    readConsent(doc).title,
-    'Download the analyzer to this browser?',
-    'a click on the words asks for the download first'
-  );
-  consentButton(doc, 'Not now').click();
-  await drain();
-  assert.strictEqual(readConsent(doc), null);
-  assert.strictEqual(input(), null, 'Not now leaves the words as they were');
-
-  rowWords().click();
-  await drain();
-  consentButton(doc, 'Download and continue').click();
-  await drain();
-  assert.deepStrictEqual(
-    downloadNotices(slot),
-    [['progress', 'Downloading the analyzer', '0 of 22 MB', []]],
-    "the download's notice stands with the reading's notices"
-  );
-  assert.strictEqual(input(), null, 'the row waits for the download');
-  runtime.downloads[0].finish();
-  await drain();
-  assert.deepStrictEqual(downloadNotices(slot), []);
-  assert.strictEqual(input().value, 'Hi there', 'the row opens once the download finishes');
+  assert.strictEqual(readConsent(doc), null, 'editing words does not ask for the analyzer');
+  assert.deepStrictEqual(downloadNotices(slot), [], 'editing words starts no download');
+  assert.strictEqual(runtime.downloads.length, 0, 'no analyzer download is requested');
+  assert.strictEqual(input().value, 'Hi there', 'the row opens immediately');
   input().value = 'Hello there';
   input().dispatchEvent(
     new window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })
   );
   await drain();
+  assert.strictEqual(readConsent(doc), null, 'saving edited words does not ask for the analyzer');
+  assert.strictEqual(runtime.downloads.length, 0, 'saving edited words starts no download');
   assert.deepStrictEqual(
     server
       .bodies('PUT', '/api/v1/sessions/s1/transcript')
@@ -303,7 +283,7 @@ async function asksAgainAfterRuntimeRemoved() {
 const CASES = {
   'runtime-download-asks-first': runtimeDownloadAsksFirst,
   'reading-and-compare-offline': readingAndCompareOffline,
-  'words-ask-before-runtime-download': wordsAskBeforeRuntimeDownload,
+  'words-edit-without-runtime-download': wordsEditWithoutRuntimeDownload,
   'reanalyze-declined-leaves-words-editable': reanalyzeDeclinedLeavesWordsEditable,
   'asks-again-after-runtime-removed': asksAgainAfterRuntimeRemoved,
 };

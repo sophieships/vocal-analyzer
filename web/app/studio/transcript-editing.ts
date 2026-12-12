@@ -7,6 +7,7 @@ import { editable, editingMachine, openRow, settle, type Editing } from './editi
 import * as E from './transcript-edit-logic';
 import { heardPopover, type Heard } from './transcript-heard';
 import { rowEditor } from './transcript-row-editor';
+import { reportWords } from '../application/report-words';
 import * as T from './transcript-rows-logic';
 
 /*
@@ -24,8 +25,6 @@ type Report = Pick<AnalysisReport, 'transcript' | 'timeline' | 'targets'>;
 
 /** What editing asks of the reading (transcript-edits.ts). */
 export interface EditHooks {
-  /** Before the first row opens: resolves true once the words may be edited, false to leave them. */
-  begin(): Promise<boolean>;
   /** Stores the whole transcript; the stored edit, or null when storing failed and was reported. */
   commit(words: TypedWord[]): Promise<EditedTranscript | null>;
   /** "Re-analyze with your words". */
@@ -77,7 +76,6 @@ const CLOSED: Editing = {
   typed: new Map(),
   whisper: false,
   touch: false,
-  agreed: false,
 };
 
 export class TranscriptEditing {
@@ -114,7 +112,7 @@ export class TranscriptEditing {
       label: 'Edit',
       kind: 'secondary',
       dense: true,
-      onPress: () => void this._toggleEditing(),
+      onPress: () => this._toggleEditing(),
     });
     host.addEventListener(
       'pointerdown',
@@ -134,7 +132,7 @@ export class TranscriptEditing {
       if (event.key !== 'Enter' || !words.matches('.va-trow__words[tabindex]')) return;
       event.preventDefault();
       const index = this._indexOf(words);
-      if (index >= 0) void this._openAt(index, Infinity);
+      if (index >= 0) this._openAt(index, Infinity);
     });
   }
 
@@ -186,7 +184,7 @@ export class TranscriptEditing {
   /** The words the rows are drawn from. */
   words(result: Report): T.TimedWord[] {
     const { drawn } = this._state;
-    return drawn ? E.editedWords(drawn) : T.reportWords(result);
+    return drawn ? E.editedWords(drawn) : reportWords(result);
   }
 
   /** Called as the rows draw: the popover goes, and each row's reach for Whisper's words is kept. */
@@ -322,7 +320,7 @@ export class TranscriptEditing {
       caret = before.toString().length;
     }
     if (word && !this._state.touch) this._rows.seek(parseFloat(word.dataset.start ?? ''));
-    void this._openAt(index, caret ?? Infinity);
+    this._openAt(index, caret ?? Infinity);
     return true;
   }
 
@@ -365,7 +363,7 @@ export class TranscriptEditing {
 
   // Opens the row at `index` with the caret `caret` characters in. The row is found again by its
   // time after the open row closes, in case the rows drew again.
-  async _openAt(index: number, caret: number) {
+  _openAt(index: number, caret: number) {
     const machine = this._machine;
     const hooks = this._hooks;
     const target = this._rows.views()[index];
@@ -377,7 +375,6 @@ export class TranscriptEditing {
       openRow(machine.get()) === index
     )
       return;
-    if (!machine.get().agreed && (!(await hooks.begin()) || this._machine !== machine)) return;
     this._leaveOpen();
     const at = middle(target.row);
     index = this._rows.views().findIndex((view) => view.row.start <= at && at <= view.row.end);
@@ -415,7 +412,7 @@ export class TranscriptEditing {
       this._leave(index);
       return;
     }
-    void this._openAt(index + 1, 0);
+    this._openAt(index + 1, 0);
   }
 
   // Escape: the row is saved and focus goes to its time, where Space plays or pauses.
@@ -450,12 +447,11 @@ export class TranscriptEditing {
     this._machine?.dispatch({ type: 'swap-words' });
   }
 
-  async _toggleEditing() {
+  _toggleEditing() {
     const machine = this._machine;
     const hooks = this._hooks;
     if (!machine || !hooks) return;
     if (machine.get().touch) this._leaveOpen();
-    else if (!machine.get().agreed && (!(await hooks.begin()) || this._machine !== machine)) return;
     machine.dispatch({ type: 'toggle-touch' });
   }
 

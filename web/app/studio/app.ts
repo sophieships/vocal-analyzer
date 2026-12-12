@@ -31,7 +31,6 @@ import { captureSheetsForNavigation } from '../components/sheet';
 import { transcriptEdits } from './transcript-edits';
 import * as bands from './presented-for';
 import { isSample } from '../adapters/sample-recording';
-import { runtimeUsableWithoutAsking } from '../runtime-consent';
 import {
   followedJob,
   openId,
@@ -92,12 +91,10 @@ const playback = createPlayback({
   // Space and the arrows act on the open reading while Recordings shows.
   isActive: () => onRecordings() && ['open', 'reanalyzing'].includes(reading.get().kind),
 });
-// The browser build asks for the analyzer's download at the first edit; its notices go where the reading's do.
 const edits = transcriptEdits({
   rows: playback.transcript,
-  runtimeAgreed: () => runtimeAgreed(),
   problem: notices.problem,
-  put: (id, words) => application.putSessionTranscript(id, words, runtimeUsableWithoutAsking),
+  put: (id, words) => application.putSessionTranscript(id, words),
   reanalyze: reanalyzeOpen,
 });
 playback.transcript.editing.onRerun((shown) => studio.hideReanalyze(shown));

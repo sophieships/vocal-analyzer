@@ -10,7 +10,7 @@ const heapBytes = 286e6;
 const cancelled = (error: unknown) =>
   error instanceof ApplicationError && error.code === 'CANCELLED';
 
-test('serializes analyses and transfers disposable bytes while preserving source input', async () => {
+test('serializes analyses and shares immutable audio while preserving source input', async () => {
   const { runtime, workers } = setup();
   const first = task('one');
   const a = runtime.analyze(first);
@@ -18,7 +18,7 @@ test('serializes analyses and transfers disposable bytes while preserving source
   await flush();
   assert.equal(workers[0].messages.length, 1);
   assert.equal(await first.file.text(), 'source');
-  assert.equal(new TextDecoder().decode(workers[0].messages[0].bytes), 'source');
+  assert.equal(await workers[0].messages[0].audio.text(), 'source');
   workers[0].event({ type: 'result', result: report, artifacts: [], heapBytes });
   assert.deepEqual(await a, report);
   await flush();
@@ -345,11 +345,13 @@ test('a runtime file that fails its integrity check is reported as a package fai
 test('worker publishes terminal result only after async Python cleanup permits the next job', async () => {
   const { runInNewContext } = await import('node:vm');
   const events: any[] = [];
-  const files = new Map<string, Uint8Array>();
+  const channels: Float32Array[] = [];
   const globals = new Map<string, unknown>();
   const inputs: any[] = [];
   let finishCleanup: (() => void) | undefined;
   const context: Record<string, any> = {
+    Blob,
+    Float32Array,
     ArrayBuffer,
     Uint8Array,
     URL,
@@ -357,10 +359,6 @@ test('worker publishes terminal result only after async Python cleanup permits t
     TextEncoder,
     TextDecoder,
     testPython: {
-      FS: {
-        writeFile: (name: string, value: Uint8Array) => files.set(name, value),
-        unlink: (name: string) => files.delete(name),
-      },
       globals,
       _module: { HEAP8: { length: heapBytes } },
       runPythonAsync: async (code: string) =>
@@ -368,7 +366,8 @@ test('worker publishes terminal result only after async Python cleanup permits t
           ? new Promise<void>((resolve) => {
               finishCleanup = resolve;
             })
-          : (inputs.push(JSON.parse(globals.get('_browser_input') as string)),
+          : (channels.push(globals.get('_browser_pcm') as Float32Array),
+            inputs.push(JSON.parse(globals.get('_browser_input') as string)),
             JSON.stringify({ report })),
     },
     postMessage: (event: unknown) => events.push(event),
@@ -383,9 +382,9 @@ test('worker publishes terminal result only after async Python cleanup permits t
           version: 2,
           type: 'analyze',
           filename: file.name,
-          audio: { id, kind: 'audio', byteLength: 6 },
+          audio: { id, kind: 'audio', byteLength: 12 },
         },
-        bytes: new ArrayBuffer(6),
+        audio: { samples: Float32Array.of(-1, 0, 0.5), sampleRate: 16000 },
         manifestUrl: 'https://example.test/runtime.json',
       },
     });
@@ -394,7 +393,7 @@ test('worker publishes terminal result only after async Python cleanup permits t
   await flush();
   assert.ok(finishCleanup);
   assert.equal(events.filter((event) => event.type === 'result').length, 0);
-  assert.equal(files.size, 0);
+  assert.deepEqual([...channels[0]], [-1, 0, 0.5]);
   assert.equal(globals.size, 0);
   finishCleanup();
   await flush();

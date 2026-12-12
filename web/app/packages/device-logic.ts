@@ -263,19 +263,6 @@ export function runtimeRemoveConfirm(): { title: string; body: string; confirmLa
   };
 }
 
-/** File extension for a stored file, from its leading bytes; `.bin` when the format is not audio. */
-export function storedFileExtension(head: Uint8Array): string {
-  const text = (start: number, length: number) =>
-    String.fromCharCode(...head.subarray(start, start + length));
-  if (text(0, 4) === 'RIFF' && text(8, 4) === 'WAVE') return '.wav';
-  if (text(0, 4) === 'OggS') return '.ogg';
-  if (text(0, 4) === 'fLaC') return '.flac';
-  if (head[0] === 0x1a && head[1] === 0x45 && head[2] === 0xdf && head[3] === 0xa3) return '.webm';
-  if (text(4, 4) === 'ftyp') return '.m4a';
-  if (text(0, 3) === 'ID3' || (head[0] === 0xff && ((head[1] ?? 0) & 0xe0) === 0xe0)) return '.mp3';
-  return '.bin';
-}
-
 /** Status text for the analysis runtime download; null once it is no longer downloading. */
 export function runtimeDownloadStatus(progress: InstallProgress): string | null {
   if (progress.state === 'verifying')

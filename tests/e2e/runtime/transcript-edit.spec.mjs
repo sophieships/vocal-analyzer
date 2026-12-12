@@ -1,5 +1,5 @@
 // Editing the reading's words with the real acoustic runtime: a recording restored from a backup
-// is re-analyzed with the person's words. The runtime's Python times the corrected word when the
+// is re-analyzed with the person's words. The worker times the corrected word when the
 // edit is saved (the worker's edit-transcript request) and measures the word-aligned formants
 // over the edited words in the re-analysis. transcript-edit-browser.spec.mjs covers the same flow
 // with the fixture runtime.

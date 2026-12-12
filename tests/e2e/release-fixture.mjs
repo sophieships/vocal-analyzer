@@ -22,17 +22,7 @@ async function write(path, contents) {
   await writeFile(path, contents);
 }
 
-// The edit rule and an analysis, as the runtime's Python answers them for the transcript tests: an
-// edit gives each typed word the time of the Whisper word in its place, so a test changes words one
-// for one; an analysis returns `report`, with the edited words as its transcript when it has them,
-// and the provenance block the worker's request names (transcript_edit "1" for edited words).
 const editingAnswers = (report, analysisGate) => `
-      if (code.includes('edit_transcript_json(')) {
-        const { previous, result, words } = JSON.parse(globals.get('_browser_input'));
-        const whisper = previous?.whisper_words ?? result.transcript.segments.map(({ text, start, end }) => ({ text, start, end }));
-        return JSON.stringify({ schema: 1, edited_at: new Date().toISOString(), consumed_by: previous?.consumed_by ?? null, whisper_words: whisper,
-          words: words.map((word, index) => ({ text: word.text, start: whisper[index].start, end: whisper[index].end, changed: word.text !== whisper[index].text })) });
-      }
       if (code.includes('analyze_json(')) {
         ${
           analysisGate
@@ -79,9 +69,8 @@ const EMPTY_WASM = Buffer.from([0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00])
 // `runtimeId` and `fill` (the byte every file repeats) let tests build successive releases.
 // `assetBytes` is the size of each file of the package that Settings installs (the Pyodide
 // WebAssembly, the wheel and the application archive).
-// With `pyodide`, the runtime loads in the acoustic worker (see fakePyodide) and opens saved
-// reports. With `analysis`
-// (a report) it saves transcript edits and analyses (editingAnswers). `analysisGate` names a
+// With `pyodide`, the runtime loads in the acoustic worker. With `analysis` it returns the
+// supplied report with any edited words and their provenance. `analysisGate` names a
 // channel that can hold each analysis until the test tells it to fail or finish.
 export async function writeRuntimeFixture(
   runtime,

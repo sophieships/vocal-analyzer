@@ -1,3 +1,4 @@
+import { applicationMode } from '../application/mode';
 import { UPLOAD_ACCEPT, isUploadableAudio } from '../application/upload-formats';
 import { application } from '../application/bootstrap';
 import { startAnalysisWithinCap } from '../application/audio-length';
@@ -101,7 +102,9 @@ export function studioIntake(host: IntakeHost) {
     if (skipped) {
       notices.warn(
         `${skipped} of ${files.length} files skipped`,
-        'Only WAV, MP3, AIFF, M4A and FLAC files can be analyzed.'
+        applicationMode === 'browser'
+          ? 'Only WAV, MP3, AIFF, M4A, FLAC and WebM files can be analyzed.'
+          : 'Only WAV, MP3, AIFF, M4A and FLAC files can be analyzed.'
       );
     }
     void uploadQueue.upload(uploadable, () => runtimeAgreed());
@@ -111,7 +114,9 @@ export function studioIntake(host: IntakeHost) {
     if (!isUploadableAudio(file)) {
       notices.warn(
         (file?.name || 'This file') + ' cannot be analyzed',
-        'Use WAV, MP3, AIFF, M4A or FLAC.'
+        applicationMode === 'browser'
+          ? 'Use WAV, MP3, AIFF, M4A, FLAC or WebM.'
+          : 'Use WAV, MP3, AIFF, M4A or FLAC.'
       );
       return;
     }

@@ -41,6 +41,8 @@ The CLI, FastAPI server, and browser worker are thin entrypoints over one shared
 
 A stopped live session never persists its preview packets as an `AnalysisResult`. It writes a WAV and submits a normal analysis job (or a held job started on Save) so history, Compare, and benchmarks stay anchored on the batch engine. The benchmark API router is strictly read-only.
 
+The browser worker times transcript edits against stored Whisper words without loading the analyzer. It reads WAV and AIFF samples in chunks. Web Audio decodes compressed formats on the page, where the browser exposes its codecs. Saved analysis receives mono PCM and its sample rate, with the original and stored file hashes kept separately.
+
 **Browser constraints accepted:** analysis and live capture cap at 5 minutes (lower if device RAM/storage constrains it); closing the tab can interrupt active work; shipped code and models are public; one acoustic worker avoids duplicating interpreter memory (live capture takes priority over queued analysis); service workers cache assets only and never run analysis; native-only features (Whisper transcription, forced alignment, CLI) remain in the installed app.
 
 ## 3. Package layout

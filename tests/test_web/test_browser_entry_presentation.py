@@ -50,13 +50,10 @@ def browser_entry():
 
 
 @pytest.fixture
-def feminine_report(browser_entry, tmp_path, sine_200hz) -> dict:
+def feminine_report(browser_entry, sine_200hz) -> dict:
     """A report analyzed under the feminine profile, as the browser store saves it."""
-    audio = tmp_path / "take.wav"
     sine_200hz.scale_peak(0.5)
-    sine_200hz.save(str(audio), "WAV")
     request = {
-        "path": str(audio),
         "settings": {},
         "config": _config("feminine_reference"),
         "preferences": NO_OVERRIDES,
@@ -67,7 +64,13 @@ def feminine_report(browser_entry, tmp_path, sine_200hz) -> dict:
             "runtime": RUNTIME,
         },
     }
-    response = browser_entry.analyze_json(json.dumps(request), lambda _: None, lambda: False)
+    response = browser_entry.analyze_json(
+        json.dumps(request),
+        sine_200hz.values[0],
+        sine_200hz.sampling_frequency,
+        lambda _: None,
+        lambda: False,
+    )
     return json.loads(response)["report"]
 
 

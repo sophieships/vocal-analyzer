@@ -1,3 +1,4 @@
+import { prepareAudio } from '../application/audio-decode';
 import { ApplicationError, validateSettings } from '../application/contracts';
 import type { AnalysisReport, AnalysisSettings, Contracts } from '../application/contracts';
 import {
@@ -101,7 +102,7 @@ export class BrowserAnalysisRuntime {
 
   constructor(private readonly options: RuntimeOptions) {}
 
-  /** The edited transcript the Python rule makes of `input.words`; queued behind analyses, after live capture. */
+  /** Time `input.words` after pending analyses and live capture. */
   editTranscript(input: TranscriptEditInput): Promise<Contracts['EditedTranscript']> {
     if (this.closed)
       return Promise.reject(new ApplicationError('WORKER_CLOSED', 'Runtime is closed.'));
@@ -310,7 +311,14 @@ export class BrowserAnalysisRuntime {
           else if (event.type === 'error') {
             if (event.error.code === 'PACKAGE_FAILURE') this.options.onPackageFailure?.();
             this.resetWorker();
-            this.finish(undefined, new ApplicationError(event.error.code, event.error.message));
+            this.finish(
+              undefined,
+              new ApplicationError(
+                event.error.code,
+                event.error.message,
+                event.error.code === 'validation_failed' ? 422 : undefined
+              )
+            );
           }
         } catch (error) {
           this.resetWorker();
@@ -333,7 +341,7 @@ export class BrowserAnalysisRuntime {
           new ApplicationError('CONTRACT_INVALID', 'Worker response could not be decoded.')
         );
       };
-      const bytes = 'file' in pending.task ? await pending.task.file.arrayBuffer() : undefined;
+      const audio = 'file' in pending.task ? await prepareAudio(pending.task.file) : undefined;
       if (!current()) return;
       const { jobId, requestId, generation } = pending.task;
       const identity = { version: WORKER_PROTOCOL_VERSION, jobId, requestId, generation } as const;
@@ -350,7 +358,7 @@ export class BrowserAnalysisRuntime {
               audio: {
                 id: jobId,
                 kind: 'audio',
-                byteLength: bytes!.byteLength,
+                byteLength: audio instanceof Blob ? audio.size : audio!.samples.byteLength,
                 mediaType: pending.task.file.type,
               },
               ...(pending.task.speakerEmbedding
@@ -376,11 +384,15 @@ export class BrowserAnalysisRuntime {
       worker.postMessage(
         {
           request: parseWorkerRequest(request),
-          bytes,
-          manifestUrl: this.options.manifestUrl,
-          expectedApplicationSha256: this.options.expectedApplicationSha256,
+          audio,
+          ...('words' in pending.task
+            ? {}
+            : {
+                manifestUrl: this.options.manifestUrl,
+                expectedApplicationSha256: this.options.expectedApplicationSha256,
+              }),
         },
-        bytes ? [bytes] : []
+        audio && !(audio instanceof Blob) ? [audio.samples.buffer] : []
       );
     } catch (error) {
       if (!current()) return;
