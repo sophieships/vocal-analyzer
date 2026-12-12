@@ -39,7 +39,7 @@ Reached via `DeviceOperations.restoreBackup` (`restore.ts`):
 
 ## Restore journal and 60-second undo
 
-Both builds record a version-1 restore journal containing `applied_at`, added session/job/practice-record IDs, added speaker references (`name`, creation time), `replaced` keys, and before/after preferences and config (excluded from exports; overwritten by subsequent restores):
+Both builds record a restore journal (version 2 in the installed app, version 1 in the browser) containing `applied_at`, added session/job/practice-record IDs, added speaker references (`name`, creation time), `replaced` keys, and before/after preferences and config (excluded from exports; overwritten by subsequent restores):
 
 - **Installed server (`last-restore.json` in the data root):** Written whole before the first mutation so crashes, kills, or power loss leave a recoverable record. At startup (before serving requests) and before the next restore:
   - An interrupted (`applying`) journal rolls back using the same rule as Undo: removes added items, restores each replaced preference section and setting that still holds the restored value, keeps and logs any value changed externally (for example via the CLI while the server was down), and removes the journal.
