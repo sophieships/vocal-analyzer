@@ -1,7 +1,7 @@
 //! The `vocal_analyzer_core` Python module: vocal-core for the server, the CLI and the
 //! benchmarks.
 
-use numpy::{AllowTypeChange, IntoPyArray, PyArray1, PyArrayLikeDyn};
+use numpy::{AllowTypeChange, IntoPyArray, PyArray1, PyArrayLike1, PyArrayLikeDyn};
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 use pyo3::types::PyTuple;
@@ -94,8 +94,23 @@ impl StreamingDecimator {
     }
 }
 
+/// Smoothed cepstral peak prominence in dB for mono PCM.
+#[pyfunction]
+fn extract_cpps(
+    py: Python<'_>,
+    samples: PyArrayLike1<'_, f64, AllowTypeChange>,
+    sample_rate_hz: u32,
+) -> Option<f64> {
+    let view = samples.as_array();
+    let mut pcm = Vec::with_capacity(vocal_core::cpps::input_capacity(view.len())?);
+    pcm.extend(view.iter().copied());
+    drop(samples);
+    py.detach(move || vocal_core::cpps::extract_cpps(pcm, sample_rate_hz))
+}
+
 #[pymodule]
 fn vocal_analyzer_core(module: &Bound<'_, PyModule>) -> PyResult<()> {
+    module.add_function(wrap_pyfunction!(extract_cpps, module)?)?;
     module.add_class::<StreamingDecimator>()?;
     acoustics::register(module)?;
     levels::register(module)?;

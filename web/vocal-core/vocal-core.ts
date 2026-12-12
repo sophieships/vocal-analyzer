@@ -110,6 +110,8 @@ export interface VocalCore {
     wide: SibilantBand | null;
   };
   exerciseTargetProfileJson(this: void, request: string): string;
+  /** Smoothed cepstral peak prominence in dB, or null for an undefined measurement. */
+  extractCpps(samples: Mono, sampleRateHz: number): number | null;
   goalProfileJson(this: void, request: string): string;
   hnrDb(samples: Mono, rate: number, minPitch?: number): number | null;
   intensity(
@@ -229,6 +231,20 @@ export async function loadVocalCore(
       return { standard: band(0), wide: band(8) };
     },
     goalProfileJson: (request) => profileJson(request, () => core.goal_profile_run()),
+    extractCpps(samples, sampleRateHz) {
+      if (!Number.isInteger(sampleRateHz) || sampleRateHz < 0 || sampleRateHz > 0xffffffff) {
+        throw new RangeError('Expected an unsigned integer sample rate.');
+      }
+      const pointer = core.cpps_input(samples.length) >>> 0;
+      if (!pointer) throw new RangeError('Cannot allocate CPPS input.');
+      try {
+        new Float64Array(core.memory.buffer, pointer, samples.length).set(samples);
+        const db = core.extract_cpps(sampleRateHz);
+        return optional(db);
+      } finally {
+        core.cpps_free();
+      }
+    },
     exerciseTargetProfileJson: (request) =>
       profileJson(request, () => core.exercise_target_profile_run()),
     hnrDb(samples, rate, minPitch = 75) {

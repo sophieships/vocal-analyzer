@@ -11,6 +11,7 @@
 
 pub mod analyzer;
 pub mod config;
+pub mod cpps;
 pub mod exercise_config;
 mod exercise_parsing;
 pub mod exercise_scoring;

@@ -21,6 +21,9 @@ export interface CoreExports {
   last_error_len(): number;
   live_allocation_bytes(): number;
   live_allocation_count(): number;
+  cpps_input(length: number): number;
+  extract_cpps(sampleRateHz: number): number;
+  cpps_free(): void;
   recording_new(length: number): number;
   recording_free(handle: number): void;
   recording_input(handle: number): number;
@@ -79,6 +82,9 @@ export const EXPORTED_FUNCTIONS = [
   'last_error_len',
   'live_allocation_bytes',
   'live_allocation_count',
+  'cpps_input',
+  'extract_cpps',
+  'cpps_free',
   'recording_new',
   'recording_free',
   'recording_input',
