@@ -501,3 +501,24 @@ class _SibilantBand(TypedDict):
 def sibilant_batch(
     pcm_16khz: npt.ArrayLike, voiced_times: npt.ArrayLike, source: npt.ArrayLike, source_rate: float
 ) -> dict[str, _SibilantBand | None]: ...
+
+class ProbPitchFrame(TypedDict):
+    time_s: float
+    f0_hz: float | None
+    voiced: bool
+    confidence: float
+
+def track_pitch_viterbi(
+    samples: npt.ArrayLike,
+    sample_rate_hz: int,
+    *,
+    pitch_floor_hz: float = ...,
+    pitch_ceiling_hz: float = ...,
+    hop_s: float = ...,
+    window_s: float = ...,
+    voicing_threshold: float | None = ...,
+    voicing_switch_cost: float | None = ...,
+    octave_cost_per_oct: float | None = ...,
+    nacf_weight: float | None = ...,
+    salience_weight: float | None = ...,
+) -> list[ProbPitchFrame]: ...

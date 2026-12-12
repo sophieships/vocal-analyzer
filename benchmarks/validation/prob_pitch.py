@@ -35,7 +35,7 @@ from benchmarks.validation.reference_tracks import (
 )
 from vocal_analyzer.benchmark_reader.paths import CORPUS_DIR, REPO_ROOT
 from vocal_analyzer.engine.audio import load_audio
-from vocal_analyzer.engine.pitch import extract_pitch_frame_track
+from vocal_analyzer.engine.pitch import adaptive_pitch_bounds
 
 # Freeze the original three prompts per speaker even in a larger or partial cache.
 PTDB_PROMPTS = {
@@ -244,13 +244,17 @@ def _latency(rate: int) -> None:
 
 
 def _estimates(sound: parselmouth.Sound) -> tuple[Track, Track, Track]:
-    praat = extract_pitch_frame_track(sound, time_step=HOP)
+    wide = sound.to_pitch_ac(pitch_floor=60, pitch_ceiling=700, very_accurate=True)
+    floor, ceiling = adaptive_pitch_bounds(wide.selected_array["frequency"])
+    praat = sound.to_pitch_ac(
+        pitch_floor=floor, pitch_ceiling=ceiling, time_step=HOP, very_accurate=True
+    )
     audio = sound.values[0]
     offline = _track(core.track_pitch_viterbi(audio, RATE))
     stream = _track([f for _, _, frames in _packets(audio, RATE) for f in frames])
     if not np.array_equal(stream.times_s, offline.times_s):
         raise ValueError("Streaming and offline frame times differ")
-    return Track(praat.times_s, praat.frequencies_hz), offline, stream
+    return Track(praat.xs(), praat.selected_array["frequency"]), offline, stream
 
 
 def _report(name: str, clips: Iterator[Clip], expected: int) -> None:

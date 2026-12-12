@@ -14,6 +14,15 @@ interface CoreExports {
   readonly memory: WebAssembly.Memory;
   batch_new(): number;
   batch_input(handle: number, slot: number, length: number): number;
+  batch_pitch(
+    handle: number,
+    rate: number,
+    floor: number,
+    ceiling: number,
+    hop: number,
+    window: number
+  ): number;
+  batch_pitch_len(handle: number): number;
   batch_free(handle: number): void;
   batch_perturbation(handle: number, rate: number, firstS: number, hopS: number): number;
   batch_harmonics(handle: number, rate: number, f0: number): number;
@@ -66,6 +75,8 @@ const EXPORTED_FUNCTIONS = [
   'batch_new',
   'batch_input',
   'batch_free',
+  'batch_pitch',
+  'batch_pitch_len',
   'batch_perturbation',
   'batch_harmonics',
   'batch_sibilants',
@@ -166,6 +177,15 @@ interface SibilantBand {
 export interface VocalCore {
   // Run whole-recording batches in a disposable WASM instance separate from the
   // live Practice worker. Linear memory retains its peak size after batch_free.
+  pitchTrack(
+    this: void,
+    pcm: Float64Array,
+    rate: number,
+    floor: number,
+    ceiling: number,
+    hop: number,
+    window: number
+  ): Float64Array;
   /** Regular F0 contour in Hz with zeros for unvoiced frames. */
   perturbation(
     pcm: Float64Array,
@@ -202,13 +222,9 @@ export interface VocalCore {
   };
   exerciseTargetProfileJson(this: void, request: string): string;
   goalProfileJson(this: void, request: string): string;
-  /** Throws a `RangeError` with the core's message for an invalid configuration. */
   createDecimator(sourceRateHz: number, targetRateHz: number, numTaps: number): Decimator;
-  /** Throws an `Error` with the core's message for an invalid configuration. */
   createLiveSession(configJson: string): LiveSession;
-  /** Throws a `RangeError` with the core's message when sample rate is below 16 kHz. */
   createSnapshotSession(sourceRateHz: number): SnapshotSession;
-  /** Throws a `RangeError` with the core's message for invalid rate/lag parameters. */
   createProbPitchSmoother(sampleRateHz: number, lagFrames?: number): ProbPitchSmoother;
   /** The module's linear memory in bytes, which only grows. */
   memoryBytes(): number;
@@ -264,6 +280,11 @@ export async function loadVocalCore(
     }
   }
   return {
+    pitchTrack(pcm, rate, floor, ceiling, hop, window) {
+      return batch(core, [pcm], core.batch_pitch_len, (handle) =>
+        core.batch_pitch(handle, rate, floor, ceiling, hop, window)
+      );
+    },
     perturbation(pcm, rate, f0, firstS, hopS) {
       const [jitter, shimmer] = batch(core, [pcm, f0], 2, (handle) =>
         core.batch_perturbation(handle, rate, firstS, hopS)
@@ -354,7 +375,7 @@ function optional(value: number): number | null {
 function batch(
   core: CoreExports,
   inputs: Float64Array[],
-  size: number,
+  size: number | ((handle: number) => number),
   run: (handle: number) => number
 ): Float64Array {
   const handle = core.batch_new() >>> 0;
@@ -366,7 +387,9 @@ function batch(
       new Float64Array(core.memory.buffer, ptr, input.length).set(input);
     });
     const ptr = run(handle) >>> 0;
-    return new Float64Array(core.memory.buffer, ptr, size).slice();
+    if (!ptr) throw new RangeError('Invalid batch input.');
+    const length = typeof size === 'number' ? size : size(handle);
+    return new Float64Array(core.memory.buffer, ptr, length).slice();
   } finally {
     core.batch_free(handle);
   }
@@ -555,21 +578,15 @@ class WasmProbPitchSmoother implements ProbPitchSmoother {
     const handle = this.#live();
     const input = this.#core.prob_pitch_pcm_input(handle, samples.length) >>> 0;
     new Float64Array(this.#core.memory.buffer, input, samples.length).set(samples);
-    const failed = this.#core.prob_pitch_push(handle) !== 0;
-    const output = read(
-      this.#core,
-      this.#core.prob_pitch_output_ptr(handle),
-      this.#core.prob_pitch_output_len(handle)
-    );
-    if (failed) {
-      throw new Error(output);
-    }
-    return output;
+    return this.#result(handle, this.#core.prob_pitch_push(handle));
   }
 
   flush(): string {
     const handle = this.#live();
-    const failed = this.#core.prob_pitch_flush(handle) !== 0;
+    return this.#result(handle, this.#core.prob_pitch_flush(handle));
+  }
+
+  #result(handle: number, failed: number): string {
     const output = read(
       this.#core,
       this.#core.prob_pitch_output_ptr(handle),

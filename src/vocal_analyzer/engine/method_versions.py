@@ -1,7 +1,24 @@
 """Measurement definitions, independent of the serialized storage schema."""
 
 ANALYSIS_METHOD_VERSIONS: dict[str, str] = {
-    "pitch.range": "2",
+    "pitch.mean": "2",
+    "pitch.median": "2",
+    "pitch.min": "2",
+    "pitch.max": "2",
+    "pitch.std_dev": "2",
+    "pitch.percentage_voiced": "2",
+    "pitch.std_dev_semitones": "2",
+    "pitch.effective_floor_hz": "2",
+    "pitch.effective_ceiling_hz": "2",
+    "pitch.p5_hz": "2",
+    "pitch.p25_hz": "2",
+    "pitch.p75_hz": "2",
+    "pitch.p95_hz": "2",
+    "pitch.iqr_hz": "2",
+    "pitch.pitch_dynamism_quotient": "2",
+    "pitch.range": "3",
+    "f0_tilt_coherence.score": "4",
+    "f0_tilt_coherence.classification": "4",
     "center_of_gravity_hz": "4",
     "spread_hz": "4",
     "skewness": "4",
@@ -15,7 +32,7 @@ ANALYSIS_METHOD_VERSIONS: dict[str, str] = {
     "h1_a3_db": "2",
     # Exact paths: leaf names such as "scale" are too generic to version on their own.
     **{
-        f"resonance_scale.{field}": "2"
+        f"resonance_scale.{field}": "3"
         for field in (
             "scale",
             "interval_low",
@@ -84,8 +101,8 @@ _CEILING_SEARCH_METHOD_VERSIONS: dict[str, str] = {
     },
     "corrected_h1_h2_db": "4",
     "h1_a3_db": "4",
-    "f0_tilt_coherence.score": "3",
-    "f0_tilt_coherence.classification": "3",
+    "f0_tilt_coherence.score": "5",
+    "f0_tilt_coherence.classification": "5",
 }
 
 # The provenance block makes every configuration-dependent method explicit.

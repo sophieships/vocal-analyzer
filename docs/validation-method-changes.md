@@ -3,6 +3,14 @@
 Measurement-method changes that move stored numbers or a model's evidence tier.
 The evidence tiers themselves are in [validation.md](validation.md).
 
+- Saved pitch uses the [probabilistic tracker](../benchmarks/validation/PROB_PITCH.md).
+  Median, spread and voiced-frame selection now use the Viterbi path. Pitch and
+  expressiveness are method 2, percentile range is method 3, and the harmonic
+  resonance scale and F0/tilt coherence also change versions. Stored readings
+  keep their original methods. The packaged PVQD v3 model was trained with
+  Praat pitch and declines these new inputs (`incompatible_model`). Existing
+  saved predictions retain their model and evidence metadata.
+
 - Pitch range (`pitch.range`, method 2) is the 95th minus the 5th percentile of
   voiced F0, with linear interpolation between sorted frames. A single frame can
   set either endpoint of the old minimum-to-maximum span. On the PVQD pilot

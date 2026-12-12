@@ -2,7 +2,7 @@
 //! The host copies the result before freeing the handle.
 
 use std::ptr;
-use vocal_core::{harmonics, perturbation, sibilant_batch};
+use vocal_core::{harmonics, perturbation, prob_pitch, sibilant_batch};
 
 #[derive(Debug, Default)]
 pub struct Batch {
@@ -99,4 +99,42 @@ pub unsafe extern "C" fn batch_sibilants(handle: *mut Batch, rate: f64) -> *cons
         });
     }
     b.output.as_ptr()
+}
+
+/// Return interleaved frame centers and F0, with zero for unvoiced frames.
+/// # Safety
+/// `handle` is a live pointer from [`batch_new`].
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn batch_pitch(
+    handle: *mut Batch,
+    rate: u32,
+    pitch_floor_hz: f64,
+    pitch_ceiling_hz: f64,
+    hop_s: f64,
+    window_s: f64,
+) -> *const f64 {
+    let b = unsafe { &mut *handle };
+    let config = prob_pitch::ProbPitchConfig {
+        pitch_floor_hz,
+        pitch_ceiling_hz,
+        hop_s,
+        window_s,
+        ..Default::default()
+    };
+    let pcm = std::mem::take(&mut b.inputs[0]);
+    let Ok(frames) = prob_pitch::track_pitch_viterbi(pcm, rate, &config) else {
+        return ptr::null();
+    };
+    b.inputs[0] = frames
+        .into_iter()
+        .flat_map(|f| [f.time_s, f.f0_hz.unwrap_or(0.0)])
+        .collect();
+    b.inputs[0].as_ptr()
+}
+
+/// # Safety
+/// `handle` is a live pointer from [`batch_new`] after [`batch_pitch`].
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn batch_pitch_len(handle: *const Batch) -> usize {
+    unsafe { &*handle }.inputs[0].len()
 }

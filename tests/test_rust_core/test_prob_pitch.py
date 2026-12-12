@@ -120,8 +120,9 @@ for (let i = 0; i < pcm.length; i += 320) {{
 }}
 frames.push(...JSON.parse(smoother.flush()));
 smoother.free();
+const offline = Array.from(core.pitchTrack(pcm, 16000, 75, 600, 0.01, 0.05));
 const leaks = core.liveAllocations();
-process.stdout.write(JSON.stringify({{ frames, leaks }}));
+process.stdout.write(JSON.stringify({{ frames, offline, leaks }}));
 """,
         encoding="utf-8",
     )
@@ -134,6 +135,8 @@ process.stdout.write(JSON.stringify({{ frames, leaks }}));
     )
     payload = json.loads(proc.stdout)
     assert payload["leaks"] == {"count": 0, "bytes": 0}
+    native = vc.track_pitch_viterbi(samples, 16000, pitch_floor_hz=75, pitch_ceiling_hz=600)
+    assert payload["offline"] == [x for f in native for x in (f["time_s"], f["f0_hz"] or 0)]
     wasm_frames = payload["frames"]
     assert len(wasm_frames) == len(py_frames)
     for py_f, w_f in zip(py_frames, wasm_frames, strict=True):
@@ -141,3 +144,16 @@ process.stdout.write(JSON.stringify({{ frames, leaks }}));
         assert w_f["time_s"] == py_f["time_s"]
         assert w_f["f0_hz"] == py_f["f0_hz"]
         assert w_f["confidence"] == py_f["confidence"]
+
+
+def test_rumble_does_not_mask_voice_across_chunks_or_reset() -> None:
+    t = np.arange(8000) / 16000
+    samples = 0.7 * np.sin(2 * np.pi * 25 * t) + 0.15 * np.sin(2 * np.pi * 200 * t)
+    offline = vc.track_pitch_viterbi(samples, 16000)
+    assert len(offline) == 46
+    assert all(f["f0_hz"] == pytest.approx(200, abs=1) for f in offline)
+    smoother = vc.FixedLagPitchSmoother(16000)
+    smoother.push_samples(samples[:1721])
+    smoother.reset()
+    frames = [f for chunk in np.array_split(samples, 37) for f in smoother.push_samples(chunk)]
+    assert frames + smoother.flush() == offline

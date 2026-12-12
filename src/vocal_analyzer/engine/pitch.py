@@ -2,15 +2,13 @@
 
 from __future__ import annotations
 
-import logging
+import sys
 from dataclasses import dataclass
 
 import numpy as np
 import parselmouth
 
 from vocal_analyzer.models.results import PitchResult
-
-logger = logging.getLogger(__name__)
 
 
 @dataclass
@@ -36,53 +34,35 @@ _DEFAULT_FLOOR = 75.0
 _DEFAULT_CEILING = 600.0
 
 
-def _adaptive_pitch_bounds(sound: parselmouth.Sound) -> tuple[float, float]:
-    """Compute speaker-adapted pitch bounds via De Looze & Hirst (2008).
+def _track(sound: parselmouth.Sound, floor: float, ceiling: float, hop: float) -> np.ndarray:
+    """Return frame centers and F0 in Hz, with zero for unvoiced frames."""
+    rate = round(sound.sampling_frequency)
+    samples = sound.values[0] if sound.n_channels == 1 else sound.values.mean(axis=0)
+    # At the lowest supported floor, allow two periods plus interpolation neighbors.
+    window = max(0.050, 2 / floor + 4 / rate)
+    if sys.platform == "emscripten":
+        from pyodide.ffi import to_js
 
-    First pass with a wide range (60-700 Hz), then narrow to
-    0.75*Q1 .. 1.5*Q3 of voiced F0 values, clamped to [60, 700] Hz.
-    Falls back to default bounds (75-600 Hz) if fewer than 4 voiced
-    frames are found or if the computed range is degenerate.
-    """
-    try:
-        pitch = sound.to_pitch_ac(
-            pitch_floor=60.0,
-            pitch_ceiling=700.0,
-            very_accurate=True,
-        )
-    except parselmouth.PraatError:
-        logger.warning(
-            "Adaptive pitch: first-pass extraction failed, using defaults.",
-            exc_info=True,
-        )
-        return (_DEFAULT_FLOOR, _DEFAULT_CEILING)
+        from __main__ import _pitch_track
 
-    pitch_values = pitch.selected_array["frequency"]
-    voiced_values = pitch_values[pitch_values > 0]
+        pairs = _pitch_track(to_js(samples), rate, floor, ceiling, hop, window)
+        return np.asarray(pairs.to_py(), dtype=float).reshape(-1, 2)
 
-    if len(voiced_values) < 4:
-        logger.info(
-            "Adaptive pitch: only %d voiced frames in first pass, using defaults.",
-            len(voiced_values),
-        )
-        return (_DEFAULT_FLOOR, _DEFAULT_CEILING)
+    from vocal_analyzer_core import track_pitch_viterbi
 
-    q1, q3 = np.percentile(voiced_values, [25, 75])
-    floor = max(60.0, 0.75 * q1)
-    ceiling = min(700.0, 1.5 * q3)
+    frames = track_pitch_viterbi(
+        samples, rate, pitch_floor_hz=floor, pitch_ceiling_hz=ceiling, hop_s=hop, window_s=window
+    )
+    return np.array([(f["time_s"], f["f0_hz"] or 0.0) for f in frames]).reshape(-1, 2)
 
-    if floor >= ceiling:
-        logger.warning(
-            "Adaptive pitch: computed floor %.1f Hz >= ceiling %.1f Hz "
-            "(Q1=%.1f, Q3=%.1f), using defaults.",
-            floor,
-            ceiling,
-            q1,
-            q3,
-        )
-        return (_DEFAULT_FLOOR, _DEFAULT_CEILING)
 
-    return (round(float(floor), 1), round(float(ceiling), 1))
+def adaptive_pitch_bounds(frequencies: np.ndarray) -> tuple[float, float]:
+    """Narrow a 60-700 Hz first pass to the speaker (De Looze & Hirst, 2008)."""
+    voiced = frequencies[frequencies > 0]
+    if voiced.size < 4:
+        return _DEFAULT_FLOOR, _DEFAULT_CEILING
+    q1, q3 = np.percentile(voiced, [25, 75])
+    return round(max(60.0, 0.75 * float(q1)), 1), round(min(700.0, 1.5 * float(q3)), 1)
 
 
 def extract_pitch_frame_track(
@@ -94,26 +74,16 @@ def extract_pitch_frame_track(
     time_step: float | None = None,
 ) -> PitchFrameTrack:
     """Extract frame-level F0 values with the same bounds policy as summaries."""
-    effective_floor = pitch_floor
-    effective_ceiling = pitch_ceiling
-
     if adaptive and pitch_floor == _DEFAULT_FLOOR and pitch_ceiling == _DEFAULT_CEILING:
-        effective_floor, effective_ceiling = _adaptive_pitch_bounds(sound)
+        wide = _track(sound, 60.0, 700.0, 0.010)
+        pitch_floor, pitch_ceiling = adaptive_pitch_bounds(wide[:, 1])
 
-    pitch = sound.to_pitch_ac(
-        time_step=time_step,
-        pitch_floor=effective_floor,
-        pitch_ceiling=effective_ceiling,
-        very_accurate=True,
-    )
+    frames = _track(sound, pitch_floor, pitch_ceiling, 0.010 if time_step is None else time_step)
     return PitchFrameTrack(
-        frequencies_hz=pitch.selected_array["frequency"],
-        # pitch.xs() is the vectorized frame-center times — identical to
-        # calling get_time_from_frame_number per frame (~60k Praat calls for
-        # 10-min audio), in one C-level call.
-        times_s=pitch.xs(),
-        effective_floor_hz=effective_floor,
-        effective_ceiling_hz=effective_ceiling,
+        frequencies_hz=frames[:, 1],
+        times_s=frames[:, 0] + sound.xmin,
+        effective_floor_hz=pitch_floor,
+        effective_ceiling_hz=pitch_ceiling,
     )
 
 

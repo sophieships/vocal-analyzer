@@ -20,7 +20,16 @@ units, serialization shape, or implementation refactors preserving the estimator
 Document the scientific change and version bump in the same PR. Never relabel old
 results with today's map. Unchanged methods in the initial map remain implicitly 1.
 
-`pitch.range` is version `"2"`. It subtracts the 5th percentile of the voiced F0
+All saved `pitch.*` fields except range are version `"2"`, including effective
+bounds, voicing, percentiles and semitone spread. Version 1 used Praat
+autocorrelation. Version 2 uses the Rust probabilistic tracker with a 55 Hz
+high-pass, 50 ms windows (extended at the lowest floors for two periods
+and four samples), 10 ms hops and exact Viterbi decoding. The adaptive
+60–700 Hz pass still narrows to 0.75 × Q1 and 1.5 × Q3, clamped to that
+range. Fewer than four voiced frames use 75–600 Hz. Explicit bounds and
+disabled adaptation use one pass. These branches share the same stamps.
+
+`pitch.range` is version `"3"`. Like version 2 it subtracts the 5th percentile of the voiced F0
 frames from the 95th, using NumPy's linear interpolation and rounding the span to
 0.1 Hz. Version 1 subtracted the lowest voiced frame from the highest.
 
@@ -62,7 +71,7 @@ changed.
   (`sibilants.wide_band.center_of_gravity_hz`, etc.) so leaf keys do not match them. Additive;
   `schema_version` stays `"2"`.
 - **`resonance_scale`:** Secondary harmonic-envelope template estimate alongside canonical
-  formant dispersion. Its six fields are stamped `"2"` under exact paths
+  formant dispersion. Its six fields use the new F0 track and are stamped `"3"` under exact paths
   (`resonance_scale.scale`, etc.); see [`resonance-scale.md`](resonance-scale.md). Additive;
   `schema_version` stays `"2"`.
 
@@ -109,7 +118,7 @@ they never change a stamp (ADR 0013). The formant result records them as
 | Per-vowel segment F1–F3, stability, class, interval boundaries and duration | 3 | 1; 2 when the retry ran |
 | Per-vowel class-summary medians, F1/F2 spread, class and count | 3 | 1; 2 when the retry ran |
 | Corrected H1–H2 and H1–A3 | 4 | 2; 3 when the retry ran |
-| F0/tilt coherence score and classification | 3 | 1; 2 when the retry ran |
+| F0/tilt coherence score and classification | 5 | 3 with Praat pitch |
 
 Each number is one no build wrote for that field before, so every report analyzed
 with the search before 22 Nov 2026 compares as a different method with one analyzed
@@ -130,7 +139,10 @@ pitch use independent extraction paths and retain their methods. CPPS on recordi
 longer than 10 s is computed in chunks under the same version
 ([chunked-cpps.md](chunked-cpps.md)).
 
-The packaged PVQD perception model pins the methods of the search. A recording
+F0/tilt coherence uses the new pitch median and is version 4 without the
+search and 5 with it. The packaged PVQD v3 perception model pins the older
+pitch methods as well as the search methods. New results receive
+`incompatible_model` and no prediction. For compatible older inputs, a recording
 whose formant result records that the retry ran gets experimental CAPE-V
 predictions (severity, roughness, breathiness and strain), because only 5 rated
 recordings took the retry (`docs/validation.md`). Training lists those

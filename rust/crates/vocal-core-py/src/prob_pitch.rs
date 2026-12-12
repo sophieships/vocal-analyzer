@@ -102,7 +102,9 @@ fn track_pitch_viterbi<'py>(
         nacf_weight,
         salience_weight,
     );
-    let frames = prob_pitch::track_pitch_viterbi(&data, rate, &cfg).map_err(value_error)?;
+    let frames = py
+        .detach(|| prob_pitch::track_pitch_viterbi(data, rate, &cfg))
+        .map_err(value_error)?;
     frames.into_iter().map(|f| to_frame_dict(py, f)).collect()
 }
 

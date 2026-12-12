@@ -91,6 +91,7 @@ async function handle(data: unknown): Promise<void> {
     );
     if (request.type !== 'edit-transcript') {
       const core = await liveCore();
+      if (request.type === 'analyze') py.globals.set('_pitch_track', core.pitchTrack);
       py.globals.set('_goal_profile_json', core.goalProfileJson);
       if (request.type === 'exercises')
         py.globals.set('_exercise_target_profile_json', core.exerciseTargetProfileJson);
@@ -213,6 +214,7 @@ analyze_json(_browser_input, _browser_progress, _browser_cancelled)
     } finally {
       py.globals.delete('_browser_input');
       py.globals.delete('_goal_profile_json');
+      py.globals.delete('_pitch_track');
       py.globals.delete('_browser_progress');
       py.globals.delete('_browser_cancelled');
       if (written) py.FS.unlink(path);
