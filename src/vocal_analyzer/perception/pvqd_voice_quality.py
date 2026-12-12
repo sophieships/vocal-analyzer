@@ -20,6 +20,7 @@ from vocal_analyzer.models.results import (
     VoiceQualityPerceptionResult,
 )
 from vocal_analyzer.perception.features import (
+    FEATURE_METHOD_FIELDS,
     FEATURE_SCHEMA_VERSION,
     export_feature_vector,
 )
@@ -28,9 +29,9 @@ from vocal_analyzer.perception.models import RidgeModel
 logger = logging.getLogger(__name__)
 
 PVQD_VOICE_QUALITY_MODEL_NAME = "pvqd-voice-quality"
-PVQD_VOICE_QUALITY_MODEL_VERSION = "pvqd-perception-v3"
+PVQD_VOICE_QUALITY_MODEL_VERSION = "pvqd-perception-v4"
 PVQD_VOICE_QUALITY_ARTIFACT_SCHEMA_VERSION = "pvqd-voice-quality-artifact-v2"
-PVQD_VOICE_QUALITY_ARTIFACT_RESOURCE = "artifacts/pvqd_voice_quality_v3.json"
+PVQD_VOICE_QUALITY_ARTIFACT_RESOURCE = "artifacts/pvqd_voice_quality_v4.json"
 PVQD_VOICE_QUALITY_TARGET_NAMES = (
     "cape_v_severity",
     "cape_v_roughness",
@@ -85,6 +86,8 @@ class PVQDVoiceQualityArtifact:
             raise ValueError(f"Unsupported PVQD artifact schema {self.schema_version!r}")
         if self.feature_schema_version != FEATURE_SCHEMA_VERSION:
             raise ValueError(f"Unsupported feature schema {self.feature_schema_version!r}")
+        if set(self.method_versions) != set(FEATURE_METHOD_FIELDS):
+            raise ValueError("method_versions must pin every input measurement")
         if self.model_name != PVQD_VOICE_QUALITY_MODEL_NAME:
             raise ValueError("PVQD voice-quality artifact has unexpected model_name")
         if self.model_version != PVQD_VOICE_QUALITY_MODEL_VERSION:
@@ -225,7 +228,7 @@ def predict_pvqd_voice_quality(
         _refuse(result, "low_signal_quality")
         return None
     # Imputing a feature from the PVQD training means makes the prediction
-    # experimental. So do the surplus-pole retry, which only 5 rated recordings took,
+    # experimental. So do the surplus-pole retry, which only 6 rated recordings took,
     # the four-formant F4 refit, which none took, and a result that
     # does not say whether it took them.
     formants = result.formants

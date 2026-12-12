@@ -3,7 +3,7 @@
 Two concerns live here:
 
 * Quality pins that load the committed runtime artifact and validation report
-  and assert the blessed v3 held-out macro/per-target MAE have not drifted and
+  and assert the blessed v4 held-out macro/per-target MAE have not drifted and
   stay inside the production bless gates. These are regression floors, not new
   scientific thresholds: the blessed values are the ground truth and the
   tolerances only catch drift from a re-train or a metric-code change.
@@ -30,20 +30,20 @@ from benchmarks.perception.pvqd_voice_quality import (
 from benchmarks.validation import pvqd
 from vocal_analyzer.perception.pvqd_voice_quality import PVQDVoiceQualityArtifact
 
-REPORT_PATH = Path("benchmarks/perception/pvqd_voice_quality_v3_report.json")
-ARTIFACT_PATH = Path("src/vocal_analyzer/perception/artifacts/pvqd_voice_quality_v3.json")
+REPORT_PATH = Path("benchmarks/perception/pvqd_voice_quality_v4_report.json")
+ARTIFACT_PATH = Path("src/vocal_analyzer/perception/artifacts/pvqd_voice_quality_v4.json")
 
-# Blessed v3 held-out values, transcribed from the committed report. The pins
+# Blessed v4 held-out values, transcribed from the committed report. The pins
 # below assert the committed artifacts still reproduce these exactly (to a tight
 # absolute tolerance) so a re-train or metric-code change that silently degrades
 # the model fails CI rather than re-blessing quietly.
-BLESSED_V3_HELD_OUT_MACRO_MAE = 11.06242392442273
-BLESSED_V3_HELD_OUT_MACRO_R2 = 0.5346570683684143
-BLESSED_V3_HELD_OUT_TARGET_MAE = {
-    "cape_v_severity": 13.12637829325932,
-    "cape_v_roughness": 8.733657335341503,
-    "cape_v_breathiness": 12.062759876247691,
-    "cape_v_strain": 10.326900192842402,
+BLESSED_V4_HELD_OUT_MACRO_MAE = 11.358641518861173
+BLESSED_V4_HELD_OUT_MACRO_R2 = 0.48283955971921566
+BLESSED_V4_HELD_OUT_TARGET_MAE = {
+    "cape_v_severity": 13.7422036058436,
+    "cape_v_roughness": 9.484293685792833,
+    "cape_v_breathiness": 11.322533814215364,
+    "cape_v_strain": 10.885534969592893,
 }
 # A tight regression tolerance: detects drift, not a loose acceptance band.
 REGRESSION_TOLERANCE = 1e-6
@@ -57,24 +57,24 @@ def _artifact_payload() -> dict[str, object]:
     return json.loads(ARTIFACT_PATH.read_text())
 
 
-def test_blessed_report_held_out_macro_metrics_match_v3() -> None:
+def test_blessed_report_held_out_macro_metrics_match_v4() -> None:
     held_out = _report()["held_out"]
 
     assert held_out["macro_mae"] == pytest.approx(
-        BLESSED_V3_HELD_OUT_MACRO_MAE, abs=REGRESSION_TOLERANCE
+        BLESSED_V4_HELD_OUT_MACRO_MAE, abs=REGRESSION_TOLERANCE
     )
     assert held_out["macro_r2"] == pytest.approx(
-        BLESSED_V3_HELD_OUT_MACRO_R2, abs=REGRESSION_TOLERANCE
+        BLESSED_V4_HELD_OUT_MACRO_R2, abs=REGRESSION_TOLERANCE
     )
 
 
-def test_blessed_report_per_target_mae_match_v3() -> None:
+def test_blessed_report_per_target_mae_match_v4() -> None:
     metrics = {
         metric["target_name"]: metric["mae"] for metric in _report()["held_out"]["target_metrics"]
     }
 
-    assert set(metrics) == set(BLESSED_V3_HELD_OUT_TARGET_MAE)
-    for target_name, expected_mae in BLESSED_V3_HELD_OUT_TARGET_MAE.items():
+    assert set(metrics) == set(BLESSED_V4_HELD_OUT_TARGET_MAE)
+    for target_name, expected_mae in BLESSED_V4_HELD_OUT_TARGET_MAE.items():
         assert metrics[target_name] == pytest.approx(expected_mae, abs=REGRESSION_TOLERANCE)
 
 
@@ -93,7 +93,7 @@ def test_blessed_report_stays_inside_production_gates() -> None:
 
 def test_blessed_report_carries_correction_failure_provenance() -> None:
     # The shipped validation report must state how voice-quality
-    # correction-failed samples were handled. The blessed v3 run had zero
+    # correction-failed samples were handled. The blessed v4 run had zero
     # correction failures, but the provenance block must be present and explicit
     # so a re-bless that introduces failures cannot do so silently.
     correction_failure = _report()["correction_failure"]

@@ -30,7 +30,7 @@ data means downloading it again.
 ## How it is built
 
 - **One analysis engine.** `src/vocal_analyzer/engine/` measures a recording with
-  Parselmouth (Praat) and NumPy and returns one `AnalysisResult`. The web UI, the
+  Rust estimators and NumPy and returns one `AnalysisResult`. The web UI, the
   command line and the benchmark harness all call it, so a recording analyzed with the
   same settings gives the same numbers on every path. The benchmark harness turns the
   formant-ceiling search off by default, where the app keeps it on.
@@ -78,7 +78,7 @@ breakdowns and the intervals:
 | --- | --- | --- | --- |
 | Pitch against laryngograph-derived reference tracks | PTDB-TUG: 400 read sentences from 10 women and 10 men | 2.6 % of the frames both tracks call voiced are more than 20 % off; on the other frames the mean absolute error is 3.4 Hz. 14 % of the reference's voiced frames are unvoiced in the analyzer's track. | [benchmarks/PTDB_EXPANSION.md](benchmarks/PTDB_EXPANSION.md) |
 | Octave errors against tracks derived from the electroglottograph | Saarbrücken Voice Database: 919 high and gliding vowels from 233 speakers | 0.31 % of high-vowel frames (95 % interval 0.04–0.67 %) and 0.63 % of glide frames | [benchmarks/validation/SVD_EGG.md](benchmarks/validation/SVD_EGG.md) |
-| Voice-quality readout against listener ratings | PVQD: 296 recordings with published CAPE-V ratings; 60 held out from training | Mean absolute error on the 0–100 CAPE-V scale: 13.1 for severity (95 % interval 10.7–15.9), 11.1 averaged over severity, roughness, breathiness and strain | [pvqd_voice_quality_v3_report.json](benchmarks/perception/pvqd_voice_quality_v3_report.json) |
+| Voice-quality readout against listener ratings | PVQD: 296 recordings with published CAPE-V ratings; 60 held out from training | Mean absolute error on the 0–100 CAPE-V scale: 13.7 for severity (95 % interval 11.1–16.4), 11.4 averaged over severity, roughness, breathiness and strain | [pvqd_voice_quality_v4_report.json](benchmarks/perception/pvqd_voice_quality_v4_report.json) |
 | Repeatability of a voice that did not change | 848 recordings of read speech (RAVDESS, PTDB-TUG, CMU ARCTIC) | Two recordings of one sentence each differ in median pitch by more than about 26 Hz 5 % of the time; two 48 s recordings, by more than 7.6 Hz | [benchmarks/NO_CHANGE.md](benchmarks/NO_CHANGE.md) |
 
 [docs/validation.md](docs/validation.md) lists each metric's evidence tier and what each

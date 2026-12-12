@@ -20,3 +20,44 @@ MAE with bootstrap confidence intervals, and the bless thresholds; the PVQD trai
 code groups by PVQD file ID and uses random seed 0 by default. A model reaches the externally validated perception tier only when it is
 pinned to a registry baseline trained and scored on an external human-rated corpus,
 with clean provenance and a fresh-run compare gate.
+
+## PVQD perception v4
+
+The [training report](../benchmarks/perception/pvqd_voice_quality_v4_report.json)
+uses all 296 rated sentence recordings in manifest order, one file ID per
+speaker group. The saved Rust estimators supply acoustic measurements at
+16 kHz with automatic formant-ceiling search. The model pins each nested
+whole-recording measurement separately, including F4 and voiced frame count.
+The range feature still uses the extrema. The two rate features also pin
+recording duration. The runtime refuses incompatible methods.
+
+The Rust pitch decoder found no voiced frames for PT008 and PT118. Both
+contribute measured voicing fraction, HNR, CPPS and LTAS. Unavailable
+pitch-dependent features enter as missing, with means estimated on each
+training split. The app still rejects unvoiced recordings. Six recordings
+triggered the reduced-order search and none adopted the F4 refit.
+
+With seed 0 and ridge penalty 1, each of five folds held out disjoint
+speaker groups. Pooled out-of-fold MAE was 10.945 and R² was 0.526.
+The separate 80/20 split trained on 236 groups and scored 60, with no
+shared groups. The table compares the published v3 report with v4 on this
+split. Spearman ρ uses the unrounded held-out predictions and mean ranks
+for ties. The macro row averages the four target scores.
+
+| CAPE-V | v3 MAE | v4 MAE | v3 R² | v4 R² | v4 ρ |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Severity | 13.126 | 13.742 | 0.563 | 0.542 | 0.733 |
+| Roughness | 8.734 | 9.484 | 0.481 | 0.352 | 0.624 |
+| Breathiness | 12.063 | 11.323 | 0.535 | 0.576 | 0.788 |
+| Strain | 10.327 | 10.886 | 0.560 | 0.461 | 0.644 |
+| Macro | 11.062 | 11.359 | 0.535 | 0.483 | 0.697 |
+
+The release gates require at least 296 files, macro MAE at most 25 and
+each target MAE at most 35 on the 0–100 scale. R² and Spearman ρ have
+no release thresholds. The report includes 1,000-resample bootstrap
+intervals for MAE and R². The shipped fit uses all 296 recordings.
+
+To reproduce the artifact, run `make bench BENCH_ARGS="--suite pvqd-pilot --corridor on"`
+and pass its run directory to
+`uv run --extra perception python -m benchmarks.perception.pvqd_voice_quality RUN_DIR`.
+The normalized baseline omits per-vowel evidence needed for training.

@@ -66,8 +66,8 @@ result = run_analysis_pipeline(sound, config=AnalysisConfig(),
     profile=profile_for('feminine_reference'), show_classification=True,
     analysis_settings={}, capabilities=PipelineCapabilities()).report
 assert result['analysis']['pitch']['median'] > 190
-assert result['analysis'].get('voice_quality_perception') is None
-assert result['metric_evidence']['voice_quality_perception']['reasons'] == ['incompatible_model']
+assert result['analysis']['voice_quality_perception']['model_version'] == 'pvqd-perception-v4'
+assert 'voice_quality_perception' not in result['metric_evidence']
 """
     env = dict(
         os.environ,
@@ -140,8 +140,8 @@ def test_native_adapter_and_direct_pipeline_return_same_complete_report(
     # The default config runs the formant-ceiling search, which versions resonance.
     assert native["method_versions"] == {
         "f0": "2",
-        "formant_dispersion": "7",
-        "resonance_scale": "3",
+        "formant_dispersion": "9",
+        "resonance_scale": "4",
         "pitch_expressiveness": "2",
     }
     assert next(m for m in native["metrics"] if m["key"] == "f0")["classification"]

@@ -50,7 +50,7 @@ from vocal_analyzer.benchmark_reader.models import (
 )
 from vocal_analyzer.benchmark_reader.paths import RUNS_DIR, ensure_layout
 from vocal_analyzer.benchmark_reader.result_payloads import AnalysisPayload
-from vocal_analyzer.engine.analyzer import AnalysisConfig, analyze_file
+from vocal_analyzer.engine.analyzer import AnalysisConfig, NoVoicedAudioError, analyze_file
 from vocal_analyzer.models.ranges import (
     FORMANT_DISPERSION_RANGES,
     PITCH_RANGES,
@@ -95,7 +95,7 @@ def _classifications(result: AnalysisPayload) -> dict[str, str]:
     pitch = result.get("pitch")
     if isinstance(pitch, Mapping):
         median = _metric_value(pitch, "median")
-        if median is not None:
+        if median is not None and median > 0:
             classifications["pitch"] = PITCH_RANGES.classify(median)
     formants = result.get("formants")
     if not isinstance(formants, Mapping):
@@ -204,7 +204,14 @@ def _analyze_target(
     config: AnalysisConfig,
 ) -> tuple[BenchmarkResultRow | None, BenchmarkFailureRow | None]:
     try:
-        result_obj = analyze_file(path, config=config)
+        try:
+            result_obj = analyze_file(path, config=config)
+        except NoVoicedAudioError:
+            if dataset != "pvqd":
+                raise
+            from benchmarks.perception.pvqd_voice_quality import unvoiced_analysis
+
+            result_obj = unvoiced_analysis(path, config)
         result = cast(AnalysisPayload, result_obj.to_dict())
         _attach_reference_metrics(result=result, metadata=metadata, path=path)
         metric_displays = build_metric_displays(result_obj)
