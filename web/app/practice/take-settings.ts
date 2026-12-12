@@ -65,9 +65,9 @@ export function syncTakeSettings(surface: PracticeSurface) {
   ui.gaugeChoice.querySelectorAll('button').forEach((node) => {
     node.disabled = taking;
   });
-  ui.takeSettings.mark.hidden = !state.gauges.some(
-    (gauge) => gauge.def.key === 'formant_dispersion'
-  );
+  ui.takeSettings.mark.hidden =
+    !!state.exercisesById[state.exercise]?.guardrail ||
+    !state.gauges.some((gauge) => gauge.def.key === 'formant_dispersion');
 }
 
 export function openTakeSettings(surface: PracticeSurface, opener: HTMLElement) {

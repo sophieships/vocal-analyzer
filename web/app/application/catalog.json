@@ -555,6 +555,7 @@
         {
           "cue": "Hum through a straw, or on 'mmm', and feel the buzz on your lips. Keep it easy.",
           "duration_s": 8.0,
+          "guardrail": null,
           "id": "sovte-warmup",
           "kind": "sovte_warmup",
           "metric": "pitch_hz",
@@ -582,6 +583,7 @@
         {
           "cue": "Hold one easy note on 'ah', at an effort you could keep up.",
           "duration_s": 8.0,
+          "guardrail": null,
           "id": "constant-pitch",
           "kind": "constant_pitch",
           "metric": "pitch_hz",
@@ -609,6 +611,7 @@
         {
           "cue": "Glide evenly across your easy range. If it takes effort, make the glide smaller.",
           "duration_s": 8.0,
+          "guardrail": null,
           "id": "pitch-glide",
           "kind": "pitch_glide",
           "metric": "pitch_hz",
@@ -636,6 +639,7 @@
         {
           "cue": "Step up and down as on stairs. Settle on each note before the next.",
           "duration_s": 10.0,
+          "guardrail": null,
           "id": "pitch-stair",
           "kind": "pitch_stair",
           "metric": "pitch_hz",
@@ -812,6 +816,7 @@
         {
           "cue": "Chant 'na-na-na' softly and evenly.",
           "duration_s": 10.0,
+          "guardrail": null,
           "id": "chant",
           "kind": "chant",
           "metric": "pitch_hz",
@@ -839,6 +844,7 @@
         {
           "cue": "Rise toward the end, as when you ask 'right?'.",
           "duration_s": 9.0,
+          "guardrail": null,
           "id": "intonation-arc",
           "kind": "intonation",
           "metric": "pitch_hz",
@@ -874,6 +880,7 @@
         {
           "cue": "Try a brighter vowel, then a darker one, and listen to the difference.",
           "duration_s": 10.0,
+          "guardrail": null,
           "id": "resonance-target",
           "kind": "resonance_target",
           "metric": "formant_dispersion_hz",
@@ -1623,8 +1630,60 @@
           "tolerance_unit": "hz"
         },
         {
+          "cue": "Listen for a change in brightness while the note stays steady.",
+          "duration_s": 10.0,
+          "guardrail": "pitch_band",
+          "id": "resonance-contrast",
+          "kind": "resonance_target",
+          "metric": "formant_dispersion_hz",
+          "schema_version": "exercise-definition-v2",
+          "scoring_enabled": false,
+          "separation_policy": null,
+          "sequences": [
+            {
+              "description": "",
+              "end": "stop",
+              "group": null,
+              "id": "darker-brighter",
+              "segments": [
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "darker",
+                  "instruction": "Hold a darker 'ah'.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": null,
+                  "title": "A \u00b7 Darker"
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "brighter",
+                  "instruction": "Try a brighter 'ah' on the same note.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": null,
+                  "title": "B \u00b7 Brighter"
+                }
+              ],
+              "start": "first",
+              "supplied_group": null,
+              "title": "Same note"
+            }
+          ],
+          "stage_kind": "drill",
+          "summary": "Say 'ah' twice on the same note. Change only how bright it sounds.",
+          "syllable_points": [],
+          "targets": [],
+          "title": "Same pitch, darker then brighter",
+          "tolerance": 120.0,
+          "tolerance_unit": "hz"
+        },
+        {
           "cue": "Read it as you would tell a friend good news.",
           "duration_s": 9.0,
+          "guardrail": null,
           "id": "phrase-read",
           "kind": "phrase_read",
           "metric": "pitch_hz",
@@ -1732,6 +1791,7 @@
         {
           "cue": "Answer out loud as you would in conversation: what did you have for breakfast?",
           "duration_s": 8.0,
+          "guardrail": null,
           "id": "carryover-prompt",
           "kind": "carryover_prompt",
           "metric": "pitch_hz",
@@ -1797,6 +1857,7 @@
         {
           "cue": "Hum through a straw, or on 'mmm', and feel the buzz on your lips. Keep it easy.",
           "duration_s": 8.0,
+          "guardrail": null,
           "id": "sovte-warmup",
           "kind": "sovte_warmup",
           "metric": "pitch_hz",
@@ -1824,6 +1885,7 @@
         {
           "cue": "Hold one easy note on 'ah', at an effort you could keep up.",
           "duration_s": 8.0,
+          "guardrail": null,
           "id": "constant-pitch",
           "kind": "constant_pitch",
           "metric": "pitch_hz",
@@ -1851,6 +1913,7 @@
         {
           "cue": "Glide evenly across your easy range. If it takes effort, make the glide smaller.",
           "duration_s": 8.0,
+          "guardrail": null,
           "id": "pitch-glide",
           "kind": "pitch_glide",
           "metric": "pitch_hz",
@@ -1878,6 +1941,7 @@
         {
           "cue": "Step up and down as on stairs. Settle on each note before the next.",
           "duration_s": 10.0,
+          "guardrail": null,
           "id": "pitch-stair",
           "kind": "pitch_stair",
           "metric": "pitch_hz",
@@ -2054,6 +2118,7 @@
         {
           "cue": "Chant 'na-na-na' softly and evenly.",
           "duration_s": 10.0,
+          "guardrail": null,
           "id": "chant",
           "kind": "chant",
           "metric": "pitch_hz",
@@ -2081,6 +2146,7 @@
         {
           "cue": "Rise toward the end, as when you ask 'right?'.",
           "duration_s": 9.0,
+          "guardrail": null,
           "id": "intonation-arc",
           "kind": "intonation",
           "metric": "pitch_hz",
@@ -2116,6 +2182,7 @@
         {
           "cue": "Try a brighter vowel, then a darker one, and listen to the difference.",
           "duration_s": 10.0,
+          "guardrail": null,
           "id": "resonance-target",
           "kind": "resonance_target",
           "metric": "formant_dispersion_hz",
@@ -2865,8 +2932,60 @@
           "tolerance_unit": "hz"
         },
         {
+          "cue": "Listen for a change in brightness while the note stays steady.",
+          "duration_s": 10.0,
+          "guardrail": "pitch_band",
+          "id": "resonance-contrast",
+          "kind": "resonance_target",
+          "metric": "formant_dispersion_hz",
+          "schema_version": "exercise-definition-v2",
+          "scoring_enabled": false,
+          "separation_policy": null,
+          "sequences": [
+            {
+              "description": "",
+              "end": "stop",
+              "group": null,
+              "id": "darker-brighter",
+              "segments": [
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "darker",
+                  "instruction": "Hold a darker 'ah'.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": null,
+                  "title": "A \u00b7 Darker"
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "brighter",
+                  "instruction": "Try a brighter 'ah' on the same note.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": null,
+                  "title": "B \u00b7 Brighter"
+                }
+              ],
+              "start": "first",
+              "supplied_group": null,
+              "title": "Same note"
+            }
+          ],
+          "stage_kind": "drill",
+          "summary": "Say 'ah' twice on the same note. Change only how bright it sounds.",
+          "syllable_points": [],
+          "targets": [],
+          "title": "Same pitch, darker then brighter",
+          "tolerance": 120.0,
+          "tolerance_unit": "hz"
+        },
+        {
           "cue": "Read it as you would tell a friend good news.",
           "duration_s": 9.0,
+          "guardrail": null,
           "id": "phrase-read",
           "kind": "phrase_read",
           "metric": "pitch_hz",
@@ -2974,6 +3093,7 @@
         {
           "cue": "Answer out loud as you would in conversation: what did you have for breakfast?",
           "duration_s": 8.0,
+          "guardrail": null,
           "id": "carryover-prompt",
           "kind": "carryover_prompt",
           "metric": "pitch_hz",
@@ -3039,6 +3159,7 @@
         {
           "cue": "Hum through a straw, or on 'mmm', and feel the buzz on your lips. Keep it easy.",
           "duration_s": 8.0,
+          "guardrail": null,
           "id": "sovte-warmup",
           "kind": "sovte_warmup",
           "metric": "pitch_hz",
@@ -3066,6 +3187,7 @@
         {
           "cue": "Hold one easy note on 'ah', at an effort you could keep up.",
           "duration_s": 8.0,
+          "guardrail": null,
           "id": "constant-pitch",
           "kind": "constant_pitch",
           "metric": "pitch_hz",
@@ -3093,6 +3215,7 @@
         {
           "cue": "Glide up lightly, as if calling to a friend across a small room. If it takes effort, make the glide smaller.",
           "duration_s": 8.0,
+          "guardrail": null,
           "id": "pitch-glide",
           "kind": "pitch_glide",
           "metric": "pitch_hz",
@@ -3120,6 +3243,7 @@
         {
           "cue": "Step up and down as on stairs. Settle on each note before the next.",
           "duration_s": 10.0,
+          "guardrail": null,
           "id": "pitch-stair",
           "kind": "pitch_stair",
           "metric": "pitch_hz",
@@ -3296,6 +3420,7 @@
         {
           "cue": "Chant 'na-na-na' softly and evenly.",
           "duration_s": 10.0,
+          "guardrail": null,
           "id": "chant",
           "kind": "chant",
           "metric": "pitch_hz",
@@ -3323,6 +3448,7 @@
         {
           "cue": "Rise toward the end, as when you ask 'right?'.",
           "duration_s": 9.0,
+          "guardrail": null,
           "id": "intonation-arc",
           "kind": "intonation",
           "metric": "pitch_hz",
@@ -3358,6 +3484,7 @@
         {
           "cue": "Keep the sound bright and forward, as if the tone lands behind your top teeth.",
           "duration_s": 10.0,
+          "guardrail": null,
           "id": "resonance-target",
           "kind": "resonance_target",
           "metric": "formant_dispersion_hz",
@@ -4107,8 +4234,60 @@
           "tolerance_unit": "hz"
         },
         {
+          "cue": "Listen for a change in brightness while the note stays steady.",
+          "duration_s": 10.0,
+          "guardrail": "pitch_band",
+          "id": "resonance-contrast",
+          "kind": "resonance_target",
+          "metric": "formant_dispersion_hz",
+          "schema_version": "exercise-definition-v2",
+          "scoring_enabled": false,
+          "separation_policy": null,
+          "sequences": [
+            {
+              "description": "",
+              "end": "stop",
+              "group": null,
+              "id": "darker-brighter",
+              "segments": [
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "darker",
+                  "instruction": "Hold a darker 'ah'.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": null,
+                  "title": "A \u00b7 Darker"
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "brighter",
+                  "instruction": "Try a brighter 'ah' on the same note.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": null,
+                  "title": "B \u00b7 Brighter"
+                }
+              ],
+              "start": "first",
+              "supplied_group": null,
+              "title": "Same note"
+            }
+          ],
+          "stage_kind": "drill",
+          "summary": "Say 'ah' twice on the same note. Change only how bright it sounds.",
+          "syllable_points": [],
+          "targets": [],
+          "title": "Same pitch, darker then brighter",
+          "tolerance": 120.0,
+          "tolerance_unit": "hz"
+        },
+        {
           "cue": "Read it as you would tell a friend good news, keeping the sound bright.",
           "duration_s": 9.0,
+          "guardrail": null,
           "id": "phrase-read",
           "kind": "phrase_read",
           "metric": "pitch_hz",
@@ -4216,6 +4395,7 @@
         {
           "cue": "Answer out loud as you would in conversation: what did you have for breakfast?",
           "duration_s": 8.0,
+          "guardrail": null,
           "id": "carryover-prompt",
           "kind": "carryover_prompt",
           "metric": "pitch_hz",
@@ -4281,6 +4461,7 @@
         {
           "cue": "Hum through a straw, or on 'mmm', and feel the buzz on your lips. Keep it easy.",
           "duration_s": 8.0,
+          "guardrail": null,
           "id": "sovte-warmup",
           "kind": "sovte_warmup",
           "metric": "pitch_hz",
@@ -4308,6 +4489,7 @@
         {
           "cue": "Hold one easy note on 'ah', at an effort you could keep up.",
           "duration_s": 8.0,
+          "guardrail": null,
           "id": "constant-pitch",
           "kind": "constant_pitch",
           "metric": "pitch_hz",
@@ -4335,6 +4517,7 @@
         {
           "cue": "Glide down and let the note settle, like a relaxed 'hmm'. If it takes effort, make the glide smaller.",
           "duration_s": 8.0,
+          "guardrail": null,
           "id": "pitch-glide",
           "kind": "pitch_glide",
           "metric": "pitch_hz",
@@ -4362,6 +4545,7 @@
         {
           "cue": "Step up and down as on stairs. Settle on each note before the next.",
           "duration_s": 10.0,
+          "guardrail": null,
           "id": "pitch-stair",
           "kind": "pitch_stair",
           "metric": "pitch_hz",
@@ -4538,6 +4722,7 @@
         {
           "cue": "Chant 'na-na-na' softly and evenly.",
           "duration_s": 10.0,
+          "guardrail": null,
           "id": "chant",
           "kind": "chant",
           "metric": "pitch_hz",
@@ -4565,6 +4750,7 @@
         {
           "cue": "Rise toward the end, as when you ask 'right?'.",
           "duration_s": 9.0,
+          "guardrail": null,
           "id": "intonation-arc",
           "kind": "intonation",
           "metric": "pitch_hz",
@@ -4600,6 +4786,7 @@
         {
           "cue": "Let the sound open and settle back, as if it fills the space behind your tongue.",
           "duration_s": 10.0,
+          "guardrail": null,
           "id": "resonance-target",
           "kind": "resonance_target",
           "metric": "formant_dispersion_hz",
@@ -5349,8 +5536,60 @@
           "tolerance_unit": "hz"
         },
         {
+          "cue": "Listen for a change in brightness while the note stays steady.",
+          "duration_s": 10.0,
+          "guardrail": "pitch_band",
+          "id": "resonance-contrast",
+          "kind": "resonance_target",
+          "metric": "formant_dispersion_hz",
+          "schema_version": "exercise-definition-v2",
+          "scoring_enabled": false,
+          "separation_policy": null,
+          "sequences": [
+            {
+              "description": "",
+              "end": "stop",
+              "group": null,
+              "id": "darker-brighter",
+              "segments": [
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "darker",
+                  "instruction": "Hold a darker 'ah'.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": null,
+                  "title": "A \u00b7 Darker"
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "brighter",
+                  "instruction": "Try a brighter 'ah' on the same note.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": null,
+                  "title": "B \u00b7 Brighter"
+                }
+              ],
+              "start": "first",
+              "supplied_group": null,
+              "title": "Same note"
+            }
+          ],
+          "stage_kind": "drill",
+          "summary": "Say 'ah' twice on the same note. Change only how bright it sounds.",
+          "syllable_points": [],
+          "targets": [],
+          "title": "Same pitch, darker then brighter",
+          "tolerance": 120.0,
+          "tolerance_unit": "hz"
+        },
+        {
           "cue": "Read it as you would tell a friend good news, keeping the sound warm.",
           "duration_s": 9.0,
+          "guardrail": null,
           "id": "phrase-read",
           "kind": "phrase_read",
           "metric": "pitch_hz",
@@ -5458,6 +5697,7 @@
         {
           "cue": "Answer out loud as you would in conversation: what did you have for breakfast?",
           "duration_s": 8.0,
+          "guardrail": null,
           "id": "carryover-prompt",
           "kind": "carryover_prompt",
           "metric": "pitch_hz",

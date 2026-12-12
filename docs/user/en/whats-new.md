@@ -10,6 +10,8 @@ Changes a learner would notice, newest first: something new you can do, a number
 
 ## December 2026
 
+- Try [Same pitch, darker then brighter](/docs/practice-exercises#same-pitch-darker-then-brighter) in Practice. Compare the pitch and live resonance of both sounds after you listen and rate.
+
 - When the recording setup changes, **Compare** leaves out direction labels and **steady**. **Progress** marks each detected change and estimates how much readings can vary even with the same setup ([Track progress](/docs/progress#the-progress-trend)).
 
 - Choose your own **Reading passage** under **Settings → Analysis defaults**. **Phrase, read a line** shows it one sentence at a time, and Compare pairs reading takes that used the same passage. [Read a passage](/docs/practice#read-a-passage).

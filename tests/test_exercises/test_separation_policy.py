@@ -240,6 +240,7 @@ def test_exercise_library_serves_each_policy_name() -> None:
         "chant": None,
         "intonation-arc": "unscored-narrow-span",
         "resonance-target": None,
+        "resonance-contrast": None,
         "phrase-read": "band-only",
         "carryover-prompt": None,
     }

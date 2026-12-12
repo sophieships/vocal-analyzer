@@ -1430,6 +1430,19 @@
           "title": "Duration S",
           "type": "number"
         },
+        "guardrail": {
+          "anyOf": [
+            {
+              "const": "pitch_band",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Guardrail"
+        },
         "id": {
           "title": "Id",
           "type": "string"
@@ -1547,6 +1560,19 @@
         "duration_s": {
           "title": "Duration S",
           "type": "number"
+        },
+        "guardrail": {
+          "anyOf": [
+            {
+              "const": "pitch_band",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Guardrail"
         },
         "id": {
           "title": "Id",

@@ -148,6 +148,7 @@ class ExerciseDefinition:
     # every pre-existing exercise stays a drill without a call-site change.
     stage_kind: StageKind = "drill"
     scoring_enabled: bool = True
+    guardrail: Literal["pitch_band"] | None = None
     tolerance_unit: ErrorUnit = "hz"
     sequences: tuple[SegmentSequence, ...] = ()
     syllable_points: tuple[ExerciseTargetPoint, ...] = ()
@@ -157,6 +158,12 @@ class ExerciseDefinition:
         if self.schema_version != EXERCISE_SCHEMA_VERSION:
             raise ValueError(f"schema_version must be {EXERCISE_SCHEMA_VERSION!r}")
         boolean("scoring_enabled", self.scoring_enabled)
+        if self.guardrail is not None and (
+            self.guardrail != "pitch_band"
+            or self.metric != "formant_dispersion_hz"
+            or self.scoring_enabled
+        ):
+            raise ValueError("a pitch guardrail requires an unscored resonance cue")
         if not self.id:
             raise ValueError("id must be non-empty")
         if not self.title:
@@ -231,6 +238,7 @@ class ExerciseDefinition:
             "targets": [target.to_dict() for target in self.targets],
             "summary": self.summary,
             "cue": self.cue,
+            "guardrail": self.guardrail,
             "stage_kind": self.stage_kind,
             "scoring_enabled": self.scoring_enabled,
             "tolerance_unit": self.tolerance_unit,
@@ -263,6 +271,7 @@ class ExerciseDefinition:
                 for row in array(data, "syllable_points")
             ),
             scoring_enabled=boolean("scoring_enabled", data.get("scoring_enabled", True)),
+            guardrail=data.get("guardrail"),
             summary=str(data.get("summary", "")),
             cue=str(data.get("cue", "")),
             # Legacy payloads (pre-ladder) carry no stage_kind — default to drill.

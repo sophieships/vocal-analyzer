@@ -2,7 +2,7 @@
  * The recap's ear-first gate (S10–S12): the Rating and, until the numbers show, the note that the
  * ear goes first and "Skip to the numbers". The numbers are built and put in the page under the
  * Rating only when a rating or Skip reveals them, once per take. The Rating stays with its choice
- * raised and the ear's history as its caption; choosing again re-rates the take.
+ * raised and the ear's history as its caption. Blind keeps the choice made before reveal.
  */
 import type { PracticeRecordCreate2 } from '../application/generated';
 import { button } from '../components/button';
@@ -62,6 +62,11 @@ export function createRecapRating(host: RecapRatingHost) {
   // numbers out and gives the rating back for another try. Skip hands focus to the numbers.
   function choose(value: number | null, focus = true): Promise<void> {
     if (writing) return writing;
+    const blind = state.lastSummary?.feedbackMode === 'blind';
+    if (shown && blind) {
+      ratingControl.set(state.selfRating);
+      return Promise.resolve();
+    }
     ratingError.hidden = true;
     ratingControl.setLocked(true);
     setControlLocked(skip, true);
@@ -96,7 +101,7 @@ export function createRecapRating(host: RecapRatingHost) {
       )
       .finally(() => {
         writing = null;
-        ratingControl.setLocked(false);
+        ratingControl.setLocked(shown && blind);
         setControlLocked(skip, false);
       });
     return writing;
@@ -108,6 +113,7 @@ export function createRecapRating(host: RecapRatingHost) {
       shown = false;
       render = draw;
       state.selfRating = null;
+      ratingControl.setLocked(false);
       ratingControl.set(null);
       ratingControl.setCaption('');
       ratingError.hidden = true;

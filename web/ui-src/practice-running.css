@@ -3,6 +3,23 @@
  * layout of a phone held sideways (PRACTICE.md decisions 5 and 9). Imported by input.css into the same `components` layer.
  */
 @layer components {
+  .va-contrast:not([hidden]) {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+  }
+  .va-contrast button {
+    flex-shrink: 0;
+  }
+  /* Keep the plot still when the flag comes and goes. */
+  .va-contrast:not([hidden]) ~ .gauge-zone .va-guardrail-space {
+    min-height: 1.5rem;
+  }
+  .va-guardrail {
+    padding-inline-start: var(--space-2);
+    border-inline-start: 3px solid var(--text-3);
+  }
   /* The pill during a take is the in / near / out word read at arm's length: 38 px tall at 21 px
      (PRACTICE.md decision 3); a phone held sideways has the 30 px compact one. */
   .va-practice[data-take] .va-status-pill {

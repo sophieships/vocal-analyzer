@@ -9,6 +9,7 @@ from functools import partial
 from typing import Final, Literal, TypeAlias
 
 from vocal_analyzer.exercises.models import ExerciseDefinition, ExerciseTargetPoint, StageKind
+from vocal_analyzer.exercises.segments import Segment, SegmentSequence
 from vocal_analyzer.exercises.targets import ExerciseTargetProfile, exercise_target_profile
 from vocal_analyzer.exercises.texts import STAIR_PHRASES, STANDARD_PASSAGE
 from vocal_analyzer.exercises.vowel_chains import VOWEL_CHAINS
@@ -205,6 +206,35 @@ def build_exercise_library(
             summary="Watch your live resonance move. It is not scored.",
             cue=_RESONANCE_TARGET_CUES[resonance_direction],
             sequences=VOWEL_CHAINS,
+        ),
+        ExerciseDefinition(
+            id="resonance-contrast",
+            title="Same pitch, darker then brighter",
+            kind="resonance_target",
+            metric="formant_dispersion_hz",
+            duration_s=10.0,
+            tolerance=LIVE_RESONANCE_TOLERANCE_HZ,
+            scoring_enabled=False,
+            targets=(),
+            guardrail="pitch_band",
+            summary="Say 'ah' twice on the same note. Change only how bright it sounds.",
+            cue="Listen for a change in brightness while the note stays steady.",
+            sequences=(
+                SegmentSequence(
+                    id="darker-brighter",
+                    title="Same note",
+                    start="first",
+                    end="stop",
+                    segments=(
+                        Segment(id="darker", title="A · Darker", instruction="Hold a darker 'ah'."),
+                        Segment(
+                            id="brighter",
+                            title="B · Brighter",
+                            instruction="Try a brighter 'ah' on the same note.",
+                        ),
+                    ),
+                ),
+            ),
         ),
         pitch_exercise(
             id="phrase-read",

@@ -70,6 +70,26 @@ def test_built_in_library_contains_adaptive_exercises_and_ladder_kinds() -> None
     assert resonance.targets == ()
 
 
+def test_contrast_has_one_optional_guardrail_and_two_unscored_segments() -> None:
+    contrast = _by_id("resonance-contrast")
+    assert ExerciseDefinition.from_dict(contrast.to_dict()) == contrast
+    assert contrast.guardrail == "pitch_band"
+    assert not contrast.targets and not contrast.scoring_enabled
+    (sequence,) = contrast.sequences
+    assert [(s.id, s.advance) for s in sequence.segments] == [
+        ("darker", "manual"),
+        ("brighter", "manual"),
+    ]
+    for invalid in ("resonance", ["pitch_band", "pitch_band"]):
+        with pytest.raises(ValueError, match="guardrail"):
+            ExerciseDefinition.from_dict({**contrast.to_dict(), "guardrail": invalid})
+    with pytest.raises(ValueError, match="guardrail"):
+        ExerciseDefinition.from_dict({**_by_id("chant").to_dict(), "guardrail": "pitch_band"})
+    legacy = _by_id("chant").to_dict()
+    del legacy["guardrail"]
+    assert ExerciseDefinition.from_dict(legacy).guardrail is None
+
+
 def test_a_scored_exercise_without_targets_is_refused() -> None:
     payload = _by_id("pitch-glide").to_dict()
     payload["targets"] = []

@@ -1,3 +1,4 @@
+import type { contrastPrompt, contrastTake } from './contrast';
 import type { Contracts } from '../application/contracts';
 import type * as L from '../practice-logic';
 import type * as SP from '../session-plan-logic';
@@ -85,6 +86,7 @@ export interface PracticeState {
   targetLoaded: boolean;
   take: TakeContext | null;
   takeDefinition: Exercise | null;
+  contrast?: ReturnType<typeof contrastTake>;
   takeResonanceTarget: L.Band | null;
   takeTargetLoadFailed: boolean;
   sequenceId?: string;
@@ -106,6 +108,7 @@ export interface PracticeState {
   takeTrace: Array<number | null>;
   live: {
     pitchView: L.FeedbackView;
+    driftS: number;
     centerView: L.RollingView;
     dispView: L.RollingView;
     resonanceScale: Contracts['RealtimePacket']['resonance_scale'] | null;
@@ -191,6 +194,8 @@ export interface PracticeUI {
   exerciseTag: HTMLElement;
   exerciseCopy: HTMLParagraphElement;
   gaugesRow: HTMLDivElement;
+  guardrail: HTMLParagraphElement;
+  contrast: ReturnType<typeof contrastPrompt>;
   feedbackControl: HTMLElement;
   contourLabel: HTMLSpanElement;
   contourPct: HTMLSpanElement;

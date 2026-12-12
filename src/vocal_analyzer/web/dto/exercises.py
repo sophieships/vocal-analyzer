@@ -80,6 +80,7 @@ class ExerciseDefinitionView(BaseDTO):
     id: str
     title: str
     scoring_enabled: bool = True
+    guardrail: Literal["pitch_band"] | None = None
     kind: ExerciseKind
     metric: ExerciseMetric
     duration_s: float
