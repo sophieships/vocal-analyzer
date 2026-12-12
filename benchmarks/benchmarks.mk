@@ -85,6 +85,14 @@ include benchmarks/resonance_scale/resonance_scale.mk
 bench-tube-truth: ## Render the tube-model corpus and tabulate saved-analysis error against its true resonances (takes minutes)
 	uv run python -m benchmarks.tube.report --output benchmarks/.artifacts/tube-truth $(TUBE_TRUTH_ARGS)
 
+.PHONY: bench-prob-pitch-cache
+bench-prob-pitch-cache: ## Populate the pitch comparison cache, including research-only OPENGLOT
+	uv run --group pitch-bench python -m benchmarks.validation.prob_pitch_cache
+
+.PHONY: bench-prob-pitch
+bench-prob-pitch: ## Compare Praat, Viterbi and fixed-lag pitch on cached corpora
+	uv run python -m benchmarks.validation.prob_pitch
+
 .PHONY: bench-neural-pitch
 bench-neural-pitch: ## Score the SwiftF0 pitch candidate beside shipped pitch (NEURAL_PITCH_ARGS="--take ID=PATH ...")
 	uv run --extra neural --group pitch-bench python -m benchmarks.neural_pitch $(NEURAL_PITCH_ARGS)
