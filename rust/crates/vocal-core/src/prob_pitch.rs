@@ -201,13 +201,9 @@ impl PitchGrid {
         self.freqs_hz.len() + 1
     }
 
-    /// Compute state emission log-scores (state 0 = unvoiced, 1..=N = voiced bins)
-    /// and the frame's normalized autocorrelation vector (for parabolic F0 refinement).
-    pub(crate) fn observe_frame(&self, frame: &[f64]) -> (Vec<f64>, Vec<f64>) {
-        let n_voiced = self.freqs_hz.len();
-        let mut emissions = vec![0.0; n_voiced + 1];
-        let mut nacf = vec![0.0; self.win_len];
-
+    /// Compute window-corrected NACF, spectral magnitudes, and total spectral power for one frame.
+    /// Returns `None` for silent/degenerate frames.
+    fn frame_nacf_and_mag(&self, frame: &[f64]) -> Option<(Vec<f64>, Vec<f64>, f64)> {
         let dc = mean(frame);
         let mut sum_sq = 0.0;
         let mut windowed = Vec::with_capacity(self.win_len);
@@ -218,11 +214,7 @@ impl PitchGrid {
         }
         let rms = (sum_sq / (self.win_len as f64)).sqrt();
         if !rms.is_finite() || rms <= self.config.min_rms {
-            emissions[0] = self.config.voicing_threshold + 1.0;
-            for item in &mut emissions[1..] {
-                *item = -1.0;
-            }
-            return (emissions, nacf);
+            return None;
         }
 
         let spectrum = fft::rfft(&windowed, self.fft_size).expect("positive FFT size");
@@ -237,23 +229,16 @@ impl PitchGrid {
             total_power += p;
         }
         if total_power <= 0.0 || !total_power.is_finite() {
-            emissions[0] = self.config.voicing_threshold + 1.0;
-            for item in &mut emissions[1..] {
-                *item = -1.0;
-            }
-            return (emissions, nacf);
+            return None;
         }
 
         let mut ac = fft::irfft(&power, self.fft_size).expect("positive FFT size");
         ac.truncate(self.win_len);
         let ac0 = ac[0];
         if ac0 <= 0.0 || !ac0.is_finite() {
-            emissions[0] = self.config.voicing_threshold + 1.0;
-            for item in &mut emissions[1..] {
-                *item = -1.0;
-            }
-            return (emissions, nacf);
+            return None;
         }
+        let mut nacf = vec![0.0; self.win_len];
         nacf[0] = 1.0;
         for lag in 1..self.win_len {
             let rw = self.window_autocorr[lag];
@@ -262,6 +247,22 @@ impl PitchGrid {
                 nacf[lag] = raw.clamp(-1.0, 1.0);
             }
         }
+        Some((nacf, mag, total_power))
+    }
+
+    /// Compute state emission log-scores (state 0 = unvoiced, 1..=N = voiced bins)
+    /// and the frame's normalized autocorrelation vector (for parabolic F0 refinement).
+    pub(crate) fn observe_frame(&self, frame: &[f64]) -> (Vec<f64>, Vec<f64>) {
+        let n_voiced = self.freqs_hz.len();
+        let mut emissions = vec![0.0; n_voiced + 1];
+        let Some((nacf, mag, total_power)) = self.frame_nacf_and_mag(frame) else {
+            emissions[0] = self.config.voicing_threshold + 1.0;
+            for item in &mut emissions[1..] {
+                *item = -1.0;
+            }
+            return (emissions, vec![0.0; self.win_len]);
+        };
+        let n_spec = mag.len();
 
         // Normalize spectral magnitudes by RMS spectral amplitude so salience is level-invariant.
         let spec_rms = (total_power / (n_spec as f64)).sqrt();
@@ -470,15 +471,12 @@ pub fn track_pitch_viterbi(
     let n_frames = (samples.len() - grid.win_len) / grid.hop_len + 1;
     let rate = f64::from(sample_rate_hz);
     let mut backpointers: Vec<Vec<u16>> = Vec::with_capacity(n_frames);
-    let mut nacfs: Vec<Vec<f64>> = Vec::with_capacity(n_frames);
-    let mut times: Vec<f64> = Vec::with_capacity(n_frames);
     let mut dp = Vec::new();
 
     for f_idx in 0..n_frames {
         let start = f_idx * grid.hop_len;
         let frame = &samples[start..start + grid.win_len];
-        let time_s = ((start as f64) + 0.5 * (grid.win_len as f64)) / rate;
-        let (emissions, nacf) = grid.observe_frame(frame);
+        let (emissions, _) = grid.observe_frame(frame);
         if f_idx == 0 {
             dp = emissions;
             backpointers.push(vec![0u16; grid.n_states()]);
@@ -487,8 +485,6 @@ pub fn track_pitch_viterbi(
             dp = next;
             backpointers.push(back);
         }
-        nacfs.push(nacf);
-        times.push(time_s);
     }
 
     let mut best_last = 0usize;
@@ -503,9 +499,26 @@ pub fn track_pitch_viterbi(
         states[t - 1] = backpointers[t][states[t]] as usize;
     }
 
+    // Recompute local NACF on demand for voiced frames only so offline Viterbi
+    // avoids retaining O(n_frames * win_len) f64 autocorrelation arrays.
     let mut out = Vec::with_capacity(n_frames);
-    for t in 0..n_frames {
-        out.push(grid.decode_state(times[t], states[t], &nacfs[t]));
+    for (t, &state) in states.iter().enumerate() {
+        let start = t * grid.hop_len;
+        let time_s = ((start as f64) + 0.5 * (grid.win_len as f64)) / rate;
+        if state == 0 {
+            out.push(ProbPitchFrame {
+                time_s,
+                f0_hz: None,
+                voiced: false,
+                confidence: 0.0,
+            });
+        } else {
+            let frame = &samples[start..start + grid.win_len];
+            let nacf = grid
+                .frame_nacf_and_mag(frame)
+                .map_or_else(|| vec![0.0; grid.win_len], |(n, _, _)| n);
+            out.push(grid.decode_state(time_s, state, &nacf));
+        }
     }
     Ok(out)
 }
