@@ -1,6 +1,7 @@
+import type { AnalysisResult } from '../application/analysis-report-payload';
 import { prepareAudio } from '../application/audio-decode';
 import { ApplicationError, validateSettings } from '../application/contracts';
-import type { AnalysisReport, AnalysisSettings, Contracts } from '../application/contracts';
+import type { AnalysisSettings, Contracts } from '../application/contracts';
 import {
   isCurrentEvent,
   parseWorkerEvent,
@@ -45,11 +46,12 @@ export interface AnalysisTask {
   modelProvenance?: AnalysisProvenance['models'];
   /** A re-analysis with the person's words: the edited transcript the analysis uses instead of Whisper's words. */
   editedTranscript?: Contracts['EditedTranscript'];
+  previousReading?: Contracts['AnalysisReport']['reading_vowels'];
   /** The job's input hashes and runtime identity, which the pipeline writes into the report's provenance block. */
   provenance: AnalyzeRequest['provenance'];
 }
 type EditTask = Pick<AnalysisTask, 'jobId' | 'requestId' | 'generation'> & TranscriptEditInput;
-type Result = AnalysisReport | Contracts['EditedTranscript'];
+type Result = AnalysisResult | Contracts['EditedTranscript'];
 export interface LiveLease {
   /** Exclusive access ends at release. */
   worker: WorkerPort;
@@ -118,7 +120,7 @@ export class BrowserAnalysisRuntime {
     });
   }
 
-  analyze(task: AnalysisTask, progress?: Progress, signal?: AbortSignal): Promise<AnalysisReport> {
+  analyze(task: AnalysisTask, progress?: Progress, signal?: AbortSignal): Promise<AnalysisResult> {
     if (this.closed)
       return Promise.reject(new ApplicationError('WORKER_CLOSED', 'Runtime is closed.'));
     if (signal?.aborted) return Promise.reject(cancelled());
@@ -135,7 +137,7 @@ export class BrowserAnalysisRuntime {
       this.queue.push({
         task,
         progress,
-        resolve: (result) => resolve(result as AnalysisReport),
+        resolve: (result) => resolve(result as AnalysisResult),
         reject,
         detach: () => signal?.removeEventListener('abort', abort),
       });
@@ -306,7 +308,11 @@ export class BrowserAnalysisRuntime {
                 'Worker result does not match the requested operation.'
               );
             if (event.heapBytes > HEAP_RECYCLE_BYTES) this.resetWorker();
-            this.finish(event.result);
+            this.finish(
+              event.type === 'result' && event.reportBlob
+                ? { index: event.result, blob: event.reportBlob }
+                : event.result
+            );
           } else if (event.type === 'cancelled') this.finish(undefined, cancelled());
           else if (event.type === 'error') {
             if (event.error.code === 'PACKAGE_FAILURE') this.options.onPackageFailure?.();
@@ -389,6 +395,7 @@ export class BrowserAnalysisRuntime {
             ? {}
             : {
                 manifestUrl: this.options.manifestUrl,
+                previousReading: pending.task.previousReading,
                 expectedApplicationSha256: this.options.expectedApplicationSha256,
               }),
         },

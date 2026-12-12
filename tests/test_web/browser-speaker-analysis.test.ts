@@ -6,13 +6,7 @@ import { recomputeFailedSpeakerVectors } from '../../web/app/inference/speaker-a
 import { SPEAKER_IDENTITY } from '../../web/app/inference/speaker-identity';
 import { withSpeaker, withWorkerGlobal } from './speaker-fixture';
 
-async function until(condition: () => boolean) {
-  for (let turn = 0; turn < 1000 && !condition(); turn++)
-    await new Promise((resolve) => setImmediate(resolve));
-  assert.ok(condition());
-}
-
-test('analyses queued together each get a speaker embedding', () =>
+test('analyses queued together each get a speaker embedding', (t) =>
   withWorkerGlobal(async () => {
     const { context } = await setup();
     const speaker = withSpeaker(context, true);
@@ -25,9 +19,12 @@ test('analyses queued together each get a speaker embedding', () =>
       );
       const outcomes = Promise.all(ids.map((id) => terminal(app, id)));
       // The second analysis asks for the worker while the first speaker inference still holds it.
-      await until(() => speaker.held.length === 1 && speaker.reservations() === 2);
+      await t.waitFor(() => {
+        assert.equal(speaker.held.length, 1);
+        assert.equal(speaker.reservations(), 2);
+      });
       speaker.held[0]();
-      await until(() => speaker.held.length === 2);
+      await t.waitFor(() => assert.equal(speaker.held.length, 2));
       speaker.held[1]();
       assert.deepEqual(await outcomes, ['done', 'done']);
       assert.deepEqual(speaker.analyzed.sort(), [...ids].sort());
@@ -47,16 +44,16 @@ test('analyses queued together each get a speaker embedding', () =>
     }
   }));
 
-test('cancelling an analysis waiting for the speaker model ends it as cancelled', () =>
+test('cancelling an analysis waiting for the speaker model ends it as cancelled', (t) =>
   withWorkerGlobal(async () => {
     const { context } = await setup();
     const speaker = withSpeaker(context, true);
     const app = createBrowserApplication(context);
     try {
       const first = (await app.startAnalysis(new File(['source'], 'one.wav'), {})).job_id;
-      await until(() => speaker.held.length === 1);
+      await t.waitFor(() => assert.equal(speaker.held.length, 1));
       const second = (await app.startAnalysis(new File(['source'], 'two.wav'), {})).job_id;
-      await until(() => speaker.reservations() === 2);
+      await t.waitFor(() => assert.equal(speaker.reservations(), 2));
       const cancelled = terminal(app, second);
       await app.cancelJob(second);
       assert.equal(await cancelled, 'error');

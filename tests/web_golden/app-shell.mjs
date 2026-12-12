@@ -71,6 +71,7 @@ function installShellStubs(window) {
   window.IDBKeyRange = IDBKeyRange;
   window.TextEncoder = TextEncoder;
   window.structuredClone = structuredClone;
+  window.Blob = Blob;
   Object.defineProperty(window.crypto, 'subtle', {
     value: {
       async digest(algorithm, data) {

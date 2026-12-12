@@ -5,7 +5,7 @@
 // with the fixture runtime.
 import { readFileSync } from 'node:fs';
 import { expect, test } from '../fixtures.mjs';
-import { SPEECH_REPORT, backupFile, restoreBackup } from '../seed.mjs';
+import { SPEECH_REPORT, backupFile, restoreBackup, storedSessions } from '../seed.mjs';
 import {
   SPEECH_WAV,
   expectSpeechMedian,
@@ -14,21 +14,6 @@ import {
   recordingFiles,
   reportNotices,
 } from './studio.mjs';
-
-const storedSessions = (page) =>
-  page.evaluate(async () => {
-    const done = (request) =>
-      new Promise((resolve, reject) => {
-        request.onsuccess = () => resolve(request.result);
-        request.onerror = () => reject(request.error);
-      });
-    const db = await done(indexedDB.open('vocal-analyzer'));
-    try {
-      return await done(db.transaction('sessions').objectStore('sessions').getAll());
-    } finally {
-      db.close();
-    }
-  });
 
 test('Re-analyze with your words analyzes the recording with the edited words', async ({
   page,

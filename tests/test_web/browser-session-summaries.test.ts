@@ -386,7 +386,9 @@ test('listing sessions reads summaries, so a corrupt full report still lists', a
   await transaction(store.database, ['sessions'], 'readwrite', async (tx: IDBTransaction) => {
     const sessions = tx.objectStore('sessions');
     const row = await request(sessions.get('one'));
-    row.session.result.timeline = 'corrupt';
+    row.session.result = new Blob([JSON.stringify({ ...report, timeline: 'corrupt' })], {
+      type: 'application/json',
+    });
     await request(sessions.put(row, 'one'));
   });
   await assert.rejects(store.getSession('one'), { code: 'CONTRACT_INVALID' });
@@ -429,4 +431,71 @@ test('an entry saved without an analysis lists by its identity with has_analysis
   );
   assert.equal((await store.getSession('april')).result, null);
   store.close();
+});
+
+test('a transient Blob read leaves a stale summary eligible for repair on the next listing', async (t) => {
+  const { store } = await setup();
+  t.after(() => store.close());
+  await saved(store);
+  const [healthy] = await store.listSessionSummaries();
+  const stale = { ...healthy, headlineKeys: ['old'] };
+  await transaction(store.database, ['session_summaries'], 'readwrite', async (tx) =>
+    request(tx.objectStore('session_summaries').put(stale, 'one'))
+  );
+  const text = t.mock.method(Blob.prototype, 'text');
+  text.mock.mockImplementationOnce(async () => {
+    throw new DOMException('Temporarily unavailable', 'NotReadableError');
+  });
+  const [fallback] = await store.listSessionSummaries();
+  assert.equal(fallback.summary.id, 'one');
+  assert.equal(fallback.analysis, null);
+  assert.deepEqual(await store.read('session_summaries', 'one'), stale);
+  assert.deepEqual(await store.listSessionSummaries(), [healthy]);
+  assert.equal(text.mock.callCount(), 2);
+  assert.deepEqual(await store.read('session_summaries', 'one'), healthy);
+});
+
+test('legacy reports are summarized before the next full report is fetched', async (t) => {
+  const { store } = await setup();
+  t.after(() => store.close());
+  await transaction(store.database, ['sessions'], 'readwrite', async (tx) => {
+    for (const id of ['a', 'b', 'c']) {
+      const session = headlinedSession(id, '2026-09-22T00:00:00Z', 190);
+      await request(tx.objectStore('sessions').put({ session }, id));
+    }
+  });
+  const trace: string[] = [];
+  const get = IDBObjectStore.prototype.get;
+  t.mock.method(IDBObjectStore.prototype, 'get', function (this: IDBObjectStore, key: IDBValidKey) {
+    const read = get.call(this, key);
+    if (this.name === 'sessions') {
+      trace.push(`fetch ${key}`);
+      read.addEventListener('success', () => {
+        const result = read.result.session.result;
+        const analysis = result.analysis;
+        Object.defineProperty(result, 'analysis', {
+          configurable: true,
+          get() {
+            trace.push(`summarize ${key}`);
+            Object.defineProperty(result, 'analysis', { value: analysis });
+            return analysis;
+          },
+        });
+      });
+    }
+    return read;
+  });
+  const rows = await store.listSessionSummaries();
+  assert.deepEqual(
+    rows.map((row) => row.summary.headlines?.f0),
+    [190, 190, 190]
+  );
+  assert.deepEqual(trace, [
+    'fetch a',
+    'summarize a',
+    'fetch b',
+    'summarize b',
+    'fetch c',
+    'summarize c',
+  ]);
 });
