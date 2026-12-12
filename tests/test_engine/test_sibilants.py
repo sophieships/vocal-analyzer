@@ -6,6 +6,14 @@ import numpy as np
 import parselmouth
 import pytest
 
+from benchmarks.sibilants import (
+    SibilantCandidateFrame,
+    SibilantFrameSpectralView,
+    decide_sibilant_candidate_frame,
+    detect_sibilant_candidate_frames,
+    form_sibilant_segments,
+    sibilant_spectral_moments,
+)
 from tests.helpers.streaming_audio import fricative_like_noise
 from vocal_analyzer.engine.pitch import VoicedFrameInfo
 from vocal_analyzer.engine.sibilant_stage import (
@@ -13,14 +21,6 @@ from vocal_analyzer.engine.sibilant_stage import (
     extract_sibilant_moments,
     extract_sibilant_moments_phone_gated,
     extract_sibilant_moments_word_gated,
-)
-from vocal_analyzer.engine.sibilants import (
-    SibilantCandidateFrame,
-    SibilantFrameSpectralView,
-    decide_sibilant_candidate_frame,
-    detect_sibilant_candidate_frames,
-    form_sibilant_segments,
-    sibilant_spectral_moments,
 )
 from vocal_analyzer.models.timeline import PhoneSegment
 from vocal_analyzer.models.transcription import TranscriptSegment
@@ -436,7 +436,7 @@ def test_sibilants_use_identical_signal_with_or_without_preprocessing(sample_rat
 
 
 def test_fixed_moment_band_excludes_energy_above_8khz():
-    from vocal_analyzer.engine.sibilants import MOMENT_BAND_HIGH_HZ, MOMENT_BAND_LOW_HZ
+    from benchmarks.sibilants import MOMENT_BAND_HIGH_HZ, MOMENT_BAND_LOW_HZ
 
     freqs = np.array([2000.0, 5000.0, 7000.0, 9000.0, 11000.0])
     power = np.array([1.0, 2.0, 3.0, 100.0, 100.0])

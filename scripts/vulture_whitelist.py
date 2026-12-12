@@ -6,7 +6,6 @@ from pydantic import BaseModel
 from vocal_analyzer.engine.capture_conditions import CaptureComparison, compare_capture_conditions
 from vocal_analyzer.engine.ctc_alignment import CtcWav2Vec2AlignmentBackend
 from vocal_analyzer.engine.pitch import VoicedFrameInfo, extract_pitch
-from vocal_analyzer.engine.resonance_scale_curve import CurveShape
 from vocal_analyzer.exercises.segments import Segment
 from vocal_analyzer.perception.features import FEATURE_METHOD_FIELDS
 from vocal_analyzer.summaries.presentation import present_report
@@ -21,7 +20,6 @@ CtcWav2Vec2AlignmentBackend.model_bytes  # benchmarks/phone_aligner/ctc.py repor
 SessionOptions.intra_op_num_threads  # ONNX Runtime reads this option when creating the session.
 VoicedFrameInfo.total_frames  # benchmarks/repeatability.py records the pitch frame count.
 extract_pitch  # benchmarks/validation/hillenbrand_analysis.py extracts the pitch track.
-CurveShape.competitor  # benchmarks/resonance_scale/checks_report.py converts the index to a scale.
 Segment.instruction  # Segment.to_dict serializes it through asdict for the exercise library.
 FEATURE_METHOD_FIELDS  # benchmarks/perception/pvqd_voice_quality.py reads the method stamps.
 present_report  # web/browser-runtime/browser_entry.py presents a saved report.

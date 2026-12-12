@@ -62,6 +62,7 @@ import numpy as np
 import pytest
 import vocal_analyzer_core
 
+from benchmarks import sibilants as engine
 from tests.test_rust_core.replay import ReplayStream, replay_streams
 from tests.test_rust_core.sibilant_trace import (
     MOMENTS,
@@ -70,7 +71,6 @@ from tests.test_rust_core.sibilant_trace import (
     trace_segments,
     trace_view,
 )
-from vocal_analyzer.engine import sibilants as engine
 
 CANDIDATE_FIELDS = (*MOMENTS, "high_band_ratio", "high_band_db_relative", "zero_crossing_rate")
 EXACT_FIELDS = ("start_time", "end_time", "center_time", "zero_crossing_rate")

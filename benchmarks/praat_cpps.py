@@ -28,9 +28,7 @@ logger = logging.getLogger(__name__)
 #
 # The audit warns that CPPS values range roughly 6-19 dB depending on
 # these windows, so aligning with the literature-standard settings keeps
-# our values comparable with published normative data. This change
-# re-blesses all committed benchmark baselines — see the accompanying
-# bench commit for baseline updates.
+# our values comparable with published normative data.
 _CPPS_PITCH_FLOOR_HZ: Final[float] = 60.0
 _CPPS_PITCH_CEILING_HZ: Final[float] = 330.0
 _CPPS_TIME_AVERAGING_WINDOW: Final[float] = 0.01

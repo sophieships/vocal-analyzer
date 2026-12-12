@@ -6,19 +6,19 @@ import numpy as np
 import parselmouth
 import pytest
 
-from benchmarks.tube.corpus import Speaker, render_sentence
-from vocal_analyzer.engine.analyzer import analyze_file
-from vocal_analyzer.engine.audio import preprocess_audio
-from vocal_analyzer.engine.pitch import PitchFrameTrack, extract_pitch_frame_track
-from vocal_analyzer.engine.resonance_scale import (
+from benchmarks.resonance_scale.reference import (
     HarmonicFrames,
     fit_resonance_scale,
     frame_costs,
-    measure_resonance_scale,
     packaged_templates,
     scale_from_costs,
     voiced_harmonic_frames,
 )
+from benchmarks.tube.corpus import Speaker, render_sentence
+from vocal_analyzer.engine.analyzer import analyze_file
+from vocal_analyzer.engine.audio import preprocess_audio
+from vocal_analyzer.engine.pitch import PitchFrameTrack, extract_pitch_frame_track
+from vocal_analyzer.engine.resonance_scale import measure_resonance_scale
 from vocal_analyzer.models.resonance_scale import ResonanceScaleResult
 from vocal_analyzer.models.results import AnalysisResult
 

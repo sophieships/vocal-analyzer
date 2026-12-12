@@ -13,13 +13,13 @@ import parselmouth
 import pytest
 import vocal_analyzer_core as core
 
-from tests.test_rust_core.replay import REPO
-from vocal_analyzer.engine.pitch import extract_pitch_frame_track
-from vocal_analyzer.engine.resonance_scale import (
+from benchmarks.resonance_scale.reference import (
     fit_resonance_scale,
     packaged_templates,
     voiced_harmonic_frames,
 )
+from tests.test_rust_core.replay import REPO
+from vocal_analyzer.engine.pitch import extract_pitch_frame_track
 
 SAMPLE = REPO / "web/app/sample/sample.wav"
 

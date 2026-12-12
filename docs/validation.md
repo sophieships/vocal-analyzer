@@ -339,7 +339,7 @@ unavailable (`null`), not 0 dB.
 Some detector thresholds are tuned operating points with no literature source. They
 are documented where they are defined and covered by tests: the sibilant detector's
 high-band ratio, relative-dB, zero-crossing, segment-duration, segment-gap and
-center-of-gravity floors (`engine/sibilants.py`); the realtime analysis windows
+center-of-gravity floors (`benchmarks/sibilants.py`); the realtime analysis windows
 (`rust/crates/vocal-core/src/analyzer.rs`) and adaptive noise-floor gate
 (`rust/crates/vocal-core/src/voicing_gate.rs`); the formant-ceiling search's
 plausibility bands and identity-continuity weight and tolerance

@@ -11,7 +11,7 @@ from pathlib import Path
 
 import numpy as np
 
-from vocal_analyzer.engine.resonance_scale import (
+from benchmarks.resonance_scale.reference import (
     TEMPLATES_RESOURCE,
     TEMPLATES_SCHEMA_VERSION,
     grid_description,

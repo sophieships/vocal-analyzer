@@ -35,7 +35,7 @@ the sound and not the speaker), and when the summed cost curve has a close secon
 (`competing_scale_minimum`). The reasons are checked in that order and the first that applies
 is stored.
 
-The second-minimum rule (`engine/resonance_scale_curve.py`) reads the curve of summed
+The second-minimum rule (`benchmarks/resonance_scale/curve.py`) reads the curve of summed
 costs over the 49 shifts, as the engine sums them in 32-bit floats. Its depth is the maximum minus the arg-min's cost;
 its competitor is the lowest local minimum (lower than both neighbors, an end point lower
 than its one neighbor, a run of equal costs counted once) at least 8 bins (a ratio of 1.12)

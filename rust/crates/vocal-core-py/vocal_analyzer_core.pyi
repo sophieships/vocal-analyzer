@@ -349,7 +349,7 @@ def estimate_live_quality(
     periodicity_floor: float = 0.25,
 ) -> RealtimeQualityEstimate: ...
 
-# sibilant_frames.rs: the engine/sibilants.py decisions the live path uses.
+# sibilant_frames.rs: the benchmarks/sibilants.py decisions the live path uses.
 class SibilantCandidateFrame:
     def __init__(
         self,

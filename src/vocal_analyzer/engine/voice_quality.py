@@ -24,9 +24,5 @@ __all__ = [
 ]
 
 
-_CPPS_PITCH_FLOOR_HZ = 60.0
-_CPPS_PITCH_CEILING_HZ = 330.0
-
-
 def extract_cpps(sound: parselmouth.Sound) -> float | None:
     return core.extract_cpps(*pcm(sound))
