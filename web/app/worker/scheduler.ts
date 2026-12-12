@@ -50,12 +50,8 @@ export interface AnalysisTask {
 type PresentationTask = Omit<AnalysisTask, 'file' | 'settings' | 'provenance'> & {
   report: AnalysisReport;
 };
-type ExercisesTask = Pick<
-  AnalysisTask,
-  'jobId' | 'requestId' | 'generation' | 'config' | 'preferences'
-> & { reports: AnalysisReport[] };
 type EditTask = Pick<AnalysisTask, 'jobId' | 'requestId' | 'generation'> & TranscriptEditInput;
-type Result = AnalysisReport | Contracts['ExerciseLibrary'] | Contracts['EditedTranscript'];
+type Result = AnalysisReport | Contracts['EditedTranscript'];
 export interface LiveLease {
   /** Exclusive access ends at release. */
   worker: WorkerPort;
@@ -67,7 +63,7 @@ export interface LiveLease {
 }
 type Progress = (progress: Contracts['JobProgress']) => void;
 type Pending = {
-  task: AnalysisTask | PresentationTask | ExercisesTask | EditTask;
+  task: AnalysisTask | PresentationTask | EditTask;
   progress?: Progress;
   resolve: (result: Result) => void;
   reject: (error: unknown) => void;
@@ -119,24 +115,6 @@ export class BrowserAnalysisRuntime {
       this.queue.push({
         task: { ...context, report, jobId: id, requestId: id, generation: 0 },
         resolve: (result) => resolve(result as AnalysisReport),
-        reject,
-        detach: () => {},
-      });
-      void this.pump();
-    });
-  }
-
-  exercises(
-    reports: AnalysisReport[],
-    context: Pick<AnalysisTask, 'config' | 'preferences'>
-  ): Promise<Contracts['ExerciseLibrary']> {
-    if (this.closed)
-      return Promise.reject(new ApplicationError('WORKER_CLOSED', 'Runtime is closed.'));
-    const id = crypto.randomUUID();
-    return new Promise((resolve, reject) => {
-      this.queue.push({
-        task: { ...context, reports, jobId: id, requestId: id, generation: 0 },
-        resolve: (result) => resolve(result as Contracts['ExerciseLibrary']),
         reject,
         detach: () => {},
       });
@@ -340,17 +318,8 @@ export class BrowserAnalysisRuntime {
           const event = parseWorkerEvent(data);
           if (!isCurrentEvent(event, pending.task)) return;
           if (event.type === 'progress') pending.progress?.(event.progress);
-          else if (
-            event.type === 'result' ||
-            event.type === 'exercises-result' ||
-            event.type === 'edit-transcript-result'
-          ) {
-            const expected =
-              'reports' in pending.task
-                ? 'exercises-result'
-                : 'words' in pending.task
-                  ? 'edit-transcript-result'
-                  : 'result';
+          else if (event.type === 'result' || event.type === 'edit-transcript-result') {
+            const expected = 'words' in pending.task ? 'edit-transcript-result' : 'result';
             if (event.type !== expected)
               throw new ApplicationError(
                 'CONTRACT_INVALID',
@@ -426,21 +395,13 @@ export class BrowserAnalysisRuntime {
                 type: 'present',
                 report: pending.task.report,
               }
-            : 'words' in pending.task
-              ? {
-                  ...identity,
-                  type: 'edit-transcript',
-                  previous: pending.task.previous,
-                  result: pending.task.result,
-                  words: pending.task.words,
-                }
-              : {
-                  ...identity,
-                  config: pending.task.config,
-                  preferences: pending.task.preferences,
-                  type: 'exercises',
-                  reports: pending.task.reports,
-                };
+            : {
+                ...identity,
+                type: 'edit-transcript',
+                previous: pending.task.previous,
+                result: pending.task.result,
+                words: pending.task.words,
+              };
       worker.postMessage(
         {
           request: parseWorkerRequest(request),

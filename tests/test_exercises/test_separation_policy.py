@@ -2,30 +2,22 @@
 
 from __future__ import annotations
 
+from types import SimpleNamespace
+
 import pytest
 
-from vocal_analyzer.exercises.library import build_exercise_library, build_session_plan
+from tests.helpers.exercises import exercises_by_id
+from vocal_analyzer.exercises.library import exercise_library
 from vocal_analyzer.exercises.models import (
     ExerciseDefinition,
     ExerciseFrameScore,
     ExerciseTargetPoint,
 )
 from vocal_analyzer.exercises.scoring import score_exercise_frame, target_value_at
-from vocal_analyzer.exercises.targets import ExerciseTargetProfile, exercise_target_profile
 from vocal_analyzer.models.profiles import FEMININE_REFERENCE
 from vocal_analyzer.web.dto.exercises import ExerciseLibraryView
 
 MOVING = ("pitch-stair", "pitch-glide", "intonation-arc")
-
-
-def _library(low: float, anchor: float, high: float) -> dict[str, ExerciseDefinition]:
-    profile = ExerciseTargetProfile(
-        pitch_anchor_hz=anchor,
-        pitch_low_hz=low,
-        pitch_high_hz=high,
-        history_count=4,
-    )
-    return {item.id: item for item in build_exercise_library(profile, FEMININE_REFERENCE)}
 
 
 def _flat_take(exercise: ExerciseDefinition, hz: float) -> list[ExerciseFrameScore]:
@@ -41,7 +33,7 @@ def _flat_take(exercise: ExerciseDefinition, hz: float) -> list[ExerciseFrameSco
 def test_flat_voice_on_a_narrow_moving_contour_is_unscored_with_the_reason(
     low: float, anchor: float, high: float, exercise_id: str
 ) -> None:
-    exercise = _library(low, anchor, high)[exercise_id]
+    exercise = exercises_by_id(low, anchor, high)[exercise_id]
 
     take = _flat_take(exercise, anchor)
 
@@ -55,7 +47,7 @@ def test_flat_voice_on_a_narrow_moving_contour_is_unscored_with_the_reason(
 
 
 def test_constant_pitch_stays_scored_for_a_flat_voice_on_a_narrow_profile() -> None:
-    exercise = _library(208.0, 220.0, 232.0)["constant-pitch"]
+    exercise = exercises_by_id(208.0, 220.0, 232.0)["constant-pitch"]
 
     take = _flat_take(exercise, 220.0)
 
@@ -66,9 +58,12 @@ def test_constant_pitch_stays_scored_for_a_flat_voice_on_a_narrow_profile() -> N
 
 def _phrase_on_default_profile() -> ExerciseDefinition:
     """Phrase on the no-history profile: 160/180/200 Hz, so targets 180, 192, 180, 200."""
-    profile = exercise_target_profile([])
-    library = build_exercise_library(profile, FEMININE_REFERENCE)
-    return {item.id: item for item in library}["phrase-read"]
+    library = exercise_library([], FEMININE_REFERENCE)
+    return next(
+        ExerciseDefinition.from_dict(item)
+        for item in library["items"]
+        if item["id"] == "phrase-read"
+    )
 
 
 def test_phrase_scores_no_frame_of_a_flat_voice_on_the_default_profile() -> None:
@@ -99,7 +94,7 @@ def test_phrase_scores_no_frame_of_a_voice_tracking_the_arc() -> None:
 def test_phrase_is_scored_on_the_band_on_every_profile(
     low: float, anchor: float, high: float
 ) -> None:
-    phrase = _library(low, anchor, high)["phrase-read"]
+    phrase = exercises_by_id(low, anchor, high)["phrase-read"]
 
     take = _flat_take(phrase, anchor)
 
@@ -109,7 +104,7 @@ def test_phrase_is_scored_on_the_band_on_every_profile(
 
 
 def test_a_wide_profile_keeps_the_intonation_arc_scored() -> None:
-    assert _library(120.0, 180.0, 270.0)["intonation-arc"].separation_policy == "scored"
+    assert exercises_by_id(120.0, 180.0, 270.0)["intonation-arc"].separation_policy == "scored"
 
 
 @pytest.mark.parametrize(
@@ -119,7 +114,7 @@ def test_a_wide_profile_keeps_the_intonation_arc_scored() -> None:
 def test_wide_stair_scores_each_plateau_and_transition(
     timestamp_s: float, target_hz: float
 ) -> None:
-    stair = _library(100.0, 180.0, 260.0)["pitch-stair"]
+    stair = exercises_by_id(100.0, 180.0, 260.0)["pitch-stair"]
 
     on_target = score_exercise_frame(stair, timestamp_s=timestamp_s, voiced=True, f0_hz=target_hz)
 
@@ -136,7 +131,7 @@ def test_wide_stair_scores_each_plateau_and_transition(
 def test_holding_the_anchor_fails_the_low_and_high_plateaus(
     timestamp_s: float, error_cents: float, reason: str
 ) -> None:
-    stair = _library(120.0, 180.0, 270.0)["pitch-stair"]
+    stair = exercises_by_id(120.0, 180.0, 270.0)["pitch-stair"]
 
     score = score_exercise_frame(stair, timestamp_s=timestamp_s, voiced=True, f0_hz=180.0)
 
@@ -161,7 +156,7 @@ def test_holding_the_anchor_fails_the_low_and_high_plateaus(
 def test_wide_glide_and_arc_score_their_endpoints(
     exercise_id: str, timestamp_s: float, target_hz: float
 ) -> None:
-    exercise = _library(120.0, 180.0, 270.0)[exercise_id]
+    exercise = exercises_by_id(120.0, 180.0, 270.0)[exercise_id]
 
     on_target = score_exercise_frame(
         exercise, timestamp_s=timestamp_s, voiced=True, f0_hz=target_hz
@@ -215,18 +210,8 @@ def test_cents_narrow_stair_leaves_a_flat_voice_unscored() -> None:
 
 
 def test_exercise_library_serves_each_policy_name() -> None:
-    profile = ExerciseTargetProfile(
-        pitch_anchor_hz=180.0,
-        pitch_low_hz=168.0,
-        pitch_high_hz=192.0,
-        history_count=4,
-    )
-    exercises = build_exercise_library(profile, FEMININE_REFERENCE)
-    view = ExerciseLibraryView.from_domain(
-        profile=profile,
-        exercises=exercises,
-        session_plan=build_session_plan(profile, exercises, FEMININE_REFERENCE),
-    )
+    result = SimpleNamespace(pitch=SimpleNamespace(min=168, median=180, max=192))
+    view = ExerciseLibraryView.model_validate(exercise_library([result], FEMININE_REFERENCE))
 
     served = {
         item["id"]: item["separation_policy"] for item in view.model_dump(mode="json")["items"]

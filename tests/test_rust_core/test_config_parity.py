@@ -8,7 +8,7 @@ the same normalized JSON byte for byte, and reject the rest with the reference's
 The cases cover every default, unknown keys, every type check (strings, booleans, floats
 where integers are required, null, arrays and objects where numbers are required, an
 integer beyond any float), every range and cross-field rule at and beyond its bounds, each
-exercise of ``build_exercise_library`` on two profiles, and each check of
+built-in exercise on two profiles, and each check of
 ``ExerciseDefinition.from_dict``, ``Segment`` and ``SegmentSequence``.
 
 No accepted configuration holds a non-finite float, so the echo never needs ``NaN`` or
@@ -51,7 +51,8 @@ from typing import Any
 import pytest
 import vocal_analyzer_core
 
-from tests.test_rust_core.analyzer_config import ENABLED_METRICS, exercise_library
+from tests.helpers.exercises import exercises_by_id
+from tests.test_rust_core.analyzer_config import ENABLED_METRICS
 from vocal_analyzer.realtime.models import RealtimeConfig
 
 SCHEMA = {"schema_version": "realtime-config-v1"}
@@ -59,13 +60,13 @@ ALL_METRICS = list(ENABLED_METRICS)
 
 
 def _library_exercises() -> list[dict[str, Any]]:
-    wide = exercise_library(150.0, 180.0, 220.0).values()
-    narrow = exercise_library(168.0, 180.0, 192.0).values()
+    wide = exercises_by_id(150.0, 180.0, 220.0).values()
+    narrow = exercises_by_id(168.0, 180.0, 192.0).values()
     return [exercise.to_dict() for exercise in [*wide, *narrow]]
 
 
 def _exercise(**changes: Any) -> dict[str, Any]:
-    base = exercise_library(150.0, 180.0, 220.0)["constant-pitch"].to_dict()
+    base = exercises_by_id(150.0, 180.0, 220.0)["constant-pitch"].to_dict()
     del base["separation_policy"]
     base.update(changes)
     return {key: value for key, value in base.items() if value is not _MISSING}

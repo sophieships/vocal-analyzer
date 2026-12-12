@@ -4,11 +4,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from vocal_analyzer.exercises.library import (
-    build_exercise_library,
-    build_session_plan,
-    present_exercise_library,
-)
+from tests.helpers.exercises import exercises_by_id
+from vocal_analyzer.exercises.library import exercise_library
 from vocal_analyzer.exercises.models import (
     ExerciseDefinition,
     ExerciseFrameScore,
@@ -18,7 +15,7 @@ from vocal_analyzer.exercises.scoring import (
     score_exercise_frame,
     target_value_at,
 )
-from vocal_analyzer.exercises.targets import ExerciseTargetProfile, exercise_target_profile
+from vocal_analyzer.exercises.targets import exercise_target_profile
 from vocal_analyzer.models.profiles import (
     ANDROGYNOUS_REFERENCE,
     CUSTOM_TRACKING_ONLY,
@@ -29,22 +26,12 @@ from vocal_analyzer.models.profiles import (
 )
 
 
-def _profile() -> ExerciseTargetProfile:
-    return ExerciseTargetProfile(
-        pitch_anchor_hz=180.0,
-        pitch_low_hz=150.0,
-        pitch_high_hz=220.0,
-        history_count=4,
-    )
-
-
 def _by_id(exercise_id: str) -> ExerciseDefinition:
-    library = build_exercise_library(_profile(), FEMININE_REFERENCE)
-    return {exercise.id: exercise for exercise in library}[exercise_id]
+    return exercises_by_id()[exercise_id]
 
 
 def test_built_in_library_contains_adaptive_exercises_and_ladder_kinds() -> None:
-    library = build_exercise_library(_profile(), FEMININE_REFERENCE)
+    library = exercises_by_id().values()
     kinds = {exercise.kind for exercise in library}
 
     # The original adaptive drills survive unchanged...
@@ -92,22 +79,14 @@ _RAISE_WORDS = ("bright", "lift", "glide up", "rais", "higher")
 _LOWER_WORDS = ("warm", "dark", "settl", "lower", "glide down")
 
 
-def _history(pitch_hz: float) -> ExerciseTargetProfile:
-    return ExerciseTargetProfile(
-        pitch_anchor_hz=pitch_hz,
-        pitch_low_hz=pitch_hz - 20.0,
-        pitch_high_hz=pitch_hz + 20.0,
-        history_count=4,
-    )
-
-
-def _plan_text(profile: ExerciseTargetProfile, goal: VoiceGoalProfile) -> tuple[str, str, str]:
-    """Return the featured drill id, the plan's story and the cues the ladder shows."""
-    library = build_exercise_library(profile, goal)
-    plan = build_session_plan(profile, library, goal)
-    cues = {exercise.id: exercise.cue for exercise in library}
-    shown = " ".join(cues[stage.exercise_id] for stage in plan.stages)
-    return plan.stages[1].exercise_id, f"{plan.title} {plan.rationale}".lower(), shown.lower()
+def _plan_text(anchor: float, goal: VoiceGoalProfile) -> tuple[str, str, str]:
+    result = SimpleNamespace(pitch=SimpleNamespace(median=anchor, min=anchor - 20, max=anchor + 20))
+    library = exercise_library([result], goal)
+    plan = library["session_plan"]
+    cues = {item["id"]: item["cue"] for item in library["items"]}
+    shown = " ".join(cues[stage["exercise_id"]] for stage in plan["stages"])
+    story = f"{plan['title']} {plan['rationale']}"
+    return plan["stages"][1]["exercise_id"], story.lower(), shown.lower()
 
 
 def _mentions(text: str, words: tuple[str, ...]) -> bool:
@@ -115,7 +94,7 @@ def _mentions(text: str, words: tuple[str, ...]) -> bool:
 
 
 def test_feminine_plan_features_the_pitch_glide_and_only_raises() -> None:
-    drill, story, cues = _plan_text(_history(160.0), FEMININE_REFERENCE)
+    drill, story, cues = _plan_text(160.0, FEMININE_REFERENCE)
 
     assert drill == "pitch-glide"
     assert _mentions(story, _RAISE_WORDS) and _mentions(cues, _RAISE_WORDS)
@@ -123,9 +102,8 @@ def test_feminine_plan_features_the_pitch_glide_and_only_raises() -> None:
 
 
 def test_masculine_plan_features_the_pitch_glide_and_only_lowers() -> None:
-    profile = _history(190.0)
-    drill, story, cues = _plan_text(profile, MASCULINE_REFERENCE)
-    glide = {e.id: e for e in build_exercise_library(profile, MASCULINE_REFERENCE)}["pitch-glide"]
+    drill, story, cues = _plan_text(190.0, MASCULINE_REFERENCE)
+    glide = exercises_by_id(170, 190, 210, MASCULINE_REFERENCE)["pitch-glide"]
 
     assert drill == "pitch-glide"
     assert glide.targets[0].value > glide.targets[-1].value
@@ -140,7 +118,7 @@ def test_masculine_plan_features_the_pitch_glide_and_only_lowers() -> None:
 def test_androgynous_plan_moves_toward_the_band_from_either_side(
     pitch_hz: float, expected: tuple[str, ...], contradicts: tuple[str, ...]
 ) -> None:
-    drill, story, cues = _plan_text(_history(pitch_hz), ANDROGYNOUS_REFERENCE)
+    drill, story, cues = _plan_text(pitch_hz, ANDROGYNOUS_REFERENCE)
 
     assert drill == "pitch-glide"
     assert _mentions(story, expected) and _mentions(cues, expected)
@@ -148,7 +126,7 @@ def test_androgynous_plan_moves_toward_the_band_from_either_side(
 
 
 def test_tracking_only_plan_names_no_direction() -> None:
-    drill, story, cues = _plan_text(_history(120.0), CUSTOM_TRACKING_ONLY)
+    drill, story, cues = _plan_text(120.0, CUSTOM_TRACKING_ONLY)
 
     assert drill == "pitch-glide"
     assert not _mentions(story + cues, _RAISE_WORDS + _LOWER_WORDS)
@@ -159,7 +137,7 @@ def test_tracking_only_plan_names_no_direction() -> None:
     "goal", builtin_goal_profiles().values(), ids=builtin_goal_profiles().keys()
 )
 def test_plan_without_history_features_a_scored_pitch_drill(goal: VoiceGoalProfile) -> None:
-    payload = present_exercise_library([], goal)
+    payload = exercise_library([], goal)
     items = {item["id"]: item for item in payload["items"]}
     drill = payload["session_plan"]["stages"][1]["exercise_id"]
 

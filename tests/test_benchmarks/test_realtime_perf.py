@@ -62,15 +62,7 @@ def test_measure_exercise_scoring_latency_reports_exercise_packets() -> None:
     result = measure_exercise_scoring_latency(runs=1, duration_s=0.120)
 
     assert result["status"] == "ok"
-    # The benchmark scores the library's first exercise (a warmup, since the
-    # guided ladder added an SOVTE warmup ahead of the drills); assert against
-    # the library itself so the id stays correct if the ordering shifts again.
-    from vocal_analyzer.exercises.library import build_exercise_library
-    from vocal_analyzer.exercises.targets import exercise_target_profile
-    from vocal_analyzer.models.profiles import FEMININE_REFERENCE
-
-    expected_id = build_exercise_library(exercise_target_profile([]), FEMININE_REFERENCE)[0].id
-    assert result["exercise_id"] == expected_id
+    assert result["exercise_id"] == "sovte-warmup"
     assert result["packet_count"] == 6
     assert result["p95_ms"] >= 0
 

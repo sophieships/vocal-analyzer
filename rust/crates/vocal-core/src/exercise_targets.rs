@@ -82,7 +82,12 @@ pub fn derive_exercise_target_profile(
 
 pub fn exercise_target_profile_json(request: &str) -> Result<String> {
     let data = parse(request)?;
-    let pitches = array(&data, "pitches")?
+    let profile = targets_from_request(&data)?;
+    profile.to_wire(&data).dump(false)
+}
+
+pub(crate) fn targets_from_request(data: &Json) -> Result<ExerciseTargetProfile> {
+    let pitches = array(data, "pitches")?
         .iter()
         .map(|p| {
             Ok(PitchSummary {
@@ -92,30 +97,31 @@ pub fn exercise_target_profile_json(request: &str) -> Result<String> {
             })
         })
         .collect::<Result<Vec<_>>>()?;
-    let saved = optional_number(&data, "saved_pitch_anchor_hz")?;
-    let profile = derive_exercise_target_profile(&pitches, saved);
-    // Python preserves an integer override wherever min/max selected it directly.
-    let hz = |value, from_anchor| match data.get("saved_pitch_anchor_hz") {
-        Some(Json::Int(n)) if from_anchor && MIN_HZ < *n as f64 && (*n as f64) < MAX_HZ => {
-            Json::Int(*n)
-        }
-        _ => Json::Float(value),
-    };
-    object([
-        ("pitch_anchor_hz", hz(profile.pitch_anchor_hz, true)),
-        (
-            "pitch_low_hz",
-            hz(profile.pitch_low_hz, profile.low_from_anchor),
-        ),
-        (
-            "pitch_high_hz",
-            hz(profile.pitch_high_hz, profile.high_from_anchor),
-        ),
-        ("history_count", Json::Int(profile.history_count as i64)),
-        (
-            "pitch_anchor_source",
-            Json::Str(profile.pitch_anchor_source.to_owned()),
-        ),
-    ])
-    .dump(false)
+    let saved = optional_number(data, "saved_pitch_anchor_hz")?;
+    Ok(derive_exercise_target_profile(&pitches, saved))
+}
+
+impl ExerciseTargetProfile {
+    pub(crate) fn to_wire(self, data: &Json) -> Json {
+        // Python preserves an integer override wherever min/max selected it directly.
+        let hz = |value, from_anchor| match data.get("saved_pitch_anchor_hz") {
+            Some(Json::Int(n)) if from_anchor && MIN_HZ < *n as f64 && (*n as f64) < MAX_HZ => {
+                Json::Int(*n)
+            }
+            _ => Json::Float(value),
+        };
+        object([
+            ("pitch_anchor_hz", hz(self.pitch_anchor_hz, true)),
+            ("pitch_low_hz", hz(self.pitch_low_hz, self.low_from_anchor)),
+            (
+                "pitch_high_hz",
+                hz(self.pitch_high_hz, self.high_from_anchor),
+            ),
+            ("history_count", Json::Int(self.history_count as i64)),
+            (
+                "pitch_anchor_source",
+                Json::Str(self.pitch_anchor_source.to_owned()),
+            ),
+        ])
+    }
 }

@@ -21,7 +21,7 @@
   "web.private_analysis_runtime_patches": 0,
   "web.dialog_roles": 0,
   "web.listeners_without_signal": 157,
-  "practice.python_migration_sites": 71
+  "practice.python_migration_sites": 0
  },
  "detail": {
   "python.clone_percent": 0.6894795304052188,

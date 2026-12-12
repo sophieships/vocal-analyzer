@@ -92,29 +92,16 @@ async function handle(data: unknown): Promise<void> {
     if (request.type !== 'edit-transcript') {
       const core = await liveCore();
       py.globals.set('_goal_profile_json', core.goalProfileJson);
-      if (request.type === 'exercises')
-        py.globals.set('_exercise_target_profile_json', core.exerciseTargetProfileJson);
     }
     emit({ ...identity, type: 'ready', capabilities: ['analysis', 'wav', 'mp3', 'aiff'] });
-    if (
-      request.type === 'present' ||
-      request.type === 'exercises' ||
-      request.type === 'edit-transcript'
-    ) {
+    if (request.type === 'present' || request.type === 'edit-transcript') {
       try {
         const input =
           request.type === 'present'
             ? { report: request.report, config: request.config, preferences: request.preferences }
-            : request.type === 'exercises'
-              ? {
-                  reports: request.reports,
-                  config: request.config,
-                  preferences: request.preferences,
-                }
-              : { previous: request.previous, result: request.result, words: request.words };
+            : { previous: request.previous, result: request.result, words: request.words };
         const operation = {
           present: 'present_json',
-          exercises: 'exercises_json',
           'edit-transcript': 'edit_transcript_json',
         }[request.type];
         py.globals.set('_browser_input', JSON.stringify(input));
@@ -133,13 +120,6 @@ async function handle(data: unknown): Promise<void> {
             artifacts: [],
             heapBytes,
           };
-        else if (request.type === 'exercises')
-          terminal = {
-            ...identity,
-            type: 'exercises-result',
-            result: validate('ExerciseLibrary', result),
-            heapBytes,
-          };
         else if ('error' in result) {
           const error = validate('OperationError', result.error);
           throw new ApplicationError(error.code, error.message);
@@ -153,7 +133,6 @@ async function handle(data: unknown): Promise<void> {
       } finally {
         py.globals.delete('_browser_input');
         if (request.type !== 'edit-transcript') py.globals.delete('_goal_profile_json');
-        if (request.type === 'exercises') py.globals.delete('_exercise_target_profile_json');
         await py.runPythonAsync('import gc; gc.collect(); None');
       }
       return;

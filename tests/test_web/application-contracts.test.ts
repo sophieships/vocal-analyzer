@@ -2,6 +2,7 @@ import { invalidPracticeDetails, practiceRecord } from './practice-record-fixtur
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import { starterLibrary } from './browser-application-fixture';
 import defaults from '../../web/app/application/catalog.json';
 import { ApplicationError, validate, validateSettings } from '../../web/app/application/contracts';
 import { createHttpApplication } from '../../web/app/application/http';
@@ -446,8 +447,8 @@ for (const level of [true, '3', 0, 5])
     );
   });
 
-test('realtime contracts reject the malformed segments the Python worker rejects', () => {
-  const exercise = defaults.exercises.feminine_reference.items[0];
+test('realtime contracts reject the malformed segments the Python reader rejects', async () => {
+  const exercise = (await starterLibrary()).items[0];
   const config = { schema_version: 'realtime-config-v1', sample_rate_hz: 16000, channel_count: 1 };
   const sequence = {
     id: 'sequence',
@@ -475,8 +476,8 @@ test('realtime contracts reject the malformed segments the Python worker rejects
   }
 });
 
-test('v1 exercise definitions fail each browser boundary before dispatch', () => {
-  const library = structuredClone(defaults.exercises.feminine_reference);
+test('v1 exercise definitions fail each browser boundary before dispatch', async () => {
+  const library = await starterLibrary();
   assert.doesNotThrow(() => validate('ExerciseLibrary', library));
   library.items[0].schema_version = 'exercise-definition-v1' as never;
   assert.throws(() => validate('ExerciseLibrary', library), ApplicationError);

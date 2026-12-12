@@ -39,7 +39,6 @@ export async function storage(t: TestContext, factory = new IDBFactory()) {
     core: profileCore,
     store,
     identity: { id: 'test', version: '1' },
-    exercises: unused,
     editTranscript: unused,
     runtime: { analyze: analyzeUntilStopped, presentReport: unused, cancel() {}, dispose() {} },
   });

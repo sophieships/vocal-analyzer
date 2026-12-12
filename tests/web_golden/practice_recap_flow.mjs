@@ -14,7 +14,6 @@ import { IDBFactory } from 'fake-indexeddb';
 
 import { exitOnUnhandledRejection } from './app-shell.mjs';
 import {
-  GUIDED_EXERCISES,
   SAVED_REPORT,
   profileCore,
   closeWindow,
@@ -413,7 +412,6 @@ const CASES = {
             cancel() {},
             dispose() {},
           },
-          exercises: async () => GUIDED_EXERCISES,
         });
         // Node's File: saving a take hashes its bytes, and jsdom's File has no arrayBuffer().
         ({ job_id: heldJobId } = await app.finalizeRecording(

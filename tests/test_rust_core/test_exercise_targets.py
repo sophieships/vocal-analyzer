@@ -3,15 +3,12 @@
 import json
 import os
 import subprocess
-import sys
 from pathlib import Path
-from types import SimpleNamespace
 
 import pytest
 from vocal_analyzer_core import exercise_target_profile_json
 
 from tests.test_rust_core.replay import REPO
-from vocal_analyzer.exercises.targets import exercise_target_profile
 
 WASM = os.environ.get("VOCAL_CORE_WASM", REPO / "web/vocal-core/vocal_core_wasm.wasm")
 RUNNER = """
@@ -70,24 +67,3 @@ def _wasm(requests):
         check=True,
     )
     return json.loads(result.stdout)
-
-
-@pytest.mark.requires_node
-def test_browser_adapter_uses_wasm_without_native_module(monkeypatch):
-    monkeypatch.setattr(sys, "platform", "emscripten")
-    monkeypatch.setitem(sys.modules, "vocal_analyzer_core", None)
-    monkeypatch.setattr(
-        sys.modules["__main__"],
-        "_exercise_target_profile_json",
-        lambda request: _wasm([request])[0],
-        raising=False,
-    )
-    result = SimpleNamespace(pitch=SimpleNamespace(median=200, min=160, max=240))
-    profile = exercise_target_profile([result], saved_pitch_anchor_hz=180)
-    assert profile.to_dict() == {
-        "pitch_anchor_hz": 180,
-        "pitch_low_hz": 144.0,
-        "pitch_high_hz": 216.0,
-        "history_count": 1,
-        "pitch_anchor_source": "saved",
-    }
