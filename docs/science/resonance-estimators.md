@@ -132,7 +132,7 @@ one-speaker replay in the review is reported, not reproduced here.
 The resonance exercise compares each live packet with a target on the live
 estimator's own scale, so its tolerance comes from how far one packet's
 dispersion moves from the take's median. `LIVE_RESONANCE_TOLERANCE_HZ` in
-`exercises/library.py` is the 90th percentile of |packet dispersion − take
+`rust/crates/vocal-core/src/exercise_library.rs` is the 90th percentile of |packet dispersion − take
 median| over 20 ms packets from the shipped `StreamingAnalyzer` path, rounded
 up to the next 10 Hz:
 

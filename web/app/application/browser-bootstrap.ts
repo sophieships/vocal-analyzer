@@ -322,7 +322,6 @@ export async function openBrowserContext(
         return history.trajectory(await store.listSessionIds(), reference);
       },
     },
-    exercises: (reports, context) => withRuntime((runtime) => runtime.exercises(reports, context)),
     editTranscript: (input) => withRuntime((runtime) => runtime.editTranscript(input)),
     // Asked when a recording is saved, because the browser may otherwise delete stored recordings.
     requestPersistence: () => storageUsage(true),

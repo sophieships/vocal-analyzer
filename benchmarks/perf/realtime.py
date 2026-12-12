@@ -15,9 +15,8 @@ import time
 
 import numpy as np
 
-from vocal_analyzer.exercises.library import build_exercise_library
+from vocal_analyzer.exercises.library import exercise_library
 from vocal_analyzer.exercises.models import ExerciseDefinition
-from vocal_analyzer.exercises.targets import ExerciseTargetProfile
 from vocal_analyzer.models.profiles import FEMININE_REFERENCE
 from vocal_analyzer.realtime.core_analyzer import CoreStreamingAnalyzer
 from vocal_analyzer.realtime.models import RealtimeConfig
@@ -212,13 +211,8 @@ def measure_exercise_scoring_latency(
     budget_ms: float = 20.0,
 ) -> dict[str, object]:
     """Measure realtime packet latency with pitch exercise scoring enabled."""
-    profile = ExerciseTargetProfile(
-        pitch_anchor_hz=180.0,
-        pitch_low_hz=150.0,
-        pitch_high_hz=220.0,
-        history_count=3,
-    )
-    exercise = build_exercise_library(profile, FEMININE_REFERENCE)[0]
+    library = exercise_library([], FEMININE_REFERENCE)
+    exercise = ExerciseDefinition.from_dict(library["items"][0])
     result = measure_realtime_stream(
         runs=runs,
         sample_rate_hz=sample_rate_hz,

@@ -11,7 +11,7 @@ from typing import Any
 
 import pytest
 
-from vocal_analyzer.exercises.library import present_exercise_library
+from vocal_analyzer.exercises.library import exercise_library
 from vocal_analyzer.models.profiles import (
     ANDROGYNOUS_REFERENCE,
     FEMININE_REFERENCE,
@@ -32,7 +32,7 @@ def _saved(pitch_hz: float, dispersion_hz: float) -> SimpleNamespace:
 
 
 def _library(results: list[SimpleNamespace], goal: VoiceGoalProfile) -> dict[str, Any]:
-    payload: dict[str, Any] = present_exercise_library(results, goal)  # type: ignore[arg-type]
+    payload: dict[str, Any] = exercise_library(results, goal)  # type: ignore[arg-type]
     items = {item["id"]: item for item in payload["items"]}
     return {"plan": payload["session_plan"], "items": items}
 

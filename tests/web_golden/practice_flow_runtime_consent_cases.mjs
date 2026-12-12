@@ -1,12 +1,10 @@
 // Analyzer download consent cases for practice_flow.mjs: Start on a device without the runtime
 // begins the take without asking, and Save asks before the take's analysis: the consent sheet,
 // the download's notice, the save that follows a finished download, a stopped download, the
-// question shared with Recordings, and saved recordings that need the runtime for the exercise
-// list, which the picker offers to download. practice_flow.mjs runs them with its own cases;
+// question shared with Recordings.
 // tests/test_web/test_practice_runtime_consent_js.py asserts on them.
 
 import { boot, drain, saved, text } from './practice_flow_fixture.mjs';
-import { bootWithSavedRecording } from './practice_flow_exercise_consent_cases.mjs';
 import {
   absentRuntime,
   consentButton,
@@ -24,43 +22,36 @@ function recap(ctx) {
   };
 }
 
-async function leaveWhileCheckingSize(fromPicker) {
-  const runtime = absentRuntime();
-  const ctx = fromPicker ? await bootWithSavedRecording(runtime, []) : await boot();
-  const doc = ctx.window.document;
-  const size = Promise.withResolvers();
-  const readSize = runtime.device.runtimeDownloadSize;
-  runtime.device.runtimeDownloadSize = () => size.promise;
-  ctx.M.installDevice(runtime.device);
-  if (!fromPicker) await ctx.takeToRecap();
-  const opener = fromPicker ? ctx.ui.analyzerBtn : ctx.ui.saveBtn;
-  opener.focus();
-  await ctx.click(opener);
-  await ctx.navigate('settings');
-  const settings = doc.querySelector('#settings-view button');
-  settings.focus();
-  size.resolve(22_400_000);
-  await drain();
-  const away = {
-    sheet: readConsent(doc)?.title ?? null,
-    focusKept: doc.activeElement === settings,
-    downloads: runtime.downloads.length,
-    ...saved(ctx),
-  };
-  runtime.device.runtimeDownloadSize = readSize;
-  await ctx.navigate('practice');
-  await ctx.click(opener);
-  const askedAgain = readConsent(doc)?.title ?? null;
-  if (askedAgain) await ctx.click(consentButton(doc, 'Not now'));
-  return { away, askedAgain };
-}
-
 export const RUNTIME_CONSENT_CASES = {
   async leaving_practice_abandons_pending_consent() {
-    return {
-      save: await leaveWhileCheckingSize(false),
-      picker: await leaveWhileCheckingSize(true),
+    const runtime = absentRuntime();
+    const ctx = await boot();
+    const doc = ctx.window.document;
+    const size = Promise.withResolvers();
+    const readSize = runtime.device.runtimeDownloadSize;
+    runtime.device.runtimeDownloadSize = () => size.promise;
+    ctx.M.installDevice(runtime.device);
+    await ctx.takeToRecap();
+    const opener = ctx.ui.saveBtn;
+    opener.focus();
+    await ctx.click(opener);
+    await ctx.navigate('settings');
+    const settings = doc.querySelector('#settings-view button');
+    settings.focus();
+    size.resolve(22_400_000);
+    await drain();
+    const away = {
+      sheet: readConsent(doc)?.title ?? null,
+      focusKept: doc.activeElement === settings,
+      downloads: runtime.downloads.length,
+      ...saved(ctx),
     };
+    runtime.device.runtimeDownloadSize = readSize;
+    await ctx.navigate('practice');
+    await ctx.click(opener);
+    const askedAgain = readConsent(doc)?.title ?? null;
+    if (askedAgain) await ctx.click(consentButton(doc, 'Not now'));
+    return { away, askedAgain };
   },
 
   async full_storage_explains_how_to_retry() {

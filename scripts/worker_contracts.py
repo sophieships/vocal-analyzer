@@ -81,14 +81,6 @@ def worker_definitions(
                     "preferences": {"$ref": "#/$defs/Preferences"},
                 },
             ),
-            message(
-                "exercises",
-                {
-                    "reports": array(report_ref),
-                    "config": {"$ref": "#/$defs/AppConfig"},
-                    "preferences": {"$ref": "#/$defs/Preferences"},
-                },
-            ),
             # Saving the person's words: the recording's stored edit and report, and the words
             # as the PUT /sessions/{id}/transcript body carries them.
             message(
@@ -112,10 +104,6 @@ def worker_definitions(
             message(
                 "result",
                 {"result": report_ref, "artifacts": array(artifact), "heapBytes": heap_bytes},
-            ),
-            message(
-                "exercises-result",
-                {"result": {"$ref": "#/$defs/ExerciseLibrary"}, "heapBytes": heap_bytes},
             ),
             message(
                 "edit-transcript-result", {"result": edited_transcript, "heapBytes": heap_bytes}

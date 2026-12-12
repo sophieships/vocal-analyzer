@@ -898,15 +898,6 @@ export type WorkerEvent =
       heapBytes: number;
       jobId: string;
       requestId: string;
-      result: ExerciseLibraryView;
-      type: "exercises-result";
-      version: 1;
-    }
-  | {
-      generation: number;
-      heapBytes: number;
-      jobId: string;
-      requestId: string;
       result: EditedTranscript;
       type: "edit-transcript-result";
       version: 1;
@@ -1496,16 +1487,6 @@ export type WorkerRequest =
       report: AnalysisReport;
       requestId: string;
       type: "present";
-      version: 1;
-    }
-  | {
-      config: AppConfigView;
-      generation: number;
-      jobId: string;
-      preferences: Preferences;
-      reports: AnalysisReport[];
-      requestId: string;
-      type: "exercises";
       version: 1;
     }
   | {

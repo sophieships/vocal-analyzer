@@ -1,6 +1,5 @@
 // The golden run of cents scoring and the adaptive pitch target (../adaptive-target.mjs) in the
-// browser release, whose live and saved analysis and exercise library run in the real acoustic
-// runtime, on a 390 px phone at 200% text and at desktop width. The two runs use profiles of their
+// browser release, on a 390 px phone at 200% text and at desktop width. The two runs use profiles of their
 // own and run side by side. The golden scenario runs in Chromium; the engines share its decision
 // code.
 import { readFile } from 'node:fs/promises';
@@ -52,8 +51,7 @@ async function newProfile(browser, run) {
 const browserMode = (browser, run) => ({
   origin,
   stored,
-  // With saved recordings the exercise list comes from the analyzer, and no take has been saved
-  // yet to download it, so the analyzer is installed from Settings before the restore.
+  // Install before the run so Save can analyze without a download prompt.
   async seedHistory(page, file) {
     await page.goto(`${origin}#settings`);
     await openSettingsSection(page, 'Analyzer', pressRow(page));
