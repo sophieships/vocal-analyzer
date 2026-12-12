@@ -10,11 +10,9 @@ export function mappedError(error: unknown): Contracts['OperationError'] {
     return { code: 'INVALID_AUDIO', message: error.message };
   const message = String(error);
   if (
-    error instanceof RangeError ||
-    /MemoryError|out of memory|memory access out of bounds|allocat|memory growth|insufficient memory/i.test(
+    /MemoryError|out of memory|allocation failed|failed to allocate|insufficient memory|failed to grow memory|memory\.grow.*(?:failed|maximum)/i.test(
       message
-    ) ||
-    (error instanceof WebAssembly.RuntimeError && /unreachable/i.test(message))
+    )
   )
     return {
       code: 'RESOURCE_EXHAUSTED',

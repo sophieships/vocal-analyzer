@@ -10,7 +10,22 @@ import {
 } from './browser-store-fixture';
 import { ARCHIVE_LIMITS } from '../../web/app/storage/archive-format';
 import { ApplicationError } from '../../web/app/application/contracts';
+import { request, transaction } from '../../web/app/storage/database';
 import { restoreArchive } from '../../web/app/storage/restore';
+
+test('export identifies a recording whose session and audio are both missing', async () => {
+  const { store, blobs } = await setup();
+  await saved(store);
+  await transaction(store.database, ['sessions'], 'readwrite', (tx) =>
+    request(tx.objectStore('sessions').put(null, 'one'))
+  );
+  blobs.files.clear();
+  await assert.rejects(store.exportArchive(), {
+    code: 'RECORDING_UNREADABLE',
+    message: /voice\.wav/,
+  });
+  store.close();
+});
 
 test('corrupt, truncated, unsupported, and oversized manifests leave no visible imported data', async () => {
   const source = await setup();

@@ -59,7 +59,7 @@ test('a failed memory growth during preprocessing reports a resource limit', asy
   const core = await instantiate();
   for (const error of [
     new RangeError('Insufficient memory for saved analysis'),
-    new WebAssembly.RuntimeError('unreachable'),
+    new WebAssembly.RuntimeError('out of memory'),
     new Error('allocation failed'),
   ]) {
     core.preprocessSavedAudio = () => {
@@ -74,6 +74,18 @@ test('a failed memory growth during preprocessing reports a resource limit', asy
       ),
       (err) => mappedError(err).code === 'RESOURCE_EXHAUSTED'
     );
+  }
+});
+
+test('a trap or an invalid array range alone does not establish a memory shortage', async () => {
+  const { mappedError } = await import('../../web/app/worker/errors');
+  for (const error of [
+    new WebAssembly.RuntimeError('unreachable'),
+    new WebAssembly.RuntimeError('memory access out of bounds'),
+    new RangeError('Pitch arrays must have equal length'),
+    new Error('Invalid allocation index'),
+  ]) {
+    assert.equal(mappedError(error).code, 'ENGINE_ERROR');
   }
 });
 
