@@ -12,7 +12,12 @@ from vocal_analyzer.exercises.models import ExerciseDefinition, ExerciseTargetPo
 from vocal_analyzer.exercises.targets import ExerciseTargetProfile, derive_exercise_target_profile
 from vocal_analyzer.exercises.texts import STAIR_PHRASES, STANDARD_PASSAGE
 from vocal_analyzer.exercises.vowel_chains import VOWEL_CHAINS
-from vocal_analyzer.models.profiles import PITCH_METRIC, RESONANCE_METRIC, VoiceGoalProfile
+from vocal_analyzer.models.profiles import (
+    PITCH_METRIC,
+    RESONANCE_METRIC,
+    VoiceGoalProfile,
+    goal_profile_target_state,
+)
 from vocal_analyzer.models.results import AnalysisResult
 
 logger = logging.getLogger(__name__)
@@ -74,7 +79,7 @@ def _pitch_direction(goal: VoiceGoalProfile, anchor_hz: float, *, has_history: b
     direction stays neutral.
     """
     if goal.target_directions.get(PITCH_METRIC) == "center" and has_history:
-        state = goal.target_state(PITCH_METRIC, anchor_hz)
+        state = goal_profile_target_state(goal, PITCH_METRIC, anchor_hz)
         if state == "below":
             return "raise"
         if state == "above":

@@ -1,3 +1,4 @@
+import { profileCore } from './browser-application-fixture';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
@@ -114,6 +115,7 @@ test('a session saved in another tab shows in the Studio library without a reloa
     throw new Error('no analysis in this test');
   };
   const application = createBrowserApplication({
+    core: profileCore,
     store: studioTab,
     identity: { id: 'praat', version: '1' },
     exercises: unused,
@@ -205,6 +207,7 @@ test("an analysis that fails in another tab shows as a Couldn't finish row, and 
     throw new Error('no analysis in this test');
   };
   const application = createBrowserApplication({
+    core: profileCore,
     store: studioTab,
     identity: { id: 'praat', version: '1' },
     exercises: unused,

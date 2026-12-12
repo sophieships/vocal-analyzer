@@ -16,6 +16,7 @@ import { exitOnUnhandledRejection } from './app-shell.mjs';
 import {
   GUIDED_EXERCISES,
   SAVED_REPORT,
+  profileCore,
   closeWindow,
   runCases,
   deferred,
@@ -403,6 +404,7 @@ const CASES = {
         window.structuredClone = (value) => window.JSON.parse(JSON.stringify(value));
         await store.putSetting('app-config', window.JSON.parse('{"goal_profile_chosen": true}'));
         const app = M.createBrowserApplication({
+          core: profileCore,
           store,
           identity: { id: 'praat', version: '1' },
           runtime: {

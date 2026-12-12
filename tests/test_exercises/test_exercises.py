@@ -24,11 +24,11 @@ from vocal_analyzer.exercises.targets import (
 )
 from vocal_analyzer.models.profiles import (
     ANDROGYNOUS_REFERENCE,
-    BUILTIN_PROFILES,
     CUSTOM_TRACKING_ONLY,
     FEMININE_REFERENCE,
     MASCULINE_REFERENCE,
     VoiceGoalProfile,
+    builtin_goal_profiles,
 )
 
 
@@ -158,7 +158,9 @@ def test_tracking_only_plan_names_no_direction() -> None:
     assert "band" not in story
 
 
-@pytest.mark.parametrize("goal", BUILTIN_PROFILES.values(), ids=BUILTIN_PROFILES.keys())
+@pytest.mark.parametrize(
+    "goal", builtin_goal_profiles().values(), ids=builtin_goal_profiles().keys()
+)
 def test_plan_without_history_features_a_scored_pitch_drill(goal: VoiceGoalProfile) -> None:
     payload = present_exercise_library([], goal)
     items = {item["id"]: item for item in payload["items"]}

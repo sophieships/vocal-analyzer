@@ -10,7 +10,7 @@ from dataclasses import replace
 from typing import Any
 
 from vocal_analyzer.config import UserConfig
-from vocal_analyzer.models.profiles import BUILTIN_PROFILES
+from vocal_analyzer.models.profiles import builtin_goal_profiles
 
 logger = logging.getLogger(__name__)
 
@@ -54,7 +54,7 @@ def restored_config(current: UserConfig, value: object) -> tuple[UserConfig, lis
             changed.append(name)
 
     profile = value.get("goal_profile")
-    if value.get("goal_profile_chosen") is True and profile in BUILTIN_PROFILES:
+    if value.get("goal_profile_chosen") is True and profile in builtin_goal_profiles():
         attempt("goal_profile", profile, True, value.get("goal_profile_origin"))
     if isinstance(value.get("show_classification"), bool):
         attempt("show_classification", value["show_classification"])
