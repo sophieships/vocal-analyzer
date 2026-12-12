@@ -8,7 +8,8 @@ method version. Only a comparison of version 1 with version 2 or later
 explains the change from extrema to percentiles. Versions 2 and 3 both
 use the 5th and 95th percentiles but estimate pitch differently.
 
-- Person picks both recordings (`#recordings/<older>/vs/<newer>`). The Figma App file has no Compare frame; this section is the spec.
+- **Compare** on a reading opens it with the [current goal’s reference](LIBRARY.md#rows-and-select-mode). **Select** in Recordings still lets you choose any pair. Both routes put the earlier recording first. The heading marks the reference after its date or name, even when it comes second, as in “Compare Oct 9 and Oct 15 (reference)”.
+- If the reference is absent, unreadable, the same recording or an incompatible passage, **Compare** opens Recordings with the current recording checked. Show all recordings while choosing the second one, then restore the previous search and filter.
 - When both recordings are reading takes, Compare requires the same saved passage. Earlier reading takes count as Standard. A mismatch returns to the library with the notice "Reading passages differ" and asks for two takes of the same passage. The rule also applies to a direct link.
 - Header: "Compare Oct 9 and Oct 15" (the recordings' names when both fall on one day), which takes the focus, and a Quiet Close from 640 px; on a phone the header's Back reads Library. Leaving Compare returns to the library with focus on Select (and, from 1024 px, the latest recording open in the rail).
 - Shared transport: the Player, and a segmented "Hear Oct 9 / Hear Oct 15" that keeps the relative position and keeps playing only if the recording was playing. The newer recording is chosen on open. On a phone the Player docks as the strip.

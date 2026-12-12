@@ -13,6 +13,8 @@ interface CompareFlowHost {
   reportStandIn: ReturnType<typeof createReportStandIn>;
   /** Compare's Close: back to the library. */
   close(this: void): void;
+  reference(): string | null;
+  chooseSecond(id: string): void;
 }
 
 /** What happens next: the pair did not open, or the person asked to analyze one side again. */
@@ -33,6 +35,12 @@ export function compareFlow(host: CompareFlowHost) {
 
   // Loads the pair under `signal`; leaving the comparison aborts it, which tears the view down.
   async function open(aId: string, bId: string, signal: AbortSignal, events: CompareEvents) {
+    function chooseAnother() {
+      const reference = host.reference();
+      if (reference !== aId && reference !== bId) return false;
+      host.chooseSecond(aId === reference ? bId : aId);
+      return true;
+    }
     signal.addEventListener(
       'abort',
       () => {
@@ -54,13 +62,13 @@ export function compareFlow(host: CompareFlowHost) {
       }
     } catch (err) {
       if (signal.aborted) return;
-      events.failed();
+      if (!chooseAnother()) events.failed();
       notices.problem("Couldn't open the comparison", errorMessage(err));
       return;
     }
     if (signal.aborted) return;
     if (!samePassage) {
-      host.close();
+      if (!chooseAnother()) host.close();
       notices.problem(
         'Reading passages differ',
         'Select two takes that used the same reading passage.'
@@ -68,7 +76,7 @@ export function compareFlow(host: CompareFlowHost) {
       return;
     }
     if (!analyzed(a) || !analyzed(b)) {
-      events.failed();
+      if (!chooseAnother()) events.failed();
       notices.olderComparison(recordingOf(analyzed(a) ? b : a).name);
       return;
     }
@@ -81,7 +89,7 @@ export function compareFlow(host: CompareFlowHost) {
     if (failed || signal.aborted) {
       for (const artifact of loaded) artifact?.release();
       if (failed && !signal.aborted) {
-        events.failed();
+        if (!chooseAnother()) events.failed();
         notices.problem("Couldn't load the audio", errorMessage(failed.reason));
       }
       return;
@@ -91,6 +99,7 @@ export function compareFlow(host: CompareFlowHost) {
     compare.render({
       a: sessionModel(aId, a, loaded[0]),
       b: sessionModel(bId, b, loaded[1]),
+      reference: host.reference(),
       targets: b.result.targets || a.result.targets,
       margins: b.result.near_margins || a.result.near_margins,
       onClose: host.close,

@@ -39,6 +39,7 @@ const FONT = "'Atkinson Hyperlegible Next', system-ui, sans-serif";
 let host: HTMLElement | null = null;
 let state: {
   model: CompareModel;
+  heading: HTMLElement;
   audios: Record<TakeKey, AudioController>;
   ready: Record<TakeKey, boolean>;
   active: TakeKey;
@@ -525,17 +526,26 @@ function movedSection(model: CompareModel) {
   });
 }
 
+function markReference(id: string | null) {
+  if (!state || !host) return;
+  const { model } = state;
+  const label = (side: TakeKey) =>
+    dateOf(model, side) + (id === model[side].id ? ' (reference)' : '');
+  const title = 'Compare ' + label('a') + ' and ' + label('b');
+  state.heading.textContent = title;
+  host.setAttribute('aria-label', title);
+}
+
 function render(model: CompareModel) {
   clear();
-  const title = 'Compare ' + dateOf(model, 'a') + ' and ' + dateOf(model, 'b');
-  const heading = el('h1', { class: 'va-compare__title', text: title, attrs: { tabindex: '-1' } });
+  const heading = el('h1', { class: 'va-compare__title', attrs: { tabindex: '-1' } });
   const close = button({ label: 'Close', kind: 'quiet', onPress: () => model.onClose?.() });
   close.classList.add('va-compare__close');
   const play = transport(model);
   const overlay = overlaySection(model);
   host = el('section', {
     class: 'va-compare',
-    attrs: { id: 'studio-compare', 'data-block': 'compare', 'aria-label': title },
+    attrs: { id: 'studio-compare', 'data-block': 'compare' },
     children: [
       el('div', { class: 'va-compare__head', children: [heading, close] }),
       play.node,
@@ -545,12 +555,14 @@ function render(model: CompareModel) {
   });
   state = {
     model,
+    heading,
     audios: { a: audioFor(model, 'a'), b: audioFor(model, 'b') },
     ready: { a: false, b: false },
     active: 'b',
     overlay: new CompareOverlay(overlay.canvas, model),
     transport: play.strip,
   };
+  markReference(model.reference ?? null);
   document.getElementById('dashboard-main')?.prepend(host);
   syncTransport();
   state.overlay.draw();
@@ -561,4 +573,4 @@ function render(model: CompareModel) {
   return host;
 }
 
-export const compare = { render, clear, setBusy };
+export const compare = { render, clear, setBusy, markReference };
