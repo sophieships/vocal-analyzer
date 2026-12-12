@@ -31,6 +31,7 @@ from vocal_analyzer.engine.constants import (
 )
 from vocal_analyzer.engine.transcription import SUPPORTED_BACKENDS, SUPPORTED_MODELS
 from vocal_analyzer.models.profiles import validate_profile_key
+from vocal_analyzer.models.results import SETUP_FINGERPRINT_PATTERN
 from vocal_analyzer.models.speaker import sanitize_name
 from vocal_analyzer.pipeline import resolve_analysis_config
 from vocal_analyzer.web.dto._base import BaseDTO
@@ -108,6 +109,7 @@ class AnalysisSettings(BaseDTO):
     alignment_language: str | None = None
     speaker_similarity_method: str | None = None
     speaker_reference: str | None = None
+    setup_fingerprint: str | None = Field(default=None, pattern=SETUP_FINGERPRINT_PATTERN)
     whisper_model: str | None = Field(default=None, validation_alias="model")
     whisper_backend: str | None = Field(default=None, validation_alias="backend")
 

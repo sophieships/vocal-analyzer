@@ -326,6 +326,17 @@
             ],
             "title": "Preprocess"
           },
+          "setup_fingerprint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Setup Fingerprint"
+          },
           "sibilant_method": {
             "anyOf": [
               {
@@ -556,6 +567,17 @@
               }
             ],
             "title": "Record Id"
+          },
+          "setup_fingerprint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Setup Fingerprint"
           },
           "sibilant_method": {
             "anyOf": [

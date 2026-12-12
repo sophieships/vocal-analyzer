@@ -67,3 +67,38 @@ test('an interruption is reported when the client starts saving the take', async
   h.track.onended?.();
   assert.deepEqual(interruptions, [{ message: 'Live analysis stopped.', cause: 'failure' }]);
 });
+
+test('capture identifies a microphone only by its locally salted setup hash', async () => {
+  const storage = new Map();
+  async function capture(deviceId) {
+    const h = await microphone();
+    h.track.getSettings = () => ({ deviceId });
+    Object.assign(h.sandbox, {
+      crypto,
+      TextEncoder,
+      localStorage: {
+        getItem: (key) => storage.get(key),
+        setItem: (key, value) => storage.set(key, value),
+      },
+    });
+    const client = h.api.create({});
+    const config = await new Promise((resolve, reject) => {
+      const { startLive } = h.sandbox.__application;
+      h.sandbox.__application.startLive = (start, callback) => {
+        resolve(start);
+        return startLive(start, callback);
+      };
+      client.start().catch(reject);
+    });
+    client.close();
+    assert.ok(!JSON.stringify(config).includes(deviceId));
+    return config.setup_fingerprint;
+  }
+
+  const first = await capture('input-one');
+  assert.match(first, /^[0-9a-f]{32}$/);
+  assert.equal(await capture('input-one'), first);
+  assert.notEqual(await capture('input-two'), first);
+  storage.clear();
+  assert.notEqual(await capture('input-one'), first);
+});

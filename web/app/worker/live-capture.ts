@@ -38,6 +38,7 @@ const SETTINGS_KEYS = [
   'alignment_language',
   'speaker_similarity_method',
   'speaker_reference',
+  'setup_fingerprint',
 ] as const;
 export function resolveLiveSettings(
   start: Contracts['RealtimeStart'],

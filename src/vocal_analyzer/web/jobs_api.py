@@ -73,6 +73,7 @@ def _analysis_settings_form(
     alignment_language: str | None = Form(default=None),
     speaker_similarity_method: str | None = Form(default=None),
     speaker_reference: str | None = Form(default=None),
+    setup_fingerprint: str | None = Form(default=None),
 ) -> AnalysisSettings:
     """FastAPI dependency: the dashboard sidebar form, declared once.
 
@@ -105,6 +106,7 @@ def _analysis_settings_form(
         "alignment_language": alignment_language,
         "speaker_similarity_method": speaker_similarity_method,
         "speaker_reference": speaker_reference,
+        "setup_fingerprint": setup_fingerprint,
     }
     try:
         return AnalysisSettings.model_validate(raw)

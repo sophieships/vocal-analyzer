@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Final, TypeAlias, TypedDict, Unpack
 
@@ -50,7 +50,7 @@ from vocal_analyzer.engine.measurement_warnings import (
     extraction_failure_warnings,
 )
 from vocal_analyzer.engine.method_versions import analysis_method_versions
-from vocal_analyzer.engine.metric_evidence import build_metric_evidence
+from vocal_analyzer.engine.metric_evidence import build_metric_evidence, flag_low_bandwidth
 from vocal_analyzer.engine.neural.speaker_similarity import (
     SpeakerOutcome,
     resolve_without_native_inference,
@@ -131,6 +131,7 @@ class AnalysisConfig:
     speaker_similarity_method: SpeakerSimilarityMethod = "off"
     speaker_reference_name: str | None = None
     enable_voice_quality_perception: bool = True
+    setup_fingerprint: str | None = None
 
     def __post_init__(self) -> None:
         validate_pitch_bounds(self.pitch_floor, self.pitch_ceiling)
@@ -214,12 +215,11 @@ def prepare_analysis_workspace(
         raise UnusableAudioError(
             "Recording contains no voiced audio and cannot be analyzed reliably."
         )
-    # SNR estimation depends on the pitch tracker's voiced/unvoiced
-    # decision (see quality.py docstring), so it must run after the
-    # pitch frame track is summarized — and after the no-voiced-audio
-    # guard above, since the estimator needs at least some voiced
-    # frames to anchor against.
-    audio_info.estimated_snr_db = estimate_snr_db(sound, voiced_info.voiced_times)
+    if config.setup_fingerprint is not None:
+        audio_info = replace(audio_info, setup_fingerprint=config.setup_fingerprint)
+    audio_info.estimated_snr_db = estimate_snr_db(
+        sound, voiced_info.voiced_times, audio_info=audio_info
+    )
     formant_analysis = None
     selected_formant_ceiling = None
     if audio_info.sample_rate >= LOW_SAMPLE_RATE_SKIP_HZ:
@@ -311,6 +311,7 @@ def analyze_workspace(
     voice_quality = add_complement_measures(
         sound,
         voice_quality,
+        audio_info=audio_info,
         pitch_floor_hz=workspace.effective_pitch_floor_hz,
         pitch_ceiling_hz=workspace.effective_pitch_ceiling_hz,
     )
@@ -412,6 +413,7 @@ def analyze_workspace(
         reasons=() if hnr_result.mean_hnr_db is not None else ("no_valid_harmonicity_frames",),
     )
     attach_resonance_scale(result, sound, workspace.pitch_frame_track)
+    flag_low_bandwidth(result)
     attach_voice_quality_perception(
         result, enabled=config.enable_voice_quality_perception, file_path=audio_info.file_path
     )

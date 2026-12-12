@@ -9,6 +9,7 @@ from vocal_analyzer.models.results import AnalysisResult, MetricEvidence
 
 REASON_DISPLAY: Final[dict[str, str]] = {
     "low_snr": "low SNR",
+    "low_effective_bandwidth": "effective bandwidth below 3.8 kHz",
     "high_f0_burg_instability": "high F0 above 200 Hz",
     "source_filter_coupling": "F0 close to F1",
     "sample_rate_below_16khz": "sample rate below 16 kHz",

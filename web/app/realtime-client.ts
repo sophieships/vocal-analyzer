@@ -12,6 +12,7 @@ import {
   detectSupport,
   microphoneError,
   openMicrophone,
+  setupFingerprint,
 } from './microphone-access';
 
 type RealtimeState = 'idle' | 'starting' | 'running' | 'stopping';
@@ -369,6 +370,8 @@ export function create(callbacks: RealtimeCallbacks = {}): RealtimeController {
           sample_rate_hz: Math.round(context.sampleRate),
           channel_count: 1,
         };
+        const fingerprint = await wait(setupFingerprint(acquired.getAudioTracks()[0], sampleRate));
+        if (fingerprint) config.setup_fingerprint = fingerprint;
         ({ liveMaxSeconds } = await wait(application.getCapabilities()));
         maxFrames =
           liveMaxSeconds === null

@@ -15,13 +15,14 @@ from vocal_analyzer.engine.voice_quality import (
     extract_ltas_measures,
     extract_perturbation_measures,
 )
-from vocal_analyzer.models.results import VoiceQualityResult
+from vocal_analyzer.models.results import AudioInfo, VoiceQualityResult
 
 
 def add_complement_measures(
     sound: parselmouth.Sound,
     harmonic: VoiceQualityResult | None,
     *,
+    audio_info: AudioInfo,
     pitch_floor_hz: float,
     pitch_ceiling_hz: float,
 ) -> VoiceQualityResult | None:
@@ -36,6 +37,7 @@ def add_complement_measures(
         voice_quality = replace(voice_quality, cpps_db=cpps_db)
     ltas_measures = extract_ltas_measures(sound)
     if ltas_measures is not None:
+        audio_info.effective_bandwidth_hz = ltas_measures.effective_bandwidth_hz
         voice_quality = replace(
             voice_quality,
             alpha_ratio_db=ltas_measures.alpha_ratio_db,

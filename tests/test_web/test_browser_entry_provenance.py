@@ -275,3 +275,10 @@ def test_the_block_records_the_default_ceiling_choice_and_preprocessing(tmp_path
     settings = report["provenance"]["analysis_settings"]
 
     assert (settings["max_formant_hz"], settings["preprocess"]) == (None, True)
+
+
+def test_browser_report_attaches_capture_setup_to_audio(tmp_path, sine_200hz):
+    report = _analyze(tmp_path, sine_200hz, settings={"setup_fingerprint": "e" * 32})
+    info = report["analysis"]["audio_info"]
+    assert info["setup_fingerprint"] == "e" * 32
+    assert info["spl_stability_db"] == pytest.approx(0, abs=0.1)

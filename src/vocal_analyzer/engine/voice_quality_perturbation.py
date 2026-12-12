@@ -45,12 +45,14 @@ class LtasMeasures:
     alpha_ratio_db: float | None
     hammarberg_index_db: float | None
     spectral_slope_db_per_oct: float | None
+    effective_bandwidth_hz: float | None = None
 
     def __post_init__(self) -> None:
         for name in (
             "alpha_ratio_db",
             "hammarberg_index_db",
             "spectral_slope_db_per_oct",
+            "effective_bandwidth_hz",
         ):
             value = getattr(self, name)
             if value is not None and not isfinite(value):
@@ -69,6 +71,23 @@ class PerturbationMeasures:
             value = getattr(self, name)
             if value is not None and (not isfinite(value) or value < 0.0):
                 raise ValueError(f"{name} must be finite and non-negative when provided")
+
+
+def _effective_bandwidth_hz(ltas: parselmouth.Data, nyquist_hz: float) -> float | None:
+    """Highest 200 Hz band within 10 dB of the 2 to 3.2 kHz speech band.
+
+    Low harmonics dominate total speech power even on a wide channel. Use
+    upper speech as the reference and search down from the analysis ceiling
+    so a dip between formants cannot by itself signal a cutoff.
+    """
+    reference = _ltas_band_mean(ltas, (2000, 3200), nyquist_hz)
+    if reference is None:
+        return None
+    for high in range(min(8000, int(nyquist_hz) // 200 * 200), 2000, -200):
+        level = _ltas_band_mean(ltas, (high - 200, high), nyquist_hz)
+        if level is not None and level >= reference - 10:
+            return float(high - 100)
+    return None
 
 
 def extract_ltas_measures(sound: parselmouth.Sound) -> LtasMeasures | None:
@@ -108,6 +127,7 @@ def extract_ltas_measures(sound: parselmouth.Sound) -> LtasMeasures | None:
         alpha_ratio_db=alpha_ratio_db,
         hammarberg_index_db=hammarberg_index_db,
         spectral_slope_db_per_oct=spectral_slope_db_per_oct,
+        effective_bandwidth_hz=_effective_bandwidth_hz(ltas, nyquist_hz),
     )
 
 

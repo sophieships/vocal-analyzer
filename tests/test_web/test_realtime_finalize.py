@@ -51,6 +51,7 @@ def test_realtime_stop_finalizes_wav_and_submits_existing_job(client, analysis_s
                 "config": {
                     **config.to_dict(),
                     "profile": "masculine_reference",
+                    "setup_fingerprint": "a" * 32,
                 },
             }
         )
@@ -66,6 +67,7 @@ def test_realtime_stop_finalizes_wav_and_submits_existing_job(client, analysis_s
     assert job.filename == "realtime-session.wav"
     assert job.input == {
         "goal_profile": "masculine_reference",
+        "setup_fingerprint": "a" * 32,
         "pitch_floor": 75.0,
         "pitch_ceiling": 600.0,
     }

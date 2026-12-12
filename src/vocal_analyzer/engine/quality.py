@@ -15,6 +15,7 @@ import numpy as np
 import parselmouth
 
 from vocal_analyzer.engine.voicing import is_near_voiced_time
+from vocal_analyzer.models.results import AudioInfo
 
 # 30 dB is the Bridge2AI threshold below which voice-quality measures
 # start to lose discriminative power. Pitch and formants stay reliable
@@ -99,8 +100,13 @@ def estimate_clipping_fraction(sound: parselmouth.Sound) -> float:
 def estimate_snr_db(
     sound: parselmouth.Sound,
     voiced_times: np.ndarray,
+    *,
+    audio_info: AudioInfo | None = None,
 ) -> float | None:
     """Estimate SNR from voiced-frame energy vs. a noise-floor estimate.
+
+    When supplied, audio_info receives the measurable noise floor and the
+    interquartile range of nonzero voiced frame levels from the same pools.
 
     Splits the recording into ~25 ms frames, classifies each frame as
     voiced or unvoiced via the pitch tracker's voicing tolerance, then
@@ -175,6 +181,12 @@ def estimate_snr_db(
     voiced_energies = frame_energies[voiced_flags]
     unvoiced_energies = frame_energies[~voiced_flags]
 
+    if audio_info is not None:
+        active = voiced_energies[voiced_energies > 0]
+        if active.size >= _MIN_FRAMES_PER_POOL:
+            lower, upper = np.percentile(10 * np.log10(active), [25, 75])
+            audio_info.spl_stability_db = round(float(upper - lower), 1)
+
     if voiced_energies.size < _MIN_FRAMES_PER_POOL or unvoiced_energies.size < _MIN_FRAMES_PER_POOL:
         return None
 
@@ -200,6 +212,8 @@ def estimate_snr_db(
         # longer measure the suppressed noise floor anyway.
         return _MAX_SNR_DB
     noise_floor = float(np.percentile(positive_unvoiced, 10))
+    if audio_info is not None:
+        audio_info.noise_floor_dbfs = round(10 * math.log10(noise_floor), 1)
     # noise_floor > 0 is guaranteed: positive_unvoiced is filtered to
     # strictly positive energies, and np.percentile of a strictly
     # positive array is strictly positive.

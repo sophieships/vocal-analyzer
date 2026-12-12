@@ -334,7 +334,10 @@ export function createBrowserApplication(
       if (transcriptSource === 'edited' && !editedTranscript) throw noEditedTranscript();
       return enqueue(
         new File([await ctx.store.sessionAudio(id)], original.filename ?? 'recording.wav'),
-        settings,
+        {
+          ...settings,
+          setup_fingerprint: original.result?.analysis.audio_info.setup_fingerprint ?? null,
+        },
         'queued',
         original.label,
         undefined,

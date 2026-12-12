@@ -215,6 +215,30 @@ differentiated glottal flow.
   embedding model and a user-provided reference, not on the acoustic benchmark
   lanes that anchor pitch and formants.
 
+## Capture conditions
+
+Stored `audio_info` includes the source sample rate and estimated SNR. The noise floor
+is the 10th percentile of nonzero unvoiced frame power in dBFS. `spl_stability_db`
+is the interquartile range of nonzero voiced frame levels in dB. Both use the SNR
+estimator's 25 ms frames. The spread includes changes in speaking volume.
+
+Effective bandwidth is the center of the highest 200 Hz LTAS band up to 8 kHz
+within 10 dB of mean power in the 2–3.2 kHz band. Below 3.8 kHz,
+`low_effective_bandwidth` flags formant and resonance scale evidence. Speech
+content affects this estimate. The regression test uses public CMU ARCTIC speech
+and the channel benchmark's 3.4 kHz low-pass filter.
+
+Microphone capture can supply a 128-bit SHA-256 prefix over a local random salt,
+the browser's device ID and the recording rate. Clearing site data changes the salt.
+Uploads without a setup token have no device identity. Re-analysis keeps the
+original token.
+
+`compare_capture_conditions` reports different known setup tokens, sample rates
+on opposite sides of the 16 kHz analysis threshold or at least a factor of two
+apart, bandwidth differences of at least 2 kHz, and noise floor or SNR differences
+of at least 15 dB. These thresholds are heuristics. Missing fields supply no
+evidence of a mismatch.
+
 ## Runtime evidence status
 
 The API and dashboard surface these tiers per metric in completed analysis
