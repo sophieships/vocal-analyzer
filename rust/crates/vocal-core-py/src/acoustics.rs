@@ -58,7 +58,22 @@ fn ltas<'py>(
     Ok(Some(out))
 }
 
+#[pyfunction]
+#[pyo3(signature = (request, samples=None))]
+fn saved_stage2_json(
+    py: Python<'_>,
+    request: &str,
+    samples: Option<Samples<'_>>,
+) -> PyResult<String> {
+    let pcm: Vec<_> = samples
+        .map(|s| s.as_array().iter().copied().collect())
+        .unwrap_or_default();
+    py.detach(|| vocal_core::saved_stage2::saved_stage2_json(request, &pcm))
+        .map_err(crate::transport::wire_error)
+}
+
 pub fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
+    module.add_function(wrap_pyfunction!(saved_stage2_json, module)?)?;
     module.add_function(wrap_pyfunction!(hnr_db, module)?)?;
     module.add_function(wrap_pyfunction!(intensity, module)?)?;
     module.add_function(wrap_pyfunction!(ltas, module)?)?;

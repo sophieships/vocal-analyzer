@@ -60,8 +60,9 @@ licenses" page links.
   are committed):
   - `benchmarks/validation/pvqd_rated_manifest_v1.json` (in the repository only): file ids,
     file names, rating-file aliases, SHA-256 digests and sizes of 296 PVQD recordings.
-  - `src/vocal_analyzer/perception/artifacts/pvqd_voice_quality_v4.json` (ships in the
-    wheel) and `benchmarks/perception/pvqd_voice_quality_v4_report.json` (in the
+  - `src/vocal_analyzer/perception/artifacts/pvqd_voice_quality_v4.json` (Python wheel),
+    `rust/crates/vocal-core/assets/pvqd_voice_quality_v4.json` (native and WebAssembly core)
+    and `benchmarks/perception/pvqd_voice_quality_v4_report.json` (in the
     repository only): a ridge model trained on this project's acoustic features against the mean
     PVQD CAPE-V ratings, and its training report.
   - Per-file measurements in `benchmarks/baselines/public/pvqd-*`.

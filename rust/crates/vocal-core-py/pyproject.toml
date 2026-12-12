@@ -25,6 +25,7 @@ cache-keys = [
     { file = "vocal_analyzer_core.pyi" },
     { file = "src/**/*.rs" },
     { file = "../vocal-core/Cargo.toml" },
+    { file = "../vocal-core/assets/pvqd_voice_quality_v4.json" },
     { file = "../vocal-core/src/**/*.rs" },
     { file = "../../Cargo.toml" },
     { file = "../../Cargo.lock" },

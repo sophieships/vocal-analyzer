@@ -31,6 +31,10 @@ def _fields(method: str, *args: Any) -> dict[str, Any]:
     }
 
 
+def saved_stage2_json(request, samples=None):
+    return _call("savedStage2Json", request, samples if samples is not None else np.empty(0))
+
+
 def burg_formants(samples, rate, ceiling, count):
     return np.asarray(_call("burgFormants", samples, rate, ceiling, count)).reshape(-1, 11)
 
@@ -53,17 +57,6 @@ def intensity(samples, rate, *, min_pitch):
 
 def ltas(*args):
     return _fields("ltas", *args) or None
-
-
-def harmonics(samples, rate, pitch, formants, bandwidths):
-    return _call(
-        "harmonics",
-        samples,
-        rate,
-        pitch,
-        np.asarray(formants, dtype=float),
-        np.asarray(bandwidths, dtype=float),
-    )
 
 
 def perturbation(*args):

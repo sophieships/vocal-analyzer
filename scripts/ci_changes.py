@@ -44,6 +44,13 @@ FULL_PATHS = (
     *FRONTEND_PATHS,
 )
 
+# The core embeds the model under rust/crates/vocal-core/assets. Its Python
+# package resource must match those bytes in both parity and packaging jobs.
+CORE_PACKAGE_PATHS = (
+    "rust/**",
+    "src/vocal_analyzer/perception/artifacts/pvqd_voice_quality_v4.json",
+)
+
 ARTIFACT_PATHS = (
     "Dockerfile",
     ".dockerignore",
@@ -58,8 +65,7 @@ ARTIFACT_PATHS = (
     "scripts/check_packaged_docs.py",
     "src/vocal_analyzer/web/docs_router.py",
     "tests/test_packaging.py",
-    # The image builds the Rust binding.
-    "rust/**",
+    *CORE_PACKAGE_PATHS,
     "scripts/install_rustup.sh",
     *FRONTEND_PATHS,
 )
@@ -154,7 +160,7 @@ def needs_ui_lane(paths):
 # the wire models and what they import), and the files that configure the job: pytest's
 # packages and root conftest, node's module type in package.json, and this selector.
 RUST_CORE_PATHS = (
-    "rust/**",
+    *CORE_PACKAGE_PATHS,
     "web/vocal-core/**",
     # The browser's host of the WebAssembly module.
     "web/app/worker/live-worker.ts",
@@ -166,10 +172,14 @@ RUST_CORE_PATHS = (
     "src/vocal_analyzer/web/realtime_sessions.py",
     "src/vocal_analyzer/__init__.py",
     "src/vocal_analyzer/engine/__init__.py",
+    "src/vocal_analyzer/engine/analyzer.py",
     "src/vocal_analyzer/engine/audio.py",
+    "src/vocal_analyzer/engine/coherence.py",
     "src/vocal_analyzer/engine/mp3_probe.py",
     "src/vocal_analyzer/engine/pitch.py",
+    "src/vocal_analyzer/engine/saved_stage2.py",
     "src/vocal_analyzer/engine/sibilants.py",
+    "src/vocal_analyzer/engine/timeline.py",
     "src/vocal_analyzer/engine/voicing.py",
     "src/vocal_analyzer/exercises/**",
     "src/vocal_analyzer/models/__init__.py",
@@ -180,6 +190,8 @@ RUST_CORE_PATHS = (
     "src/vocal_analyzer/models/resonance_scale.py",
     "src/vocal_analyzer/models/results.py",
     "src/vocal_analyzer/models/sibilant_moments.py",
+    "src/vocal_analyzer/perception/features.py",
+    "src/vocal_analyzer/perception/pvqd_voice_quality.py",
     "tests/helpers/streaming_audio.py",
     "tests/__init__.py",
     "tests/helpers/__init__.py",

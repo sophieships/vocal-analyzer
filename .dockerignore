@@ -90,7 +90,8 @@ docker-compose.yml
 !docs/user/**/*.md
 
 # Packaged perception model data.
-!src/vocal_analyzer/perception/artifacts/pvqd_voice_quality_v1.json
+!src/vocal_analyzer/perception/artifacts/pvqd_voice_quality_v4.json
+!rust/crates/vocal-core/assets/pvqd_voice_quality_v4.json
 
 # Frontend build inputs.
 node_modules/

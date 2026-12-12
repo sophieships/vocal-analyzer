@@ -29,29 +29,6 @@ fn perturbation<'py>(
     Ok(result)
 }
 
-#[pyfunction]
-fn harmonics<'py>(
-    py: Python<'py>,
-    samples: Samples<'py>,
-    rate: f64,
-    f0: f64,
-    formants: Vec<f64>,
-    bandwidths: Vec<f64>,
-) -> PyResult<Bound<'py, PyDict>> {
-    let samples = values(samples);
-    let h =
-        py.detach(|| vocal_core::harmonics::harmonics(&samples, rate, f0, &formants, &bandwidths));
-    let result = PyDict::new(py);
-    result.set_item("raw_h1_h2_db", h.raw_h1_h2_db)?;
-    result.set_item("corrected_h1_h2_db", h.corrected_h1_h2_db)?;
-    result.set_item("h1_a3_db", h.h1_a3_db)?;
-    result.set_item(
-        "raw_h1_h2_suppressed_at_high_f0",
-        h.raw_h1_h2_suppressed_at_high_f0,
-    )?;
-    Ok(result)
-}
-
 #[pyfunction(signature = (pcm_16khz, voiced_times, source, source_rate, windows=None))]
 fn sibilant_batch<'py>(
     py: Python<'py>,
@@ -90,6 +67,5 @@ fn sibilant_batch<'py>(
 
 pub fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_function(wrap_pyfunction!(perturbation, module)?)?;
-    module.add_function(wrap_pyfunction!(harmonics, module)?)?;
     module.add_function(wrap_pyfunction!(sibilant_batch, module)?)
 }
