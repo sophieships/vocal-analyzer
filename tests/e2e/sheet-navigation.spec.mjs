@@ -30,6 +30,7 @@ test('navigation closes stacked sheets once, cancels decisions and focuses the l
     );
     installDevice({
       runtimeDownloadSize: async () => 16000000,
+      runtimeInstalled: async () => false,
       earlierRuntimeStored: async () => false,
     });
     window.consentAnswer = confirmRuntimeDownload(() => {});

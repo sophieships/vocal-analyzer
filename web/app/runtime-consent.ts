@@ -77,7 +77,10 @@ export async function confirmRuntimeDownload(
   if (bytes === 0) return true;
   if (pending) return joined(pending, place);
   const update = await operations.earlierRuntimeStored();
+  // An install can finish while the download size is read.
+  const installed = await operations.runtimeInstalled();
   if (signal?.aborted) return false;
+  if (installed) return true;
   if (pending) return joined(pending, place);
   const wait = !update && waitForPrompt?.();
   if (wait) {
