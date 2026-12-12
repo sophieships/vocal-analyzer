@@ -56,7 +56,7 @@ def test_clipped_tone_and_added_noise(rate: int) -> None:
 def test_ltas_hammarberg_interpolates_peak_in_band_49() -> None:
     rate = 44100
     t = np.arange(rate) / rate
-    signal = 0.2 * np.sin(2 * np.pi * 500 * t) + 0.4 * np.sin(2 * np.pi * 4950 * t)
+    signal = 0.2 * np.sin(2 * np.pi * 500 * t) + 0.4 * np.sin(2 * np.pi * 4985 * t)
     signal += np.random.default_rng(7).normal(0, 0.02, len(t))
     result = core.ltas(signal, rate)
     expected = extract_ltas_measures(parselmouth.Sound(signal, rate))

@@ -1,4 +1,4 @@
-//! Mono recording measures. Borrow contiguous NumPy input for the frame loops.
+//! Mono recording measures. Copy NumPy input so the frame loops release the GIL.
 
 use numpy::{AllowTypeChange, IntoPyArray, PyArrayLike1};
 use pyo3::prelude::*;
