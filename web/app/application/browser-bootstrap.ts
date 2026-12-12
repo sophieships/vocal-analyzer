@@ -323,7 +323,7 @@ export async function openBrowserContext(
       },
     },
     exercises: (reports, context) => withRuntime((runtime) => runtime.exercises(reports, context)),
-    editTranscript: (input) => withRuntime((runtime) => runtime.editTranscript(input)),
+    editTranscript: (input) => acousticEngine().editTranscript(input),
     // Asked when a recording is saved, because the browser may otherwise delete stored recordings.
     requestPersistence: () => storageUsage(true),
     device: createDeviceOperations({

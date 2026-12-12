@@ -21,10 +21,9 @@ interface Words {
   drawn: EditedTranscript | null;
   // Rows corrected since the rows were drawn, by index; they read as typed until they draw again.
   typed: ReadonlyMap<number, string>;
-  // "Show Whisper's words" is on; touch editing ("Edit") is on; the runtime may time the words.
+  // "Show Whisper's words" is on; touch editing ("Edit") is on.
   whisper: boolean;
   touch: boolean;
-  agreed: boolean;
 }
 
 export type Editing = Words &
@@ -75,8 +74,8 @@ export function openRow(state: Editing): number | null {
   return state.kind === 'rowOpen' || state.kind === 'saving' ? state.index : null;
 }
 
-function words({ edited, drawn, typed, whisper, touch, agreed }: Editing): Words {
-  return { edited, drawn, typed, whisper, touch, agreed };
+function words({ edited, drawn, typed, whisper, touch }: Editing): Words {
+  return { edited, drawn, typed, whisper, touch };
 }
 
 // Nothing open, nothing in flight and the last save landed: the rows draw from the stored words.
@@ -120,13 +119,12 @@ function step(state: Editing, event: EditingEvent): Editing {
   switch (event.type) {
     case 'open-row':
       if (!editable(state) || state.whisper || open !== null) return state;
-      if (state.kind === 'saving') return { ...state, index: event.index, agreed: true };
+      if (state.kind === 'saving') return { ...state, index: event.index };
       return {
         ...words(state),
         kind: 'rowOpen',
         index: event.index,
         failed: state.kind === 'saveFailed',
-        agreed: true,
       };
     case 'leave-row': {
       if (!editable(state)) return state;
@@ -183,9 +181,7 @@ function step(state: Editing, event: EditingEvent): Editing {
         : state;
     case 'toggle-touch':
       if (!editable(state) || open !== null) return state;
-      return state.touch
-        ? { ...state, touch: false }
-        : { ...state, touch: true, whisper: false, agreed: true };
+      return state.touch ? { ...state, touch: false } : { ...state, touch: true, whisper: false };
     case 'swap-words':
       return state.kind === 'closed' || open !== null
         ? state
@@ -241,7 +237,6 @@ export function editingMachine(
       typed: new Map(),
       whisper: false,
       touch: false,
-      agreed: false,
     },
     step,
     scopes,

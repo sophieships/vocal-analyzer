@@ -1,5 +1,5 @@
 // Saving the person's words through the acoustic worker: the scheduler's edit-transcript request,
-// an analysis that carries the edited words, and the worker's call to the Python edit entry.
+// an analysis that carries the edited words, and word timing without Python.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { bundledWorker, flush, report, setup, task } from './browser-worker-fixture';
@@ -55,17 +55,9 @@ test("an analysis with the person's words carries their edited transcript to the
   runtime.dispose();
 });
 
-test('the worker saves words with the Python edit entry and answers a refused edit with its error', async () => {
+test('the worker times and rejects edits without an analyzer manifest or runtime', async () => {
   const { runInNewContext } = await import('node:vm');
   const events: any[] = [];
-  const globals = new Map<string, unknown>();
-  const calls: Array<{ code: string; input: unknown }> = [];
-  const answers = [
-    JSON.stringify(edited),
-    JSON.stringify({
-      error: { code: 'validation_failed', message: 'This recording has no transcript to edit.' },
-    }),
-  ];
   const context: Record<string, any> = {
     ArrayBuffer,
     Uint8Array,
@@ -73,20 +65,13 @@ test('the worker saves words with the Python edit entry and answers a refused ed
     crypto,
     TextEncoder,
     TextDecoder,
-    testPython: {
-      FS: {},
-      globals,
-      _module: { HEAP8: { length: heapBytes } },
-      runPythonAsync: async (code: string) => {
-        if (code.includes('gc.collect')) return undefined;
-        calls.push({ code, input: JSON.parse(globals.get('_browser_input') as string) });
-        return answers.shift();
-      },
+    get testPython() {
+      return assert.fail('unexpected analyzer load');
     },
     postMessage: (event: unknown) => events.push(event),
   };
   runInNewContext(await bundledWorker(), context);
-  const words = [{ text: 'hi', start: 0, end: 0.8 }];
+  const words = [{ text: 'hi' }];
   const send = (id: string) =>
     context.onmessage({
       data: {
@@ -96,11 +81,10 @@ test('the worker saves words with the Python edit entry and answers a refused ed
           jobId: id,
           generation: 0,
           type: 'edit-transcript',
-          previous: null,
-          result: report,
+          previous: id === 'save' ? edited : null,
+          result: null,
           words,
         },
-        manifestUrl: 'https://example.test/runtime.json',
       },
     });
   send('save');
@@ -108,8 +92,6 @@ test('the worker saves words with the Python edit entry and answers a refused ed
   send('refused');
   await flush();
 
-  assert.match(calls[0].code, /from browser_entry import edit_transcript_json/);
-  assert.deepEqual(calls[0].input, { previous: null, result: report, words });
   const terminals = events.filter((event) => event.type !== 'ready' && event.type !== 'progress');
   assert.deepEqual(
     terminals.map((event) => [event.requestId, event.type]),
@@ -122,5 +104,7 @@ test('the worker saves words with the Python edit entry and answers a refused ed
     { ...terminals[1].error },
     { code: 'validation_failed', message: 'This recording has no transcript to edit.' }
   );
-  assert.equal(globals.size, 0);
+  const value = structuredClone(terminals[0].result);
+  assert.ok(Number.isFinite(Date.parse(value.edited_at)));
+  assert.deepEqual(value, { ...edited, edited_at: value.edited_at });
 });

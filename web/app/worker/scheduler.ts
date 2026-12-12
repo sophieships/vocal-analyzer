@@ -144,7 +144,7 @@ export class BrowserAnalysisRuntime {
     });
   }
 
-  /** The edited transcript the Python rule makes of `input.words`; queued behind analyses, after live capture. */
+  /** Time `input.words`; queued behind analyses, after live capture. */
   editTranscript(input: TranscriptEditInput): Promise<Contracts['EditedTranscript']> {
     if (this.closed)
       return Promise.reject(new ApplicationError('WORKER_CLOSED', 'Runtime is closed.'));
@@ -362,7 +362,14 @@ export class BrowserAnalysisRuntime {
           else if (event.type === 'error') {
             if (event.error.code === 'PACKAGE_FAILURE') this.options.onPackageFailure?.();
             this.resetWorker();
-            this.finish(undefined, new ApplicationError(event.error.code, event.error.message));
+            this.finish(
+              undefined,
+              new ApplicationError(
+                event.error.code,
+                event.error.message,
+                event.error.code === 'validation_failed' ? 422 : undefined
+              )
+            );
           }
         } catch (error) {
           this.resetWorker();
@@ -445,8 +452,12 @@ export class BrowserAnalysisRuntime {
         {
           request: parseWorkerRequest(request),
           bytes,
-          manifestUrl: this.options.manifestUrl,
-          expectedApplicationSha256: this.options.expectedApplicationSha256,
+          ...('words' in pending.task
+            ? {}
+            : {
+                manifestUrl: this.options.manifestUrl,
+                expectedApplicationSha256: this.options.expectedApplicationSha256,
+              }),
         },
         bytes ? [bytes] : []
       );

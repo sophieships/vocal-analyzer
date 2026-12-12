@@ -3,8 +3,7 @@
 // downloaded, a word clicked and corrected stays underlined after a reload, and "Re-analyze with
 // your words", which hides the head's Re-analyze until an analysis has used the saved words,
 // analyzes the recording with the edited words. The release's fixture runtime
-// stands in for the runtime's Python (release-fixture.mjs, `analysis`): it times the words one for
-// one against Whisper's and returns SPEECH_REPORT with the words it was given as its transcript.
+// returns SPEECH_REPORT with the edited words as its transcript.
 // The flow does not depend on the engine, so it runs in Chromium only.
 import { expect, test } from './fixtures.mjs';
 import { agreeToRuntimeDownload, assembleRelease, site } from './releases.mjs';

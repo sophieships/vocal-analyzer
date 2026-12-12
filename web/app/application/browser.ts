@@ -44,7 +44,6 @@ export interface BrowserContext extends BrowserAnalysisContext {
     reports: AnalysisReport[],
     context: Pick<AnalysisTask, 'config' | 'preferences'>
   ) => Promise<Contracts['ExerciseLibrary']>;
-  /** The edited transcript the analysis runtime's Python makes of a save, which downloads the runtime when it is not on this device. */
   editTranscript: (input: TranscriptEditInput) => Promise<Contracts['EditedTranscript']>;
   references?: Pick<
     ApplicationOperations,
@@ -368,9 +367,9 @@ export function createBrowserApplication(
         transcriptSource
       );
     },
-    async putSessionTranscript(id, words, runtimeUsable) {
+    async putSessionTranscript(id, words) {
       const ctx = await contextForUse();
-      return saveTranscriptEdit(ctx.store, ctx.editTranscript, id, words, runtimeUsable);
+      return saveTranscriptEdit(ctx.store, ctx.editTranscript, id, words);
     },
     async submitHeldJob(id) {
       const { store } = await contextForUse();

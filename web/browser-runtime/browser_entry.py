@@ -12,12 +12,7 @@ from vocal_analyzer.engine.audio import (
     load_audio,
 )
 from vocal_analyzer.exercises.library import present_exercise_library
-from vocal_analyzer.models.edited_transcript import (
-    EditedTranscript,
-    PlacedWord,
-    apply_transcript_edit,
-    utc_now,
-)
+from vocal_analyzer.models.edited_transcript import EditedTranscript
 from vocal_analyzer.models.profiles import (
     BandOverride,
     profile_for,
@@ -43,9 +38,7 @@ def _overrides(preferences):
 
 
 def _profile(key, preferences):
-    return resolve_goal_profile(
-        profile_for(key), _overrides(preferences), show_classification=True
-    )
+    return resolve_goal_profile(profile_for(key), _overrides(preferences), show_classification=True)
 
 
 def _provenance(value, preferences, edited):
@@ -154,25 +147,3 @@ def exercises_json(encoded):
     pitch = (preferences.get("target_overrides") or {}).get("pitch") or {}
     library = present_exercise_library(results, profile, pitch_anchor_hz=pitch.get("anchor"))
     return json.dumps(library, allow_nan=False)
-
-
-def edit_transcript_json(encoded):
-    """The edited transcript a recording stores when the person saves ``request["words"]``
-    (``apply_transcript_edit``, the installed route's rule): ``previous`` is its stored edit or
-    null and ``result`` its report or null. A refused edit answers with the error the route
-    gives as a 422, under its code (``web.errors.CODE_VALIDATION_FAILED``)."""
-    request = json.loads(encoded)
-    previous = request["previous"]
-    words = [
-        PlacedWord(word["text"], word.get("start"), word.get("end")) for word in request["words"]
-    ]
-    try:
-        edited = apply_transcript_edit(
-            None if previous is None else EditedTranscript.from_dict(previous),
-            request["result"],
-            words,
-            edited_at=utc_now(),
-        )
-    except ValueError as error:
-        return json.dumps({"error": {"code": "validation_failed", "message": str(error)}})
-    return json.dumps(edited.to_dict(), allow_nan=False)
