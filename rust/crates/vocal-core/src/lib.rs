@@ -12,9 +12,12 @@
 pub mod analyzer;
 pub mod config;
 pub mod exercise_config;
+pub mod exercise_library;
 mod exercise_parsing;
+mod exercise_plan;
 pub mod exercise_scoring;
 pub mod exercise_targets;
+mod exercise_texts;
 pub mod fft;
 pub mod formant_peaks;
 pub mod goal_profiles;

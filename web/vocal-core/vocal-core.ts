@@ -21,6 +21,7 @@ interface CoreExports {
   readonly memory: WebAssembly.Memory;
   profile_input(length: number): number;
   goal_profile_run(): number;
+  exercise_library_run(): number;
   exercise_target_profile_run(): number;
   profile_len(): number;
   profile_free(): void;
@@ -66,6 +67,7 @@ interface CoreExports {
 const EXPORTED_FUNCTIONS = [
   'profile_input',
   'goal_profile_run',
+  'exercise_library_run',
   'exercise_target_profile_run',
   'profile_len',
   'profile_free',
@@ -148,6 +150,7 @@ interface ProbPitchSmoother {
 }
 
 export interface VocalCore {
+  exerciseLibraryJson(this: void, request: string): string;
   exerciseTargetProfileJson(this: void, request: string): string;
   goalProfileJson(this: void, request: string): string;
   /** Throws a `RangeError` with the core's message for an invalid configuration. */
@@ -213,6 +216,7 @@ export async function loadVocalCore(
   }
   return {
     goalProfileJson: (request) => profileJson(request, () => core.goal_profile_run()),
+    exerciseLibraryJson: (request) => profileJson(request, () => core.exercise_library_run()),
     exerciseTargetProfileJson: (request) =>
       profileJson(request, () => core.exercise_target_profile_run()),
     createDecimator(sourceRateHz, targetRateHz, numTaps) {
@@ -262,6 +266,7 @@ const decoder = new TextDecoder();
 /** Copy `bytes` into the buffer `input(length)` returns, viewing it after that call. */
 function write(core: CoreExports, input: (length: number) => number, bytes: Uint8Array): void {
   const pointer = input(bytes.length) >>> 0;
+  if (!pointer) throw new RangeError(lastError(core));
   new Uint8Array(core.memory.buffer, pointer, bytes.length).set(bytes);
 }
 
