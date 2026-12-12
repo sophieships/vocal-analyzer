@@ -50,8 +50,7 @@ pub fn preprocess_saved_audio(
     let mut signal = SavedSignal::new(total, rate, TARGET);
     let mut output = Vec::new();
     if downsample {
-        // Reserve overlap and zero padding within a two-million-sample transform.
-        signal.seconds = (2_000_000 / rate as usize).saturating_sub(2).clamp(1, 32);
+        signal.plan_downsampling();
         output
             .try_reserve_exact(signal.len)
             .map_err(|_| InvalidArgument("insufficient memory for audio"))?;
@@ -73,7 +72,7 @@ impl Preprocess {
             InvalidArgument("Recording contains non-finite sample values and cannot be analyzed.")
         })?;
         if self.downsample {
-            b.downsample(&mut self.output, self.signal.len)?;
+            b.downsample(&mut self.output, &self.signal)?;
         }
         Ok(())
     }

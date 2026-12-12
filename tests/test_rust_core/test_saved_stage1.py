@@ -31,20 +31,28 @@ def test_validation_precedes_resampling(rate):
 
 
 def test_preprocess_preserves_midpoint_phase_and_rejects_aliases_across_blocks():
-    t = np.arange(34 * 48000) / 48000
+    t = np.arange(90 * 48000) / 48000
     low = np.sin(2 * np.pi * 440 * t)
     raw = low + np.sin(2 * np.pi * 11980 * t)
     filtered = core.preprocess_saved_audio(raw, 48000, True)
-    assert filtered.shape == (544000,)
+    assert filtered.shape == (1_440_000,)
     np.testing.assert_allclose(filtered[512:-512], low[1::3][512:-512], atol=0.0002)
 
 
-def test_long_take_preserves_the_short_take_impulse_response_near_nyquist():
-    raw = np.zeros(52 * 48000)
-    raw[480001] = 1.0
+def test_centered_impulse_keeps_the_whole_recording_cutoff_at_44100_hz():
+    # Odd input and output lengths align the impulse with an output sample.
+    raw = np.zeros(71 * 44100 + 3)
+    raw[1_565_551] = 1.0
+    filtered = core.preprocess_saved_audio(raw, 44100, True)
+    assert filtered[568_000] == pytest.approx(0.362811069842, abs=1e-10)
+
+
+def test_long_take_preserves_the_same_passband_in_a_short_final_block():
+    raw = np.zeros(101 * 48000)
+    raw[[480_001, 4_704_001]] = 1.0
     filtered = core.preprocess_saved_audio(raw, 48000, True)
-    # A plain cutoff below 8 kHz raises this peak by over 1e-6.
-    assert filtered[160000] == pytest.approx(0.333331981204, abs=1e-10)
+    # Each impulse peak equals the retained fraction of the full spectrum.
+    np.testing.assert_allclose(filtered[[160_000, 1_568_000]], 0.333333015442, rtol=0, atol=1e-10)
 
 
 def test_score_only_matches_materialized_fit_across_block_edges():
@@ -98,7 +106,7 @@ def test_saved_stage1_bit_identity_and_memory(tmp_path: Path):
         return out
 
     compare("ceilings")
-    raw = np.resize(sample.values[0], 1_588_807)
+    raw = np.resize(sample.values[0], 4_200_007)
     record(
         "preprocessSavedAudio", [raw, 48000, True], core.preprocess_saved_audio(raw, 48000, True)
     )
