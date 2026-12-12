@@ -22,6 +22,23 @@ export class ByteReader {
 const ascii = (bytes: Uint8Array, start = 0, length = bytes.length - start) =>
   String.fromCharCode(...bytes.subarray(start, start + length));
 
+/** File extension for a stored file, from its leading bytes; `.bin` when the format is not audio. */
+export function storedFileExtension(head: Uint8Array) {
+  if (ascii(head, 0, 4) === 'RIFF' && ascii(head, 8, 4) === 'WAVE') return '.wav';
+  if (ascii(head, 0, 4) === 'FORM' && ['AIFF', 'AIFC'].includes(ascii(head, 8, 4))) return '.aiff';
+  if (ascii(head, 0, 4) === 'OggS') return '.ogg';
+  if (ascii(head, 0, 4) === 'fLaC') return '.flac';
+  if (head[0] === 0x1a && head[1] === 0x45 && head[2] === 0xdf && head[3] === 0xa3) return '.webm';
+  if (ascii(head, 4, 4) === 'ftyp') return '.m4a';
+  if (ascii(head, 0, 3) === 'ID3' || (head[0] === 0xff && ((head[1] ?? 0) & 0xe0) === 0xe0))
+    return '.mp3';
+  return '.bin';
+}
+
+export async function audioFormat(file: Blob) {
+  return storedFileExtension(new Uint8Array(await file.slice(0, 12).arrayBuffer()));
+}
+
 interface Chunk {
   id: string;
   start: number;
@@ -48,6 +65,7 @@ interface PcmLayout {
   channels: number;
   sampleBits: number;
   floating: boolean;
+  law?: 'a' | 'mu';
   unsigned: boolean;
   littleEndian: boolean;
   chunks: Chunk[];
@@ -71,8 +89,9 @@ async function wavLayout(reader: ByteReader): Promise<PcmLayout | null> {
   const encoding = format.getUint16(0, true);
   const tag =
     encoding === 0xfffe && format.byteLength >= 40 ? format.getUint16(24, true) : encoding;
-  if (tag !== 1 && tag !== 3) return null;
+  if (![1, 3, 6, 7].includes(tag)) return null;
   const sampleBits = format.getUint16(14, true);
+  if ((tag === 6 || tag === 7) && sampleBits !== 8) return null;
   const sampleRate = format.getUint32(4, true);
   const frameBytes = format.getUint16(12, true);
   if (!sampleRate || !frameBytes) return null;
@@ -81,6 +100,7 @@ async function wavLayout(reader: ByteReader): Promise<PcmLayout | null> {
     channels: format.getUint16(2, true),
     sampleBits,
     floating: tag === 3,
+    law: tag === 6 ? 'a' : tag === 7 ? 'mu' : undefined,
     unsigned: sampleBits === 8,
     littleEndian: true,
     chunks: list,
@@ -159,9 +179,9 @@ async function aiffLayout(reader: ByteReader, compressed: boolean): Promise<PcmL
 export async function pcmLayout(reader: ByteReader): Promise<PcmLayout | null> {
   const head = await reader.bytes(0, 12);
   if (!head) return null;
-  if (ascii(head, 0, 4) === 'RIFF' && ascii(head, 8, 4) === 'WAVE') return wavLayout(reader);
-  if (ascii(head, 0, 4) === 'FORM' && ['AIFF', 'AIFC'].includes(ascii(head, 8, 4)))
-    return aiffLayout(reader, ascii(head, 8, 4) === 'AIFC');
+  const format = storedFileExtension(head);
+  if (format === '.wav') return wavLayout(reader);
+  if (format === '.aiff') return aiffLayout(reader, ascii(head, 8, 4) === 'AIFC');
   return null;
 }
 

@@ -108,8 +108,21 @@ fn extract_cpps(
     py.detach(move || vocal_core::cpps::extract_cpps(pcm, sample_rate_hz))
 }
 
+#[pyfunction]
+fn decode_mp3<'py>(
+    py: Python<'py>,
+    data: &[u8],
+    max_samples: usize,
+) -> PyResult<(Bound<'py, PyArray1<f32>>, u32)> {
+    let (samples, rate) = py
+        .detach(|| vocal_core::mp3::decode(data, max_samples))
+        .map_err(value_error)?;
+    Ok((samples.into_pyarray(py), rate))
+}
+
 #[pymodule]
 fn vocal_analyzer_core(module: &Bound<'_, PyModule>) -> PyResult<()> {
+    module.add_function(wrap_pyfunction!(decode_mp3, module)?)?;
     module.add_function(wrap_pyfunction!(extract_cpps, module)?)?;
     module.add_class::<StreamingDecimator>()?;
     acoustics::register(module)?;

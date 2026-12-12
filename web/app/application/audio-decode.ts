@@ -1,4 +1,5 @@
-import { ByteReader, mp3Layout, pcmLayout } from './audio-layout';
+import type { VocalCore } from '../../vocal-core/vocal-core';
+import { audioFormat, ByteReader, pcmLayout, storedFileExtension } from './audio-layout';
 import { ApplicationError } from './contracts';
 
 interface Mono {
@@ -11,15 +12,15 @@ const invalid = (message: string) => new ApplicationError('INVALID_AUDIO', messa
 
 // decodeAudioData resamples to the context's rate. Use the encoded rate when
 // present, and the Opus playback rate for WebM and untagged voice memos.
-async function encodedRate(file: File, extension: string): Promise<number> {
+async function encodedFormat(file: File, extension: string) {
   const reader = new ByteReader(file);
-  if (extension === 'mp3') return (await mp3Layout(reader))?.sampleRate ?? 48000;
-  if (extension === 'flac') {
+  if (extension === '.flac') {
     const head = await reader.bytes(0, 22);
-    if (head && new DataView(head.buffer).getUint32(0) === 0x664c6143)
-      return new DataView(head.buffer).getUint32(18) >>> 12;
+    if (!head) throw invalid('Incomplete FLAC stream header.');
+    const stream = new DataView(head.buffer).getUint32(18);
+    return { rate: stream >>> 12, bits: ((stream >>> 4) & 31) + 1 };
   }
-  if (extension === 'm4a') {
+  if (extension === '.m4a') {
     // An MP4 audio sample entry stores the rate as a 16.16 fixed-point number.
     const size = Math.min(file.size, 1 << 20);
     for (const offset of new Set([0, file.size - size])) {
@@ -30,23 +31,25 @@ async function encodedRate(file: File, extension: string): Promise<number> {
           view.getUint32(i) === 0x6d703461 &&
           view.getUint32(i - 4) >= 36 &&
           view.getUint16(i + 28) >= 8000
-        )
-          return view.getUint16(i + 28);
+        ) {
+          // HE-AAC can declare only the core rate, before spectral band replication.
+          const rate = view.getUint16(i + 28);
+          return { rate: rate <= 24000 ? 48000 : rate };
+        }
     }
   }
-  return 48000;
+  return { rate: 48000 };
 }
 
-export async function decodeCompressed(file: File): Promise<Mono> {
-  const extension = file.name.split('.').at(-1)!.toLowerCase();
-  const rate = await encodedRate(file, extension);
+async function decodeCompressed(file: File, extension: '.flac' | '.m4a' | '.webm') {
+  const { rate, bits } = await encodedFormat(file, extension);
   let audio: AudioBuffer;
   try {
     audio = await new OfflineAudioContext(1, 1, rate).decodeAudioData(await file.arrayBuffer());
   } catch (error) {
     throw new ApplicationError(
       'INVALID_AUDIO',
-      `This recording cannot be analyzed. This browser could not read the .${extension} file.`,
+      `This recording cannot be analyzed. This browser could not read the ${extension} file.`,
       undefined,
       { reason: String(error) }
     );
@@ -56,27 +59,65 @@ export async function decodeCompressed(file: File): Promise<Mono> {
   const channels = Array.from({ length: audio.numberOfChannels }, (_, i) =>
     audio.getChannelData(i)
   );
+  // Some Web Audio decoders map positive int16 FLAC to [0, 1] using 32767.
+  // On Praat's grid every sample is an exact multiple of 1/32768.
+  const asymmetric =
+    bits === 16 &&
+    channels.some((channel) => channel.some((x) => x === 1 || !Number.isInteger(x * 32768)));
   for (let i = 0; i < samples.length; i++) {
     let sum = 0;
-    for (const channel of channels) sum += channel[i];
+    for (const channel of channels) {
+      const x = channel[i];
+      sum += asymmetric && x > 0 ? Math.round(x * 32767) / 32768 : x;
+    }
     samples[i] = sum / channels.length;
   }
-  return { samples, sampleRate: audio.sampleRate };
+  return { samples, sampleRate: audio.sampleRate, extension };
 }
 
-/** Workers lack Web Audio. Immutable PCM files can cross as blobs without a full read. */
-export async function prepareAudio(file: File): Promise<AudioInput> {
-  if (/\.(?:wav|aiff?)$/i.test(file.name)) return file;
-  if (/\.(?:mp3|flac|m4a|webm)$/i.test(file.name)) return decodeCompressed(file);
+/** Workers lack Web Audio. PCM and MPEG files can cross as blobs without a full read. */
+export async function prepareAudio(file: File) {
+  const format = await audioFormat(file);
+  if (format === '.flac' || format === '.m4a' || format === '.webm')
+    return decodeCompressed(file, format);
+  if (format === '.wav' || format === '.aiff' || format === '.mp3') return file;
+  const dot = file.name.lastIndexOf('.');
+  if (dot < 0) throw invalid('Unsupported audio format. The file has no extension.');
+  if (/\.(?:wav|aiff?|mp3)$/i.test(file.name)) return file;
+  if (/\.(?:m4a|flac|webm)$/i.test(file.name))
+    throw invalid(
+      `This recording cannot be analyzed. This browser could not read the ${file.name.slice(dot)} file.`
+    );
   throw invalid(
-    `Unsupported format '${file.name.slice(file.name.lastIndexOf('.'))}'. Supported: .aif, .aiff, .flac, .m4a, .mp3, .wav, .webm`
+    `Unsupported format '${file.name.slice(dot)}'. Supported: .aif, .aiff, .flac, .m4a, .mp3, .wav, .webm`
   );
 }
 
-async function decodePcm(file: Blob, name: string): Promise<Mono> {
+// G.711 expands the sign, segment and quantization bits to signed 16-bit PCM.
+function expandLaw(byte: number, law: 'a' | 'mu'): number {
+  const code = byte ^ (law === 'a' ? 0x55 : 0xff);
+  const segment = (code >> 4) & 7;
+  const step = code & 15;
+  if (law === 'mu') {
+    const magnitude = (((step << 3) + 132) << segment) - 132;
+    return code & 128 ? -magnitude : magnitude;
+  }
+  const magnitude = ((step << 4) + (segment ? 264 : 8)) << Math.max(0, segment - 1);
+  return code & 128 ? magnitude : -magnitude;
+}
+
+type LoadCore = () => Promise<Pick<VocalCore, 'decodeMp3'>>;
+
+async function decodeBlob(file: Blob, name: string, loadCore: LoadCore): Promise<Mono> {
   const reader = new ByteReader(file);
-  const layout = await pcmLayout(reader);
   const failed = () => invalid(`Failed to load '${name}': invalid or unsupported audio data.`);
+  const header = await reader.bytes(0, 4);
+  if (header && storedFileExtension(header) === '.mp3') {
+    const mono = (await loadCore()).decodeMp3(new Uint8Array(await file.arrayBuffer()));
+    if (!mono) throw failed();
+    return mono;
+  }
+  const layout = await pcmLayout(reader);
   if (!layout) throw failed();
   const {
     sampleRate,
@@ -85,10 +126,11 @@ async function decodePcm(file: Blob, name: string): Promise<Mono> {
     frameBytes,
     sampleBits,
     floating,
+    law,
     unsigned,
     littleEndian: le,
   } = layout;
-  const width = sampleBits / 8;
+  const width = floating ? sampleBits / 8 : Math.ceil(sampleBits / 8);
   if (
     !channels ||
     !Number.isFinite(sampleRate) ||
@@ -109,7 +151,8 @@ async function decodePcm(file: Blob, name: string): Promise<Mono> {
     for (let i = 0; i < count; i++) {
       let sum = 0;
       for (let c = 0; c < channels; c++, offset += width) {
-        if (floating)
+        if (law) sum += expandLaw(view.getUint8(offset), law) / 32768;
+        else if (floating)
           sum += width === 4 ? view.getFloat32(offset, le) : view.getFloat64(offset, le);
         else if (width === 1)
           sum += (unsigned ? view.getUint8(offset) - 128 : view.getInt8(offset)) / 128;
@@ -127,11 +170,12 @@ async function decodePcm(file: Blob, name: string): Promise<Mono> {
   return { samples, sampleRate };
 }
 
-/** The worker accepts a PCM blob or a transferred mono Web Audio channel. */
+/** The worker accepts a PCM or MPEG blob or a transferred mono Web Audio channel. */
 export async function decodeAudio(
   input: AudioInput,
   name: string,
-  byteLength: number
+  byteLength: number,
+  loadCore: LoadCore
 ): Promise<Mono> {
   if (
     !input ||
@@ -143,7 +187,7 @@ export async function decodeAudio(
         input.sampleRate <= 0)
   )
     throw new ApplicationError('CONTRACT_INVALID', 'Invalid audio transfer envelope.');
-  const mono = input instanceof Blob ? await decodePcm(input, name) : input;
+  const mono = input instanceof Blob ? await decodeBlob(input, name, loadCore) : input;
   if (!mono.samples.length) throw invalid('Recording is empty and cannot be analyzed.');
   if (!mono.samples.every(Number.isFinite))
     throw invalid('Recording contains non-finite sample values and cannot be analyzed.');

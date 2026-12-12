@@ -93,7 +93,8 @@ async function handle(data: unknown): Promise<void> {
       pcm = await decodeAudio(
         envelope.audio as AudioInput,
         request.filename,
-        request.audio.byteLength ?? -1
+        request.audio.byteLength ?? -1,
+        liveCore
       );
       envelope.audio = undefined;
     }

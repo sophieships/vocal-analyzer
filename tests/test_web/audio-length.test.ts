@@ -1,3 +1,5 @@
+import { readFile } from 'node:fs/promises';
+import { loadVocalCore } from '../../web/vocal-core/vocal-core';
 import { decodeAudio, prepareAudio } from '../../web/app/application/audio-decode';
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -7,6 +9,9 @@ import {
   firstSeconds,
 } from '../../web/app/application/audio-length';
 import { recordingFile } from '../../web/app/application/wav';
+
+const loadCore = async () =>
+  loadVocalCore(await WebAssembly.compile(await readFile('web/vocal-core/vocal_core_wasm.wasm')));
 
 const RATE = 8000;
 const LONGER = ANALYSIS_MAX_SECONDS + 10;
@@ -140,7 +145,7 @@ test('a file whose format is not read has no duration', async () => {
 
 test('worker PCM decoding preserves the sample rate, AIFF byte order and stereo mean', async () => {
   const input = aiff(Int16Array.of(-32768, 16384, 0).buffer);
-  const mono = await decodeAudio(input, input.name, input.size);
+  const mono = await decodeAudio(input, input.name, input.size, loadCore);
   assert.equal(mono.sampleRate, 8000);
   assert.deepEqual([...mono.samples], [-1, 0.5, 0]);
   const original = await recordingFile(
@@ -153,7 +158,7 @@ test('worker PCM decoding preserves the sample rate, AIFF byte order and stereo 
   header.setUint16(22, 2, true);
   header.setUint16(32, 4, true);
   const stereo = new File([original], 'stereo.wav');
-  const decoded = await decodeAudio(stereo, stereo.name, stereo.size);
+  const decoded = await decodeAudio(stereo, stereo.name, stereo.size, loadCore);
   assert.equal(decoded.sampleRate, 44100);
   assert.deepEqual([...decoded.samples], [-0.25, 0.125]);
 });
@@ -164,7 +169,7 @@ test('worker reads long WAV files in slices and checks float samples before anal
   bytes[frames - 1] = -16384;
   const file = recordingFile([bytes.buffer], frames, 8000, 'long.wav');
   file.arrayBuffer = async () => assert.fail('full read');
-  const { samples } = await decodeAudio(file, file.name, file.size);
+  const { samples } = await decodeAudio(file, file.name, file.size, loadCore);
   assert.equal(samples.length, frames);
   assert.equal(samples.at(-1), -0.5);
   const malformed = await recordingFile(
@@ -177,11 +182,14 @@ test('worker reads long WAV files in slices and checks float samples before anal
   header.setUint16(20, 3, true);
   header.setUint16(32, 4, true);
   header.setUint16(34, 32, true);
-  await assert.rejects(decodeAudio(new Blob([malformed]), 'bad.wav', malformed.byteLength), {
-    code: 'INVALID_AUDIO',
-    message: /non-finite/,
-  });
-  await assert.rejects(decodeAudio(new Blob(['bad']), 'bad.wav', 3), {
+  await assert.rejects(
+    decodeAudio(new Blob([malformed]), 'bad.wav', malformed.byteLength, loadCore),
+    {
+      code: 'INVALID_AUDIO',
+      message: /non-finite/,
+    }
+  );
+  await assert.rejects(decodeAudio(new Blob(['bad']), 'bad.wav', 3, loadCore), {
     code: 'INVALID_AUDIO',
     message: /Failed to load 'bad.wav'/,
   });
@@ -191,7 +199,25 @@ test('worker reads long WAV files in slices and checks float samples before anal
   });
 });
 
-test('native decoding uses the MP3 and FLAC stream rates and reuses the mono channel', async () => {
+test('MP3 uses the same MPEG frame boundaries even under a WAV name', async () => {
+  for (const [filename, rate, count] of [
+    ['mono', 16000, 54095],
+    ['stereo-44100', 44100, 149135],
+  ] as const) {
+    const bytes = await readFile(`spikes/fixtures/cmu-slt-a0001-${filename}.mp3`);
+    const file = new File([bytes], 'misnamed.wav');
+    const mono = await decodeAudio(await prepareAudio(file), file.name, file.size, loadCore);
+    assert.equal(mono.sampleRate, rate);
+    assert.equal(mono.samples.length, count);
+    assert.ok(mono.samples.some((sample) => sample > 0.1));
+  }
+});
+
+test('missing extensions are reported without inventing a suffix', async () => {
+  await assert.rejects(prepareAudio(new File(['bad'], 'noext')), /has no extension/);
+});
+
+test('native decoding preserves FLAC rates and allows for HE-AAC extension rates', async () => {
   const channel = Float32Array.of(0.5, -0.25);
   class Decoder {
     constructor(
@@ -208,10 +234,21 @@ test('native decoding uses the MP3 and FLAC stream rates and reuses the mono cha
     const flac = new Uint8Array(42);
     flac.set(text('fLaC'));
     new DataView(flac.buffer).setUint32(18, 22050 << 12);
+    const m4a = (rate: number) => {
+      const bytes = new Uint8Array(48);
+      bytes.set(text('ftyp'), 4);
+      bytes.set(text('mp4a'), 16);
+      const header = new DataView(bytes.buffer);
+      header.setUint32(12, 36);
+      header.setUint16(44, rate);
+      return new File([bytes], 'memo.m4a');
+    };
     for (const [file, rate] of [
-      [mp3(3), 44100],
-      [new File([flac], 'take.flac'), 22050],
-      [new File(['a'], 'take.webm'), 48000],
+      [m4a(8000), 48000],
+      [m4a(22050), 48000],
+      [m4a(44100), 44100],
+      [new File([flac], 'take.wav'), 22050],
+      [new File([Uint8Array.of(0x1a, 0x45, 0xdf, 0xa3)], 'take.webm'), 48000],
     ] as const) {
       const audio = await prepareAudio(file);
       assert.ok(!(audio instanceof Blob));
@@ -220,5 +257,49 @@ test('native decoding uses the MP3 and FLAC stream rates and reuses the mono cha
     }
   } finally {
     Reflect.deleteProperty(globalThis, 'OfflineAudioContext');
+  }
+});
+
+test('G.711 WAV expands A-law and mu-law to Praat amplitudes', async () => {
+  for (const [tag, expected] of [
+    [6, [-5504, -848, 5504, 848]],
+    [7, [-32124, 0, 32124, 0]],
+  ] as const) {
+    const bytes = await recordingFile(
+      [Uint8Array.of(0, 127, 128, 255).buffer],
+      2,
+      8000,
+      'voice.wav'
+    ).arrayBuffer();
+    const view = new DataView(bytes);
+    view.setUint16(20, tag, true);
+    view.setUint32(28, 8000, true);
+    view.setUint16(32, 1, true);
+    view.setUint16(34, 8, true);
+    const file = new File([bytes], 'voice.wav');
+    const { samples } = await decodeAudio(file, file.name, file.size, loadCore);
+    assert.deepEqual(
+      Array.from(samples, (x) => x * 32768),
+      expected
+    );
+  }
+});
+
+test('12-bit WAV and 20-bit AIFF use left-aligned whole-byte containers', async () => {
+  const wav = await recordingFile(
+    [Int16Array.of(-32768, 16384).buffer],
+    2,
+    16000,
+    'voice.wav'
+  ).arrayBuffer();
+  new DataView(wav).setUint16(34, 12, true);
+  const iff = await aiff(new ArrayBuffer(6)).arrayBuffer();
+  const view = new DataView(iff);
+  view.setUint32(22, 2);
+  view.setUint16(26, 20);
+  new Uint8Array(iff, 54).set([0x80, 0, 0, 0x40, 0, 0]);
+  for (const file of [new File([wav], 'voice.aiff'), new File([iff], 'voice.wav')]) {
+    const { samples } = await decodeAudio(await prepareAudio(file), file.name, file.size, loadCore);
+    assert.deepEqual([...samples], [-1, 0.5]);
   }
 });

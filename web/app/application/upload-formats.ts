@@ -1,5 +1,5 @@
 import { applicationMode } from './mode';
-import { decodeCompressed } from './audio-decode';
+import { prepareAudio } from './audio-decode';
 import { pcm16, recordingFile } from './wav';
 
 const DECODED_EXTENSIONS = ['m4a', 'flac', ...(applicationMode === 'browser' ? ['webm'] : [])];
@@ -24,13 +24,16 @@ export function isUploadableAudio(file: Pick<File, 'name'>): boolean {
 
 // Store a playable WAV for formats that cannot be cut directly by firstSeconds.
 export async function analyzableFile(file: File): Promise<File> {
-  const extension = extensionOf(file.name);
-  if (!DECODED_EXTENSIONS.includes(extension)) return file;
-  const { samples, sampleRate } = await decodeCompressed(file);
+  const audio = await prepareAudio(file);
+  if (audio instanceof Blob) return file;
+  const { samples, sampleRate, extension } = audio;
+  // Requantizing a lossless FLAC to recorder PCM changes even 16-bit input.
+  const lossless = extension === '.flac';
   return recordingFile(
-    [pcm16(samples).buffer],
+    [lossless ? samples.slice().buffer : pcm16(samples).buffer],
     samples.length,
     sampleRate,
-    file.name.slice(0, -extension.length) + 'wav'
+    withoutAudioExtension(file.name) + '.wav',
+    lossless ? 'float32' : 'int16'
   );
 }

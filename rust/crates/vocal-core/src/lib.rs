@@ -26,6 +26,7 @@ pub mod json;
 pub mod levels;
 pub mod ltas;
 pub mod memo;
+pub mod mp3;
 pub mod numeric;
 pub mod packet;
 pub mod perturbation;
