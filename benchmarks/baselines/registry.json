@@ -1,7 +1,7 @@
 {
   "gold-standard": "gold-standard-v0.11-percentile-range",
   "munson-dolquist": "munson-dolquist-v2-percentile-range",
-  "public-seed": "public-seed-v24-percentile-range",
+  "public-seed": "public-seed-v25-prob-pitch",
   "pvqd-pilot": "pvqd-pilot-v0.6-percentile-range",
   "pvqd-pilot:corridor-on": "pvqd-pilot-corridor-on-v3-percentile-range",
   "sustained-vowel": "sustained-vowel-v21-percentile-range",
