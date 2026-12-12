@@ -122,3 +122,34 @@ pub unsafe extern "C" fn decimator_process(decimator: *mut Decimator) -> usize {
 pub unsafe extern "C" fn decimator_output(decimator: *const Decimator) -> *const f32 {
     unsafe { &*decimator }.output.as_ptr()
 }
+
+/// Single-call mono input. The host fills it synchronously before measuring.
+static CPPS_INPUT: Mutex<Vec<f64>> = Mutex::new(Vec::new());
+
+/// Reserve `len` float64 samples or return null on failure. The pointer
+/// is valid until the next `cpps_input`, `extract_cpps` or `cpps_free` call.
+#[unsafe(no_mangle)]
+pub extern "C" fn cpps_input(len: usize) -> *mut f64 {
+    let mut pcm = CPPS_INPUT.lock().unwrap_or_else(PoisonError::into_inner);
+    let Some(capacity) = vocal_core::cpps::input_capacity(len) else {
+        return std::ptr::null_mut();
+    };
+    let additional = capacity.saturating_sub(pcm.len());
+    if pcm.try_reserve_exact(additional).is_err() {
+        return std::ptr::null_mut();
+    }
+    pcm.resize(len, 0.0);
+    pcm.as_mut_ptr()
+}
+
+/// Return dB, or NaN when the measurement is undefined.
+#[unsafe(no_mangle)]
+pub extern "C" fn extract_cpps(sample_rate_hz: u32) -> f64 {
+    let pcm = std::mem::take(&mut *CPPS_INPUT.lock().unwrap_or_else(PoisonError::into_inner));
+    vocal_core::cpps::extract_cpps(pcm, sample_rate_hz).unwrap_or(f64::NAN)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn cpps_free() {
+    *CPPS_INPUT.lock().unwrap_or_else(PoisonError::into_inner) = Vec::new();
+}
