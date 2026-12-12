@@ -3,7 +3,7 @@ import { parseWorkerRequest } from '../application/worker-protocol';
 import type { WorkerEvent, WorkerRequest } from '../application/worker-protocol';
 import { getRuntime, loadedApplicationSha256 } from './runtime';
 import { mappedError } from './errors';
-import { liveCore } from './live-core';
+import { liveCore, newCore } from './live-core';
 import { handleLiveRequest } from './live-worker';
 import { handleSpeakerFeatures } from './speaker-feature-worker';
 import type { SpeakerFeatureRequest } from './speaker-feature-worker';
@@ -90,7 +90,7 @@ async function handle(data: unknown): Promise<void> {
       (message) => notifyProgress(message, 'loading', 0)
     );
     if (request.type !== 'edit-transcript') {
-      const core = await liveCore();
+      const core = await (request.type === 'analyze' ? newCore() : liveCore());
       if (request.type === 'analyze') py.globals.set('_pitch_track', core.pitchTrack);
       py.globals.set('_goal_profile_json', core.goalProfileJson);
       if (request.type === 'exercises')
