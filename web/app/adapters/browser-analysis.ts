@@ -129,8 +129,11 @@ export function createBrowserAnalysis(
     } catch (error) {
       if (ctx && claim) {
         try {
-          if (!(await ctx.store.failJob(id, claim.generation, owner, failure(error))))
-            await publish(id);
+          // Explicit cancellation already fenced this claim and removed its checkpoint.
+          const reason = controller.signal.aborted
+            ? { code: 'INTERRUPTED', message: 'Analysis interrupted.' }
+            : failure(error);
+          if (!(await ctx.store.failJob(id, claim.generation, owner, reason))) await publish(id);
         } catch (saveError) {
           emit(id, { type: 'error', error: failure(saveError) });
         }

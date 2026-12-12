@@ -7,6 +7,8 @@ import { request, transaction } from '../../web/app/storage/database';
 import { openBrowserStore, type BrowserStore } from '../../web/app/storage/store';
 import { setup as application, terminal } from './browser-application-fixture';
 import { provenance, session, setup } from './browser-store-fixture';
+import { BrowserAnalysisRuntime } from '../../web/app/worker/scheduler';
+import { FakeWorker } from './browser-worker-fixture';
 import { withSpeaker, withWorkerGlobal } from './speaker-fixture';
 
 const identity = {
@@ -163,3 +165,48 @@ test('retry after a worker failure reuses the speaker stage and saves the vector
       context.store.close();
     }
   }));
+
+for (const interruption of ['dispose', 'failed renewal']) {
+  test(`a scheduler abort on ${interruption} keeps the completed stage`, async (t) => {
+    t.mock.timers.enable({ apis: ['setInterval'] });
+    const { context } = await application();
+    const { store } = context;
+    context.beforeAnalysis = async (task, _signal, journal) => {
+      assert.ok(await journal?.save('features', { complete: true }));
+      return task;
+    };
+    const worker = new FakeWorker();
+    const started = new Promise<void>((resolve) => {
+      worker.postMessage = () => resolve();
+    });
+    context.runtime = new BrowserAnalysisRuntime({
+      manifestUrl: 'https://example.test/runtime.json',
+      createWorker: () => worker,
+    });
+    const app = createBrowserApplication(context);
+    t.after(() => {
+      app.dispose();
+      store.close();
+    });
+    const { job_id: id } = await app.startAnalysis(new File(['source'], 'voice.wav'), {});
+    await started;
+    const checkpoint = await store.read('analysis_journal', id);
+    assert.ok(checkpoint);
+    const failed = new Promise<void>((resolve) => {
+      store.subscribe((change) => {
+        if (change.kind === 'jobs' && change.id === id) resolve();
+      });
+    });
+    if (interruption === 'dispose') app.dispose();
+    else {
+      t.mock.method(store, 'renewClaim', async () => {
+        throw new Error('Unable to renew lease');
+      });
+      t.mock.timers.tick(20_000);
+    }
+    await failed;
+    assert.ok(worker.terminated);
+    assert.equal((await store.getJob(id)).error?.code, 'INTERRUPTED');
+    assert.deepEqual(await store.read('analysis_journal', id), checkpoint);
+  });
+}
