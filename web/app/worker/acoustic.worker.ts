@@ -89,7 +89,8 @@ async function handle(data: unknown): Promise<void> {
       envelope.expectedApplicationSha256 as string | undefined,
       (message) => notifyProgress(message, 'loading', 0)
     );
-    py.globals.set('_goal_profile_json', (await liveCore()).goalProfileJson);
+    if (request.type !== 'edit-transcript')
+      py.globals.set('_goal_profile_json', (await liveCore()).goalProfileJson);
     emit({ ...identity, type: 'ready', capabilities: ['analysis', 'wav', 'mp3', 'aiff'] });
     if (
       request.type === 'present' ||
@@ -147,6 +148,7 @@ async function handle(data: unknown): Promise<void> {
           };
       } finally {
         py.globals.delete('_browser_input');
+        if (request.type !== 'edit-transcript') py.globals.delete('_goal_profile_json');
         await py.runPythonAsync('import gc; gc.collect(); None');
       }
       return;
@@ -205,6 +207,7 @@ analyze_json(_browser_input, _browser_progress, _browser_cancelled)
       };
     } finally {
       py.globals.delete('_browser_input');
+      py.globals.delete('_goal_profile_json');
       py.globals.delete('_browser_progress');
       py.globals.delete('_browser_cancelled');
       if (written) py.FS.unlink(path);

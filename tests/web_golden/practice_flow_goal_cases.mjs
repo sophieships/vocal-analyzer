@@ -5,7 +5,7 @@
 
 import { IDBFactory } from 'fake-indexeddb';
 
-import { bandLine, boot, drain, text } from './practice_flow_fixture.mjs';
+import { bandLine, boot, drain, profileCore, text } from './practice_flow_fixture.mjs';
 import { goalServer, goalView, saveGoalInSettings } from './practice_goal_fixture.mjs';
 
 export const GOAL_CASES = {
@@ -93,6 +93,7 @@ export const GOAL_CASES = {
         );
         window.structuredClone = nodeClone;
         return M.createBrowserApplication({
+          core: profileCore,
           store,
           identity: { id: 'absent-runtime', version: '1' },
           runtime: {

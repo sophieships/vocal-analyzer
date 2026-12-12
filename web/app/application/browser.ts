@@ -196,6 +196,9 @@ export function createBrowserApplication(
     const snapshot = await (await contextForUse()).store.getPreferences();
     return { snapshot, value: { ...structuredClone(defaults.preferences), ...snapshot.value } };
   }
+  async function currentTargets(core: VocalCore) {
+    return resolveTargets(await operations.getConfig(), (await readPreferences()).value, core);
+  }
   const operations: BrowserApplication = {
     getProfiles: () => new Promise((resolve) => resolve(structuredClone(defaults.profiles))),
     async getConfig() {
@@ -244,8 +247,7 @@ export function createBrowserApplication(
       return { ...structuredClone(defaults.preferences), ...result.value };
     },
     async getTargets() {
-      const core = await (await contextForUse()).core();
-      return resolveTargets(await operations.getConfig(), (await readPreferences()).value, core);
+      return currentTargets(await (await contextForUse()).core());
     },
     async getExercises(runtimeUsable) {
       const ctx = await contextForUse();
@@ -275,7 +277,17 @@ export function createBrowserApplication(
       const ctx = await contextForUse();
       const { store } = ctx;
       const sessions = await store.listSessionSummaries();
-      const targets = await operations.getTargets();
+      const core = await ctx.core().catch((error: unknown) => {
+        console.warn('Could not load goal profiles for Recordings', error);
+        return null;
+      });
+      const targets = core
+        ? await currentTargets(core)
+        : {
+            targets: { pitch: null, resonance: null, expressiveness: null },
+            target_directions: {},
+            near_margins: { ...catalogData.near_margins },
+          };
       const jobs = await store.listJobs();
       return {
         items: sessions.map((row) => row.summary),

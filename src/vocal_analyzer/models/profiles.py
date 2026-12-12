@@ -219,6 +219,7 @@ def resolve_goal_profile(
     *,
     show_classification: bool = True,
 ) -> VoiceGoalProfile:
+    """Apply overrides to the built-in profile selected by ``base.key``."""
     return _profile(
         _request(
             "resolve",

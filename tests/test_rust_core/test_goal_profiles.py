@@ -3,6 +3,7 @@
 import json
 import math
 import os
+import re
 import subprocess
 from pathlib import Path
 
@@ -45,17 +46,32 @@ def test_profile_rules_against_python_and_wasm():
         check("resolve", profile, key=profile["key"])
     for fields, expected in REFERENCE["resolve"]:
         check("resolve", expected, **fields)
+    base = next(p for p in REFERENCE["catalog"] if p["key"] == "feminine_reference")
+    for bounds in ({"low": math.nan}, {"low": math.inf}, {"high": -math.inf}):
+        check("resolve", base, key=base["key"], overrides={"pitch": bounds})
+    unbounded = {"low": -math.inf, "high": math.inf}
+    expected = {**base, "target_bands": {**base["target_bands"]}}
+    expected["target_bands"]["pitch"] = {"label": "Feminine target", **unbounded}
+    check("resolve", expected, key=base["key"], overrides={"pitch": unbounded})
+
     catalog = {p["key"]: p for p in json.loads(native[0])}
     for key, metric, value, expected in REFERENCE["states"]:
         band = catalog[key]["target_bands"].get(metric)
         check("state", expected, band=band, value=math.nan if value == "NaN" else value)
-    for action in ("validate", "resolve"):
-        request = json.dumps({"action": action, "key": "unknown"})
-        with pytest.raises(ValueError, match="Unknown voice goal profile") as exc:
+
+    def check_error(action, expected, **fields):
+        request = json.dumps({"action": action, **fields})
+        with pytest.raises(ValueError, match=re.escape(expected)) as exc:
             goal_profile_json(request)
-        assert str(exc.value) == REFERENCE["invalid"]
+        assert str(exc.value) == expected
         requests.append(request)
         native.append(str(exc.value))
+
+    for action in ("validate", "resolve"):
+        check_error(action, REFERENCE["invalid"], key="unknown")
+    check_error(
+        "resolve", "low must be numeric", key=base["key"], overrides={"pitch": {"low": "170"}}
+    )
 
     result = subprocess.run(
         ["node", "--input-type=module", "-e", RUNNER, WASM],
