@@ -15,6 +15,7 @@ from parselmouth.praat import call
 from tests.test_rust_core.replay import REPO
 from tests.test_rust_core.test_wasm_bit_identity import WASM, _node
 from vocal_analyzer.engine.audio import load_audio, preprocess_audio
+from vocal_analyzer.engine.saved_stage2 import stage2
 
 pytestmark = pytest.mark.xdist_group("rust-core-wasm")
 
@@ -88,6 +89,9 @@ def test_local_variation_against_parselmouth(
     )
 
 
+_POLES = {"formants": [[500], [1500], [3000]], "bandwidths": [[60], [90], [110]]}
+
+
 def test_corrected_harmonics_on_a_known_spectrum() -> None:
     t = np.arange(16000) / 16000
     x = (
@@ -95,10 +99,11 @@ def test_corrected_harmonics_on_a_known_spectrum() -> None:
         + 0.2 * np.sin(500 * np.pi * t)
         + 0.1 * np.sin(6000 * np.pi * t)
     )
-    assert vc.harmonics(x, 16000, 125, [500, 1500, 3000], [60, 90, 110]) == {
+    assert stage2("harmonics", x, rate=16000, pitch=125, **_POLES) == {
         "raw_h1_h2_db": 6.02,
         "corrected_h1_h2_db": 8.12,
         "h1_a3_db": 2.9,
+        "preferred_metric": "h1_a3",
         "raw_h1_h2_suppressed_at_high_f0": False,
     }
 
@@ -144,9 +149,8 @@ const oversized = {length: 2 ** 28};
 assert.throws(() => core.perturbation(pcm, 16000, oversized, 0.005, 0.01),
               {name: 'RangeError', message: 'Cannot allocate batch input.'});
 assert.deepEqual(core.liveAllocations(), {count: 0, bytes: 0});
-const empty = new Float64Array();
-const result = core.harmonics(pcm, 16000, 2000, empty, empty);
-assert.equal(result.raw_h1_h2_db, 0);
+const result = core.perturbation(pcm, 16000, Float64Array.of(2000), 0.005, 0.01);
+assert.equal(result.jitter_local_percent, null);
 assert.deepEqual(core.liveAllocations(), {count: 0, bytes: 0});
 """
     )
@@ -159,8 +163,8 @@ def test_batch_wasm_bit_identity_and_release() -> None:
     voice, narrow, source = _voiced(), _frication(16000), _frication(44100)
     native = {
         "p": vc.perturbation(voice, 16000, np.full(100, 175.0), 0.005, 0.01),
-        "h": vc.harmonics(voice, 16000, 175, [500, 1500, 3000], [60, 90, 110]),
-        "raw": vc.harmonics(voice, 16000, 180, [], []),
+        "h": stage2("harmonics", voice, rate=16000, pitch=175, **_POLES),
+        "raw": stage2("harmonics", voice, rate=16000, pitch=180, formants=[], bandwidths=[]),
         "s": vc.sibilant_batch(narrow, [0.025], source, 44100),
         "gated": vc.sibilant_batch(narrow, [], source, 44100, [0.05, 0.12]),
         "low": vc.sibilant_batch(narrow, [], narrow, 16000),
@@ -168,16 +172,18 @@ def test_batch_wasm_bit_identity_and_release() -> None:
     script = (
         _LOAD_CORE
         + """
-const [voice, narrow, source] = JSON.parse(readFileSync(0, 'utf8')).map(x => new Float64Array(x));
+const {samples, poles} = JSON.parse(readFileSync(0, 'utf8'));
+const [voice, narrow, source] = samples.map(x => new Float64Array(x));
+const harmonics = (pitch, fit) => JSON.parse(core.savedStage2Json(
+  JSON.stringify({action: 'harmonics', rate: 16000, pitch, ...fit}), voice));
 const empty = new Float64Array();
 const pitch = new Float64Array(100).fill(175);
 let result;
 for (let i = 0; i < 3; i++) {
   result = {
     p: core.perturbation(voice, 16000, pitch, 0.005, 0.01),
-    h: core.harmonics(voice, 16000, 175,
-        Float64Array.of(500,1500,3000), Float64Array.of(60,90,110)),
-    raw: core.harmonics(voice, 16000, 180, empty, empty),
+    h: harmonics(175, poles),
+    raw: harmonics(180, {formants: [], bandwidths: []}),
     s: core.sibilantBatch(narrow, Float64Array.of(0.025), source, 44100),
     gated: core.sibilantBatch(narrow, empty, source, 44100, Float64Array.of(0.05,0.12)),
     low: core.sibilantBatch(narrow, empty, narrow, 16000),
@@ -190,7 +196,9 @@ console.log(JSON.stringify(result, (_, v) => typeof v === 'number'
     )
     run = subprocess.run(
         [node, "--input-type=module", "-e", script, str(WASM)],
-        input=json.dumps([x.tolist() for x in (voice, narrow, source)]),
+        input=json.dumps(
+            {"samples": [x.tolist() for x in (voice, narrow, source)], "poles": _POLES}
+        ),
         cwd=REPO,
         check=True,
         text=True,

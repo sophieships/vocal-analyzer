@@ -72,6 +72,8 @@ htmlcov/
 !tests/test_rust_core/exercise_targets.json
 !tests/test_rust_core/goal_profiles.json
 !src/vocal_analyzer/models/goal_profiles.json
+!src/vocal_analyzer/perception/artifacts/pvqd_voice_quality_v4.json
+!rust/crates/vocal-core/assets/pvqd_voice_quality_v4.json
 # Redacted job blobs that pin the storage readers (scripts/redact_sidecars.py).
 !tests/fixtures/storage/sidecars/**/*.json
 # Former practice-record files the practice.db import test copies into a temp dir.

@@ -68,6 +68,7 @@ from vocal_analyzer.engine.quality import (
     estimate_snr_db,
 )
 from vocal_analyzer.engine.resonance_scale import attach_resonance_scale
+from vocal_analyzer.engine.saved_stage2 import stage2
 from vocal_analyzer.engine.sibilant_stage import select_sibilants
 from vocal_analyzer.engine.voice_quality import extract_corrected_voice_quality
 from vocal_analyzer.engine.voice_quality_complements import add_complement_measures
@@ -413,8 +414,7 @@ def analyze_workspace(
         voiced_times=voiced_info.voiced_times,
     )
     result.metric_evidence["harmonicity"] = MetricEvidence(
-        confidence="high" if hnr_result.mean_hnr_db is not None else "unavailable",
-        reasons=() if hnr_result.mean_hnr_db is not None else ("no_valid_harmonicity_frames",),
+        **stage2("harmonicity", mean_hnr_db=hnr_result.mean_hnr_db)
     )
     attach_resonance_scale(result, sound, workspace.pitch_frame_track)
     if flag_low_bandwidth(result):

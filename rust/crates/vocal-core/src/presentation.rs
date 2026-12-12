@@ -9,19 +9,19 @@ use crate::goal_profiles::{Band, target_state, text};
 use crate::json::{Json, object, parse};
 
 impl Json {
-    fn field(&self, key: &str) -> &Self {
+    pub(crate) fn field(&self, key: &str) -> &Self {
         self.get(key).unwrap_or(&Self::Null)
     }
 
-    fn number(&self, key: &str) -> Option<f64> {
+    pub(crate) fn number(&self, key: &str) -> Option<f64> {
         numeric(key, self.get(key)).ok().filter(|n| n.is_finite())
     }
 
-    fn string(&self) -> &str {
+    pub(crate) fn string(&self) -> &str {
         if let Self::Str(s) = self { s } else { "" }
     }
 
-    fn items(&self) -> &[Self] {
+    pub(crate) fn items(&self) -> &[Self] {
         let Self::Array(items) = self else { return &[] };
         items
     }
@@ -30,7 +30,7 @@ impl Json {
         self.get(key).cloned().unwrap_or_else(|| text(default))
     }
 
-    fn select(&self, keys: &str) -> Vec<(String, Self)> {
+    pub(crate) fn select(&self, keys: &str) -> Vec<(String, Self)> {
         keys.split_whitespace()
             .filter_map(|k| Some((k.to_string(), self.get(k)?.clone())))
             .collect()

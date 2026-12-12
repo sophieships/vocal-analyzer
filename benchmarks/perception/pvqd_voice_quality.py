@@ -373,9 +373,13 @@ def write_pvqd_voice_quality_artifacts(
     assert_perception_gates_pass(report)
     runtime_artifact_path.parent.mkdir(parents=True, exist_ok=True)
     report_path.parent.mkdir(parents=True, exist_ok=True)
-    runtime_artifact_path.write_text(
-        json.dumps(report.to_artifact_dict(), indent=2, sort_keys=True) + "\n"
-    )
+    # The default model ships both as a Python resource and embedded in the core.
+    model = json.dumps(report.to_artifact_dict(), separators=(",", ":"), sort_keys=True) + "\n"
+    runtime_artifact_path.write_text(model)
+    if runtime_artifact_path == DEFAULT_RUNTIME_ARTIFACT_PATH:
+        core_path = Path("rust/crates/vocal-core/assets") / runtime_artifact_path.name
+        core_path.parent.mkdir(parents=True, exist_ok=True)
+        core_path.write_text(model)
     report_path.write_text(
         json.dumps(report.to_dict(), separators=(",", ":"), sort_keys=True) + "\n"
     )

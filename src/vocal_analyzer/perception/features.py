@@ -9,6 +9,7 @@ from typing import Final
 import numpy as np
 import numpy.typing as npt
 
+from vocal_analyzer.engine.saved_stage2 import stage2
 from vocal_analyzer.models.results import AnalysisResult
 
 FEATURE_SCHEMA_VERSION: Final = "perception-feature-vector-v3"
@@ -186,78 +187,30 @@ def _coerce_feature_value(value: object) -> float:
     raise ValueError(f"Unsupported feature value {value!r}")
 
 
-def _vowel_evidence_value(result: AnalysisResult, field_name: str) -> float:
-    per_vowel = result.formants.per_vowel
-    if per_vowel is None or per_vowel.evidence is None:
-        return nan
-    return _feature_value(getattr(per_vowel.evidence, field_name))
-
-
-def _per_second(count: float, result: AnalysisResult) -> float:
-    duration = result.audio_info.duration_seconds
-    return count / duration if duration > 0 else nan
+def perception_inputs(result: AnalysisResult) -> dict[str, object]:
+    """Send scalar measurements only, excluding file metadata and vowel segments."""
+    f, p, audio = result.formants, result.pitch, result.audio_info
+    per = f.per_vowel
+    return {
+        "audio_info": {
+            "duration_seconds": audio.duration_seconds,
+            "estimated_snr_db": audio.estimated_snr_db,
+        },
+        "pitch": p,
+        "formants": {
+            "whole_recording": f.whole_recording,
+            "per_vowel": {"aggregate": per.aggregate, "evidence": per.evidence} if per else None,
+            "reduced_order_search_ran": f.reduced_order_search_ran,
+            "f4_refit_adopted": f.f4_refit_adopted,
+        },
+        "voice_quality": result.voice_quality,
+        "harmonicity": result.harmonicity,
+        "metric_evidence": result.metric_evidence,
+        "analysis_method_version": result.analysis_method_version,
+    }
 
 
 def export_feature_vector(result: AnalysisResult) -> FeatureVector:
     """Export a stable, ordered acoustic feature vector from an analysis result."""
-    voice_quality = result.voice_quality
-    whole = result.formants.whole_recording
-    per_vowel = result.formants.per_vowel
-    per_aggregate = per_vowel.aggregate if per_vowel is not None else None
-    raw_h1_h2 = (
-        voice_quality.raw_h1_h2_db
-        if voice_quality is not None and not voice_quality.raw_h1_h2_suppressed_at_high_f0
-        else None
-    )
-    alpha = voice_quality.alpha_ratio_db if voice_quality is not None else None
-    hammarberg = voice_quality.hammarberg_index_db if voice_quality is not None else None
-    alpha_minus_hammarberg = (
-        alpha - hammarberg if alpha is not None and hammarberg is not None else None
-    )
-    # The pitch summary uses zero sentinels when the decoder finds no voiced frame.
-    voiced = result.pitch.median > 0
-    values = (
-        result.pitch.mean if voiced else None,
-        result.pitch.median if voiced else None,
-        result.pitch.min if voiced else None,
-        result.pitch.max if voiced else None,
-        result.pitch.std_dev if voiced else None,
-        # The published model was trained on the span between the pitch extrema.
-        round(result.pitch.max - result.pitch.min, 1) if voiced else None,
-        result.pitch.percentage_voiced,
-        result.pitch.std_dev_semitones,
-        result.pitch.p5_hz,
-        result.pitch.p25_hz,
-        result.pitch.p75_hz,
-        result.pitch.p95_hz,
-        result.pitch.iqr_hz,
-        result.pitch.pitch_dynamism_quotient,
-        result.harmonicity.mean_hnr_db,
-        raw_h1_h2,
-        voice_quality.corrected_h1_h2_db if voice_quality is not None else None,
-        voice_quality.h1_a3_db if voice_quality is not None else None,
-        voice_quality.cpps_db if voice_quality is not None else None,
-        voice_quality.jitter_local_percent if voice_quality is not None else None,
-        voice_quality.shimmer_local_percent if voice_quality is not None else None,
-        alpha,
-        hammarberg,
-        voice_quality.spectral_slope_db_per_oct if voice_quality is not None else None,
-        whole.f1_median if whole is not None else None,
-        whole.f2_median if whole is not None else None,
-        whole.f3_median if whole is not None else None,
-        whole.f4_median if whole is not None else None,
-        whole.formant_dispersion_hz if whole is not None else None,
-        whole.vtl_cm if whole is not None else None,
-        _per_second(whole.num_voiced_frames, result) if whole is not None else None,
-        per_aggregate.f1_median if per_aggregate is not None else None,
-        per_aggregate.f2_median if per_aggregate is not None else None,
-        per_aggregate.f3_median if per_aggregate is not None else None,
-        _per_second(_vowel_evidence_value(result, "segment_count"), result),
-        _vowel_evidence_value(result, "vowel_class_count"),
-        _vowel_evidence_value(result, "mean_stability"),
-        alpha_minus_hammarberg,
-    )
-    return FeatureVector(
-        names=FEATURE_NAMES,
-        values=tuple(_feature_value(value) for value in values),
-    )
+    values = stage2("features", analysis=perception_inputs(result))
+    return FeatureVector(FEATURE_NAMES, tuple(_feature_value(value) for value in values))
