@@ -40,6 +40,7 @@ test('a trapped presentation or profile call releases the core for the next read
     const failed = await core();
     assert.throws(() => failed[method]('{}'), WebAssembly.RuntimeError);
   }
+  assert.equal(fault.mock.callCount(), 2);
   fault.mock.restore();
   const reading = presentReport(report, { goal_profile: 'feminine_reference' }, {}, await core());
   assert.deepEqual(reading.targets!.pitch, { low: 165, high: 255 });

@@ -212,6 +212,7 @@ def test_numpy_and_nonfinite_display_values():
     assert rows["sample_rate"]["formatted_value"] == "16000 Hz"
     assert rows["f0"]["formatted_value"] == "188.5 Hz"
     assert rows["percentage_voiced"]["value"] is None
+    assert rows["percentage_voiced"]["formatted_value"] == "unavailable"
     assert rows["hnr_db"]["formatted_value"] == "unavailable"
 
 

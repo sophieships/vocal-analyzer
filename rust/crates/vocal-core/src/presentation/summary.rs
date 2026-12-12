@@ -5,6 +5,9 @@ impl Reading<'_> {
     fn lead(&self) -> Result<String> {
         let median = self.median;
         let dispersion = self.whole.number("formant_dispersion_hz");
+        if !median.is_finite() {
+            return Ok("Median pitch is unavailable.".into());
+        }
         let pitch = self.classify("pitch", median)?;
         if pitch.is_empty() {
             let mut lead = format!("Your median pitch is {median:.0} Hz.");

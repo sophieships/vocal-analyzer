@@ -26,7 +26,7 @@ impl<'a> Row<'a> {
             category: "secondary",
             tooltip: key,
             class: "",
-            value: value.filter(|v| v.is_finite()),
+            value,
             formatted,
             extras: vec![],
         }
@@ -36,7 +36,13 @@ impl<'a> Row<'a> {
         self.extras.push((name.into(), value));
     }
 
-    fn finish(self) -> Json {
+    fn finish(mut self) -> Json {
+        if self.value.is_some_and(|v| !v.is_finite()) {
+            self.value = None;
+            self.formatted = "unavailable".into();
+            self.class = "";
+            self.extras.clear();
+        }
         object([
             ("key", text(self.key)),
             ("label", text(self.label)),
