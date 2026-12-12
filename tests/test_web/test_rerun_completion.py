@@ -67,9 +67,12 @@ def _deleted() -> list[str]:
 
 def test_a_boot_finishes_the_replacement_a_crash_left_owed(client):
     source, rerun = _crashed_rerun(client)
+    route = "/api/v1/preferences"
+    client.patch(route, json={"reference_recordings": {"custom_tracking_only": source}})
 
     _boot(analysis_runtime._get_job_store())
 
+    assert client.get(route).json()["reference_recordings"] == {"custom_tracking_only": rerun}
     assert [s["id"] for s in _session_items(client)] == [rerun]
     job = analysis_runtime._get_job_store().get(rerun)
     assert job is not None

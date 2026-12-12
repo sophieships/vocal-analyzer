@@ -4327,6 +4327,23 @@
             "text": ""
           }
         },
+        "reference_recordings": {
+          "additionalProperties": {
+            "maxLength": 160,
+            "minLength": 1,
+            "type": "string"
+          },
+          "propertyNames": {
+            "enum": [
+              "feminine_reference",
+              "masculine_reference",
+              "androgynous_reference",
+              "custom_tracking_only"
+            ]
+          },
+          "title": "Reference Recordings",
+          "type": "object"
+        },
         "schema_version": {
           "const": 2
         },
@@ -4401,6 +4418,38 @@
             }
           ],
           "default": null
+        },
+        "reference_recordings": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "maxLength": 160,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "propertyNames": {
+                "enum": [
+                  "feminine_reference",
+                  "masculine_reference",
+                  "androgynous_reference",
+                  "custom_tracking_only"
+                ]
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Reference Recordings"
         },
         "surface_display": {
           "anyOf": [

@@ -9,6 +9,7 @@ from vocal_analyzer.models.edited_transcript import TranscriptConsumer
 from vocal_analyzer.storage.edited_transcripts import carry_edited_transcript
 from vocal_analyzer.storage.job_rows import Job
 from vocal_analyzer.storage.jobs import JobStore
+from vocal_analyzer.web.preferences_patch import replace_recording_references
 
 logger = logging.getLogger(__name__)
 
@@ -88,6 +89,7 @@ def replace_rerun_source(store: JobStore, job_id: str) -> None:
             store.link_record(job_id, record_id)
         carry_edited_transcript(store, heir.id, job_id, consumer=_consumer(job))
         for session in replaced:
-            store.delete(session.id, remember=True)
+            if store.delete(session.id, remember=True):
+                replace_recording_references(session.id, job_id)
     except Exception:
         logger.exception("Re-run %s could not replace its source session %s.", job_id, source_id)

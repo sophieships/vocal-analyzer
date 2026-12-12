@@ -297,14 +297,12 @@ class JobStore(JobStorage):
             next_cursor = encode_cursor(last.created_at, last.id)
         return jobs, next_cursor
 
-    def has_saved_session(self) -> bool:
-        """Whether any analysis finished and was saved as a session."""
-        row = (
-            self._connect()
-            .execute("SELECT 1 FROM jobs WHERE kind = 'analyze' AND status = 'done' LIMIT 1")
-            .fetchone()
-        )
-        return row is not None
+    def has_saved_session(self, session_id: str | None = None) -> bool:
+        sql = "SELECT 1 FROM jobs WHERE kind = 'analyze' AND status = 'done'"
+        args = () if session_id is None else (session_id,)
+        if args:
+            sql += " AND id = ? AND label IS NOT NULL"
+        return self._connect().execute(sql + " LIMIT 1", args).fetchone() is not None
 
     def done_analysis_versions(self, *, limit: int) -> builtins.list[tuple[str, str]]:
         """The ``(id, updated_at)`` of the newest ``limit`` saved analyses, from the index alone.

@@ -40,6 +40,25 @@ def test_delete_session_not_found(client):
     assert resp.status_code == 404
 
 
+def test_deleting_a_reference_clears_every_link_to_it_across_goals(client):
+    for session in ("one", "two"):
+        _seed_job(session, status="done")
+    route = "/api/v1/preferences"
+    first = {"feminine_reference": "one", "androgynous_reference": "one"}
+    assert client.patch(route, json={"reference_recordings": first}).status_code == 200
+    replacement = {"feminine_reference": "two", "custom_tracking_only": "one"}
+    changed = client.patch(route, json={"reference_recordings": replacement})
+    assert changed.json()["reference_recordings"] == {
+        "androgynous_reference": "one",
+        "custom_tracking_only": "one",
+        "feminine_reference": "two",
+    }
+    assert client.delete("/api/v1/sessions/one").status_code == 204
+    assert client.get(route).json()["reference_recordings"] == {"feminine_reference": "two"}
+    client.patch(route, json={"reference_recordings": {"feminine_reference": None}})
+    assert client.get(route).json()["reference_recordings"] == {}
+
+
 def test_delete_session_wraps_corrupt_result(client):
     _seed_job("session-1", status="done", result={"analysis": {}})
     _corrupt_job_result("session-1")
@@ -59,6 +78,8 @@ def test_delete_session_retains_row_when_the_database_write_fails(
     sessions = _session_items(client)
     assert len(sessions) == 1
     session_id = sessions[0]["id"]
+    link = {"feminine_reference": session_id}
+    client.patch("/api/v1/preferences", json={"reference_recordings": link})
 
     store = analysis_runtime._get_job_store()
 
@@ -76,6 +97,7 @@ def test_delete_session_retains_row_when_the_database_write_fails(
         "temporarily unavailable; the session was retained so you can retry."
     )
     assert [item["id"] for item in _session_items(client)] == [session_id]
+    assert client.get("/api/v1/preferences").json()["reference_recordings"] == link
 
 
 def test_delete_session_accepts_a_held_take(client):
