@@ -5,7 +5,7 @@ import pytest
 import vocal_analyzer_core
 
 from tests.helpers.streaming_audio import deterministic_noise, harmonic_complex, sine_wave
-from tests.test_realtime.test_streaming_pitch_ambiguity import _exercise
+from tests.test_realtime.test_analyzer import _exercise
 from vocal_analyzer.realtime.core_analyzer import CoreStreamingAnalyzer
 from vocal_analyzer.realtime.models import RealtimeConfig
 
