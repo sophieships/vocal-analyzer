@@ -24,6 +24,8 @@ from scripts.ci_changes import (
         "spikes/fixtures/cmu-slt-a0001.wav",
         "web/app/application/catalog.json",
         "web/app/application/audio-length.ts",
+        "web/app/application/audio-decode.ts",
+        "rust/crates/vocal-core/src/mp3.rs",
         ".github/workflows/browser-runtime.yml",
     ],
 )

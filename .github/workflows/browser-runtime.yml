@@ -136,7 +136,8 @@ jobs:
           # The version package-lock.json pins, so the probe's browsers are the ones the
           # e2e tests use and support the hosted runners' Ubuntu.
           playwright=$(node -p 'require("./package-lock.json").packages["node_modules/playwright"].version')
-          npm install --prefix "$RUNNER_TEMP/browser-probe" "playwright@$playwright"
+          esbuild=$(node -p 'require("./package-lock.json").packages["node_modules/esbuild"].version')
+          npm install --prefix "$RUNNER_TEMP/browser-probe" "playwright@$playwright" "esbuild@$esbuild"
           read -ra browsers <<< "$PARITY_BROWSERS"
           # The self-hosted runners have the browsers' system libraries, and their account has
           # no sudo for --with-deps to install them with.
@@ -145,6 +146,7 @@ jobs:
           "$RUNNER_TEMP/browser-probe/node_modules/.bin/playwright" install "${deps[@]}" "${browsers[@]}"
       - name: Run the native oracle
         env:
+          NODE_PATH: ${{ runner.temp }}/browser-probe/node_modules
           PYTHONPATH: src:.:web/browser-runtime
         run: |
           "$RUNNER_TEMP/native-oracle/bin/python" spikes/praat_browser/prepare.py "$RUNNER_TEMP/browser-site" --runtime-dir "$RUNNER_TEMP/wasm-build/distribution"

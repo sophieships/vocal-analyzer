@@ -70,10 +70,12 @@ def write_fixtures(output: Path, fixtures: Path) -> list[dict]:
     speech = parselmouth.Sound(str(speech_path))
     speech.save(str(output / "cmu-slt-a0001-24bit.wav"), "WAV_24")
     speech.save(str(output / "cmu-slt-a0001.aiff"), "AIFF")
+    speech.save(str(output / "cmu-slt-a0001.flac"), "FLAC")
     write_float32_wav(output / "cmu-slt-a0001-float32.wav", speech)
     speech_formats = [
         "cmu-slt-a0001-24bit.wav",
         "cmu-slt-a0001.aiff",
+        "cmu-slt-a0001.flac",
         "cmu-slt-a0001-float32.wav",
     ]
     low = vowel_like_harmonic(f0_hz=80, duration_s=1.2)

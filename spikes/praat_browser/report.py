@@ -7,9 +7,11 @@ the default configuration, preferences and analysis settings from
 speaker model installed.
 """
 
+import hashlib
 import json
 import os
 import platform
+import sys
 import time
 
 os.environ.setdefault("VOCAL_ANALYZER_DATA_DIR", "/tmp/vocal-praat-spike/data")
@@ -44,15 +46,26 @@ def analysis_request(defaults, settings):
 
 
 def run_report(path, defaults, settings):
-    """Return the entry point's outcome (``report`` or ``error``) and its duration."""
+    """Return the entry point's outcome, duration and decoded audio identity."""
     start = time.perf_counter()
-    # The engine parity probe supplies identical reference PCM to both hosts.
-    sound = load_audio(path)
+    if sys.platform == "emscripten":
+        from __main__ import browser_audio
+
+        mono = browser_audio(path.name)
+        samples, rate = np.asarray(mono.samples.to_py()), mono.sampleRate
+    else:
+        sound = load_audio(path)
+        samples, rate = sound.values[0], sound.sampling_frequency
+    audio = {
+        "sample_rate": rate,
+        "samples": len(samples),
+        "sha256": hashlib.sha256(samples.astype("<f4", copy=False)).hexdigest(),
+    }
     encoded = analyze_json(
         json.dumps(analysis_request(defaults, settings)),
-        sound.values[0],
-        sound.sampling_frequency,
+        samples,
+        rate,
         lambda message: None,
         lambda: False,
     )
-    return json.loads(encoded), time.perf_counter() - start
+    return json.loads(encoded), time.perf_counter() - start, audio
