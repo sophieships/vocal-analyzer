@@ -1,12 +1,15 @@
 # Resonance scale
 
 `resonance_scale` is a second resonance estimate beside formant dispersion, which stays
-the canonical resonance field. No page shows it.
+the canonical resonance field. Practice's Take settings panel shows the streaming live
+connected-speech scale; saved Recordings (All measurements), Progress (when recordings
+carry a scale), and Compare also show saved `resonance_scale` as a dimensionless ratio
+and percent delta with explicit withholding notes and no target band or Hz/cm conversion.
 
 ## Estimator
 
 Every 10 ms voiced frame with at least six harmonics between 150 and 5,500 Hz contributes the
-harmonic levels from the 16 kHz sound. `engine/resonance_scale.py` fits them against the
+harmonic levels from the 16 kHz sound. The Rust batch kernel fits them against the
 64 envelope templates in `engine/artifacts/resonance_scale_templates_v1.json` (LibriSpeech
 dev-clean, 40 speakers; `make bench-resonance-scale-train`) with each frame's gain and tilt
 free. Frame pitch is rounded to a quarter of a grid bin (0.36 %), so frames of equal pitch
@@ -32,7 +35,7 @@ the sound and not the speaker), and when the summed cost curve has a close secon
 (`competing_scale_minimum`). The reasons are checked in that order and the first that applies
 is stored.
 
-The second-minimum rule (`engine/resonance_scale_curve.py`) reads the curve of summed
+The second-minimum rule (`rust/crates/vocal-core/src/resonance_scale.rs`) reads the curve of summed
 costs over the 49 shifts, as the engine sums them in 32-bit floats. Its depth is the maximum minus the arg-min's cost;
 its competitor is the lowest local minimum (lower than both neighbors, an end point lower
 than its one neighbor, a run of equal costs counted once) at least 8 bins (a ratio of 1.12)
@@ -51,7 +54,8 @@ and one very high cost elsewhere on the curve lowers every margin.
 
 ## Method versions
 
-The six fields are version `"2"` under exact paths (`resonance_scale.scale` and so on), from
-the second-minimum rule. Version `"1"` (15 Nov 2026) had no such rule, so a stored version 1
+The six fields are version `"3"` under exact paths (`resonance_scale.scale` and so on).
+The probabilistic pitch contour changes the voiced frames and their harmonic frequencies.
+Version 2 introduced the second-minimum rule. Version `"1"` (15 Nov 2026) had no such rule, so a stored version 1
 scale may come from a curve the current engine withholds; a scale the rule keeps has the same
-value under both versions. A new template set changes the numbers and bumps the versions.
+value under versions 1 and 2. A new template set changes the numbers and bumps the versions.

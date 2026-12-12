@@ -1,11 +1,14 @@
-# Validation Boundary
+# Validation boundary
 
-Vocal Analyzer is a descriptive acoustic analysis tool. Its metrics are useful
-for tracking pitch, resonance proxies, voice quality, and recording conditions
-over time. The one runtime perceptual model today is the PVQD CAPE-V
-voice-quality readout, validated only against published PVQD
-severity/roughness/breathiness/strain ratings with held-out MAE uncertainty. It
-is not a perceived-gender, clinical, diagnosis, or treatment outcome model.
+Vocal Analyzer is a descriptive acoustic analysis tool for tracking pitch, resonance proxies,
+voice quality, and recording conditions over time.
+
+**Scope boundary:** All evidence tiers below are acoustic-only except the
+`externally validated perception` tier for the PVQD CAPE-V voice-quality model (validated only
+against published PVQD severity, roughness, breathiness, and strain ratings with held-out MAE
+uncertainty). No metric or tier claims perceived-gender correlation, listener-outcome
+prediction, speaker verification, clinical diagnosis, or voice-pathology screening. See
+[Known limits](#known-limits).
 
 ## Evidence tiers
 
@@ -29,9 +32,7 @@ Evidence reflects the documented corpus scope, never tolerance membership.
   microphone recordings across female and male speaker partitions are compared
   with paired laryngograph-derived REF F0 tracks. The checks include
   REF-derived summary F0 values and frame-level voiced/unvoiced, gross-error,
-  fine-error, octave-error, and missing-rate metrics. This checks pitch
-  extraction against an external acoustic reference; it is not perceptual
-  validation.
+  fine-error, octave-error, and missing-rate metrics.
 - The PTDB-TUG expansion study scores 400 rows from all 20 speakers and
   screens the REF track against a second F0 estimate from the raw EGG
   (`benchmarks/PTDB_EXPANSION.md`). Screening masks 0.26 % of REF-voiced
@@ -73,18 +74,21 @@ Evidence reflects the documented corpus scope, never tolerance membership.
   alongside the sustained-vowel baseline.
 - Project-generated Praat KlattGrid vowels add v0.5 synthetic formant
   expected-value checks across low/mid/high F0 bands and male-like/female-like
-  formant-interval stressors. These check the acoustic extraction pipeline
-  against known resonances; they are not natural-speech or perceptual
-  validation.
+  formant-interval stressors, testing acoustic extraction against known
+  synthetic resonances.
 - Local jitter and local shimmer have an external acoustic agreement anchor
   for the gold-standard synthetic voice-quality rows via a frozen openSMILE
-  eGeMAPSv02 offline export. The comparator records openSMILE jitterLocal
-  and shimmerLocaldB values converted into Vocal Analyzer percent units and
-  reports analyzer-minus-comparator deltas. This is a reproducible cross-tool
-  perturbation check, not perceptual, pathology, diagnostic, or clinical
-  validation.
-- The sustained-vowel suite is an acoustic continuity anchor for formant
-  behavior, not a listener-outcome claim.
+  eGeMAPSv02 offline export. The comparator records openSMILE `jitterLocal`
+  and `shimmerLocaldB` values converted into Vocal Analyzer percent units and
+  reports analyzer-minus-comparator deltas. The Rust estimator measures
+  peak-to-peak amplitude between the midpoints on either side of each pulse.
+  It refines both extrema with 8× Kaiser-windowed sinc interpolation to
+  reduce dependence on sample timing. Shimmer on the 16 kHz synthetic
+  vowels measured 0.026% (clean), 0.714% (breathy) and 1.874% (rough).
+  All three passed the comparator tolerance. The largest difference was
+  0.541 percentage points below the comparator on the rough vowel.
+- The sustained-vowel suite serves as an acoustic continuity anchor for formant
+  behavior.
 
 ### Externally validated perception
 
@@ -96,16 +100,16 @@ Evidence reflects the documented corpus scope, never tolerance membership.
   connected-speech files under CC-BY-4.0. The `pvqd-pilot` benchmark suite is
   promoted to that full rated cohort using a committed metadata manifest of
   Mendeley file IDs, SHA256 hashes, sizes, source DOI/version, and rating-file
-  aliases; raw WAVs remain download-on-demand. The `pvqd-perception-v3` model
+  aliases; raw WAVs remain download-on-demand. The `pvqd-perception-v4` model
   predicts CAPE-V severity, roughness, breathiness, and strain from the
   analyzer's deterministic acoustic feature vector, with grouped held-out
-  validation and runtime uncertainty. The evidence tier means external
-  published human ratings with PVQD-internal speaker-grouped held-out/CV
-  scoring, not cross-corpus validation on a second voice-quality dataset. This
-  is voice-quality perception only: not perceived gender, diagnosis, pathology
-  screening, clinical, or outcome validation. Predictions for recordings
-  measured with the reduced-order formant retry or with F4 from the
-  four-formant refit carry the experimental tier
+  validation and runtime uncertainty. This tier reflects PVQD-internal
+  speaker-grouped held-out and cross-validated scoring against published human
+  voice-quality ratings, not cross-corpus validation on a second dataset.
+  The [v4 validation report](validation-perceptual-models.md) covers the
+  Rust acoustic inputs with automatic ceiling search enabled.
+  Predictions for recordings measured with the reduced-order formant retry or
+  with F4 from the four-formant refit carry the `experimental` tier
   (see [Method changes that affect evidence](validation-method-changes.md)).
 
 ### Continuity-tested
@@ -131,6 +135,11 @@ Evidence reflects the documented corpus scope, never tolerance membership.
 
 - Whole-recording pitch, formants, HNR, voice-quality fields, sibilants, and
   derived controls are compared against blessed benchmark baselines.
+- Apparent tract length represents an idealized tube with the measured formant
+  spacing. Whole-recording comparisons use the same dispersion-to-centimeter
+  conversion on both sides. The continuity checks cover that acoustic estimate.
+- In L2-ARCTIC, the mean native-minus-16 kHz /s/ center of gravity was −186 Hz.
+  The report gives /ʃ/ separately. [Sibilant diagnostic](../benchmarks/validation/L2_ARCTIC.md)
 - Recording-stressor controls carry expected warning reason contracts, so
   validation reports flag missing or unexpected low-SNR, clipping,
   low-sample-rate, and high-F0 risk cues.
@@ -139,47 +148,33 @@ Evidence reflects the documented corpus scope, never tolerance membership.
   duration/short-clip, room-response, channel-layout, and high-F0/source-filter
   risk. Validation reports aggregate warning recall/precision, metric missing
   rates, confidence downgrades, and control-minus-clean bias/drift by stressor
-  family and severity. This is evidence about constructed transforms in the
-  checked rows, not universal device, microphone, room, codec, accent, or
-  population robustness.
-- Project-generated seeded-noise KlattGrid voice-quality rows check that CPPS
+  family and severity. These checks cover the constructed transforms only.
+- Project-generated seeded-noise KlattGrid voice-quality rows verify that CPPS
   and HNR move in the expected direction from clean to breathy/rough acoustic
-  variants. Validation reports aggregate CPPS, HNR, corrected/raw
-  H1-H2, H1-A3, alpha ratio, Hammarberg index, spectral slope, local
-  jitter/shimmer, evidence tiers, confidence counts, warning counts, and
-  missing rates for those rows. These are seeded-noise smoke checks, not
-  perceptual, pathology, diagnostic, or clinical validation.
-- A lightweight offline comparator harness can read frozen CSV exports for
-  selected voice-quality metrics. The current committed fixtures layer a real
-  openSMILE eGeMAPSv02 export for local jitter/shimmer over the older
-  analyzer-captured CPPS continuity row. Reports include analyzer-minus-
-  comparator agreement with bias, MAE, RMSE, max absolute error, pass/fail
+  variants, reporting aggregate CPPS, HNR, corrected/raw H1-H2, H1-A3, alpha
+  ratio, Hammarberg index, spectral slope, local jitter/shimmer, evidence
+  tiers, confidence counts, warning counts, and missing rates.
+- A lightweight offline comparator harness reads frozen CSV exports for
+  selected voice-quality metrics. The committed fixtures layer an openSMILE
+  eGeMAPSv02 export for local jitter/shimmer over the analyzer-captured CPPS
+  continuity row, reporting bias, MAE, RMSE, max absolute error, pass/fail
   counts, unchecked counts, and missing rates. The default benchmark harness
-  still has no MATLAB/openSMILE runtime dependency, CPPS has no external
-  anchor (see the CPPS reference paragraph below), and these rows do not
-  constitute natural-speech or perceptual validation.
+  requires no MATLAB or openSMILE runtime, and CPPS has no external anchor
+  (see the CPPS reference paragraph below).
 - PVQD v4 natural-speech acoustic drift is tracked through the same
   download-on-demand `pvqd-pilot` suite used by the perception model. The
   acoustic benchmark rows remain continuity checks; the perceptual claim lives
-  only in the blessed `pvqd-perception-v3` model artifact and its held-out
+  only in the blessed `pvqd-perception-v4` model artifact and its held-out
   validation report.
 - `public-seed` remains the whole-recording continuity baseline for history
   and comparisons.
 
-CPPS reference: the reference implementation for `cpps_db` is Praat's own
-`Get CPPS`, from Praat 6.1.38 as bundled in `praat-parselmouth` 0.4.7 (locked in
-`uv.lock` and in the browser runtime lock). Clinical measures such as the AVQI
-use Praat's CPPS. VoiceSauce, ADSV and other tools smooth and fit the trend line
-differently, so a comparison against them would measure differences between CPPS
-definitions, and the project does not add one. The settings, defined in
-`extract_cpps` (`engine/voice_quality.py`), are: `To PowerCepstrogram` with pitch
-floor 60 Hz, time step 0.002 s, maximum frequency 5000 Hz and pre-emphasis from
-50 Hz; then `Get CPPS` with tilt subtracted before smoothing, time-averaging
-window 0.01 s, quefrency-averaging window 0.001 s, peak search between 60 Hz and
-330 Hz, tolerance 0.05, parabolic interpolation, trend-line quefrency range
-passed as 0.001 s to 0 (Praat 6.1.38 treats a maximum at or below the minimum as
-the full quefrency range), exponential-decay trend line and robust fit. A change to
-the Praat version or any of these settings is a method change (see below).
+The CPPS reference is Praat 6.1.38 in Parselmouth 0.4.7. The
+[reference implementation](../benchmarks/praat_cpps.py) checks the Rust
+kernel against a 60–330 Hz peak search with 50 Hz pre-emphasis, 2 ms hops,
+a robust exponential trend removed before smoothing, 10 ms time averaging
+and 1 ms quefrency averaging. The parity tests cover public speech at six
+sample rates, short windows and filter boundaries.
 
 #### OPENGLOT
 
@@ -220,21 +215,48 @@ differentiated glottal flow.
   embedding model and a user-provided reference, not on the acoustic benchmark
   lanes that anchor pitch and formants.
 
+## Capture conditions
+
+Stored `audio_info` includes the source sample rate and estimated SNR. The noise floor
+is the 10th percentile of nonzero unvoiced frame power in dBFS. `spl_stability_db`
+is the interquartile range of nonzero voiced frame levels in dB. Both use the SNR
+estimator's 25 ms frames. The spread includes changes in speaking volume.
+
+Effective bandwidth uses Nyquist directly at sample rates up to 8 kHz. At higher
+rates it requires a 6 dB drop into 4–4.6 kHz from the stronger of the 2–3.2 kHz
+reference and 3.2–4 kHz band. A deep cutoff puts the 5.6–7 kHz floor at least
+40 and 20 dB below these bands, respectively. Noise added after filtering can
+mask that drop. The detector also accepts a smooth floor at least 8 dB below
+the reference if most of the drop has already occurred by 4.6–5.4 kHz.
+For a detected cutoff it reports the highest 200 Hz band center up to 4 kHz
+within 6 dB of the reference. Otherwise it reports the analysis ceiling (up to
+8 kHz). Insufficient spectrum gives no estimate. At or below 4 kHz,
+`low_effective_bandwidth` flags formant and resonance scale evidence.
+
+Microphone capture can supply a 128-bit SHA-256 prefix over a local random salt
+and the browser's device ID. The audio context's sample rate can change with
+the output device and is stored separately. Clearing site data changes the salt.
+Uploads without a setup token have no device identity. Re-analysis keeps the
+original token.
+
+`compare_capture_conditions` reports different known setup tokens, sample rates
+on opposite sides of the 16 kHz analysis threshold or at least a factor of two
+apart, bandwidths on opposite sides of the 4 kHz cutoff, and noise floor or
+SNR differences of at least 15 dB. These thresholds are heuristics. Missing
+fields supply no evidence of a mismatch.
+
 ## Runtime evidence status
 
 The API and dashboard surface these tiers per metric in completed analysis
 payloads as `evidence_status`. This is separate from per-recording
-`metric_evidence` confidence: confidence describes whether a measurement in
-this recording is degraded, while evidence status describes what kind of
-benchmark or documentation support the metric has. All tiers remain
-acoustic-only except the explicit `externally validated perception` PVQD
-voice-quality tier. No tier claims perceived-gender, listener-outcome,
-speaker-identity, diagnostic, clinical, or treatment-outcome validation.
+`metric_evidence` confidence: confidence describes whether a measurement in a
+specific recording is degraded, while `evidence_status` describes the
+benchmark or documentation support behind the metric family.
 
 ## Tolerance policy
 
-Continuity suites use the module-global tolerances in
-`benchmarks/tolerances.py`. Gold-standard rows can also carry
+Continuity suites use the shared tolerances in
+`src/vocal_analyzer/benchmark_reader/tolerances.py`. Gold-standard rows can also carry
 `metadata.expected_values`; comparison emits `gold_standard_deviation` findings
 when a measured value exceeds the applicable tolerance around that external
 reference. Gold-standard suites may override tolerance values in their
@@ -261,35 +283,17 @@ are listed in [validation-platform-differences.md](validation-platform-differenc
 
 ## Validation reports
 
-Benchmark validation reports repeat the acoustic-only boundary in both JSON and
-Markdown. They include machine-readable non-claims, evidence-scope text, and
-expected-value aggregate statistics such as bias, MAE, median absolute error,
-RMSE, max absolute error, missing counts, and pass/fail counts. These
-aggregates describe the current benchmark rows only. Stressor sections use
+Benchmark validation reports include machine-readable non-claims,
+evidence-scope text, and expected-value aggregate statistics (bias, MAE,
+median absolute error, RMSE, max absolute error, missing counts, and pass/fail
+counts) describing the checked benchmark rows. Stressor sections evaluate
 agreement, bias/drift, missing-rate, warning-behavior, confidence-downgrade,
-and stability signals rather than correlation alone; they are not population
-accuracy, perceptual, listener-outcome, device-fairness, pathology,
-diagnostic, clinical, or outcome validation.
+and stability signals rather than correlation alone.
 
 ## Perceptual model methodology
 
-A perceptual model is a supervised regression from acoustic measurements to human
-listener ratings, validated only for the construct, population, rater group, corpus
-and held-out thresholds recorded with its baseline. The feature vector
-(`perception/`) exports measurements the analyzer already produces: F0 summaries,
-HNR, H1-H2 and corrected voice-quality measures, CPPS, jitter, shimmer, LTAS
-measures and whole-recording plus per-vowel formant summaries. Per-vowel features
-never replace whole-recording fields. Missing acoustic fields are `NaN` and imputed
-from training-set means; a feature column missing from the whole training split is
-rejected, and so is a training table with any row missing its human ratings.
-
-Every split that estimates generalization is grouped by speaker (or the closest
-identifier), so no speaker is in both training and held-out rows. Reports give the
-target names, the corpus and held-out file counts, the cross-validation groups, R2 and
-MAE with bootstrap confidence intervals, and the bless thresholds; the PVQD training
-code groups by PVQD file ID and uses random seed 0 by default. A model reaches the externally validated perception tier only when it is
-pinned to a registry baseline trained and scored on an external human-rated corpus,
-with clean provenance and a fresh-run compare gate.
+How perceptual models are trained, split by speaker and reported is described in
+[validation-perceptual-models.md](validation-perceptual-models.md).
 
 ## Method changes that affect evidence
 
@@ -307,8 +311,13 @@ the time. A pair whose true change is MDC95 exceeds it only half the time, and e
 The per-metric table is in
 [benchmarks/NO_CHANGE.md](../benchmarks/NO_CHANGE.md). On same-session read speech at a157e5400,
 MDC95 for a single sentence is 26 Hz in median F0 and 157–183 Hz in formant dispersion; for
-48 s of sentences it is 7.6 Hz and 94 Hz. Recordings made on different days or devices vary
-more, and that stratum is not measured yet.
+48 s of sentences it is 7.6 Hz and 94 Hz. The matched-sentence pilot covers three speakers on different days.
+Device replay tests separately measure false progress with known and unknown setups.
+
+Compare and Progress use the 3.7 s same-sentence and 48 s MDC95 values as interim floors for pitch
+and formant dispersion. Both interpolate by the shorter recording's length. Compare
+labels smaller differences **steady** only across compatible methods and setups. Expressiveness shows the
+measurement without a direction label.
 
 ## Known limits
 
@@ -333,23 +342,25 @@ unavailable (`null`), not 0 dB.
 
 ### Uncited-but-tested thresholds
 
-Some detector thresholds are tuned operating points with no literature source. They
-are documented where they are defined and covered by tests: the sibilant detector's
-high-band ratio, relative-dB, zero-crossing, segment-duration, segment-gap and
-center-of-gravity floors (`engine/sibilants.py`); the realtime analysis windows
-(`rust/crates/vocal-core/src/analyzer.rs`) and adaptive noise-floor gate
-(`rust/crates/vocal-core/src/voicing_gate.rs`); the formant-ceiling search's
-plausibility bands and identity-continuity weight and tolerance
-(`engine/formant_scoring.py`: `PLAUSIBLE_*`, `FORMANT_IDENTITY_WEIGHT`,
-`FORMANT_IDENTITY_TOLERANCE_RATIO`); and the clipping-warning fraction and minimum
-clipping run (`engine/quality.py`: `CLIPPING_WARNING_FRACTION`, `_MIN_CLIP_RUN_US`).
+The following thresholds are tuned operating points without a literature source.
+Tests cover each one.
+
+- Sibilant detection uses high-band ratio, relative level, zero-crossing,
+  segment-duration, segment-gap and center-of-gravity thresholds
+  (`benchmarks/sibilants.py`).
+- Realtime analysis uses the windows in `rust/crates/vocal-core/src/analyzer.rs`
+  and the adaptive noise-floor gate in `rust/crates/vocal-core/src/voicing_gate.rs`.
+- The formant-ceiling search uses plausibility bands (`PLAUSIBLE_*`), minimum
+  gaps, `IDENTITY_WEIGHT`, `IDENTITY_TOLERANCE_RATIO`, bandwidth penalties and
+  F4 refit thresholds in [saved/formants.rs](../rust/crates/vocal-core/src/saved/formants.rs).
+- Clipping uses `CLIPPING_WARNING_FRACTION` in `engine/quality.py` and the
+  minimum run in `rust/crates/vocal-core/src/saved/quality.rs`.
 
 ### Deferred
 
 - Rated listener-study or partner-corpus work for perceived-gender perception.
-- Second-language and wider speaker-diversity sweeps such as L2-ARCTIC.
+- Wider speaker-diversity sweeps across metric families.
 - Real-device, real-room, microphone and codec corpora with license-clean
   redistribution.
-- External anchors for sibilant metrics.
 - More natural-speech pitch and formant anchors, and voice-quality anchors beyond PVQD.
 - Phone and vowel alignment beyond English.

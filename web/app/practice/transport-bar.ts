@@ -128,6 +128,19 @@ export function buildSessionControls(surface: PracticeSurface) {
     },
   });
   ui.sessionEntryBtn.hidden = true;
+  ui.exerciseStatus = el('p', {
+    class: 'va-caption',
+    attrs: { role: 'status', hidden: '' },
+  });
+  ui.exerciseRetryBtn = button({
+    label: 'Try again',
+    kind: 'secondary',
+    dense: true,
+    onPress: () => {
+      void surface.library.reloadExercisesAfterTake();
+    },
+  });
+  ui.exerciseRetryBtn.hidden = true;
   ui.stageCaption = el('p', { class: 'va-caption', attrs: { hidden: '' } });
   const open = function (opener: HTMLElement) {
     openSessionSheet(surface, opener);
@@ -164,6 +177,8 @@ export function buildSessionControls(surface: PracticeSurface) {
       }),
       ui.stageCaption,
       ui.sessionEntryBtn,
+      ui.exerciseStatus,
+      ui.exerciseRetryBtn,
     ],
   });
 }

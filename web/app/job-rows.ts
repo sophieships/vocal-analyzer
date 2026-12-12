@@ -1,67 +1,12 @@
-import type { ErrorInfo } from './application/contracts';
+import { jobFailure } from './application/job-failure';
 import { el } from './shared/dom-helpers';
+export { jobFailure };
 
 /*
  * Analysis jobs as rows in the Recordings library (list-rows.ts): the row
  * states (Queued, Uploading, Analyzing, Couldn't finish, Not analyzed), why a job failed and
  * whether trying it again can succeed.
  */
-
-export interface JobFailure {
-  text: string;
-  retryable: boolean;
-}
-
-const SAVED = 'The recording is saved, so you can retry the analysis.';
-const ENGINE_UNAVAILABLE: JobFailure = {
-  text: 'The analyzer could not be downloaded or started. Check the connection, then retry.',
-  retryable: true,
-};
-const FAILURES: Record<string, JobFailure> = {
-  CANCELLED: { text: 'Analysis canceled. ' + SAVED, retryable: true },
-  INTERRUPTED: { text: 'The analysis was interrupted. ' + SAVED, retryable: true },
-  PACKAGE_FAILURE: ENGINE_UNAVAILABLE,
-  NETWORK_ERROR: ENGINE_UNAVAILABLE,
-  RELEASE_UNAVAILABLE: ENGINE_UNAVAILABLE,
-  INVALID_AUDIO: {
-    text: 'This recording cannot be analyzed. It may be empty, silent, shorter than one second, or in a format the analyzer cannot read.',
-    retryable: false,
-  },
-  AUDIO_TOO_SHORT: {
-    text: 'This recording is too short to analyze. Record at least one second.',
-    retryable: false,
-  },
-  RESOURCE_EXHAUSTED: {
-    text: 'This recording needs more memory than the browser allows. Trim it or split it into shorter recordings.',
-    retryable: false,
-  },
-  UNSUPPORTED_BROWSER: {
-    text: 'This browser cannot run the analyzer. Use a current version of Chrome, Firefox or Safari.',
-    retryable: false,
-  },
-  RELEASE_INVALID: {
-    text: 'This page is out of date. Reload it, then retry the analysis.',
-    retryable: false,
-  },
-  RECORDING_UNREADABLE: {
-    text: 'The saved recording could not be read, so it cannot be analyzed.',
-    retryable: false,
-  },
-  STORAGE_QUOTA: {
-    text: 'Storage is full. Export recordings, then delete recordings or downloaded models to free space.',
-    retryable: false,
-  },
-  CONNECTION_LOST: {
-    text: 'Lost connection to the analyzer. Reload the page to see the result.',
-    retryable: false,
-  },
-};
-const FAILED: JobFailure = { text: 'The analysis failed. ' + SAVED, retryable: true };
-
-/** The sentence for a failure code, and whether retrying the same recording can succeed. */
-export function jobFailure(error: Pick<ErrorInfo, 'code'> | undefined): JobFailure {
-  return (error && FAILURES[error.code]) ?? FAILED;
-}
 
 /** The one label for running a failed analysis again, in every list and status line. */
 export const TRY_AGAIN = 'Try again';

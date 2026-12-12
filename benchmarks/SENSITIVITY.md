@@ -31,10 +31,10 @@ contains `entry_id`, `raw_path`, `raw_sha256`, `raw_provenance_sha256`,
 and checker evidence). Historical inputs and sidecars are read and verified;
 a failed verification is retained as a blocked row.
 
-Start the several-minute command through the local completion-notification helper:
+Start this multi-minute command in the background:
 
 ```sh
-notify-when-done sensitivity -- make bench-sensitivity SENSITIVITY_ARGS='--plan /absolute/path/fixture-plan.json --anchor-inputs /absolute/path/anchor-inputs.json --registry /absolute/path/registry.json --output /absolute/path/new-run --workers 4'
+make bench-sensitivity SENSITIVITY_ARGS='--plan /absolute/path/fixture-plan.json --anchor-inputs /absolute/path/anchor-inputs.json --registry /absolute/path/registry.json --output /absolute/path/new-run --workers 4'
 ```
 
 The output directory must be new. The runner validates the complete plan against

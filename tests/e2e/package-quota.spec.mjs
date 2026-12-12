@@ -1,4 +1,4 @@
-// Installing the analysis runtime from Settings when the origin's storage quota cannot hold it:
+// Installing the optional speaker model from Settings when the origin's storage quota cannot hold it:
 // the install fails before it downloads a package file, leaves no package cache and keeps the
 // saved recordings, and the same install succeeds once the quota allows it.
 //
@@ -14,8 +14,6 @@ import { assembleRelease, applicationCaches, site } from './releases.mjs';
 import { libraryRows, openSettings, runtimePackage } from './runtime/studio.mjs';
 import { restoreBackup, reportBackup } from './seed.mjs';
 
-// Each of the package's three files; the package is 24 MiB.
-const ASSET_BYTES = 8 * 1024 * 1024;
 // Chromium's quota for the origin, and Firefox's temporary storage limit (in KiB), which gives an
 // origin 10 MiB. Both hold the application and a saved recording but not the package.
 const CHROMIUM_QUOTA_BYTES = 12 * 1024 * 1024;
@@ -89,11 +87,12 @@ test('an install that exceeds the storage quota fails without downloading, keeps
   );
   test.setTimeout(90_000);
   const browserType = playwright[browserName];
-  const { release, dir } = await assembleRelease({ assetBytes: ASSET_BYTES });
+  const speaker = join(process.env.E2E_WORK_DIR, 'speaker');
+  const { release, dir } = await assembleRelease({}, { speaker });
   const server = await site({ dir });
   const origin = new URL(server.url).origin;
   const profile = test.info().outputPath('profile');
-  const runtimeBase = release.runtimeManifestUrl.replace(/manifest\.json$/, '');
+  const runtimeBase = release.speakerPackage.manifestUrl.replace(/manifest\.json$/, '');
   const packageDownloads = [];
   let { context, page } = await launch(browserType, browserName, headless, profile, origin, {
     limited: true,
@@ -101,7 +100,7 @@ test('an install that exceeds the storage quota fails without downloading, keeps
   try {
     context.on('request', (request) => {
       const { pathname } = new URL(request.url());
-      if (pathname.startsWith(runtimeBase) && pathname !== release.runtimeManifestUrl)
+      if (pathname.startsWith(runtimeBase) && pathname !== release.speakerPackage.manifestUrl)
         packageDownloads.push(pathname);
     });
     await restoreBackup(page, server.url, reportBackup(['2026-09-01T00:00:00Z']));

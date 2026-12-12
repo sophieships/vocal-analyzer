@@ -39,10 +39,10 @@ test('the host handle lets a module reload the library and re-sync Start when it
   assert.equal(typeof host.applyFeedbackMode, 'function');
   locked = true;
   host.syncTransport();
-  assert.equal(c.hooks.ui.transportBtn.disabled, true);
+  assert.equal(c.hooks.ui.transportBtn.getAttribute('aria-disabled'), 'true');
   await host.reloadExercises(true);
   assert.equal(locked, false);
-  assert.equal(c.hooks.ui.transportBtn.disabled, false);
+  assert.notEqual(c.hooks.ui.transportBtn.getAttribute('aria-disabled'), 'true');
   await c.click(c.hooks.ui.transportBtn);
   assert.equal(c.clients.length, 1);
 });
@@ -214,7 +214,7 @@ test('a module hook that throws stops that module and the recap still opens', as
   assert.notEqual(c.hooks.ui.recapPanel.style.display, 'none');
   assert.equal(note.isConnected, true);
   assert.deepEqual(calls, []);
-  assert.equal(c.hooks.ui.saveBtn.disabled, false);
+  assert.notEqual(c.hooks.ui.saveBtn.getAttribute('aria-disabled'), 'true');
   assert.equal(c.errors.length, 1);
   assert.match(
     c.errors[0],

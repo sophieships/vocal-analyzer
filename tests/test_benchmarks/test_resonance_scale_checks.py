@@ -25,8 +25,8 @@ from benchmarks.resonance_scale.checks_report import (
     slope,
     summarize,
 )
+from benchmarks.resonance_scale.reference import MAX_HARMONICS, HarmonicFrames
 from benchmarks.tube.corpus import Speaker, render_sentence
-from vocal_analyzer.engine.resonance_scale import MAX_HARMONICS, HarmonicFrames
 
 RATE = 16000.0
 FREQS = np.linspace(0.0, 8000.0, 801)  # 10 Hz per bin

@@ -1,15 +1,16 @@
 import { APP_CANCELED } from '../shared/cancellation';
+import { prepareAudio } from '../application/audio-decode';
 import { ApplicationError } from '../application/contracts';
 import { readPackageFile } from '../packages/files';
 import type { PackageManifest } from '../packages/manifest';
 import {
-  asPipelineEmbedding,
   compatibleSpeakerEmbedding,
   SPEAKER_IDENTITY,
   SPEAKER_MODEL_FILE,
   SPEAKER_MODULE_FILE,
   SPEAKER_PACKAGE_ID,
   SPEAKER_RUNTIME_HASHES,
+  SPEAKER_RUNTIME_VERSION,
   SPEAKER_WASM_FILE,
 } from './speaker-identity';
 import type { SpeakerEmbedding } from './speaker-identity';
@@ -33,8 +34,6 @@ export interface SpeakerDependencies {
     remove(id: string): Promise<void>;
   };
   runtime: { reserveLive(signal?: AbortSignal): Promise<{ worker: WorkerPort; release(): void }> };
-  manifestUrl: string;
-  expectedApplicationSha256?: string;
   createWorker?: () => WorkerPort;
 }
 export type SpeakerCapability = {
@@ -94,19 +93,18 @@ export class BrowserSpeakerInference {
       await this.fromPackage(() => this.validatePackage(lease.manifest));
       runtimeLease = await this.dependencies.runtime.reserveLive(controller.signal);
       controller.signal.throwIfAborted();
-      const fileBytes = await file.arrayBuffer();
+      const audio = await prepareAudio(file);
       controller.signal.throwIfAborted();
       const features = await this.request<{ kind: string; frames: number; features: Float32Array }>(
         runtimeLease.worker,
         {
           kind: 'speaker-features',
           id: crypto.randomUUID(),
-          manifestUrl: this.dependencies.manifestUrl,
-          expectedApplicationSha256: this.dependencies.expectedApplicationSha256,
-          file: fileBytes,
+          audio,
+          byteLength: audio instanceof Blob ? audio.size : audio.samples.byteLength,
           name: file.name,
         },
-        [fileBytes],
+        audio instanceof Blob ? [] : [audio.samples.buffer],
         controller.signal
       );
       // The acoustic heap is freed while its scheduler lease still blocks queued analysis.
@@ -151,42 +149,6 @@ export class BrowserSpeakerInference {
     }
   }
 
-  async compare(
-    reference: SpeakerEmbedding,
-    embeddings: SpeakerEmbedding[],
-    signal?: AbortSignal
-  ): Promise<number[]> {
-    const referenceVector = asPipelineEmbedding(reference)[0];
-    const vectors = embeddings.map((value) => asPipelineEmbedding(value)[0]);
-    if (!vectors.length) return [];
-    signal?.throwIfAborted();
-    const lease = await this.dependencies.runtime.reserveLive(signal);
-    try {
-      const result = await this.request<{ scores: number[] }>(
-        lease.worker,
-        {
-          kind: 'speaker-compare',
-          id: crypto.randomUUID(),
-          manifestUrl: this.dependencies.manifestUrl,
-          expectedApplicationSha256: this.dependencies.expectedApplicationSha256,
-          reference: referenceVector,
-          embeddings: vectors,
-        },
-        [],
-        signal ?? new AbortController().signal
-      );
-      if (
-        result.scores.length !== embeddings.length ||
-        !result.scores.every((value) => Number.isFinite(value) && Math.abs(value) <= 1)
-      ) {
-        throw new ApplicationError('EMBEDDING_UNUSABLE', 'Invalid speaker similarity response.');
-      }
-      return result.scores;
-    } finally {
-      lease.release();
-    }
-  }
-
   async remove(): Promise<void> {
     this.cancel();
     await Promise.all(this.active.values());
@@ -224,7 +186,7 @@ export class BrowserSpeakerInference {
       !manifest ||
       `${manifest.package_id}@${manifest.version}` !== SPEAKER_PACKAGE_ID ||
       manifest.versions?.preprocessing !== SPEAKER_IDENTITY.preprocessing_id ||
-      manifest.versions?.['onnxruntime-web'] !== '1.24.3' ||
+      manifest.versions?.['onnxruntime-web'] !== SPEAKER_RUNTIME_VERSION ||
       ![...(manifest.assets ?? []), ...(manifest.files ?? [])].some(
         (asset) =>
           asset.path === SPEAKER_MODEL_FILE && asset.sha256 === SPEAKER_IDENTITY.artifact_sha256
@@ -267,11 +229,7 @@ export class BrowserSpeakerInference {
               event.message ?? 'Speaker inference failed.'
             )
           );
-        } else if (
-          event.type === 'complete' ||
-          event.kind === 'speaker-features' ||
-          event.kind === 'speaker-comparison'
-        ) {
+        } else if (event.type === 'complete' || event.kind === 'speaker-features') {
           cleanup();
           resolve(data as T);
         }

@@ -6,7 +6,7 @@ import { startPreview } from '../../web/deploy/preview.mjs';
 import { applicationCaches, controlled, openInstalledApplication } from './releases.mjs';
 import { openSettings } from './runtime/studio.mjs';
 
-const SPEAKER_PACKAGE_ID = 'wespeaker_voxceleb_resnet34@LM-7bb2f06e9df1-114537c08f23-ort1.24.3';
+const SPEAKER_PACKAGE_ID = 'wespeaker_voxceleb_resnet34@LM-7bb2f06e9df1-114537c08f23-ort1.31.1';
 const packageCaches = (page) => applicationCaches(page, /^vocal-package-/);
 
 test('Settings installs the speaker model, keeps it offline, and removes it', async ({

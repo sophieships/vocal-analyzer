@@ -2,12 +2,13 @@
 // recovered from an assembled release. The runtime fixture has the shape
 // and checksums that assembly and the package installer verify but no Pyodide, so a release
 // assembles in seconds and its runtime installs, but analysis cannot start. Its `pyodide`
-// option adds a loader that is enough for opening saved reports. Live capture needs no loader:
+// option adds a loader that answers the version check. Live capture needs no loader:
 // its analyzer is the application's WebAssembly core.
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { appendFile, cp, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
+import speakerRuntime from '../../web/app/inference/speaker-runtime.json' with { type: 'json' };
 import { inventory, isDeploymentPath, localPath, readJson } from '../../web/deploy/release.mjs';
 
 export const ROOT = resolve(import.meta.dirname, '../..');
@@ -21,26 +22,20 @@ async function write(path, contents) {
   await writeFile(path, contents);
 }
 
-// A stand-in for the Pyodide loader that answers the Python the acoustic worker runs for opening
-// a saved report: the version check and presenting a report, which returns it unchanged. With
-// `exercises` (the catalog's exercise libraries by goal profile), it also answers the exercise
-// library with the one for the request's goal profile. With `analysis` (a report), it also saves
-// a transcript edit and analyses (editingAnswers). Any other Python, such as the practice targets,
-// fails. Its WebAssembly memory is one 64 KiB page, well under the size at which the scheduler
-// retires a worker.
-//
-// The edit rule and an analysis, as the runtime's Python answers them for the transcript tests: an
-// edit gives each typed word the time of the Whisper word in its place, so a test changes words one
-// for one; an analysis returns `report`, with the edited words as its transcript when it has them,
-// and the provenance block the worker's request names (transcript_edit "1" for edited words).
-const editingAnswers = (report) => `
-      if (code.includes('edit_transcript_json(')) {
-        const { previous, result, words } = JSON.parse(globals.get('_browser_input'));
-        const whisper = previous?.whisper_words ?? result.transcript.segments.map(({ text, start, end }) => ({ text, start, end }));
-        return JSON.stringify({ schema: 1, edited_at: new Date().toISOString(), consumed_by: previous?.consumed_by ?? null, whisper_words: whisper,
-          words: words.map((word, index) => ({ text: word.text, start: whisper[index].start, end: whisper[index].end, changed: word.text !== whisper[index].text })) });
-      }
+const editingAnswers = (report, analysisGate) => `
       if (code.includes('analyze_json(')) {
+        ${
+          analysisGate
+            ? `
+        const gate = new BroadcastChannel(${JSON.stringify(analysisGate)});
+        const outcome = await new Promise((resolve) => {
+          gate.onmessage = ({ data }) => resolve(data);
+          gate.postMessage('analyzing');
+        });
+        gate.close();
+        if (outcome === 'fail') throw new Error('The fixture analysis failed');`
+            : ''
+        }
         const { editedTranscript: edited, provenance } = JSON.parse(globals.get('_browser_input'));
         const report = ${JSON.stringify(report)};
         return JSON.stringify({ report: { ...report,
@@ -51,7 +46,7 @@ const editingAnswers = (report) => `
             ...(provenance.rerun_of ? { rerun_of: provenance.rerun_of } : {}),
             ...(edited ? { transcript_source: 'edited', edited_word_count: edited.words.filter(word => word.changed).length } : {}) } } });
       }`;
-const fakePyodide = (exercises, analysis) => `export async function loadPyodide() {
+const fakePyodide = (analysis, analysisGate) => `export async function loadPyodide() {
   const globals = new Map();
   return {
     FS: { writeFile() {}, unlink() {}, mkdirTree() {} },
@@ -60,9 +55,7 @@ const fakePyodide = (exercises, analysis) => `export async function loadPyodide(
     unpackArchive() {},
     async runPythonAsync(code) {
       if (code.includes('platform.python_version()')) return JSON.stringify(['3.13.2', '2.2.5', '0.4.7', '6.1.38']);
-      if (code.includes('present_json(')) return JSON.stringify({ report: JSON.parse(globals.get('_browser_input')).report });
-      ${exercises ? `if (code.includes('exercises_json(')) return JSON.stringify(${JSON.stringify(exercises)}[JSON.parse(globals.get('_browser_input')).config.goal_profile]);` : ''}
-      ${analysis ? editingAnswers(analysis) : ''}
+      ${analysis ? editingAnswers(analysis, analysisGate) : ''}
       if (code.includes('gc.collect()')) return undefined;
       throw new Error('The fixture runtime cannot run this Python');
     },
@@ -76,9 +69,9 @@ const EMPTY_WASM = Buffer.from([0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00])
 // `runtimeId` and `fill` (the byte every file repeats) let tests build successive releases.
 // `assetBytes` is the size of each file of the package that Settings installs (the Pyodide
 // WebAssembly, the wheel and the application archive).
-// With `pyodide`, the runtime loads in the acoustic worker (see fakePyodide) and opens saved
-// reports; with `exercises` as well the runtime answers the exercise library, and with `analysis`
-// (a report) it saves transcript edits and analyses (editingAnswers).
+// With `pyodide`, the runtime loads in the acoustic worker. With `analysis` it returns the
+// supplied report with any edited words and their provenance. `analysisGate` names a
+// channel that can hold each analysis until the test tells it to fail or finish.
 export async function writeRuntimeFixture(
   runtime,
   {
@@ -87,12 +80,10 @@ export async function writeRuntimeFixture(
     runtimeId = 'test-runtime',
     fill = 42,
     pyodide = false,
-    exercises = false,
     analysis = null,
+    analysisGate = null,
   } = {}
 ) {
-  const libraries =
-    exercises && (await readJson(resolve(ROOT, 'web/app/application/catalog.json'))).exercises;
   await write(resolve(runtime, 'LICENSES/fixture/COPYING'), LICENSE);
   await write(resolve(runtime, 'NOTICES.md'), NOTICES);
   const contents = {
@@ -104,7 +95,7 @@ export async function writeRuntimeFixture(
     ...(pyodide && {
       'pyodide/pyodide.asm.wasm': EMPTY_WASM,
       'pyodide/pyodide.asm.js': 'export {};\n',
-      'pyodide/pyodide.mjs': fakePyodide(libraries, analysis),
+      'pyodide/pyodide.mjs': fakePyodide(analysis, analysisGate),
       'pyodide/python_stdlib.zip': Buffer.alloc(10, fill),
       'pyodide/pyodide-lock.json': '{}',
       'pyodide/numpy-2.2.5-fixture.whl': Buffer.alloc(10, fill),
@@ -272,7 +263,7 @@ export function speakerModelFixture() {
 // speaker worker loads, so the worker runs; otherwise each file is a few stand-in bytes.
 export async function writeSpeakerPackageFixture(
   directory,
-  { runnable = false, version = 'LM-7bb2f06e9df1-114537c08f23-ort1.24.3' } = {}
+  { runnable = false, version = `LM-7bb2f06e9df1-114537c08f23-ort${speakerRuntime.version}` } = {}
 ) {
   const ort = (name) => readFile(resolve(ROOT, 'node_modules/onnxruntime-web/dist', name));
   const contents = {
@@ -297,7 +288,7 @@ export async function writeSpeakerPackageFixture(
     kind: 'model',
     package_id: 'wespeaker_voxceleb_resnet34',
     version,
-    versions: { model: 'LM', 'onnxruntime-web': '1.24.3' },
+    versions: { model: 'LM', 'onnxruntime-web': speakerRuntime.version },
     assets,
     required_capabilities: ['webassembly', 'worker', 'crypto-subtle'],
   };
@@ -320,7 +311,7 @@ export async function writeAppFixture(
   { applicationMode = 'browser', dataNotices = true } = {}
 ) {
   await write(resolve(app, 'index.html'), '<!doctype html><title>App</title>');
-  await write(resolve(app, 'assets/pyodide-worker/acoustic.worker.js'), 'postMessage("ready");');
+  await write(resolve(app, 'assets/acoustic-worker/acoustic.worker.js'), 'postMessage("ready");');
   await write(resolve(app, 'assets/speaker-worker/speaker.worker.js'), 'postMessage("ready");');
   await write(resolve(app, 'licenses/fixture-LICENSE.txt'), APP_LICENSE);
   if (dataNotices) await write(resolve(app, 'licenses/DATA-NOTICES.md'), DATA_NOTICES);

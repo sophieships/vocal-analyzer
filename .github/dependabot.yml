@@ -4,7 +4,8 @@
 version: 2
 updates:
   - package-ecosystem: npm
-    directory: /
+    # The root toolchain and the jsdom harness of the DOM golden tests.
+    directories: ["/", "/tests/web_golden"]
     schedule:
       interval: weekly
     cooldown:
@@ -18,6 +19,8 @@ updates:
       # declared ranges end below it). Drop this entry when both do.
       - dependency-name: typescript
         versions: [">= 7"]
+      # ONNX Runtime Web, the speaker package pins, and native ONNX Runtime move together.
+      - dependency-name: onnxruntime-web
     groups:
       minor-and-patch:
         update-types: [minor, patch]
@@ -31,12 +34,16 @@ updates:
     ignore:
       - dependency-name: klattwerk
       - dependency-name: klattwerk-analysis
+      # Native ONNX Runtime, ONNX Runtime Web, and the speaker package pins move together.
+      - dependency-name: onnxruntime
     groups:
       minor-and-patch:
         update-types: [minor, patch]
 
   - package-ecosystem: github-actions
-    directory: /
+    directories:
+      - /
+      - /.github/actions/*
     schedule:
       interval: weekly
     cooldown:

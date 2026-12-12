@@ -7,6 +7,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { VirtualConsole } from 'jsdom';
+import { tsImport } from 'tsx/esm/api';
 
 import { bootAppShell, holdTimeouts, installClock } from './app-shell.mjs';
 import { savedNotice } from './saved-notice.mjs';
@@ -15,6 +16,11 @@ import { chooseSetting } from './practice-take-settings.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = resolve(HERE, '..', '..');
+export const { profileCore } = await tsImport(
+  '../test_web/browser-application-fixture.ts',
+  import.meta.url
+);
+
 // The guided-ladder exercise library and its served three-stage session plan, shared with the
 // surface_render scenarios: the served Pitch glide and Resonance target (unscored, no targets,
 // its vowel chains left out) and test items for the warmup, phrase and carryover kinds.
@@ -410,12 +416,13 @@ export function recapNumbers(ui) {
 // What the transport and recap show right now.
 export function snapshot(ctx) {
   const { ui } = ctx;
+  const transportEnabled = ui.transportBtn.getAttribute('aria-disabled') !== 'true';
   return {
     status: text(ui.status),
     // Start and Stop are one button: each counts as disabled unless the
     // button currently reads it and is enabled.
-    startDisabled: !(text(ui.transportBtn) === 'Start' && !ui.transportBtn.disabled),
-    stopDisabled: !(text(ui.transportBtn) === 'Stop' && !ui.transportBtn.disabled),
+    startDisabled: !(text(ui.transportBtn) === 'Start' && transportEnabled),
+    stopDisabled: !(text(ui.transportBtn) === 'Stop' && transportEnabled),
     selectDisabled: ui.exerciseSelect.disabled,
     // The transport: its state's title until the voice starts, then its time and, in Guide, the
     // time inside the band. A hidden part reads null.
@@ -440,8 +447,8 @@ export function snapshot(ctx) {
       .map(text),
     takeQualityNote:
       shown(ui.takeQualityNote) && !ui.takeQualityNote.hidden ? text(ui.takeQualityNote) : null,
-    saveDisabled: ui.saveBtn.disabled,
-    discardDisabled: ui.discardBtn.disabled,
+    saveDisabled: ui.saveBtn.getAttribute('aria-disabled') === 'true',
+    discardDisabled: ui.discardBtn.getAttribute('aria-disabled') === 'true',
     saveError: shown(ui.saveError) ? text(ui.saveError) : null,
     savedNotice: savedNotice(ui)?.summary ?? null,
     targetText: text(bandLine(ui, 'value')),
@@ -540,4 +547,12 @@ export function confirmButton(window, label) {
   );
   if (!button) throw new Error(`no "${label}" in an open Confirm sheet`);
   return button;
+}
+
+// What the take's save has done so far: the practice records created and the analyses submitted.
+export function saved(ctx) {
+  return {
+    records: ctx.callsOf('createPracticeRecord').length,
+    analyses: ctx.callsOf('submitHeldJob').length,
+  };
 }

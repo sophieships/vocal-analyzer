@@ -78,6 +78,7 @@ export function applyPreferencesPatch(
 ): Contracts['Preferences'] {
   const value = structuredClone(current);
   if (patch.display != null) value.display = { ...value.display, ...patch.display };
+  if (patch.reading_passage != null) value.reading_passage = patch.reading_passage;
   if (patch.layout) value.layout = { ...value.layout, ...patch.layout };
   for (const section of ['surface_display', 'target_overrides'] as const) {
     const updates = patch[section];

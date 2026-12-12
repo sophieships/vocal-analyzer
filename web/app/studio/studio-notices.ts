@@ -1,14 +1,12 @@
 import { ApplicationError, type Contracts, type ErrorInfo } from '../application/contracts';
-import type { DeviceOperations } from '../application/device';
 import { showAppError } from '../components/app-error-notice';
 import { emptyState } from '../components/empty-state';
 import { notice } from '../components/notice';
 import { focusBeforeNoticeRemoval, placeSheetNotice } from '../components/sheet';
 import { skeleton } from '../components/skeleton';
 import { failedState, jobFailure, stateLabel, TRY_AGAIN } from '../job-rows';
-import { showRuntimeDownload } from '../runtime-download';
-import { button } from '../components/button';
-import { el, errorMessage, triggerDownload } from '../shared/dom-helpers';
+import { setControlLocked } from '../shared/control-lock';
+import { el, errorMessage } from '../shared/dom-helpers';
 
 /**
  * The Studio's notices and reading states (SYSTEM-STATES.md §2, READING-STATES.md): one notice per
@@ -79,14 +77,13 @@ function focusTarget(node: HTMLElement) {
 
 export function studioNotices(slot: HTMLElement, actions: JobActions) {
   const shown = new Map<Subject, HTMLElement>();
-  // The followed job's notice while it runs, with its caption, and the runtime download line.
+  // The followed job's notice while it runs, with its caption.
   let job: {
     node: HTMLElement;
     name: string;
     caption: string;
     cancel: HTMLButtonElement | null;
   } | null = null;
-  let download = '';
 
   function insert(node: HTMLElement) {
     slot.prepend(node);
@@ -117,11 +114,9 @@ export function studioNotices(slot: HTMLElement, actions: JobActions) {
     if (focus) focusIfLost(focusTarget(node));
   }
 
-  // A download the followed job started reads in its caption; one the consent started has its own
-  // notice (runtime-consent.ts).
   function showCaption() {
     const caption = job?.node.querySelector('.va-notice__caption');
-    if (caption && job) caption.textContent = download || job.caption;
+    if (caption && job) caption.textContent = job.caption;
   }
 
   /** An error about the app or library, with Dismiss; it stays until dismissed or replaced. */
@@ -167,7 +162,7 @@ export function studioNotices(slot: HTMLElement, actions: JobActions) {
       showCaption();
     },
     setCancelBusy(busy: boolean) {
-      if (job?.cancel) job.cancel.disabled = busy;
+      if (job?.cancel) setControlLocked(job.cancel, busy);
     },
     /** The followed job finished, or the page stopped following it; with `node`, only while that job's notice shows. */
     done(node?: HTMLElement) {
@@ -302,18 +297,6 @@ export function studioNotices(slot: HTMLElement, actions: JobActions) {
     clearReading() {
       put('reading', null);
     },
-    /** Shows the analysis runtime download in the followed job's caption. */
-    followRuntimeDownload(operations: Pick<DeviceOperations, 'watchRuntimeDownload'>) {
-      return showRuntimeDownload(operations, {
-        get textContent() {
-          return download;
-        },
-        set textContent(value: string) {
-          download = value ?? '';
-          showCaption();
-        },
-      });
-    },
   };
 }
 
@@ -323,51 +306,4 @@ export function readingSkeleton(name: string) {
     shapes: ['standing', 'standing', 'standing', 'chart'],
     label: 'Loading ' + name,
   });
-}
-
-/**
- * The reading after "Not now": it opens once the analyzer is downloaded. With the recording's
- * audio, Play and Download still work in the notice's body.
- */
-export function readingDeclined(
-  askAgain: () => void,
-  recording?: { url: string; filename: string }
-) {
-  const node = notice({
-    kind: 'warning',
-    title: 'This reading opens with the analyzer',
-    caption: 'The analyzer downloads once, then stays in this browser.',
-    actions: [{ label: 'Download and open', onPress: askAgain }],
-    body: recording ? recordingControls(recording) : null,
-  });
-  // It answers the user's Not now, so focus moves to it even from the library row that asked.
-  queueMicrotask(() => focusTarget(node)?.focus());
-  return node;
-}
-
-function recordingControls(recording: { url: string; filename: string }) {
-  const audio = el('audio', { attrs: { src: recording.url, preload: 'none' } });
-  const play = button({
-    label: 'Play',
-    kind: 'secondary',
-    dense: true,
-    onPress: () => {
-      if (audio.paused)
-        void audio.play().catch((error) => console.warn('The recording could not play', error));
-      else audio.pause();
-    },
-  });
-  audio.addEventListener('play', () => {
-    play.textContent = 'Pause';
-  });
-  audio.addEventListener('pause', () => {
-    play.textContent = 'Play';
-  });
-  const download = button({
-    label: 'Download',
-    kind: 'secondary',
-    dense: true,
-    onPress: () => triggerDownload(recording.url, recording.filename),
-  });
-  return el('div', { class: 'va-notice__controls', children: [play, download, audio] });
 }

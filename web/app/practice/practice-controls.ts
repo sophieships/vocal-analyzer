@@ -79,13 +79,14 @@ export function runningHeader(feedback: ReturnType<typeof choiceChip>) {
 }
 
 const CONTROLS = 'button, a, input, select, textarea, [contenteditable="true"], [role="button"]';
+const PEEK_CONTROLS = '.va-practice__peek, .va-transport__circle';
 
 /**
  * Space starts a take and Esc stops it (PRACTICE.md decision 7). While a take runs, Space is the
  * peek key instead: held, it peeks (Glance shows the whole gauge while it is held; Guide and Blind
  * ignore it), so it never stops or restarts the take. Space leaves a focused control its own
- * meaning, except the peek button, and neither key acts inside an open sheet or dialog, where Esc
- * closes it.
+ * meaning, except the peek button and the transport circle, which keeps focus from Start to Stop,
+ * and neither key acts inside an open sheet or dialog, where Esc closes it.
  */
 export function takeKeys(host: {
   active(): boolean;
@@ -104,7 +105,7 @@ export function takeKeys(host: {
     if (event.key !== ' ') return;
     const control = target?.closest(CONTROLS);
     if (host.taking()) {
-      if (control && !control.matches('.va-practice__peek')) return;
+      if (control && !control.matches(PEEK_CONTROLS)) return;
       event.preventDefault();
       host.peek(true);
       return;
@@ -114,6 +115,10 @@ export function takeKeys(host: {
     host.start();
   });
   document.addEventListener('keyup', (event) => {
-    if (event.key === ' ') host.peek(false);
+    if (event.key !== ' ') return;
+    // A button presses on Space's keyup: on the circle during a take, that press would be Stop.
+    const target = event.target instanceof Element ? event.target : null;
+    if (host.taking() && target?.closest(PEEK_CONTROLS)) event.preventDefault();
+    host.peek(false);
   });
 }

@@ -8,6 +8,15 @@ on their own under the MIT license declared in `pyproject.toml`. The accompanyin
 the binding replacement source, patches, the pinned build recipe and the
 application source. `/sources.html` on the deployed site links to it.
 
+This distribution modifies Praat 6.1.38 as bundled in Parselmouth 0.4.7. The
+patches are in `corresponding-source.tar.gz`:
+
+- `0001-single-threaded-emscripten.patch`, 2026-09-22: Praat builds without
+  threads under Emscripten.
+- `0002-longdouble-double.patch`, 2026-12-01: Praat's `longdouble` type is the
+  64-bit `double`, because WebAssembly runs `long double` as a 128-bit software
+  type.
+
 Each component keeps its own license. The license texts are in `LICENSES/`:
 
 - Parselmouth 0.4.7: GPL-3.0-or-later, `LICENSES/parselmouth/LICENSE`. It

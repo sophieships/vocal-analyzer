@@ -23,7 +23,7 @@
 //! - `pitch::has_lower_octave_spectral_support`: `rfft` at L = 1280, 3528,
 //!   3840.
 //! - `quality::spectral_proxies`: `rfft` at L = 1920, 5292, 5760.
-//! - `engine/sibilants.py` `sibilant_frame_frequency_view` (25 ms frames): `rfft` at
+//! - `benchmarks/sibilants.py` `sibilant_frame_frequency_view` (25 ms frames): `rfft` at
 //!   L = 400, 1102 (half 551 = 19 * 29), 1200.
 //!
 //! While the ring buffer fills, each window is shorter than its full length, by whole

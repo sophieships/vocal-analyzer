@@ -10,6 +10,7 @@ category: getting-started
 
 - Your recordings, transcripts and results are kept on your own device, or on your own computer in the installed app. There is no account and no copy on a server run by anyone else.
 - The app downloads what it needs to measure your voice. None of these downloads sends your audio.
+- Saved results and backups can include an opaque, salted code that links takes made with the same microphone without storing its name.
 - Anyone who can open the app where you use it can open your recordings. A backup file holds your audio too.
 
 This page describes the browser version and the installed app separately. [Start here](/docs/#browser-version-or-installed-app) explains the difference.
@@ -22,7 +23,7 @@ Recordings, results, settings, your goal and practice records are kept in this b
 
 ### What it downloads
 
-- **The analyzer**, once. Your first analysis or practice asks **Download the analyzer once?** and shows its size. Until you press **Download and continue**, the app fetches only the analyzer's manifest, the short file that gives that size. After an update of the app, it downloads the parts of the analyzer that changed by itself when you open it, without asking again.
+- **The analyzer** comes with the page. Once your browser has saved the app for offline use, you can record, save and analyze files without a connection.
 - **The speaker model**, about 39 MB, only if you install it under Settings → **Analyzer** → **Speaker similarity model**.
 
 Both come from the same site as the page.
@@ -68,5 +69,5 @@ A backup file holds every recording with its audio, its results and any transcri
 
 ## Delete everything
 
-- **Browser version:** clear the site's data in your browser's settings. This deletes your recordings, results, settings and practice records, and the downloaded analyzer and speaker model. Export a backup first if you might want it back.
+- **Browser version:** clear the site's data in your browser's settings. This deletes your recordings, results, settings and practice records, and the saved app and any speaker model. Export a backup first if you might want it back.
 - **Installed app:** stop the program and delete its data folder and config folder. The downloaded Whisper models are in a separate cache folder; the installed app's guide names it on *Transcription and alignment*. A take you haven't saved may still be in the browser you practiced in: clear the site's data for the app's address there too.

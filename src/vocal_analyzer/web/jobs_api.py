@@ -69,10 +69,13 @@ def _analysis_settings_form(
     backend: str | None = Form(default=None),
     goal_profile: str | None = Form(default=None),
     sibilant_method: str | None = Form(default=None),
+    passage_id: str | None = Form(default=None),
+    passage_text: str | None = Form(default=None),
     alignment_backend: str | None = Form(default=None),
     alignment_language: str | None = Form(default=None),
     speaker_similarity_method: str | None = Form(default=None),
     speaker_reference: str | None = Form(default=None),
+    setup_fingerprint: str | None = Form(default=None),
 ) -> AnalysisSettings:
     """FastAPI dependency: the dashboard sidebar form, declared once.
 
@@ -101,10 +104,13 @@ def _analysis_settings_form(
         "backend": backend,
         "goal_profile": goal_profile,
         "sibilant_method": sibilant_method,
+        "passage_text": passage_text,
+        "passage_id": passage_id,
         "alignment_backend": alignment_backend,
         "alignment_language": alignment_language,
         "speaker_similarity_method": speaker_similarity_method,
         "speaker_reference": speaker_reference,
+        "setup_fingerprint": setup_fingerprint,
     }
     try:
         return AnalysisSettings.model_validate(raw)

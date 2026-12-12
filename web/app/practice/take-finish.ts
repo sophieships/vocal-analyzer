@@ -9,6 +9,7 @@ import { errorMessage } from '../shared/dom-helpers';
 import { heldRecapLock, holdLock } from '../shared/web-locks';
 import { takeBands, takeLoadFailed } from './goal-bands';
 import { endWithoutVoice, showInterruption } from './interruptions';
+import { offerListening } from './listening';
 import { recapNumbers } from './recap-numbers';
 import { registry } from './registry';
 import { activeStageKind, effectiveStageKind } from './session-ladder';
@@ -26,7 +27,7 @@ export async function finishSession(
   surface: PracticeSurface,
   end: Extract<TakeState, { kind: 'recap' }>
 ) {
-  const { state, run } = surface;
+  const { state, ui, run } = surface;
   run.endingFeedback =
     SP.resolveFeedbackMode(
       state.feedbackMode,
@@ -62,6 +63,8 @@ export async function finishSession(
       takeTarget.high
     ).percentInTarget;
   }
+  // An unvoiced sibilant can be measurable without any pitch samples.
+  if (!summary.sampleCount) summary.percentInTarget = null;
   // Snapshot the exercise label now — resetTransport re-enables the select
   // while the recap is up, and a save must record what was practiced, not
   // whatever the dropdown says by the time Save is clicked. The record's
@@ -125,16 +128,29 @@ export async function finishSession(
   }
   run.endingFeedback = null;
   resetTransport(surface, writeError ? errorMessage(writeError) : end.message);
-  if (!summary.sampleCount) {
+  const sibilantsOnly =
+    summary.sampleCount === 0 &&
+    (state.sibilants?.total_duration_s ?? 0) >= 0.1 &&
+    state.audibleSibilantS >= 0.1;
+  if (!summary.sampleCount && !sibilantsOnly) {
     await endWithoutVoice(surface);
     return;
   }
 
   const recap = state.lastSummary;
   armRecapPlayer(surface, recap, end.heldJobId);
-  fillRecap(surface, recap, takeExercise || null, durationS, stageKind);
+  ui.saveHint.textContent = end.switchToFreePractice
+    ? 'Save or discard this take to return to free practice.'
+    : 'Saving moves you to the next stage.';
+  ui.saveHint.style.display = stageKind ? '' : 'none';
+  fillRecap(surface, recap, takeExercise || null, sibilantsOnly);
   if (end.interruption) showInterruption(surface, end.interruption);
-  else showRecap(surface);
+  else {
+    const transportFocused = document.activeElement === ui.transportBtn;
+    showRecap(surface);
+    if (end.switchToFreePractice) ui.recapPanel.focus();
+    else if (transportFocused) ui.saveBtn.focus();
+  }
 }
 
 // The save finished after the recap opened: the recap's player and the take log get its held job,
@@ -179,6 +195,14 @@ function armRecapPlayer(surface: PracticeSurface, recap: Recap, heldJobId: strin
       }
       run.recapAudioArtifact = artifact;
       ui.recapPlayer.load(artifact.url);
+      if (
+        recap.feedbackMode === 'blind' &&
+        !surface.decision.revealed() &&
+        !state.practiceRecordsFailed
+      )
+        ui.closeComparison = offerListening(ui, state.practiceRecords, artifact, (id, signal) =>
+          application.sessionAudio(id, signal)
+        );
     })
     .catch((error) => {
       if (state.lastSummary !== recap) return;
@@ -192,10 +216,10 @@ function fillRecap(
   surface: PracticeSurface,
   recap: Recap,
   takeExercise: Exercise | null,
-  durationS: number,
-  stageKind: ReturnType<typeof activeStageKind>
+  sibilantsOnly: boolean
 ) {
   const { state, ui } = surface;
+  const durationS = recap.duration;
   ui.summaryHeadline.textContent = takeLine(recap);
   surface.decision.resetRatingGate(
     recapNumbers(
@@ -214,11 +238,7 @@ function fillRecap(
     clippingFraction: state.audioS > 0 ? state.clippedS / state.audioS : 0,
   });
   ui.takeQualityNote.textContent = quality.reason || '';
-  ui.takeQualityNote.hidden = !quality.reason;
-  ui.saveBtn.disabled = false;
-  ui.discardBtn.disabled = false;
-  // The "moves you to the next stage" hint only applies inside a guided ladder.
-  ui.saveHint.style.display = stageKind ? '' : 'none';
+  ui.takeQualityNote.hidden = !quality.reason || (sibilantsOnly && quality.kind === 'little-voice');
   ui.saveError.style.display = 'none';
   for (const nodes of registry.collect('recapNodes', recap, state.take)) {
     surface.slots.recapHeadline.append(...(nodes?.headline || []));

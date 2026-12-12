@@ -13,7 +13,7 @@ import math
 from vocal_analyzer.cli._voice_quality_render import format_hnr, voice_quality_render_parts
 from vocal_analyzer.cli.display import format_optional_hz, safe_strftime
 from vocal_analyzer.engine.vowel_segments import VOWEL_CLASSES, vowel_class_label
-from vocal_analyzer.models.profiles import get_profile
+from vocal_analyzer.models.profiles import profile_for
 from vocal_analyzer.models.ranges import (
     ALL_RANGES,
     FORMANT_DISPERSION_RANGES,
@@ -571,7 +571,7 @@ def _html_header(result: AnalysisResult, label: str | None, *, coding: bool = Tr
     if label:
         title += f" {_esc(label)}"
 
-    profile = get_profile(result.goal_profile)
+    profile = profile_for(result.goal_profile)
     goal_label = (
         profile.display_name
         if coding or profile.key == "custom_tracking_only"
@@ -769,12 +769,8 @@ def _html_detailed(result: AnalysisResult) -> str:
     parts.append("<h3>Pitch (F0)</h3>\n<dl>\n")
     parts.append(f"<dt>Mean</dt><dd>{result.pitch.mean:.1f} Hz</dd>\n")
     parts.append(f"<dt>Median</dt><dd>{result.pitch.median:.1f} Hz</dd>\n")
-    range_str = next(
-        metric.formatted_value
-        for metric in build_metric_displays(result)
-        if metric.key == "pitch_range"
-    )
-    parts.append(f"<dt>Range</dt><dd>{range_str}</dd>\n")
+    pitch_range = next(m for m in build_metric_displays(result) if m.key == "pitch_range")
+    parts.append(f"<dt>{_esc(pitch_range.label)}</dt><dd>{pitch_range.formatted_value}</dd>\n")
     expressiveness = (
         f"{result.pitch.std_dev_semitones:.1f} ST"
         if result.pitch.std_dev_semitones is not None
@@ -786,18 +782,16 @@ def _html_detailed(result: AnalysisResult) -> str:
     if result.formants.whole_recording is not None:
         wr = result.formants.whole_recording
         parts.append("<h3>Whole-Recording Formants</h3>\n<dl>\n")
-        parts.append(f"<dt>F1 median</dt><dd>{wr.f1_median:.1f} Hz</dd>\n")
-        parts.append(f"<dt>F2 median</dt><dd>{wr.f2_median:.1f} Hz</dd>\n")
-        parts.append(f"<dt>F3 median</dt><dd>{wr.f3_median:.1f} Hz</dd>\n")
         parts.append(
+            f"<dt>F1 median</dt><dd>{wr.f1_median:.1f} Hz</dd>\n"
+            f"<dt>F2 median</dt><dd>{wr.f2_median:.1f} Hz</dd>\n"
+            f"<dt>F3 median</dt><dd>{wr.f3_median:.1f} Hz</dd>\n"
             f"<dt>Formant dispersion</dt><dd>{format_optional_hz(wr.formant_dispersion_hz)}</dd>\n"
-        )
-        parts.append(
-            "<dt>Estimated VTL</dt><dd>"
+            "<dt>Apparent tract length</dt><dd>"
             f"{f'{wr.vtl_cm:.2f} cm' if wr.vtl_cm is not None else 'unavailable'}</dd>\n"
+            f"<dt>Voiced frames</dt><dd>{wr.num_voiced_frames}</dd>\n"
+            "</dl>\n"
         )
-        parts.append(f"<dt>Voiced frames</dt><dd>{wr.num_voiced_frames}</dd>\n")
-        parts.append("</dl>\n")
 
     if result.formants.per_vowel is not None:
         agg = result.formants.per_vowel.aggregate

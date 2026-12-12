@@ -204,6 +204,17 @@ def _run_node(script: str) -> dict:
 
 
 @pytest.mark.requires_node
+def test_benchmark_labels_the_derived_length_metric() -> None:
+    label = _run_node(
+        f"""
+        {FORMAT_SETUP}
+        console.log(JSON.stringify(Format.metricLabel('formants.vtl_cm')));
+        """
+    )
+    assert label == "Apparent tract length (cm)"
+
+
+@pytest.mark.requires_node
 def test_entry_label_and_short_branch_formatting() -> None:
     script = textwrap.dedent(
         f"""

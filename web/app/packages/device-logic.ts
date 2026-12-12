@@ -1,4 +1,3 @@
-import type { InstallProgress } from './installer';
 import { packageAssets, type PackageManifest } from './manifest';
 import type { StorageUsage } from '../storage/blobs';
 import type { SpeakerCapability } from '../inference/speaker';
@@ -21,14 +20,6 @@ export function formatBytes(bytes: number): string {
   return `${value.toFixed(value < 10 ? 1 : 0)} ${units[unit]}`;
 }
 
-/** A part of a size against the whole, the unit written once when both share it: "18 of 42 MB". */
-export function formatByteRange(part: number, whole: number): string {
-  const total = formatBytes(whole);
-  const unit = total.slice(total.lastIndexOf(' '));
-  const done = part === 0 ? '0' : formatBytes(part);
-  return (done.endsWith(unit) ? done.slice(0, -unit.length) : done) + ' of ' + total;
-}
-
 export function packageSizes(manifest: PackageManifest): { download: number; unpacked: number } {
   const assets = packageAssets(manifest);
   return {
@@ -46,17 +37,6 @@ export function packageTitle(id: string, manifest: PackageManifest | null): stri
   return 'runtime_id' in manifest
     ? 'Previous analyzer'
     : `Model ${manifest.package_id} (version ${manifest.version})`;
-}
-
-/** `unpackedBytes` is null when the runtime is not downloaded, 'damaged' when its files no longer verify. */
-export function runtimeHelp(unpackedBytes: number | null | 'damaged'): string {
-  const about =
-    'Praat and Python compiled for the browser, released under the GPL. Vocal Analyzer needs it to analyze recordings.';
-  if (unpackedBytes === 'damaged')
-    return `${about} Its downloaded files no longer verify; it downloads again the next time you analyze a recording.`;
-  if (unpackedBytes === null)
-    return `${about} It downloads the first time you analyze a recording.`;
-  return `${about} Removing the analyzer frees ${formatBytes(unpackedBytes)}. It downloads again the next time you analyze a recording.`;
 }
 
 /**
@@ -94,11 +74,11 @@ export function damagedPackageText(): string {
 }
 
 /**
- * Why a package cannot be removed now. Each analysis, live recording and download holds the
- * package only while it runs, in this tab or another tab of this site.
+ * Why a package cannot be removed now. Each analysis and download holds the package only while
+ * it runs, in this tab or another tab of this site.
  */
 export function packageInUseText(): string {
-  return 'It is in use by an analysis, a live recording or a download in this tab or another Vocal Analyzer tab. Remove it after that finishes.';
+  return 'It is in use by an analysis or a download in this tab or another Vocal Analyzer tab. Remove it after that finishes.';
 }
 
 export function usageText(usage: StorageUsage): string {
@@ -252,34 +232,4 @@ export function backupFilename(now: Date): string {
 export function unindexedText(count: number): string {
   const files = count === 1 ? '1 stored file has' : `${count} stored files have`;
   return `${files} no entry in the browser database. This happens when the browser clears its database but keeps the files. They are usually recordings whose analysis was lost: download them to keep the audio, then add them in Recordings to analyze them again.`;
-}
-
-/** The Confirm sheet's question before the current analysis runtime is removed. */
-export function runtimeRemoveConfirm(): { title: string; body: string; confirmLabel: string } {
-  return {
-    title: 'Remove the analyzer?',
-    body: 'It downloads again the next time you analyze a recording.',
-    confirmLabel: 'Remove the analyzer',
-  };
-}
-
-/** File extension for a stored file, from its leading bytes; `.bin` when the format is not audio. */
-export function storedFileExtension(head: Uint8Array): string {
-  const text = (start: number, length: number) =>
-    String.fromCharCode(...head.subarray(start, start + length));
-  if (text(0, 4) === 'RIFF' && text(8, 4) === 'WAVE') return '.wav';
-  if (text(0, 4) === 'OggS') return '.ogg';
-  if (text(0, 4) === 'fLaC') return '.flac';
-  if (head[0] === 0x1a && head[1] === 0x45 && head[2] === 0xdf && head[3] === 0xa3) return '.webm';
-  if (text(4, 4) === 'ftyp') return '.m4a';
-  if (text(0, 3) === 'ID3' || (head[0] === 0xff && ((head[1] ?? 0) & 0xe0) === 0xe0)) return '.mp3';
-  return '.bin';
-}
-
-/** Status text for the analysis runtime download; null once it is no longer downloading. */
-export function runtimeDownloadStatus(progress: InstallProgress): string | null {
-  if (progress.state === 'verifying')
-    return `Checking the analyzer download (${formatBytes(progress.totalBytes)})`;
-  if (progress.state !== 'downloading') return null;
-  return `Downloading the analyzer, once: ${formatBytes(progress.receivedBytes)} of ${formatBytes(progress.totalBytes)}`;
 }

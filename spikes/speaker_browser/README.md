@@ -6,8 +6,7 @@ WeSpeaker model. It keeps user audio and user data directories out of the run.
 
 Prepare using the owned runtime distribution (the `browser-runtime-*` artifact of
 a successful "Browser acoustic runtime" run, fetched with `gh run download`) and
-the native environment from `make sync` (NumPy 2.4.4 / Parselmouth 0.4.7 / ONNX
-Runtime 1.24.3):
+the native environment from `make sync`:
 
 ```sh
 VOCAL_ANALYZER_DATA_DIR=/tmp/speaker-data VOCAL_ANALYZER_CONFIG_DIR=/tmp/speaker-config PYTHONPATH=src uv run python spikes/speaker_browser/prepare.py /tmp/speaker-probe --model /path/to/voxceleb_resnet34_LM.onnx --runtime /path/to/browser-runtime/distribution

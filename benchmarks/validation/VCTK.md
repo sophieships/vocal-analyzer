@@ -30,5 +30,5 @@ The suite is descriptive and gates nothing. VCTK has no independent acoustic
 reference values, the suite has no pass thresholds and no blessed baseline, and
 `benchmarks.compare` applies no metric tolerances to it. The report gives missing-output
 and warning rates by accent and sex label, warnings by reason, missing display fields,
-whole-recording formant ceilings, and formant dispersion and vocal tract length
+whole-recording formant ceilings, and formant dispersion and apparent tract length
 quantiles. Cells under five speakers are labeled descriptive only.

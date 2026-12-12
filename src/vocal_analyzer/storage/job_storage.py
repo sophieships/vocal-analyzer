@@ -70,6 +70,16 @@ class JobStorage:
         atomic.mkdir_durable(self.jobs_dir)
         migrate_jobs_db(self._connect())
 
+    def reading_history(self) -> list[dict[str, object]]:
+        """Only the compact per-take medians, without opening any timeline blobs."""
+        return [
+            {"id": row[0], "timestamp": row[1], "reading": json.loads(row[2])}
+            for row in self._connect().execute(
+                "SELECT id, created_at, reading_vowels FROM jobs "
+                "WHERE kind = 'analyze' AND status = 'done' AND reading_vowels IS NOT NULL"
+            )
+        ]
+
     def _connect(self) -> sqlite3.Connection:
         conn = getattr(self._local, "conn", None)
         if conn is None:

@@ -8,6 +8,7 @@ interface SpeakerRequest {
   features: Float32Array;
   frames: number;
 }
+// eslint-disable-next-line no-restricted-syntax -- dedicated worker global scope boundary
 const scope = self as unknown as {
   onmessage: ((event: MessageEvent<SpeakerRequest>) => void) | null;
   postMessage(message: unknown): void;

@@ -3,6 +3,36 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { trendDomain } from '../../web/app/progress/trend';
+import { compareEligible, uncertainty } from '../../web/app/progress/trend-math';
+import context from '../fixtures/web/take_context.json';
+import { validate } from '../../web/app/application/contracts';
+
+test('the Progress link skips a reading with a different passage and disappears if none match', () => {
+  const sessions = [
+    { id: 'one', record_id: 'take-1', timestamp: '2026-01-01' },
+    { id: 'two', record_id: 'take-2', timestamp: '2026-02-01' },
+    { id: 'three', record_id: 'take-3', timestamp: '2026-03-01' },
+  ];
+  const take = validate('TakeContext', {
+    ...context,
+    exercise: { ...context.exercise, id: 'phrase-read' },
+    supplied: { ...context.supplied, passage_id: 'custom-1c8da3d098163095' },
+  });
+  const records = [
+    { id: 'take-1', exercise_id: 'phrase-read', timestamp: '2026-01-01' },
+    { id: 'take-2', exercise_id: 'phrase-read', timestamp: '2026-02-01' },
+    { id: 'take-3', exercise_id: 'phrase-read', timestamp: '2026-03-01', context: take },
+  ];
+  assert.deepEqual(compareEligible(sessions, records), { aId: 'one', bId: 'two' });
+  assert.equal(compareEligible([sessions[0], sessions[2]], records), null);
+  assert.deepEqual(
+    compareEligible(sessions, [{ ...records[0], context: take }, ...records.slice(1)]),
+    {
+      aId: 'one',
+      bId: 'three',
+    }
+  );
+});
 
 test('a band draws the band plus one band width on each side, whatever the values', () => {
   // 1 ST of near margin: 165 / 2^(1/12) = 155.74 and 255 * 2^(1/12) = 270.16, both inside 75-345.
@@ -40,4 +70,26 @@ test('without a band the domain spans the values plus a tenth of their spread', 
 test('one value without a band still spans a range', () => {
   // A twentieth of 200 Hz, 10 Hz, on each side.
   assert.deepEqual(trendDomain([200, 200], null, null), { min: 190, max: 210 });
+});
+
+test('the shortcut selects the widest pair without a setup mismatch', () => {
+  const sessions = [
+    { id: 'a', timestamp: '2026-01-01', audio_info: { sample_rate: 16000 } },
+    { id: 'b', timestamp: '2026-02-01', audio_info: { sample_rate: 16000 } },
+    { id: 'c', timestamp: '2026-03-01', audio_info: { sample_rate: 48000 } },
+  ];
+  assert.deepEqual(compareEligible(sessions), { aId: 'a', bId: 'b' });
+  assert.equal(compareEligible(sessions.slice(1)), null);
+});
+
+test('variation uses only the latest two visible recordings and their shorter duration', () => {
+  const sessions = [
+    { id: 'a', timestamp: '2026-01-01', duration_seconds: 1 },
+    { id: 'b', timestamp: '2026-02-01', duration_seconds: 48 },
+    { id: 'c', timestamp: '2026-03-01', duration_seconds: 60 },
+  ];
+  assert.match(uncertainty('f0', sessions)!, /7\.6 Hz/);
+  assert.match(uncertainty('formant_dispersion', sessions)!, /94 Hz/);
+  assert.match(uncertainty('f0', sessions.slice(0, 2))!, /26\.6 Hz/);
+  assert.equal(uncertainty('pitch_expressiveness', sessions), null);
 });

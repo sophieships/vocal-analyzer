@@ -7,7 +7,7 @@
  */
 import { phoneLayout } from '../phone-layout';
 import { clock, exerciseName } from '../recordings-format';
-import { startupStatus } from './saved-analysis';
+import { savedAnalysisPending } from './saved-analysis';
 import type { PracticeSurface } from './surface';
 import { takeKind } from './take-machine';
 import type { Recap } from './types';
@@ -35,8 +35,9 @@ function lead(surface: PracticeSurface, phone: boolean): [string, string] | null
       ? ['0:00', 'Ready when you are']
       : ['Ready when you are', 'The clock starts when you speak.'];
   }
-  if (kind === 'starting') return ['Starting', startupStatus('Requesting microphone…')];
+  if (kind === 'starting') return ['Starting', 'Requesting microphone…'];
   if (kind === 'recap' && state.lastSummary) return [takeLine(state.lastSummary), NOT_SAVED];
+  if (savedAnalysisPending()) return ['Take saved', ''];
   if (problem === 'denied')
     return phone
       ? ['Blocked', 'Allow the microphone.']

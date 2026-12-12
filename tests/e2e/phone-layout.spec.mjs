@@ -3,13 +3,7 @@
 // other layout tests.
 import { expect, test } from './fixtures.mjs';
 import { fakeMicrophone, playTone } from './browsers.mjs';
-import {
-  agreeToRuntimeDownload,
-  assembleRelease,
-  chooseFeminineReference,
-  site,
-  takeLogged,
-} from './releases.mjs';
+import { assembleRelease, chooseFeminineReference, site, takeLogged } from './releases.mjs';
 import {
   defineElementNames,
   pageProblems,
@@ -43,8 +37,6 @@ test.use({ baseURL: process.env.E2E_ORIGIN, launchOptions: fakeMicrophone() });
 //   Practice's transport from Start until the recap resolves.
 // A failure lists every problem of the test by text size and element.
 test.describe('phone layout of every route', () => {
-  // Opening a saved report runs on the stand-in Pyodide loader of this release's fixture runtime
-  // (release-fixture.mjs).
   let server;
   test.beforeAll(async () => {
     server = await site(await assembleRelease({ pyodide: true }));
@@ -52,11 +44,6 @@ test.describe('phone layout of every route', () => {
   test.afterAll(async () => {
     await server?.close();
   });
-  // A take hears a steady 200 Hz tone, so it records and its recap offers Save.
-  test.beforeEach(async ({ context }) => {
-    await playTone(context, [[200, 1]]);
-  });
-
   const HEIGHTS = { 375: 667, 390: 844 };
 
   const button = (page, name) => [
@@ -71,7 +58,6 @@ test.describe('phone layout of every route', () => {
     await expect(start).toBeEnabled();
     await start.click();
     const listening = page.getByRole('button', { name: 'Stop', exact: true });
-    await agreeToRuntimeDownload(page, listening);
     await expect(listening).toBeVisible();
   }
 
@@ -122,9 +108,9 @@ test.describe('phone layout of every route', () => {
       // The header shows Back to Recordings while a reading is the page.
       shell: 'back',
       async open(page) {
+        await chooseFeminineReference(page);
         await page.goto(`${server.url}#recordings/take-3`);
         const loaded = page.locator('#studio-top .va-reading__title').filter({ hasText: 'take-3' });
-        await agreeToRuntimeDownload(page, loaded);
         await expect(loaded).toBeVisible();
       },
       actions: (page) => [
@@ -147,9 +133,9 @@ test.describe('phone layout of every route', () => {
       shell: 'back',
       backTo: 'take-3',
       async open(page) {
+        await chooseFeminineReference(page);
         await page.goto(`${server.url}#recordings/take-3`);
         const loaded = page.locator('#studio-top .va-reading__title').filter({ hasText: 'take-3' });
-        await agreeToRuntimeDownload(page, loaded);
         await expect(loaded).toBeVisible();
         await page
           .locator('.va-reading__actions[data-place="end"]')
@@ -178,10 +164,24 @@ test.describe('phone layout of every route', () => {
       ],
     },
     {
+      name: 'Practice waiting for voice',
+      shell: 'running',
+      textSizes: [100, 125, 200],
+      microphoneHz: 0,
+      async open(page) {
+        await openPracticeTake(page);
+        await expect(page.getByText('Ready when you are', { exact: true })).toBeVisible();
+      },
+      actions: (page) => [button(page, 'Stop'), button(page, 'Explain pitch')],
+    },
+    {
       name: 'Practice running',
       shell: 'running',
       textSizes: [100, 125, 200],
-      open: openPracticeTake,
+      async open(page) {
+        await openPracticeTake(page);
+        await expect(page.locator('.va-gauge[data-metric="pitch"] .lg-value')).toBeVisible();
+      },
       actions: (page) => [button(page, 'Stop')],
     },
     {
@@ -263,7 +263,12 @@ test.describe('phone layout of every route', () => {
         test.describe(() => {
           test.use({ colorScheme, viewport: { width, height: HEIGHTS[width] } });
 
-          test(`${route.name} at ${width} px in the ${colorScheme} theme`, async ({ page }) => {
+          test(`${route.name} at ${width} px in the ${colorScheme} theme`, async ({
+            context,
+            page,
+          }) => {
+            // Hold the microphone at silence or a steady pitch throughout the layout and Tab checks.
+            await playTone(context, [[route.microphoneHz ?? 200, 1]]);
             await skipWithoutFileSystem(page, server.url);
             // Playwright's Firefox does not carry the emulated color scheme into this release's
             // cross-origin isolated pages, so the theme is also chosen as the theme toggle does.

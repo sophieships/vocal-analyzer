@@ -24,6 +24,8 @@ Self-comparison against the new baseline: 296 files, 0 failures, 0 warnings.
 
 ## Metric shifts
 
+**Runs** — `benchmarks.baseline_delta` from `benchmarks.run` (`pvqd-pilot`), 2026-10-24 at `69821b198` → 2026-11-05 at `b170731d7`.
+
 | Metric | Count | Mean Δ | Median Δ | Max \|Δ\| |
 |---|---|---|---|---|
 | `formants.f1_median` | 296 | +0.00 | +0.00 | 0.00 |
@@ -61,6 +63,8 @@ Self-comparison against the new baseline: 296 files, 0 failures, 0 warnings.
 | `voice_quality.spectral_slope_db_per_oct` | 296 | +0.00 | +0.00 | 0.00 |
 
 ## Classification flips
+
+**Runs** — `benchmarks.baseline_delta` from `benchmarks.run` (`pvqd-pilot`), 2026-10-24 at `69821b198` → 2026-11-05 at `b170731d7`.
 
 | entry_id | metric | from | to |
 |---|---|---|---|

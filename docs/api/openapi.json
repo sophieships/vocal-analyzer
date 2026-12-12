@@ -132,6 +132,17 @@
             ],
             "title": "Goal Profile Origin"
           },
+          "goal_set_at": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Goal Set At"
+          },
           "show_classification": {
             "title": "Show Classification",
             "type": "boolean"
@@ -293,6 +304,28 @@
             ],
             "title": "Optimize Formant Ceiling"
           },
+          "passage_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Passage Id"
+          },
+          "passage_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Passage Text"
+          },
           "pitch_ceiling": {
             "anyOf": [
               {
@@ -325,6 +358,17 @@
               }
             ],
             "title": "Preprocess"
+          },
+          "setup_fingerprint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Setup Fingerprint"
           },
           "sibilant_method": {
             "anyOf": [
@@ -512,6 +556,28 @@
             ],
             "title": "Optimize Formant Ceiling"
           },
+          "passage_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Passage Id"
+          },
+          "passage_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Passage Text"
+          },
           "pitch_ceiling": {
             "anyOf": [
               {
@@ -556,6 +622,17 @@
               }
             ],
             "title": "Record Id"
+          },
+          "setup_fingerprint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Setup Fingerprint"
           },
           "sibilant_method": {
             "anyOf": [
@@ -820,6 +897,18 @@
           "duration_s": {
             "title": "Duration S",
             "type": "number"
+          },
+          "guardrail": {
+            "anyOf": [
+              {
+                "const": "pitch_band",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Guardrail"
           },
           "id": {
             "title": "Id",
@@ -1428,7 +1517,7 @@
           "phrase_text": {
             "anyOf": [
               {
-                "maxLength": 500,
+                "maxLength": 1000,
                 "type": "string"
               },
               {
@@ -1836,7 +1925,7 @@
           "phrase_text": {
             "anyOf": [
               {
-                "maxLength": 500,
+                "maxLength": 1000,
                 "type": "string"
               },
               {
@@ -1996,6 +2085,16 @@
             ],
             "title": "Layout"
           },
+          "reading_passage": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReadingPassage"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "surface_display": {
             "anyOf": [
               {
@@ -2125,6 +2224,30 @@
           "default_profile"
         ],
         "title": "ProfilesView",
+        "type": "object"
+      },
+      "ReadingPassage": {
+        "additionalProperties": false,
+        "properties": {
+          "mode": {
+            "enum": [
+              "standard",
+              "custom"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "text": {
+            "maxLength": 500,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "mode",
+          "text"
+        ],
+        "title": "ReadingPassage",
         "type": "object"
       },
       "ReferenceList": {
@@ -3009,6 +3132,18 @@
               }
             ],
             "title": "Chain Vowel"
+          },
+          "passage_id": {
+            "anyOf": [
+              {
+                "pattern": "^(standard-passage|custom-[0-9a-f]{16})$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Passage Id"
           },
           "sequence_id": {
             "anyOf": [

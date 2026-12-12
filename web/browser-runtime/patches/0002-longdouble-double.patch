@@ -1,0 +1,11 @@
+--- a/praat/melder/melder_real.h
++++ b/praat/melder/melder_real.h
+@@ -21,7 +21,7 @@
+ /*
+ 	The following is checked in praat.h.
+ */
+-using longdouble = long double;   // typically 80 bits ("extended") precision, but stored in 96 or 128 bits; on some platforms only 64 bits
++using longdouble = double;   // wasm32 long double is a 128-bit software type; use the 64-bit type of Apple silicon Praat
+ 
+ //static const double undefined = (0.0/0.0);   // NaN
+ static const double undefined = NAN;

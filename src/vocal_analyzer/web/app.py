@@ -5,7 +5,6 @@ from __future__ import annotations
 import asyncio
 import logging
 import os
-import re
 import sqlite3
 import threading
 from collections.abc import Iterable
@@ -69,6 +68,7 @@ from vocal_analyzer.web.security import (
     load_shared_secret,
     log_guard_posture,
     served_host_names,
+    set_security_headers,
 )
 from vocal_analyzer.web.sessions_api import sessions_router
 from vocal_analyzer.web.transcript_api import transcript_router
@@ -80,13 +80,6 @@ ERRORED_JOB_SWEEP_INTERVAL_SECONDS = 24 * 60 * 60
 _ERRORED_JOB_SWEEP_TASK_STATE = "errored_job_sweep_task"
 _ERRORED_JOB_SWEEP_STOP_STATE = "errored_job_sweep_stop"
 _ERRORED_JOB_SWEEP_WORKER_STOP_STATE = "errored_job_sweep_worker_stop"
-_CSP_AUTHORITY = re.compile(r"[a-zA-Z0-9.-]+(?::[0-9]+)?")
-_SERVED_CSP = (
-    "default-src 'self'; script-src 'self'; worker-src 'self'; "
-    "style-src 'self' 'unsafe-inline'; img-src 'self' data:; "
-    "media-src 'self' blob:; font-src 'self'; object-src 'none'; "
-    "base-uri 'self'; frame-ancestors 'none'; form-action 'none'"
-)
 
 
 async def _run_periodic_errored_job_prune(
@@ -248,7 +241,7 @@ async def _internal_exception_handler(request: Request, exc: Exception) -> Respo
         response = PlainTextResponse("Internal Server Error", status_code=500)
     # ServerErrorMiddleware runs outside user middleware.
     response.headers["X-Content-Type-Options"] = "nosniff"
-    _set_security_headers(request, response)
+    set_security_headers(request, response, REALTIME_WS_PATH)
     return response
 
 
@@ -258,23 +251,9 @@ async def _add_nosniff(request: Request, call_next: RequestResponseEndpoint) -> 
     return response
 
 
-def _set_security_headers(request: Request, response: Response) -> None:
-    if "Content-Security-Policy" not in response.headers:
-        # Only insert an authority valid in a CSP host source.
-        # IPv6 literals use 'self' because CSP host sources cannot express them.
-        authority = request.headers.get("host", "")
-        connect = "connect-src 'self'"
-        if _CSP_AUTHORITY.fullmatch(authority):
-            scheme = "wss" if request.scope.get("scheme") == "https" else "ws"
-            connect += f" {scheme}://{authority}/api/v1{REALTIME_WS_PATH}"
-        response.headers["Content-Security-Policy"] = f"{_SERVED_CSP}; {connect}"
-    response.headers["Referrer-Policy"] = "no-referrer"
-    response.headers["Permissions-Policy"] = "microphone=(self), camera=(), geolocation=()"
-
-
 async def _add_security_headers(request: Request, call_next: RequestResponseEndpoint) -> Response:
     response = await call_next(request)
-    _set_security_headers(request, response)
+    set_security_headers(request, response, REALTIME_WS_PATH)
     return response
 
 

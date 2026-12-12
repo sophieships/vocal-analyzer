@@ -23,6 +23,8 @@ get a PVQD perception rating, so this bundle is the one that carries the
 Same 275 rated files, v2 predictions from the corridor-on run at `55069f6d0`. Δ is v3 − v2.
 The model is fitted on these files, so these are in-sample differences, not agreement.
 
+**Runs** — `benchmarks.run` (PVQD, corridor on), at `55069f6d0` (earlier run date unknown) → 2026-11-05 at `b170731d7`. Numbers last changed on 2026-11-05 in `ba913a3d`.
+
 | Rating | Count | Mean Δ | Median Δ | Max \|Δ\| | \|Δ\| > 5 | v2 at 100 | v3 at 100 |
 |---|---|---|---|---|---|---|---|
 | `severity` | 275 | +0.17 | +0.32 | 15.54 | 72 | 1 | 1 |
@@ -40,6 +42,8 @@ corridor-off baseline `pvqd-rated-v0.5-androgynous-bin` and shows the effect of 
 search on these recordings.
 
 ## Metric shifts
+
+**Runs** — `benchmarks.baseline_delta` from `benchmarks.run` (`pvqd-pilot`), corridor off → on, both on 2026-11-05 at `b170731d7`.
 
 | Metric | Count | Mean Δ | Median Δ | Max \|Δ\| |
 |---|---|---|---|---|
@@ -78,6 +82,8 @@ search on these recordings.
 | `voice_quality.spectral_slope_db_per_oct` | 296 | +0.00 | +0.00 | 0.00 |
 
 ## Classification flips
+
+**Runs** — `benchmarks.baseline_delta` from `benchmarks.run` (`pvqd-pilot`), corridor off → on, both on 2026-11-05 at `b170731d7`.
 
 | entry_id | metric | from | to |
 |---|---|---|---|

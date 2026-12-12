@@ -16,7 +16,7 @@ Swagger UI: `/api/docs`; ReDoc: `/api/redoc`; schema: `/api/openapi.json`.
 | `web/transcript_api.py:transcript_router` | `/api/v1` | Edit saved-session transcript words |
 | `web/backup_api.py:backup_router` | `/api/v1` | Backup export, restore and undo |
 | `web/benchmark_api.py:benchmark_router` | `/api/v1/benchmarks` | Read-only benchmark dashboard data; guards run ids against path traversal |
-| `web/realtime_api.py:realtime_router` | `/api/v1` | Live-preview WebSocket ([architecture §9](../ARCHITECTURE.md#9-realtime-live-preview)) |
+| `web/realtime_api.py:realtime_router` | `/api/v1` | Live-preview WebSocket ([architecture §5](../ARCHITECTURE.md#5-api-storage-and-realtime-boundaries)) |
 | `web/docs_router.py:docs_router` | none | Pre-rendered user guide from `src/vocal_analyzer/web/docs/en` |
 
 `RevalidatingStaticFiles` serves `/`: hashed assets immutable for a year, other files `no-cache`.
@@ -47,12 +47,13 @@ The UI calls one `ApplicationOperations` interface (`web/app/application/`), cho
 time by `VITE_APPLICATION_MODE`:
 
 - `http` (default): the FastAPI routers above.
-- `browser`: analysis in a Web Worker (`web/app/worker/`) on Pyodide with the pinned
-  Parselmouth build; sessions, recordings and preferences in IndexedDB and OPFS
-  (`web/app/storage/`); a service worker serves the hash-verified runtime package offline
-  (`web/app/packages/`). Speaker similarity in `web/app/inference/` is wired through
-  `web/app/application/browser-bootstrap.ts` and the acoustic worker. The release
-  publishes the pinned speaker model package and the user installs it under Settings;
-  until then the browser reports `model_not_installed`. Transcription there is unconnected; the browser reports no
-  transcription backend. Releases are assembled by `web/deploy/` ([the Pages release
+- `browser`: analysis in a Web Worker (`web/app/worker/`) on the bundled Rust
+  `vocal-core` WebAssembly module (`web/app/wasm/`); sessions, recordings, journal
+  checkpoints and preferences in IndexedDB and OPFS (`web/app/storage/`); a service
+  worker serves the app shell offline (`web/app/packages/`). Speaker similarity in
+  `web/app/inference/` is wired through `web/app/application/browser-bootstrap.ts` and
+  the acoustic worker. The release publishes the pinned speaker model package and the
+  user installs it under Settings; until then the browser reports `model_not_installed`.
+  Transcription there is unconnected; the browser reports no transcription backend.
+  Releases are assembled by `web/deploy/` ([the Pages release
   guide](../deploy/browser-pages-release.md)).

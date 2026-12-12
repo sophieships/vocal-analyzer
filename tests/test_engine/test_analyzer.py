@@ -448,7 +448,7 @@ def test_analyze_sound_emits_snr_warning_below_threshold(
     monkeypatch.setattr(
         analyzer_module,
         "estimate_snr_db",
-        lambda _sound, _voiced_times: 18.5,  # well under SNR_WARNING_THRESHOLD_DB
+        lambda _sound, _voiced_times, **kwargs: 18.5,
     )
     _stub_workspace_pitch(
         monkeypatch,

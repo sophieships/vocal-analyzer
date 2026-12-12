@@ -18,6 +18,7 @@ def test_sessions_endpoint(client):
         result={"analysis": {"pitch": {}}},
         last_heartbeat=datetime(2026, 4, 2, 10, tzinfo=UTC).timestamp(),
     )
+    analysis_runtime._get_job_store().link_record("session-1", "take-1")
     resp = client.get("/api/v1/sessions")
 
     assert resp.status_code == 200
@@ -32,11 +33,18 @@ def test_sessions_endpoint(client):
             "headlines": {},
             "has_audio": True,
             "has_analysis": True,
-            "method_versions": {"f0": "1", "formant_dispersion": "1", "pitch_expressiveness": "1"},
+            "record_id": "take-1",
+            "method_versions": {
+                "f0": "1",
+                "formant_dispersion": "1",
+                "resonance_scale": "1",
+                "pitch_expressiveness": "1",
+            },
         }
     ]
     # The current target bands accompany the list for the Progress trend.
     assert set(payload["targets"]) == {"pitch", "resonance", "expressiveness"}
+    assert client.get("/api/v1/sessions/session-1").json()["record_id"] == "take-1"
 
 
 def test_sessions_report_missing_audio_sidecar(client):
@@ -82,7 +90,15 @@ def test_sessions_endpoint_includes_methods_with_denormalized_headlines(client):
         filename="voice.wav",
         result={
             "analysis": {
-                "pitch": {"median": 187.5},
+                "pitch": {"median": 187.5, "iqr_hz": 24},
+                "sibilants": {"center_of_gravity_hz": 5900, "total_duration_s": 0.31},
+                "audio_info": {
+                    "sample_rate": 16000,
+                    "setup_fingerprint": "a" * 32,
+                    "file_path": "voice.wav",
+                    "effective_bandwidth_hz": 3400,
+                },
+                "resonance_scale": {"voiced_s": 8},
                 "analysis_method_version": {"formants.formant_dispersion_hz": "2"},
             },
             "metrics": [
@@ -98,21 +114,20 @@ def test_sessions_endpoint_includes_methods_with_denormalized_headlines(client):
 
     assert len(data) == 1
     item = data[0]
-    assert set(item) == {
-        "id",
-        "label",
-        "timestamp",
-        "filename",
-        "duration_seconds",
-        "headlines",
-        "has_audio",
-        "has_analysis",
-        "method_versions",
-    }
     assert item["id"] == "session-1"
+    assert item["record_id"] is None
     assert item["label"] == "voice.wav"
     assert item["filename"] == "voice.wav"
     assert item["duration_seconds"] == 12.5
+    assert item["audio_info"] == {
+        "sample_rate": 16000,
+        "setup_fingerprint": "a" * 32,
+        "effective_bandwidth_hz": 3400,
+    }
+    assert item["resonance_scale_voiced_s"] == 8
+    assert item["pitch_iqr_hz"] == 24
+    assert item["sibilant_cog_hz"] == 5900
+    assert item["sibilant_duration_s"] == 0.31
     assert item["headlines"] == {
         "f0": 187.5,
         "formant_dispersion": 1180.0,
@@ -122,6 +137,7 @@ def test_sessions_endpoint_includes_methods_with_denormalized_headlines(client):
     assert item["method_versions"] == {
         "f0": "1",
         "formant_dispersion": "2",
+        "resonance_scale": "1",
         "pitch_expressiveness": "1",
     }
 

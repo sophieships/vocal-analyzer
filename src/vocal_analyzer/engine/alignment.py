@@ -303,8 +303,7 @@ def build_alignment_data(
         state="available",
         reason=word_reason,
         message=(
-            "Requested alignment backend is not wired for web analysis yet; "
-            "using transcript word timestamps."
+            "Requested alignment backend is unavailable; using transcript word timestamps."
             if word_reason == "transcript_backend_fallback"
             else None
         ),
@@ -316,8 +315,7 @@ def build_alignment_data(
         "alignment_backend_unavailable" if word_reason == "transcript_backend_fallback" else None
     )
     layer_unavailable_message = (
-        "Requested alignment backend is not wired for phone/vowel layers yet; "
-        "using transcript word timestamps only."
+        "Phone and vowel alignment unavailable; using transcript word timestamps only."
         if layer_unavailable_reason is not None
         else None
     )

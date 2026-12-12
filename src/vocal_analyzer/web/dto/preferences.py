@@ -12,15 +12,17 @@ from vocal_analyzer.web.preferences import (
     DEFAULT_RESONANCE_UNIT,
     DEFAULT_TIMELINE_ZOOM,
     FeedbackMode,
+    ReadingPassage,
     ResonanceUnit,
     TimelineZoom,
 )
 
 
 class TargetOverrideDTO(BaseDTO):
-    low: float | None = None
-    high: float | None = None
-    anchor: float | None = None
+    # Strict numbers, so a string such as "180" is refused rather than saved as a band.
+    low: float | None = Field(default=None, strict=True)
+    high: float | None = Field(default=None, strict=True)
+    anchor: float | None = Field(default=None, strict=True)
     step_context: str | None = None
 
 
@@ -54,3 +56,4 @@ class PreferencesPatch(BaseDTO):
     layout: dict[str, tuple[LayoutBlockDTO, ...]] | None = None
     display: DisplayPrefsDTO | None = None
     surface_display: dict[str, SurfaceDisplayDTO | None] | None = None
+    reading_passage: ReadingPassage | None = None

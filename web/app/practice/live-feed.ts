@@ -4,6 +4,7 @@
  */
 import type { Contracts } from '../application/contracts';
 import * as L from '../practice-logic';
+import { pitchDrift } from './contrast';
 import { ingestExerciseScore, renderExerciseContour } from './exercise-contour';
 import { pitchReading, takeBands } from './goal-bands';
 import { announceReadout, liveOpts, rollingOpts, TRACE_LEN } from './live-gauges';
@@ -81,10 +82,8 @@ export function handlePacket(surface: PracticeSurface, packet: Contracts['Realti
   const voicedF0 = voiced && frame.f0_hz != null ? frame.f0_hz : null;
   const pitchAmbiguous = L.pitchAmbiguous(frame);
   const scoredPitchF0 = !pitchAmbiguous ? voicedF0 : null;
-  // The realtime resonance estimate serializes as `formant_dispersion_hz`
-  // (RealtimeResonanceEstimate.to_dict). It is a median over the server's
-  // trailing 300 ms window, so it keeps arriving for a few hundred ms after
-  // the voice stops; the same voicing gate drops it from silent frames.
+  // The delayed pitch center lies inside the trailing 300 ms LPC window.
+  // Gate its median at the same point on the trace, including at voice offsets.
   const disp = voiced ? (resonance?.formant_dispersion_hz ?? null) : null;
 
   // One trace slot per packet. Silence and pitch-ambiguous frames both show
@@ -93,6 +92,14 @@ export function handlePacket(surface: PracticeSurface, packet: Contracts['Realti
   if (state.trace.length > TRACE_LEN) state.trace.shift();
   state.takeTrace.push(scoredPitchF0);
   const frameS = frame.duration_s != null ? frame.duration_s : 0.02;
+  const s = packet.sibilants;
+  if (s?.center_of_gravity_hz != null) {
+    if ((s.total_duration_s ?? 0) > (state.sibilants?.total_duration_s ?? 0)) state.sibilants = s;
+    // The rolling detector uses relative power. Count only audible frames at the
+    // live voicing floor, never the overlapping durations of successive windows.
+    if (!frame.voiced && frame.rms_dbfs != null && frame.rms_dbfs >= -50)
+      state.audibleSibilantS += frameS;
+  }
   // Pitch dwell is per eligible voiced frame — ambiguous contextual holds
   // are omitted from both numerator and denominator.
   // No band targeted → no dwell tally. The tally scores against the take's
@@ -143,9 +150,13 @@ export function handlePacket(surface: PracticeSurface, packet: Contracts['Realti
   // accumulated session state. The realtime frame carries rms_dbfs (level_dbfs
   // never existed — the old fallback chain read a phantom field first).
   state.live = {
+    driftS: state.takeDefinition?.guardrail
+      ? pitchDrift(state.live?.driftS ?? 0, frameS, scoredPitchF0, scoringBands.target)
+      : 0,
     pitchView: pitchView,
     centerView: centerView,
     dispView: dispShown,
+    resonanceScale: packet.resonance_scale ?? null,
     level: L.levelFraction(frame.rms_dbfs ?? null),
   };
   state.levels.push(state.live.level);
@@ -159,6 +170,11 @@ export function handlePacket(surface: PracticeSurface, packet: Contracts['Realti
         (sequence) => sequence.id === interval.sequence_id
       )!;
       segmentIndex = sequence.segments.findIndex((segment) => segment.id === interval.segment_id);
+      // Wait out the trailing resonance window after switching to B. Changing feedback
+      // starts another exposure interval, but leaves the segment boundary intact.
+      const overlapsA =
+        segmentIndex === 1 && frame.timestamp_s < run.takeSegmentMachine.visitStart() + 0.3 - 1e-9;
+      state.contrast?.add(segmentIndex, scoredPitchF0, overlapsA ? null : disp);
     }
     if (state.take) copyExposure(state.take, run.takeSegmentMachine);
     if (before !== JSON.stringify(run.takeSegmentMachine.intervals())) persistExposure(surface);
@@ -190,7 +206,11 @@ export function renderLive(surface: PracticeSurface) {
   // carries audio from before it arrived, so the band's count can run ahead of the clock; it
   // never reads more than the clock.
   const nowMs = Date.now();
-  const guide = ui.main.getAttribute('data-fb') === 'guide' && !!takeBands(state).target;
+  const feedback = surface.fading.effectiveMode();
+  const guide =
+    !state.takeDefinition?.guardrail && feedback === 'guide' && !!takeBands(state).target;
+  const quiet = live.driftS < 0.15 || feedback === 'blind';
+  if (ui.guardrail.hidden !== quiet) ui.guardrail.hidden = quiet;
   const elapsedS = L.takeElapsedS(state.voiceStartMs, nowMs);
   ui.transport.render({
     elapsedS: state.voiceStartMs ? elapsedS : null,
@@ -198,6 +218,7 @@ export function renderLive(surface: PracticeSurface) {
     level: live.level,
   });
   state.gauges.forEach(function (g) {
+    if (feedback === 'blind' && state.takeDefinition?.guardrail) return;
     const o =
       g.def.key === 'f0' ? liveOpts(live.pitchView, live.centerView) : rollingOpts(live.dispView);
     g.render(o);

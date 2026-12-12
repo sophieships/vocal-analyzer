@@ -6,6 +6,8 @@
 
 ## Metric shifts
 
+**Runs** — `benchmarks.baseline_delta` from `benchmarks.run` (`public-seed`), 2026-05-08 at `d9fd9ede1` → 2026-09-19 at `55cd56c79`.
+
 | Metric | Count | Mean Δ | Median Δ | Max \|Δ\| |
 |---|---|---|---|---|
 | `formants.f1_median` | 68 | +0.00 | +0.00 | 0.00 |

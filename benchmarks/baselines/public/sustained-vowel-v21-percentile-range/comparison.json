@@ -1,0 +1,12 @@
+{
+  "baseline_name": "sustained-vowel-v21-percentile-range",
+  "failures": [],
+  "passed": true,
+  "run_dir": "benchmarks/.artifacts/runs/sustained-vowel-off/20261202T215031Z-75f3e50c",
+  "summary": {
+    "failure_count": 0,
+    "warning_count": 0
+  },
+  "total_files": 10,
+  "warnings": []
+}

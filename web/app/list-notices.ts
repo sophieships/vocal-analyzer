@@ -9,7 +9,7 @@ export function showErrored(host: HTMLElement, jobId: string) {
   );
   if (!found) return;
   if (typeof found.scrollIntoView === 'function') found.scrollIntoView({ block: 'nearest' });
-  const retry = found.querySelector<HTMLElement>('.va-row__retry:not([disabled])');
+  const retry = found.querySelector<HTMLElement>('.va-row__retry:not([aria-disabled="true"])');
   if (!retry) found.setAttribute('tabindex', '-1');
   (retry || found).focus();
 }

@@ -33,7 +33,7 @@ _RAW: Final[dict[str, str]] = {
     "percentage_voiced": "pitch#voiced",
     # ── Resonance / formants ──────────────────────────────────────
     "formant_dispersion": "resonance#formant-dispersion",
-    "vtl_cm": "resonance#vocal-tract-length",
+    "vtl_cm": "resonance#apparent-tract-length",
     "f1_median": "resonance#formant-medians",
     "f2_median": "resonance#formant-medians",
     "f3_median": "resonance#formant-medians",
@@ -41,7 +41,8 @@ _RAW: Final[dict[str, str]] = {
     "formant_ceiling_hz": "resonance#formant-search-limit",
     "num_voiced_frames": "pitch#voiced",
     "per_vowel_coverage": "resonance#per-vowel-coverage",
-    "resonance_f1_f3": "practice#live-numbers-are-not-the-saved-analysis",
+    "resonance_f1_f3": "resonance#resonance-f1f3",
+    "resonance_scale": "resonance#resonance-scale",
     # ── Voice quality ─────────────────────────────────────────────
     "voice_quality": "quality#voice-quality-h1",
     "cpps_db": "quality#cpps",

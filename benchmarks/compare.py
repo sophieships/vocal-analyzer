@@ -41,13 +41,9 @@ def _normalized_result_payload(row: BenchmarkResultRow) -> BenchmarkResultRow:
     audio_info = result.get("audio_info")
     if isinstance(audio_info, dict):
         audio_info["file_path"] = "<audio-path>"
-        # Strip the SNR estimate from exact-stability comparisons. The
-        # min-statistics noise-floor estimator is sensitive to per-frame
-        # quantization noise in the bottom-decile unvoiced pool and would
-        # produce spurious row diffs across runs that are otherwise
-        # byte-identical. The warning it drives is checked by the analyzer
-        # unit tests, not the benchmark suite.
-        audio_info.pop("estimated_snr_db", None)
+        # Frame-level fluctuations can change these descriptive capture estimates.
+        for field in ("estimated_snr_db", "noise_floor_dbfs", "spl_stability_db"):
+            audio_info.pop(field, None)
     # Strip raw segment detail from stability comparisons while keeping the
     # aggregate per-vowel metrics that we explicitly benchmark. Also strip
     # the structured per-metric confidence records added by

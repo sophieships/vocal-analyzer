@@ -100,7 +100,7 @@ async function until(condition: () => boolean | Promise<boolean>, what: string) 
   }
 }
 
-test('removal waits only for the analysis or live recording that holds the package, not for a reload', async (t) => {
+test('removal succeeds after the package lease is released', async (t) => {
   const document = page(t);
   const { installer, id } = await installedPackage(t);
   const { createPackageControls } = await import('../../web/app/packages/controls');
@@ -121,19 +121,21 @@ test('removal waits only for the analysis or live recording that holds the packa
   await until(() => !remove.hidden, 'the installed package to show its Remove button');
   const status = controls.querySelector('p[role=status]')!;
 
-  // An analysis or a live recording holds a lease on the runtime package while it runs.
   const lease = await installer.acquire(id);
   remove.click();
   await until(() => /in use/.test(status.textContent!), 'the in-use message');
   assert.match(
     status.textContent!,
-    /in use by an analysis, a live recording or a download in this tab or another Vocal Analyzer tab/
+    /in use by an analysis or a download in this tab or another Vocal Analyzer tab/
   );
   assert.ok(await installer.status(id), 'the package stays installed while it is in use');
   assert.equal(changes, 0);
 
   lease.release();
-  await until(() => !remove.disabled, 'the Remove button to be enabled again');
+  await until(
+    () => remove.getAttribute('aria-disabled') !== 'true',
+    'Remove to be available again'
+  );
   remove.click();
   await until(async () => (await installer.status(id)) === null, 'the package to be removed');
   await until(
@@ -251,7 +253,7 @@ test('a failed install says the download failed in plain words and offers Retry'
     'The download failed. Check your connection and free space, then press Retry.'
   );
   assert.equal(install.hidden, false);
-  assert.equal(install.disabled, false);
+  assert.notEqual(install.getAttribute('aria-disabled'), 'true');
   assert.equal(logged.length, 1, 'the original error goes to the console for a developer');
   assert.equal((logged[0]![1] as Error).message, 'Package manifest download failed (404)');
 });

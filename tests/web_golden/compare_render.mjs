@@ -111,6 +111,7 @@ Object.assign(globalThis, {
   getComputedStyle: window.getComputedStyle.bind(window),
 });
 const { compare: Compare } = require(resolve(REPO_ROOT, 'web/app/studio/compare.ts'));
+const { sessionModel } = require(resolve(REPO_ROOT, 'web/app/studio/session-model.ts'));
 const { prefs } = require(resolve(REPO_ROOT, 'web/app/prefs.ts'));
 const originalPrefsGet = prefs.get;
 const flush = () => new Promise((r) => setTimeout(r, 0));
@@ -325,7 +326,7 @@ const before = paints();
 window.dispatchEvent(new window.Event('va-theme-change'));
 assert.ok(paints() > before, 'a theme change repaints the canvas');
 
-// What moved: per metric the newer value, both dots, and the Delta since the older take.
+// What moved: the newer values, both dots, and deltas for pitch and resonance.
 const rows = [...section.querySelectorAll('.va-compare__row')];
 assert.deepStrictEqual(
   rows.map((r) => [
@@ -333,13 +334,12 @@ assert.deepStrictEqual(
     r.querySelector('.bs-value').textContent,
     r.querySelectorAll('.bs-dot').length,
     r.querySelectorAll('.bs-dot--older').length,
-    r.querySelector('.va-delta').className.replace('va-delta va-delta--', ''),
-    r.querySelector('.va-delta').textContent,
+    r.querySelector('.va-delta')?.textContent ?? null,
   ]),
   [
-    ['Pitch', '160 Hz', 2, 1, 'toward', '20 Hz toward your band since Jun 24'],
-    ['Resonance', '1090 Hz', 2, 1, 'away', '10 Hz further from your band since Jun 24'],
-    ['Expressiveness', '3.5 ST', 2, 1, 'inside', 'moved inside since Jun 24'],
+    ['Pitch', '160 Hz', 2, 1, '20 Hz toward your band since Jun 24'],
+    ['Resonance', '1090 Hz', 2, 1, 'steady since Jun 24'],
+    ['Expressiveness', '3.5 ST', 2, 1, null],
   ]
 );
 assert.strictEqual(legend('What moved'), 'Jul 4Jun 24');
@@ -356,7 +356,7 @@ assert.strictEqual(changed.querySelector('.va-delta'), null, 'no delta across me
 assert.strictEqual(changed.querySelector('.bs-dot--older'), null, 'no older dot across methods');
 assert.strictEqual(
   changed.querySelector('.va-compare__method p').textContent,
-  'The two recordings were measured with different versions of the analysis.'
+  'The two recordings were measured with different analysis versions or settings.'
 );
 assert.match(changed.textContent, /^Pitch.*Method changed/);
 [...changed.querySelectorAll('button')]
@@ -373,9 +373,13 @@ const same = () =>
     / the same way$/.test(b.textContent)
   );
 Compare.setBusy(true);
-assert.strictEqual(same().disabled, true, 'busy disables Re-analyze … the same way');
+assert.strictEqual(
+  same().getAttribute('aria-disabled'),
+  'true',
+  'busy disables Re-analyze … the same way'
+);
 Compare.setBusy(false);
-assert.strictEqual(same().disabled, false);
+assert.notEqual(same().getAttribute('aria-disabled'), 'true');
 Compare.clear();
 assert.strictEqual(doc.getElementById('studio-compare'), null, 'clear() removes the section');
 
@@ -401,8 +405,163 @@ assert.ok(
   firstY('#e5c062') > firstY('rgba(229,192,98,0.45)'),
   'in cm the newer take (15.22 cm) draws below the older (15.91 cm)'
 );
+Compare.render({ ...model, b: { ...model.b, durationSeconds: 3.7, timeline: null } });
+assert.strictEqual(
+  doc.querySelector('#studio-compare [data-metric="pitch"] .va-delta').textContent,
+  'steady since Jun 24',
+  'a short recording paired with a longer one uses the short recording floor'
+);
 prefs.get = originalPrefsGet;
+
+// Open a newer analysis beside a saved result whose pitch range predates the new method.
+const older = sessionModel(
+  'older-range',
+  { label: 'Older range', result: { analysis: {}, metrics: [] } },
+  null
+);
+const newer = sessionModel(
+  'newer-range',
+  {
+    label: 'Newer range',
+    result: { analysis: { analysis_method_version: { 'pitch.range': '2' } }, metrics: [] },
+  },
+  null
+);
+Compare.render({ ...model, a: older, b: newer });
+const rangeNote = doc.querySelector('#studio-compare .va-compare__method');
+assert.match(rangeNote.textContent, /5th and 95th percentiles of voiced pitch/);
+rangeNote.querySelector('button').click();
+assert.strictEqual(model._reanalyzed, 'older-range');
 Compare.clear();
+
+// Resonance scale: steady below voiced-duration MDC95, relative % delta above it, and explicit withheld note.
+Compare.render({
+  ...model,
+  a: {
+    ...model.a,
+    headlines: { ...model.a.headlines, resonance_scale: 1.0 },
+    metrics: [
+      ...model.a.metrics,
+      { key: 'resonance_scale', value: 1.0, extras: { voiced_s: 7.6 } },
+    ],
+  },
+  b: {
+    ...model.b,
+    headlines: { ...model.b.headlines, resonance_scale: 1.05 },
+    metrics: [
+      ...model.b.metrics,
+      { key: 'resonance_scale', value: 1.05, extras: { voiced_s: 7.6 } },
+    ],
+  },
+});
+const rsSteady = doc.querySelector(
+  '#studio-compare .va-compare__row[data-metric="resonance_scale"]'
+);
+assert.strictEqual(rsSteady.querySelector('.bs-label').textContent, 'Resonance scale');
+assert.strictEqual(rsSteady.querySelector('.bs-value').textContent, '1.05×');
+assert.match(rsSteady.querySelector('.va-delta').textContent, /steady since Jun 24/);
+
+Compare.render({
+  ...model,
+  a: {
+    ...model.a,
+    headlines: { ...model.a.headlines, resonance_scale: 1.0 },
+    metrics: [...model.a.metrics, { key: 'resonance_scale', value: 1.0, extras: { voiced_s: 32 } }],
+  },
+  b: {
+    ...model.b,
+    headlines: { ...model.b.headlines, resonance_scale: 1.05 },
+    metrics: [
+      ...model.b.metrics,
+      { key: 'resonance_scale', value: 1.05, extras: { voiced_s: 32 } },
+    ],
+  },
+});
+const rsRow = doc.querySelector('#studio-compare .va-compare__row[data-metric="resonance_scale"]');
+assert.match(rsRow.querySelector('.va-delta').textContent, /\+5\.0% brighter than Jun 24/);
+Compare.render({
+  ...model,
+  a: {
+    ...model.a,
+    metrics: [
+      ...model.a.metrics,
+      {
+        key: 'resonance_scale',
+        value: null,
+        extras: { unavailable_note: 'not enough speech variety (e.g. a sustained vowel)' },
+      },
+    ],
+  },
+  b: { ...model.b, headlines: { ...model.b.headlines, resonance_scale: 1.05 } },
+});
+const rsWithheld = doc.querySelector(
+  '#studio-compare .va-compare__row[data-metric="resonance_scale"]'
+);
+assert.match(rsWithheld.textContent, /Withheld — Jun 24: not enough speech variety/);
+Compare.clear();
+
+const baseline = {
+  sample_rate: 16000,
+  setup_fingerprint: 'a'.repeat(32),
+  effective_bandwidth_hz: 6500,
+  noise_floor_dbfs: -50,
+  estimated_snr_db: 30,
+};
+for (const [change, reason] of [
+  [{ setup_fingerprint: 'b'.repeat(32) }, /microphone/],
+  [{ sample_rate: 32000 }, /sample rates/],
+  [{ effective_bandwidth_hz: 4000 }, /high frequencies/],
+  [{ noise_floor_dbfs: -35 }, /Background noise/],
+  [{ estimated_snr_db: 15 }, /balance between voice/],
+  [{}, null],
+]) {
+  Compare.render({
+    ...model,
+    a: {
+      ...model.a,
+      audio_info: baseline,
+      headlines: { f0: 120, formant_dispersion: 960, resonance_scale: 1 },
+    },
+    b: {
+      ...model.b,
+      audio_info: { ...baseline, ...change },
+      headlines: { f0: 190, formant_dispersion: 1220, resonance_scale: 0.92 },
+    },
+  });
+  const moved = doc.querySelector('.va-compare__moved');
+  if (reason) {
+    assert.match(moved.textContent, /Recording setup changed/);
+    assert.match(moved.textContent, reason);
+    assert.equal(moved.querySelectorAll('.va-delta').length, 0);
+    assert.equal(moved.querySelectorAll('.bs-dot').length, 4);
+    for (const v of ['120 Hz', '190 Hz', '960 Hz', '1220 Hz', '1.00×', '0.92×'])
+      assert.ok(moved.textContent.includes(v), v);
+  } else {
+    assert.equal(moved.querySelectorAll('.va-delta--inside').length, 2);
+    assert.match(moved.textContent, /8.0% darker/);
+  }
+  Compare.clear();
+}
+
+for (const [a, b, target] of [
+  ['1', '3', 'sess-a'],
+  ['3', '1', 'sess-b'],
+  ['2', '3', 'sess-a'],
+  ['3', '2', 'sess-b'],
+]) {
+  Compare.render({
+    ...model,
+    a: { ...model.a, method_versions: { pitch_range: a } },
+    b: { ...model.b, method_versions: { pitch_range: b } },
+  });
+  const note = doc.querySelector('.va-compare__moved .va-compare__method');
+  assert.match(note.textContent, /Method changed/);
+  assert.equal(note.textContent.includes('lowest and highest'), a === '1' || b === '1');
+  model._reanalyzed = null;
+  note.querySelector('button').click();
+  assert.strictEqual(model._reanalyzed, target);
+  Compare.clear();
+}
 
 assert.strictEqual(sawError, false, 'no console/jsdom error across the whole run');
 process.stdout.write('OK\n');

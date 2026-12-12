@@ -1,7 +1,13 @@
-import type { SessionSummary } from '../application/generated';
+import {
+  CAPTURE_LEVEL_GAP_DB,
+  LOW_SAMPLE_RATE_SKIP_HZ,
+  NARROWBAND_MAX_HZ,
+} from '../application/acoustics.generated';
 import type { Band, CompareSide, CompareModel } from './types';
 import * as M from './timeline-math';
-type ComparableSession = Pick<SessionSummary, 'method_versions' | 'headlines'>;
+
+type ComparableSession = Pick<CompareSide, 'method_versions' | 'headlines' | 'analysisSettings'>;
+const FORMANT_SETTINGS = ['max_formant_hz', 'optimize_formant_ceiling', 'formant_mode'] as const;
 /*
  * Pure logic for Studio's Compare: whether a headline's method changed between the
  * two takes, the headline values, the overlay preparation and the compare deep-link
@@ -12,15 +18,22 @@ type ComparableSession = Pick<SessionSummary, 'method_versions' | 'headlines'>;
  * Hz — never a 0-100 score), and expressiveness (ST).
  */
 
-// True when the two sessions measured a headline metric with different
-// method versions (resolved per headline by the server), so their values
-// are not directly comparable.
+// Compare the saved headline versions and any formant settings known for both readings.
 export function methodChanged(
   a: ComparableSession | null | undefined,
   b: ComparableSession | null | undefined,
   key: string
 ) {
-  return a?.method_versions?.[key] !== b?.method_versions?.[key];
+  if (a?.method_versions?.[key] !== b?.method_versions?.[key]) return true;
+  if (key !== 'formant_dispersion') return false;
+  return FORMANT_SETTINGS.some((setting) => {
+    const older = a?.analysisSettings?.[setting];
+    const newer = b?.analysisSettings?.[setting];
+    // A null ceiling records automatic selection. Other null settings are unspecified.
+    return setting === 'max_formant_hz'
+      ? older !== undefined && newer !== undefined && older !== newer
+      : older != null && newer != null && older !== newer;
+  });
 }
 
 // A session's headline scalar for one metric, or null when absent/NaN.
@@ -31,16 +44,18 @@ export function headlineValue(session: ComparableSession | null | undefined, key
   return v == null || isNaN(v) ? null : Number(v);
 }
 
+export function recordingDuration(side: CompareSide) {
+  return Number(side.timeline?.duration || side.durationSeconds || 0);
+}
+
 // Prepare the width-independent contours once per take. Smoothing (the two
 // moving-median passes over the full recording) is separated from sampling
 // so theme and resize repaints skip it.
 export function prepareOverlay(session: CompareSide | null | undefined) {
-  const side = session;
-  if (!side) return null;
-  const data = side.timeline;
-  const duration = Number(data?.duration || side.durationSeconds || 0);
+  if (!session) return null;
+  const duration = recordingDuration(session);
   if (!(duration > 0)) return null;
-  const contours = M.smoothContours(data || {}, side.resonance || null);
+  const contours = M.smoothContours(session.timeline || {}, session.resonance || null);
   return { duration: duration, pitch: contours.pitch, dispersion: contours.dispersion };
 }
 
@@ -83,6 +98,128 @@ type OverlayGrid = NonNullable<ReturnType<typeof sampleOverlay>>['pitch'];
 
 function valuesFromGrid(grid: OverlayGrid | null | undefined) {
   return grid ? grid.values.filter((v): v is number => v != null && !isNaN(v)) : [];
+}
+
+const reasons = {
+  setup_fingerprint_mismatch: 'The microphone, browser or saved site data differed.',
+  sample_rate_mismatch: 'The recording sample rates differed.',
+  effective_bandwidth_mismatch: 'One recording captured fewer high frequencies.',
+  noise_floor_mismatch: 'Background noise differed.',
+  snr_mismatch: 'The balance between voice and background noise differed.',
+};
+
+type Reason = keyof typeof reasons;
+type Capture = CompareSide['audio_info'];
+
+// Match compare_capture_conditions. Missing evidence says nothing about a change.
+export function captureMismatches(a: Capture, b: Capture): Reason[] {
+  if (!a || !b) return [];
+  const result: Reason[] = [];
+  if (a.setup_fingerprint && b.setup_fingerprint && a.setup_fingerprint !== b.setup_fingerprint)
+    result.push('setup_fingerprint_mismatch');
+  const low = Math.min(a.sample_rate, b.sample_rate);
+  const high = Math.max(a.sample_rate, b.sample_rate);
+  if ((low < LOW_SAMPLE_RATE_SKIP_HZ && high >= LOW_SAMPLE_RATE_SKIP_HZ) || high >= 2 * low)
+    result.push('sample_rate_mismatch');
+  const x = a.effective_bandwidth_hz,
+    y = b.effective_bandwidth_hz;
+  if (
+    x != null &&
+    y != null &&
+    Math.min(x, y) <= NARROWBAND_MAX_HZ &&
+    Math.max(x, y) > NARROWBAND_MAX_HZ
+  )
+    result.push('effective_bandwidth_mismatch');
+  const gap = (l?: number | null, r?: number | null) =>
+    l != null && r != null && Math.abs(l - r) >= CAPTURE_LEVEL_GAP_DB;
+  if (gap(a.noise_floor_dbfs, b.noise_floor_dbfs)) result.push('noise_floor_mismatch');
+  if (gap(a.estimated_snr_db, b.estimated_snr_db)) result.push('snr_mismatch');
+  return result;
+}
+
+export function setupReason(a: Capture, b: Capture) {
+  return captureMismatches(a, b)
+    .map((code) => reasons[code])
+    .join(' ');
+}
+
+export interface ResonanceScaleComparison {
+  older: number | null;
+  newer: number | null;
+  changed: boolean;
+  deltaPct: number | null;
+  steady: boolean;
+  mdc95Pct: number | null;
+  olderNote: string | null;
+  newerNote: string | null;
+}
+
+function resonanceScaleMetric(side: CompareSide | null | undefined) {
+  return side?.metrics?.find((m) => m.key === 'resonance_scale');
+}
+
+function resonanceScaleNote(side: CompareSide | null | undefined): string | null {
+  return resonanceScaleMetric(side)?.extras?.unavailable_note ?? null;
+}
+
+function resonanceScaleVoicedSeconds(side: CompareSide | null | undefined): number | null {
+  const voiced = side?.resonance_scale_voiced_s ?? resonanceScaleMetric(side)?.extras?.voiced_s;
+  return typeof voiced === 'number' && Number.isFinite(voiced) && voiced > 0 ? voiced : null;
+}
+
+// Held-out same-speaker MDC95 floors in 100 * ln(ratio) percent from
+// benchmarks/RESONANCE_SCALE.md: 6.2% at 7.6 s usable voiced, 3.9% at 14.9 s,
+// and 2.6% at 31.6 s. Piecewise power-law interpolation clamped to [7.6, 31.6] s.
+export function resonanceScaleMdc95Pct(voicedSeconds: number): number {
+  const clamped = Math.max(7.6, Math.min(31.6, voicedSeconds));
+  if (clamped <= 14.9) {
+    const w = Math.log(clamped / 7.6) / Math.log(14.9 / 7.6);
+    return 6.2 ** (1 - w) * 3.9 ** w;
+  }
+  const w = Math.log(clamped / 14.9) / Math.log(31.6 / 14.9);
+  return 3.9 ** (1 - w) * 2.6 ** w;
+}
+
+// Compare saved resonance_scale between the older (a) and newer (b) takes.
+// Returns null only when neither recording has a reading or a withheld reason.
+export function compareResonanceScale(
+  a: CompareSide | null | undefined,
+  b: CompareSide | null | undefined
+): ResonanceScaleComparison | null {
+  const older = headlineValue(a, 'resonance_scale');
+  const newer = headlineValue(b, 'resonance_scale');
+  const olderNote = older == null ? resonanceScaleNote(a) : null;
+  const newerNote = newer == null ? resonanceScaleNote(b) : null;
+  if (older == null && newer == null && olderNote == null && newerNote == null) return null;
+  const changed = older != null && newer != null && methodChanged(a, b, 'resonance_scale');
+  if (
+    changed ||
+    captureMismatches(a?.audio_info, b?.audio_info).length ||
+    older == null ||
+    newer == null ||
+    older <= 0 ||
+    newer <= 0
+  ) {
+    return {
+      older,
+      newer,
+      changed,
+      deltaPct: null,
+      steady: false,
+      mdc95Pct: null,
+      olderNote,
+      newerNote,
+    };
+  }
+  const deltaPct = (newer / older - 1) * 100;
+  const voicedA = resonanceScaleVoicedSeconds(a);
+  const voicedB = resonanceScaleVoicedSeconds(b);
+  // Missing voiced duration falls back to the conservative short-take floor (7.6 s -> 6.2%).
+  const minVoiced = voicedA != null && voicedB != null ? Math.min(voicedA, voicedB) : 7.6;
+  const mdc95Pct = resonanceScaleMdc95Pct(minVoiced);
+  const logDeltaPct = Math.abs(100 * Math.log(newer / older));
+  const steady = logDeltaPct < mdc95Pct;
+  return { older, newer, changed, deltaPct, steady, mdc95Pct, olderNote, newerNote };
 }
 
 // The value range one overlay lane spans: both takes' values, the band, and for pitch the

@@ -6,6 +6,9 @@ import type {
 import { accumulateExerciseScore, type Score } from '../practice-logic';
 import * as SP from '../session-plan-logic';
 
+export const STANDARD_PASSAGE_ID = 'standard-passage';
+export const CUSTOM_PASSAGE_ID = 'custom-passage';
+
 export interface CaptureFrame {
   timestamp_s: number;
   duration_s: number;
@@ -17,6 +20,7 @@ export interface SegmentOptions {
   now?: () => Date;
   /** Share across machines selected during one visit. */
   cursors?: Map<string, number>;
+  trackInlineText?: boolean;
 }
 
 export function createSegmentMachine(sequence: SegmentSequenceView, options: SegmentOptions = {}) {
@@ -51,6 +55,12 @@ export function createSegmentMachine(sequence: SegmentSequenceView, options: Seg
   let excluded = 0;
   const seconds = new Map<string, number>();
   const current = () => sequence.segments[index];
+  let textIds: string[] = [];
+  function recordText() {
+    const segment = current();
+    if (segment.shows_supplied_text || (options.trackInlineText && segment.text))
+      textIds.push(segment.id);
+  }
   function mode(segmentId: string, saved: FeedbackInterval['mode']) {
     const segment = sequence.segments.find((segment) => segment.id === segmentId)!;
     const forced =
@@ -76,6 +86,7 @@ export function createSegmentMachine(sequence: SegmentSequenceView, options: Seg
     index = next;
     cursors.set(sequence.id, index);
     if (taking) {
+      recordText();
       // Boundaries only move forward: a stamp behind the last one would rewrite history.
       at = Math.max(at, visitStart);
       let position = Math.max(
@@ -151,6 +162,8 @@ export function createSegmentMachine(sequence: SegmentSequenceView, options: Seg
   }
   return {
     current,
+    visitStart: () => visitStart,
+    textIds: () => (textIds.length ? [...textIds] : null),
     intervals: () => rows.map(snapshot),
     excludedFrames: () => excluded,
     acceptedSeconds: (segmentId: string) => seconds.get(segmentId) ?? 0,
@@ -160,6 +173,8 @@ export function createSegmentMachine(sequence: SegmentSequenceView, options: Seg
     next: (at: number) => move(1, at),
     previous: (at: number) => move(-1, at),
     startTake(at = 0) {
+      textIds = [];
+      recordText();
       segments = [];
       preferences = [{ at, mode: savedMode }];
       frames = [];

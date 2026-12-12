@@ -1,6 +1,6 @@
 //! Rolling-window pitch statistics over the live pitch estimates.
 //!
-//! Continuity-prior overrides leave the pitch distribution but stay in the voiced
+//! Ambiguous frames leave the pitch distribution but stay in the voiced
 //! fraction. The percentiles, the mean, the median and the standard deviations follow
 //! NumPy's algorithms (`vocal_core::numeric`), bit for bit. NumPy's `log2` is the
 //! platform's and this crate's is `libm::log2`, so `std_dev_semitones` agrees with the
@@ -281,7 +281,7 @@ pub fn summarize_frames_unrounded(
 
 /// `_std_dev_semitones`: the population standard deviation of the voiced values in
 /// semitones from their median.
-fn std_dev_semitones(voiced_values: &[f64]) -> f64 {
+pub(crate) fn std_dev_semitones(voiced_values: &[f64]) -> f64 {
     if voiced_values.is_empty() {
         return 0.0;
     }

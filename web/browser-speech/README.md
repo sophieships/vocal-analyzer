@@ -50,8 +50,8 @@ node web/browser-speech/alignment-probe.mjs "$ALIGNMENT_BUILD_DIR/build" > /tmp/
 ```
 
 If Playwright is installed outside this project, set `PLAYWRIGHT_MODULE` to its
-absolute `index.mjs` path. Build and inference commands should use the repository's
-completion notification helper when launched as long-running agent work.
+absolute `index.mjs` path. Run long-running build and inference commands in the background
+during agent sessions and resume on completion.
 
 `package.mjs` validates the model hash before emitting the existing model-package
 manifest with sizes, hashes, versions, required capabilities, and license links.

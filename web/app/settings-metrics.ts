@@ -40,5 +40,5 @@ export const METRICS: readonly BandMetric[] = [
   },
 ];
 
-/** The resonance scale in centimeters of vocal tract, short to long. */
+/** The resonance scale in apparent tract length, short to long. */
 export const RESONANCE_CM_SCALE = { min: 11.5, max: 19.5 };

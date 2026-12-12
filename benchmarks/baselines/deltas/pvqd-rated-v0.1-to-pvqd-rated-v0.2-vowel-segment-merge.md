@@ -23,6 +23,8 @@ for all of them. Merge `a001041f2` brought in the architecture-review fixes whos
 were blessed for the other suites in `855d77114`; the change that altered each method is
 named in brackets.
 
+**Runs** — Baseline comparison from `benchmarks.run` (`pvqd-pilot`), 2026-06-02 at `283c04f4f` → 2026-10-11 at `3724b9a5d`.
+
 | Field | Version | Changed by | Entries moved |
 |---|---|---|---|
 | `formants.per_vowel.aggregate.f1_median`–`f3_median` | 1 → 4 | `a001041f2` (resonance estimators, v2), `4ce434b78` (voicing boundary, v3), `fa32c7703` (vowel-segment merge, v4) | F1 291, F2 294, F3 293 of 296 |
@@ -73,6 +75,8 @@ These fields are not compared by `compare against-baseline`.
 - `audio_info.recording_date` is the local normalized file's date.
 
 ## Metric shifts
+
+**Runs** — `benchmarks.baseline_delta` from `benchmarks.run` (`pvqd-pilot`), 2026-06-02 at `283c04f4f` → 2026-10-11 at `3724b9a5d`.
 
 | Metric | Count | Mean Δ | Median Δ | Max \|Δ\| |
 |---|---|---|---|---|

@@ -125,6 +125,14 @@ tool = "knip"
 cwd = "web"
 target = 0
 
+# The migration check requires one allowlist row per live site and rejects stale rows.
+[metrics.metric."practice.python_migration_sites"]
+tool = "pattern"
+paths = ["scripts/exercise_migration_sites.txt", "scripts/exercise_migration_test_sites.txt"]
+pattern = '''^[^\n\t]+\t'''
+count = "matches"
+target = 0
+
 [metrics.metric."web.shipped_token_reads"]
 tool = "pattern"
 paths = ["web/app", "web/ui-src", "src/vocal_analyzer/web/static"]
@@ -234,7 +242,6 @@ target = 0.8
 # Files already over the 20,000-byte cap, with the size each may grow to.
 [file_size.ceilings]
 "src/vocal_analyzer/models/results.py" = 59802
-"src/vocal_analyzer/summaries/metric_registry.py" = 41340
 "src/vocal_analyzer/web/app.py" = 20217
 "tests/test_models/test_results.py" = 54700
 "tests/test_summaries/test_metric_registry.py" = 35408

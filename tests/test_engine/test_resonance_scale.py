@@ -6,19 +6,19 @@ import numpy as np
 import parselmouth
 import pytest
 
-from benchmarks.tube.corpus import Speaker, render_sentence
-from vocal_analyzer.engine.analyzer import analyze_file
-from vocal_analyzer.engine.audio import preprocess_audio
-from vocal_analyzer.engine.pitch import PitchFrameTrack, extract_pitch_frame_track
-from vocal_analyzer.engine.resonance_scale import (
+from benchmarks.resonance_scale.reference import (
     HarmonicFrames,
     fit_resonance_scale,
     frame_costs,
-    measure_resonance_scale,
     packaged_templates,
     scale_from_costs,
     voiced_harmonic_frames,
 )
+from benchmarks.tube.corpus import Speaker, render_sentence
+from vocal_analyzer.engine.analyzer import AnalysisConfig, analyze_file, analyze_sound
+from vocal_analyzer.engine.audio import preprocess_audio
+from vocal_analyzer.engine.pitch import PitchFrameTrack, extract_pitch_frame_track
+from vocal_analyzer.engine.resonance_scale import measure_resonance_scale
 from vocal_analyzer.models.resonance_scale import ResonanceScaleResult
 from vocal_analyzer.models.results import AnalysisResult
 
@@ -265,6 +265,17 @@ def test_audio_below_16_khz_has_no_estimate() -> None:
     assert measure_resonance_scale(sound, track) == "sample_rate_below_16khz"
 
 
+@pytest.mark.parametrize(
+    ("rate", "reason"), [(11025, "sample_rate_below_16khz"), (22050, "too_few_voiced_frames")]
+)
+def test_fractional_pitch_hops_without_preprocessing(rate: int, reason: str) -> None:
+    samples = np.sin(2 * np.pi * 175 * np.arange(2 * rate) / rate)
+    result = analyze_sound(
+        parselmouth.Sound(samples, rate), config=AnalysisConfig(preprocess=False)
+    )
+    assert result.metric_evidence["resonance_scale"].reasons == (reason,)
+
+
 def test_one_sustained_vowel_has_no_estimate() -> None:
     # Six seconds of one fixed spectrum: 140 Hz harmonics with a 1/k source through three
     # resonances at 730, 1,090 and 2,440 Hz.
@@ -342,6 +353,6 @@ def test_analysis_carries_the_block_through_its_payload(speaker_files: dict[floa
         "template_variety",
     }
     assert block["interval_low"] <= block["scale"] <= block["interval_high"]
-    assert 6.0 < block["voiced_s"] <= 8.0
+    assert block["voiced_s"] == pytest.approx(8.03, abs=0.01)
     assert "resonance_scale" not in result.metric_evidence
     assert AnalysisResult.from_dict(result.to_dict()).resonance_scale == result.resonance_scale

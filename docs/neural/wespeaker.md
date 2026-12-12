@@ -100,7 +100,7 @@ names only the error class; the full error goes to the log. The next similarity-
 vector from its stored audio, saves it and clears the field; until then, or if
 recomputing fails, the session counts toward `unavailable_session_count`.
 
-Home plots the optional **Similarity** series against the earliest usable
+Progress plots the optional **Similarity** series against the earliest usable
 session in the newest usable model cohort, so an embedding from an older
 pinned model does not hide a compatible run of newer sessions.
 `GET /api/v1/sessions/similarity-trajectory?reference=earliest` returns the
@@ -113,8 +113,11 @@ embeddings. The anchor session scores exactly `1.0` against itself.
 
 The browser build can run the same model as an optional installed package.
 `BrowserSpeakerInference` (`web/app/inference/speaker.ts`) runs the ONNX file
-in a dedicated ONNX Runtime Web 1.24.3 worker with the CPU/WASM provider and
-one thread, after the acoustic worker computes the shared features. The
+in a dedicated ONNX Runtime Web worker with the CPU/WASM provider and
+one thread. The acoustic worker decodes mono PCM and computes the 80-bin
+filterbank in TypeScript. It uses the pinned precision-50 resampling recipe
+above 16 kHz. The trajectory computes cosine scores directly from compatible
+vectors and rounds to six decimal places. Neither operation loads Pyodide. The
 browser release publishes the package under `/models/<manifest-sha256>/` and
 names it in `release.json` as `speakerPackage`
 ([browser release](../deploy/browser-pages-release.md#assemble-a-release)).
@@ -134,16 +137,18 @@ parts for static hosting; logical-file metadata keeps the original size and
 SHA-256, and `readPackageFile` reconstructs and verifies the bytes. Release
 assembly publishes the directory (`--speaker-package-dir`); its `manifest.json`
 URL is what `PackageInstaller.install` takes. The
-package holds 26,530,309 bytes of model weights, 12,361,745 bytes of WASM and
-24,274 bytes of runtime module code, plus the model attribution
+package holds 26,530,309 bytes of model weights, the WASM and runtime module,
+plus the model attribution
 (`WESPEAKER-MODEL-NOTICE.txt`), the CC BY 4.0 license text the
 VoxCeleb-trained model follows, and the ONNX Runtime license and third-party
 notices from `web/app/inference/speaker-licenses/`. The installer verifies
 each asset and publishes the version atomically; the service worker serves
 installed packages offline.
 
-The inference service validates the exact model, WASM, module and
-preprocessing identities. Capability states are `uninstalled`,
+The builder and the browser validate the runtime version and file hashes against
+`web/app/inference/speaker-runtime.json`. Update that pin with the npm dependency
+and the native `neural` extra in `pyproject.toml`. The inference service also
+validates the model and preprocessing identities. Capability states are `uninstalled`,
 `incompatible`, `unsupported`, `failed` and `available`. No model is fetched
 during ordinary acoustic analysis.
 
@@ -207,7 +212,7 @@ removal keeps enrolled references and history for a later reinstall.
 `spikes/speaker_browser/evidence-firefox.json` (Firefox) record native/browser
 comparisons on the committed public CMU SLT speech fixture and its
 deterministic stereo 44.1 kHz resampling. `prepare.py` compiles the
-production speaker worker; `worker.js` runs it after shared Python feature
+production ONNX worker. The historical probe runs it after Python feature
 extraction. `compare.py` fails unless the feature maximum absolute error is
 at most 1e-4, the normalized embedding error is at most 1e-4, and embedding
 cosine agreement is at least 0.999999.

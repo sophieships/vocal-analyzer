@@ -143,7 +143,8 @@ def test_practice_record_accepts_a_bandless_take_via_endpoint(client, tmp_path, 
     assert resp.json()["percent_in_target"] is None
 
 
-def test_practice_record_guided_fields_roundtrip_via_endpoint(client, tmp_path, monkeypatch):
+@pytest.mark.parametrize("mode", ["glance", "blind"])
+def test_practice_record_guided_fields_roundtrip_via_endpoint(client, tmp_path, monkeypatch, mode):
     """The guided-session fields survive the full POST → store → GET path, so a
     refactor that drops a passthrough kwarg in the handler fails loudly."""
     monkeypatch.setattr(
@@ -159,7 +160,7 @@ def test_practice_record_guided_fields_roundtrip_via_endpoint(client, tmp_path, 
             "target_low": 145.0,
             "target_high": 175.0,
             "self_rating": 4,
-            "feedback_mode": "glance",
+            "feedback_mode": mode,
             "stage_kind": "drill",
             "plan_id": "guided-bright",
         },
@@ -167,13 +168,14 @@ def test_practice_record_guided_fields_roundtrip_via_endpoint(client, tmp_path, 
     assert resp.status_code == 201
     body = resp.json()
     assert body["self_rating"] == 4
-    assert body["feedback_mode"] == "glance"
+    assert body["feedback_mode"] == mode
     assert body["stage_kind"] == "drill"
     assert body["plan_id"] == "guided-bright"
 
     item = client.get("/api/v1/practice-records").json()["items"][0]
     assert item["self_rating"] == 4
-    assert item["feedback_mode"] == "glance"
+    assert item["feedback_mode"] == mode
+    assert item["percent_in_target"] == 71.0
     assert item["stage_kind"] == "drill"
     assert item["plan_id"] == "guided-bright"
 
@@ -293,6 +295,42 @@ def test_free_practice_context_roundtrips_create_and_list(client, tmp_path, monk
         assert row["context"]["score_method"] is None
         assert row["context"]["target"]["goal_fingerprint"] is None
         assert row["context"]["supplied"]["text_ids"] is None
+
+
+def test_saved_reading_passage_survives_a_settings_change(client, tmp_path, monkeypatch):
+    monkeypatch.setattr(
+        "vocal_analyzer.web.practice_records.get_practice_path", lambda: tmp_path / "practice.db"
+    )
+    monkeypatch.setattr(
+        "vocal_analyzer.web.preferences.get_preferences_path", lambda: tmp_path / "preferences.json"
+    )
+    context = json.loads(Path("tests/fixtures/web/take_context_free.json").read_text())
+    context["exercise"] = {
+        "id": "phrase-read",
+        "schema_version": "exercise-definition-v2",
+        "definition_digest": "7caab0f03d1a5f96",
+    }
+    context["supplied"]["passage_id"] = "custom-b65694afc7bbabc2"
+    response = client.post(
+        "/api/v1/practice-records",
+        json={
+            "record_id": context["record_id"],
+            "duration_seconds": 5,
+            "context": context,
+            "phrase_text": "Spring is here.",
+        },
+    )
+    assert response.status_code == 201
+    assert (
+        client.patch(
+            "/api/v1/preferences",
+            json={"reading_passage": {"mode": "custom", "text": "It is summer."}},
+        ).status_code
+        == 200
+    )
+    saved = client.get("/api/v1/practice-records").json()["items"][0]
+    assert saved["context"]["supplied"]["passage_id"] == "custom-b65694afc7bbabc2"
+    assert saved["phrase_text"] == "Spring is here."
 
 
 def test_practice_record_without_an_id_is_refused_even_with_a_context(

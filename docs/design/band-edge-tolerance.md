@@ -64,6 +64,8 @@ produced a value; no pair was unavailable.
 
 ### Median F0 (Hz)
 
+**Run** — `make bench-repeatability` (public-seed, ceiling search on) at `a7800192`, reproduced at `e4256c4e` and `d26daaa0` (run dates unknown). Numbers first published on 2026-09-23 in `2551f754`.
+
 | Variant | n | median | p90 | p95 | max |
 |---|---:|---:|---:|---:|---:|
 | reanalysis | 50 | 0.00 | 0.00 | 0.00 | 0.00 |
@@ -76,6 +78,8 @@ produced a value; no pair was unavailable.
 
 ### Formant dispersion (Hz)
 
+**Run** — `make bench-repeatability` (public-seed, ceiling search on) at `a7800192`, reproduced at `e4256c4e` and `d26daaa0` (run dates unknown). Numbers first published on 2026-09-23 in `2551f754`.
+
 | Variant | n | median | p90 | p95 | max |
 |---|---:|---:|---:|---:|---:|
 | reanalysis | 50 | 0.00 | 0.00 | 0.00 | 0.00 |
@@ -87,6 +91,8 @@ produced a value; no pair was unavailable.
 | all variants | 300 | 0.30 | 23.65 | 38.14 | 201.80 |
 
 ### Expressiveness (ST)
+
+**Run** — `make bench-repeatability` (public-seed, ceiling search on) at `a7800192`, reproduced at `e4256c4e` and `d26daaa0` (run dates unknown). Numbers first published on 2026-09-23 in `2551f754`.
 
 | Variant | n | median | p90 | p95 | max |
 |---|---:|---:|---:|---:|---:|
@@ -107,6 +113,8 @@ produced a value; no pair was unavailable.
   from the codec's effect on the formant tracks. With the ceiling search off
   (`--no-ceiling-search`) F0 and expressiveness are unchanged and dispersion spreads far
   less:
+
+  **Run unknown** — `benchmarks.repeatability --no-ceiling-search` (public-seed). Numbers last changed on 2026-09-23 in `2551f754`.
 
   | Variant (ceiling search off) | n | median | p90 | p95 | max |
   |---|---:|---:|---:|---:|---:|
@@ -134,6 +142,8 @@ semitone for expressiveness. The per-variant figure is used rather than the figu
 across all variants because resampling rarely moves anything and would pull the pooled
 percentile below what a user who uploads an MP3 sees. The 95th percentile is used rather than the maximum because the maximum is a
 single ceiling-search outlier (201.8 Hz dispersion) that would cover every band.
+
+**Run** — tolerance derived from `make bench-repeatability` (public-seed, ceiling search on) at `a7800192` (run date unknown). Tolerance table last changed on 2026-09-24 in `e74ea4c1`.
 
 | Metric | Largest per-variant p95 | Tolerance | Published |
 |---|---|---:|---|
@@ -172,12 +182,11 @@ and its advice keeps the in, above and below wording. When it does, re-run
 
 ## Limits
 
-- Practice does not use these tolerances yet. Its live resonance gauge no longer compares
-  against the offline band; Practice takes the same figures once it shows a band
-  comparable to the offline one again.
-- Home's suggested focus still compares the latest median F0 with the band edges
-  directly, and session listings do not carry the tolerances, so for a median within
-  2 Hz of an edge Home can say "below target" where Studio says "at the edge".
+- Practice does not use these tolerances yet. Its live resonance gauge does not compare
+  against the offline band; Practice will adopt the same figures only if it later displays
+  a band comparable to the offline one.
+- Session listings do not carry band-edge tolerances, so list rows compare median F0
+  directly against band edges while a full reading applies the 2 Hz edge zone.
 - The MP3 variants are decoded by the Python loader through ffmpeg. The browser build
   decodes with the browser's own decoder, which was not measured.
 - The corpus is read and acted speech from 11 speakers. It contains no voice-training

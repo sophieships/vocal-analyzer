@@ -10,6 +10,8 @@ No raw audio is committed.
 
 ## Per-suite review
 
+**Run** — sibilant-detector replay (synthetic anchors, SpAA, Thorsten and PVQD) on 2026-09-19 against `7ef0a179` (candidate revision and command unknown). Numbers last changed on 2026-09-19 in `01bbd9d7`.
+
 | Suite | Coverage | Result |
 |---|---|---|
 | gold-standard | All 15 synthetic formant/voice-quality anchors | No sibilants before or after; unchanged. Natural PTDB/SpAA subset not replayed in this suite. |
@@ -23,6 +25,8 @@ No raw audio is committed.
 
 Moments are `(CoG Hz, spread Hz, skewness, kurtosis)`. Thorsten rows apply
 to both public suites.
+
+**Run** — sibilant-detector replay (synthetic anchors, SpAA, Thorsten and PVQD) on 2026-09-19 against `7ef0a179` (candidate revision and command unknown). Numbers last changed on 2026-09-19 in `4447ed8e`.
 
 | Entry | Old moments | New moments | Segments old → new |
 |---|---|---|---|

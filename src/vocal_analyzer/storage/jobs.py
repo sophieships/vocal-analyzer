@@ -14,7 +14,11 @@ from typing import Any, Final, Unpack
 
 from vocal_analyzer.models.session import SESSION_HEADLINE_KEYS
 from vocal_analyzer.storage.job_cursor import decode_cursor, encode_cursor
-from vocal_analyzer.storage.job_headlines import HEADLINE_COLUMNS, extract_headline_values
+from vocal_analyzer.storage.job_headlines import (
+    HEADLINE_COLUMNS,
+    capture_summary,
+    extract_headline_values,
+)
 from vocal_analyzer.storage.job_rows import (
     EDGES,
     INITIAL,
@@ -79,12 +83,19 @@ class JobStore(JobStorage):
         columns += ("record_id", "rerun_of")
         values += (job.input.get("record_id"), job.input.get("rerun_of"))
         if job.result is not None:
-            columns += (*HEADLINE_COLUMNS, "analysis_method_version")
+            columns += (*HEADLINE_COLUMNS, "analysis_method_version", "capture", "reading_vowels")
             analysis = job.result.get("analysis")
             versions = (
                 analysis.get("analysis_method_version", "1") if isinstance(analysis, dict) else "1"
             )
-            values += (*extract_headline_values(job.result), json.dumps(versions))
+            values += (
+                *extract_headline_values(job.result),
+                json.dumps(versions),
+                json.dumps(capture_summary(job.result)),
+                json.dumps(job.result["reading_vowels"])
+                if job.result.get("reading_vowels")
+                else None,
+            )
         assignments = ", ".join(f"{column} = ?" for column in columns)
         conn.execute(
             f"UPDATE jobs SET {assignments} WHERE id = ?{guard}", (*values, job.id, *params)
@@ -375,12 +386,8 @@ class JobStore(JobStorage):
         # with a stat; it is still far cheaper than the old read + parse.
         if not self._job_path(row["id"]).exists():
             return None
-        headline_values: tuple[float | None, ...] = (
-            row["headline_f0"],
-            row["headline_formant_dispersion"],
-            row["headline_pitch_expressiveness"],
-            row["duration_seconds"],
-        )
+        headline_values: tuple[float | None, ...] = tuple(row[col] for col in HEADLINE_COLUMNS)
+        capture = json.loads(row["capture"] or "{}")
         has_analysis = True
         if all(value is None for value in headline_values):
             # Legacy / not-yet-backfilled row: the columns predate this row's
@@ -396,6 +403,7 @@ class JobStore(JobStorage):
             if job is None:
                 return None
             headline_values = extract_headline_values(job.result)
+            capture = capture_summary(job.result)
             has_analysis = job.result is not None
         # SESSION_HEADLINE_KEYS drives both membership and insertion order, so
         # the JSON listing matches the blob-derived headlines exactly.
@@ -411,9 +419,11 @@ class JobStore(JobStorage):
             filename=row["filename"],
             audio_path=row["audio_path"],
             headlines=headlines,
+            capture=capture,
             duration_seconds=headline_values[len(SESSION_HEADLINE_KEYS)],
             analysis_method_version=json.loads(row["analysis_method_version"] or '"1"'),
             has_analysis=has_analysis,
+            record_id=row["record_id"],
         )
 
     def list_session_headlines(
@@ -437,13 +447,13 @@ class JobStore(JobStorage):
         where, params = self._list_where(
             kind=kind, status=status, label_set=label_set, cursor=cursor
         )
+        headline_sql = ", ".join(HEADLINE_COLUMNS)
         rows = (
             self._connect()
             .execute(
                 f"""
-            SELECT id, created_at, label, filename, audio_path,
-                   headline_f0, headline_formant_dispersion,
-                   headline_pitch_expressiveness, duration_seconds, analysis_method_version
+            SELECT id, created_at, label, filename, audio_path, record_id,
+                   {headline_sql}, analysis_method_version, capture
             FROM jobs
             {where}
             ORDER BY created_at DESC, id DESC

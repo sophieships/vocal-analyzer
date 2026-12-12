@@ -2,7 +2,6 @@
 // practice log in another.
 import { expect, skipFirstRun, test } from '../fixtures.mjs';
 import { fakeMicrophone } from '../browsers.mjs';
-import { agreeToRuntimeDownload } from '../releases.mjs';
 import { confirmRestore } from '../seed.mjs';
 import {
   SPEECH_WAV,
@@ -73,11 +72,7 @@ test('a backup restores saved sessions, their reports and recordings, the settin
       .filter({ hasText: 'cmu-slt-a0001' })
       .getByRole('button', { name: /^cmu-slt-a0001 / })
       .click();
-    // The new profile has no runtime, and showing the report needs it.
-    await agreeToRuntimeDownload(
-      other,
-      other.locator('#studio-top .va-reading__title').filter({ hasText: 'cmu-slt-a0001' })
-    );
+    await expect(other.locator('#studio-top .va-reading__title')).toContainText('cmu-slt-a0001');
     await expect(await reportNotices(other)).toHaveCount(0);
     expect(await medianPitch(other)).toBe(median);
     // The restored resonance unit: the report reads resonance as vocal tract length.

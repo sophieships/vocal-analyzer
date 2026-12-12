@@ -32,6 +32,7 @@ const listedSummary = (id: string, timestamp: string, f0: number) => ({
   timestamp,
   has_audio: true,
   has_analysis: true,
+  record_id: null,
   duration_seconds: 1,
   headlines: { f0, formant_dispersion: 1100 },
   method_versions: { f0: 'praat-1' },
@@ -157,7 +158,13 @@ test('a version-two row that cannot be summarized does not block the upgrade and
     summaries.map((row) => row.summary),
     [
       listedSummary('good', '2026-09-21T00:00:00Z', 210),
-      { id: 'broken', filename: 'broken.wav', label: 'Warm-up', timestamp: '2026-09-20T00:00:00Z' },
+      {
+        id: 'broken',
+        filename: 'broken.wav',
+        label: 'Warm-up',
+        timestamp: '2026-09-20T00:00:00Z',
+        record_id: null,
+      },
     ]
   );
   assert.equal(summaries[0].analysis!.pitch.median, 200);
@@ -210,7 +217,7 @@ for (const version of [1, 2]) {
       (await store.listSessionSummaries()).map((row) => row.summary),
       [
         listedSummary('good', '2026-09-21T00:00:00Z', 210),
-        { id: 'empty', filename: null, label: null, timestamp: '' },
+        { id: 'empty', filename: null, label: null, timestamp: '', record_id: null },
       ]
     );
     await assert.rejects(store.exportArchive(['empty']), { code: 'NOT_FOUND' });
@@ -333,7 +340,7 @@ test('summaries computed for other headline keys are rebuilt when listed', async
 test('completion and import write session summaries and deletion removes them', async () => {
   const { store } = await setup();
   await store.createJob(
-    { id: 'one', status: 'queued' },
+    { id: 'one', status: 'queued', input: { record_id: '80ae8cc1-efab-46c9-bd1e-65c926404ed0' } },
     new Blob(['recording'], { type: 'audio/wav' }),
     provenance
   );
@@ -347,13 +354,23 @@ test('completion and import write session summaries and deletion removes them', 
   );
   assert.deepEqual(
     (await store.listSessionSummaries()).map((row) => row.summary),
-    [listedSummary('one', '2026-09-22T00:00:00Z', 190)]
+    [
+      {
+        ...listedSummary('one', '2026-09-22T00:00:00Z', 190),
+        record_id: '80ae8cc1-efab-46c9-bd1e-65c926404ed0',
+      },
+    ]
   );
   const target = await setup();
   await restoreArchive(target.store, await store.exportArchive());
   assert.deepEqual(
     (await target.store.listSessionSummaries()).map((row) => row.summary),
-    [listedSummary('one', '2026-09-22T00:00:00Z', 190)]
+    [
+      {
+        ...listedSummary('one', '2026-09-22T00:00:00Z', 190),
+        record_id: '80ae8cc1-efab-46c9-bd1e-65c926404ed0',
+      },
+    ]
   );
   await store.deleteSession('one');
   assert.deepEqual(await store.listSessionSummaries(), []);
@@ -369,7 +386,9 @@ test('listing sessions reads summaries, so a corrupt full report still lists', a
   await transaction(store.database, ['sessions'], 'readwrite', async (tx: IDBTransaction) => {
     const sessions = tx.objectStore('sessions');
     const row = await request(sessions.get('one'));
-    row.session.result.timeline = 'corrupt';
+    row.session.result = new Blob([JSON.stringify({ ...report, timeline: 'corrupt' })], {
+      type: 'application/json',
+    });
     await request(sessions.put(row, 'one'));
   });
   await assert.rejects(store.getSession('one'), { code: 'CONTRACT_INVALID' });
@@ -404,6 +423,7 @@ test('an entry saved without an analysis lists by its identity with has_analysis
           timestamp: '2026-04-10T00:00:00Z',
           has_audio: true,
           has_analysis: false,
+          record_id: null,
         },
         null,
       ],
@@ -411,4 +431,71 @@ test('an entry saved without an analysis lists by its identity with has_analysis
   );
   assert.equal((await store.getSession('april')).result, null);
   store.close();
+});
+
+test('a transient Blob read leaves a stale summary eligible for repair on the next listing', async (t) => {
+  const { store } = await setup();
+  t.after(() => store.close());
+  await saved(store);
+  const [healthy] = await store.listSessionSummaries();
+  const stale = { ...healthy, headlineKeys: ['old'] };
+  await transaction(store.database, ['session_summaries'], 'readwrite', async (tx) =>
+    request(tx.objectStore('session_summaries').put(stale, 'one'))
+  );
+  const text = t.mock.method(Blob.prototype, 'text');
+  text.mock.mockImplementationOnce(async () => {
+    throw new DOMException('Temporarily unavailable', 'NotReadableError');
+  });
+  const [fallback] = await store.listSessionSummaries();
+  assert.equal(fallback.summary.id, 'one');
+  assert.equal(fallback.analysis, null);
+  assert.deepEqual(await store.read('session_summaries', 'one'), stale);
+  assert.deepEqual(await store.listSessionSummaries(), [healthy]);
+  assert.equal(text.mock.callCount(), 2);
+  assert.deepEqual(await store.read('session_summaries', 'one'), healthy);
+});
+
+test('legacy reports are summarized before the next full report is fetched', async (t) => {
+  const { store } = await setup();
+  t.after(() => store.close());
+  await transaction(store.database, ['sessions'], 'readwrite', async (tx) => {
+    for (const id of ['a', 'b', 'c']) {
+      const session = headlinedSession(id, '2026-09-22T00:00:00Z', 190);
+      await request(tx.objectStore('sessions').put({ session }, id));
+    }
+  });
+  const trace: string[] = [];
+  const get = IDBObjectStore.prototype.get;
+  t.mock.method(IDBObjectStore.prototype, 'get', function (this: IDBObjectStore, key: IDBValidKey) {
+    const read = get.call(this, key);
+    if (this.name === 'sessions') {
+      trace.push(`fetch ${key}`);
+      read.addEventListener('success', () => {
+        const result = read.result.session.result;
+        const analysis = result.analysis;
+        Object.defineProperty(result, 'analysis', {
+          configurable: true,
+          get() {
+            trace.push(`summarize ${key}`);
+            Object.defineProperty(result, 'analysis', { value: analysis });
+            return analysis;
+          },
+        });
+      });
+    }
+    return read;
+  });
+  const rows = await store.listSessionSummaries();
+  assert.deepEqual(
+    rows.map((row) => row.summary.headlines?.f0),
+    [190, 190, 190]
+  );
+  assert.deepEqual(trace, [
+    'fetch a',
+    'summarize a',
+    'fetch b',
+    'summarize b',
+    'fetch c',
+    'summarize c',
+  ]);
 });

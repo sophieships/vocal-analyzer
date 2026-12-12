@@ -13,12 +13,11 @@ import { segmented } from '../components/segmented';
 import { skeleton } from '../components/skeleton';
 import type * as J from '../job-rows';
 import { pendingDeletes } from '../pending-deletes';
-import { runtimeUsableWithoutAsking } from '../runtime-consent';
 import * as F from '../recordings-format';
 import { el } from '../shared/dom-helpers';
 import { uploadQueue } from '../upload-queue';
 import { batchNotice, showErrored } from '../list-notices';
-import { patchJobRow, type RowContext } from '../list-rows';
+import { patchJobRow, setFailedRowLocked, type RowContext } from '../list-rows';
 import { hasLibraryRows, librarySections, noMatchingRecordings } from './library-sections';
 import { adoptActiveJobs, listAll, practiceIds } from './library-data';
 import { libraryUndoSlot } from './library-undo-slot';
@@ -186,13 +185,10 @@ const nothingOpen = () => {
 };
 
 // From 1024 px a list with nothing open opens its latest recording (LIBRARY.md); the URL is
-// replaced, so Back never lands on the empty state. Without the analyzer nothing opens by itself.
+// replaced, so Back never lands on the empty state.
 function openLatest() {
   const id = nothingOpen() ? L.latestId(state.sessions) : null;
-  if (id)
-    void runtimeUsableWithoutAsking().then((ok) => {
-      if (ok && nothingOpen()) state.callbacks.onOpenLatest?.(id);
-    });
+  if (id) state.callbacks.onOpenLatest?.(id);
 }
 
 // Notices only for news no visible row carries: the list failing to load, a failure scrolled
@@ -361,6 +357,7 @@ function refresh() {
       const shown = (item: { id: string }) => !pendingDeletes.isPending('session:' + item.id);
       const next = {
         sessions: (data.items || []).filter(shown),
+        // eslint-disable-next-line no-restricted-syntax -- API payload narrows errored rows to ErroredSession
         errored: ((data.errored || []) as unknown as ErroredSession[]).filter(shown),
         practice: practice ?? state.practice,
         targets: data.targets || {},
@@ -436,7 +433,8 @@ function removeErrored(jobId: string) {
 function setErroredBusy(jobId: string, busy: boolean) {
   if (busy) state.busy[jobId] = true;
   else delete state.busy[jobId];
-  render();
+  const row = rowOf(jobId);
+  if (row?.hasAttribute('data-errored-id')) setFailedRowLocked(row, busy);
 }
 
 function rows() {

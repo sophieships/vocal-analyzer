@@ -1,7 +1,8 @@
 /*
  * The recap's one decision about a finished take, after the ear-first gate (recap-rating.ts):
- * Save or Discard. Save creates the practice record from the take log, then submits the held
- * analysis; Discard, after the Confirm sheet, deletes both.
+ * Save or Discard. Save asks for the analyzer where it is not downloaded, creates the practice
+ * record from the take log, then submits the held analysis; Discard, after the Confirm sheet,
+ * deletes both.
  */
 import { application } from '../application/bootstrap';
 import { ApplicationError } from '../application/contracts';
@@ -9,6 +10,8 @@ import type { PracticeRecordCreate2 } from '../application/generated';
 import { authErrorMessage } from '../shared/auth-fetch';
 import { setButtonKind } from '../components/button';
 import { confirmSheet } from '../components/confirm-sheet';
+import { setControlLocked } from '../shared/control-lock';
+import { analyzerCheckError } from '../runtime-consent';
 import { errorMessage } from '../shared/dom-helpers';
 import { exerciseName } from '../recordings-format';
 import type { TakeWriter } from '../application/take-log';
@@ -16,7 +19,7 @@ import { practiceTakeLog } from '../practice-take-log';
 import { createTakeRecovery, TAKE_RECORD_DELETED } from '../application/take-recovery';
 import { createRecapRating } from './recap-rating';
 import { registry } from './registry';
-import { heldJobId } from './take-machine';
+import { heldJobId, takeState } from './take-machine';
 import { contextFields } from '../application/take-records';
 import type { PracticeState, PracticeUI } from './types';
 
@@ -33,12 +36,18 @@ export interface RecapDecisionHost {
   showGauges(): void;
   /** Shows the take's figures beside the recap, which Stop emptied. */
   showTakeNumbers(): void;
-  advanceStage(): void;
+  resolveStage(outcome: 'saved' | 'discarded', switchToFree: boolean): void;
   /** Runs the exercise reload the recap held (library-loader.ts), such as a goal change's new plan. */
   reloadDeferred(): void;
   loadPracticeRecords(): void;
   /** Follows the saved take's analysis; `name` is the take's name in Recordings. */
   watchSavedAnalysis(jobId: string, name: string): void;
+  consentSignal(): AbortSignal;
+  /**
+   * Resolves true once the analyzer is there for the take's analysis: at once when it is
+   * installed, else after the download question and the download. False for Not now.
+   */
+  analyzerAgreed(this: void, signal: AbortSignal): Promise<boolean>;
 }
 
 export function createRecapDecision(host: RecapDecisionHost) {
@@ -56,6 +65,7 @@ export function createRecapDecision(host: RecapDecisionHost) {
     writer: host.writer,
     practice,
     revealed: () => {
+      ui.closeComparison?.();
       setButtonKind(ui.saveBtn, 'primary');
       host.showTakeNumbers();
       registry.call('onReveal', state);
@@ -76,14 +86,15 @@ export function createRecapDecision(host: RecapDecisionHost) {
   // A fresh recap: no rating, Save Secondary, and `render` to build the numbers on reveal.
   function resetRatingGate(render: () => void) {
     saveClosed = false;
+    lockRecapDecision(false);
     setButtonKind(ui.saveBtn, 'secondary');
     rating.reset(render);
   }
 
   function lockRecapDecision(locked: boolean) {
     deciding = locked;
-    ui.discardBtn.disabled = locked;
-    ui.saveBtn.disabled = locked || saveClosed;
+    setControlLocked(ui.discardBtn, locked);
+    setControlLocked(ui.saveBtn, locked || saveClosed);
   }
 
   // A 409 means the store holds a different body under this take's record id. When the record
@@ -98,6 +109,17 @@ export function createRecapDecision(host: RecapDecisionHost) {
       console.warn('Practice records could not be listed after a 409', error);
       return false;
     }
+  }
+
+  function closeRecap(outcome: 'saved' | 'discarded') {
+    const take = takeState(state);
+    state.lastSummary = null;
+    state.liveTake?.machine.dispatch({ type: 'decided', outcome });
+    if (outcome === 'discarded') host.showTakeNumbers();
+    host.clearSessionPanel();
+    host.showGauges();
+    host.resolveStage(outcome, take.kind === 'recap' && take.switchToFreePractice === true);
+    host.reloadDeferred();
   }
 
   // Discard keeps the active rung: the user discards a take to do it again. A take that was never
@@ -158,20 +180,36 @@ export function createRecapDecision(host: RecapDecisionHost) {
     }
     registry.call('onDiscard', state.take, state);
     setStatus('Stopped.');
-    state.lastSummary = null;
-    state.liveTake?.machine.dispatch({ type: 'decided', outcome: 'discarded' });
-    host.showTakeNumbers();
-    host.clearSessionPanel();
-    host.showGauges();
-    host.reloadDeferred();
+    closeRecap('discarded');
     return 'discarded';
   }
 
   function saveSummary() {
     if (deciding || !state.lastSummary) return;
     const s = state.lastSummary;
-    lockRecapDecision(true);
     ui.saveError.style.display = 'none';
+    const signal = host.consentSignal();
+    const agreed = host.analyzerAgreed(signal);
+    lockRecapDecision(true);
+    void agreed.then(
+      function (yes) {
+        if (yes) {
+          persist(s);
+          return;
+        }
+        lockRecapDecision(false);
+        if (!signal.aborted) ui.saveBtn.focus();
+      },
+      function (error: unknown) {
+        lockRecapDecision(false);
+        if (signal.aborted) return;
+        ui.saveBtn.focus();
+        ui.saveError = showAlert(ui.saveError, analyzerCheckError(error));
+      }
+    );
+  }
+
+  function persist(s: NonNullable<PracticeState['lastSummary']>) {
     // A failed rating write reports beside the rating, as it does from Show results; any other
     // failure reports under Save. Either gives focus back to Save once Save is enabled again, or
     // to Discard when the failure leaves Save disabled.
@@ -212,15 +250,8 @@ export function createRecapDecision(host: RecapDecisionHost) {
         if (!saved) throw new Error('The practice record was not saved.');
         registry.call('onSaved', saved, state);
         setStatus('Saved to your practice log.');
-        // Hand the bay back to the gauges, ready for the next take; the saved take's notice
-        // follows its analysis at the top of the column.
         host.watchSavedAnalysis(job_id, exerciseName(saved.exercise));
-        state.lastSummary = null;
-        state.liveTake?.machine.dispatch({ type: 'decided', outcome: 'saved' });
-        host.clearSessionPanel(); // the take lives in the log and its notice now, not the panel
-        host.showGauges();
-        host.advanceStage(); // move the ladder to the next rung after a saved take
-        host.reloadDeferred(); // a goal changed while the recap waited: its plan replaces this one now
+        closeRecap('saved');
         host.loadPracticeRecords(); // keep the recap delta fresh for the next take
       })
       .catch(async function (err: unknown) {
@@ -285,5 +316,5 @@ export function createRecapDecision(host: RecapDecisionHost) {
       });
   });
 
-  return { resetRatingGate, save: saveSummary, discard: discardSummary };
+  return { resetRatingGate, revealed: rating.shown, save: saveSummary, discard: discardSummary };
 }

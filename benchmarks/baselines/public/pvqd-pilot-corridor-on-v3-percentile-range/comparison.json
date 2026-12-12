@@ -1,0 +1,12 @@
+{
+  "baseline_name": "pvqd-pilot-corridor-on-v3-percentile-range",
+  "failures": [],
+  "passed": true,
+  "run_dir": "benchmarks/.artifacts/runs/pvqd-pilot-on/20261202T215031Z-75f3e50c",
+  "summary": {
+    "failure_count": 0,
+    "warning_count": 0
+  },
+  "total_files": 296,
+  "warnings": []
+}

@@ -40,29 +40,26 @@ dns_name() {
 case "${1:-}" in
     on)
         require_connected
-        # Keep tailscale's own output visible — it reports the mapping and
-        # cert-provisioning notes.
-        "$TAILSCALE" serve --bg --https=443 "http://127.0.0.1:$PORT"
-        # A blank URL framed as success is worse than an error: fail loudly
-        # if the DNS name can't be read (MagicDNS off, JSON shape change).
         if ! url="$(dns_name)" || [ -z "$url" ]; then
-            echo "serve accepted the config but the tailnet DNS name is unavailable (MagicDNS enabled?)." >&2
-            echo "Check: $TAILSCALE serve status" >&2
+            echo "The tailnet DNS name is unavailable. Check that MagicDNS is enabled." >&2
             exit 1
         fi
-        echo "Serving to your tailnet: https://$url"
-        echo "(HTTPS only, tailnet-only — not public internet exposure. First run may take"
-        echo " a few seconds while the Let's Encrypt certificate provisions.)"
-        # tailscale serve forwards the tailnet name as the Host header, and the server
-        # answers only the names it was given. Ask it the way a tailnet request would.
-        status="$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 \
-            -H "Host: $url" "http://127.0.0.1:$PORT/api/v1/health" || true)"
-        if [ "$status" = "400" ]; then
-            echo "The server does not answer requests for $url yet. Allow the name, then reinstall:" >&2
-            echo "  VOCAL_ALLOWED_HOSTS=$url make service-install" >&2
-        elif [ "$status" != "200" ]; then
-            echo "Could not reach the server on 127.0.0.1:$PORT to check that it answers $url." >&2
+
+        # Verify the running server using the same Host that Serve forwards.
+        # A key set in this shell alone says nothing about the running guard.
+        if ! curl --fail --silent --max-time 5 -H "Host: $url" \
+            "http://127.0.0.1:$PORT/api/v1/health" |
+            python3 -c 'import json,sys; health=json.load(sys.stdin); sys.exit(not (
+                health.get("status") == "ok" and health.get("shared_secret_enabled") is True
+            ))' 2>/dev/null; then
+            echo "Start the service with $url in VOCAL_ALLOWED_HOSTS and a configured access key before enabling Tailscale Serve." >&2
+            echo "See /docs/remote-access for setup." >&2
+            exit 1
         fi
+
+        "$TAILSCALE" serve --bg --https=443 "http://127.0.0.1:$PORT"
+        echo "Serving to your tailnet: https://$url"
+        echo "Only grant trusted devices access to this server's HTTPS port. The access key protects changes and live Practice."
         ;;
     off)
         "$TAILSCALE" serve --https=443 off

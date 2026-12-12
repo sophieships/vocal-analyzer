@@ -10,7 +10,6 @@ const config = { schema_version: 'realtime-config-v1', sample_rate_hz: 16000, ch
 const start = (id: string, overrides: object = {}) => ({
   id,
   type: 'start',
-  manifestUrl: 'https://example.test/runtime.json',
   config: { ...config, ...overrides },
 });
 /** 20 ms at 16 kHz of a 200 Hz sawtooth at amplitude 0.3, continuing from chunk `index - 1`. */

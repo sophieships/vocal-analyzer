@@ -69,7 +69,7 @@ def test_complete_details_with_segment_rows_and_a_chain_are_accepted() -> None:
             {"segment_scores": [_row(percent_within=-1)]},
             "between 0 and 100",
         ),
-        ({"phrase_text": "a" * 501}, "phrase_text"),
+        ({"phrase_text": "a" * 1001}, "phrase_text"),
         ({"phrase_text": 5}, "phrase_text"),
         (
             {"chain_vowel": "ee", "chain_index": 1},

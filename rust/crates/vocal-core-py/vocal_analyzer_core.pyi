@@ -1,10 +1,27 @@
 """Type stubs for the compiled binding; rust/crates/vocal-core-py/src/ defines it."""
 
 from collections.abc import Callable, Sequence
-from typing import Protocol
+from typing import Protocol, TypedDict
 
 import numpy as np
 import numpy.typing as npt
+
+def preprocess_saved_audio(
+    samples: npt.ArrayLike, rate: int, enabled: bool, minimum_s: float = 1.0
+) -> npt.NDArray[np.float64]: ...
+def score_ceiling(
+    samples: npt.ArrayLike, rate: int, ceiling: int, count: int, times: npt.ArrayLike
+) -> npt.NDArray[np.float64]: ...
+def saved_measure(
+    name: str, x: npt.ArrayLike, y: npt.ArrayLike, args: npt.ArrayLike
+) -> npt.NDArray[np.float64]: ...
+def decode_mp3(data: bytes, max_samples: int) -> tuple[npt.NDArray[np.float32], int]: ...
+def exercise_library_json(request: str) -> str: ...
+def exercise_target_profile_json(request: str) -> str: ...
+def extract_cpps(samples: npt.ArrayLike, sample_rate_hz: int) -> float | None: ...
+def saved_stage2_json(request: str, samples: npt.ArrayLike | None = None) -> str: ...
+def presentation_json(request: str) -> str: ...
+def goal_profile_json(request: str) -> str: ...
 
 class StreamingDecimator:
     def __init__(
@@ -343,7 +360,7 @@ def estimate_live_quality(
     periodicity_floor: float = 0.25,
 ) -> RealtimeQualityEstimate: ...
 
-# sibilant_frames.rs: the engine/sibilants.py decisions the live path uses.
+# sibilant_frames.rs: the benchmarks/sibilants.py decisions the live path uses.
 class SibilantCandidateFrame:
     def __init__(
         self,
@@ -473,3 +490,67 @@ class StreamingAnalyzer:
         self, samples: npt.ArrayLike, *, sample_rate_hz: float, timestamp_s: float
     ) -> str: ...
     def accept_pcm_json(self, pcm: bytes | bytearray | memoryview, meta_json: str) -> str: ...
+
+class Intensity(TypedDict):
+    mean_db: float | None
+    first_time_s: float
+    step_s: float
+    values_db: npt.NDArray[np.float64]
+
+class Ltas(TypedDict):
+    alpha_ratio_db: float | None
+    hammarberg_index_db: float | None
+    spectral_slope_db_per_oct: float | None
+    band_power: npt.NDArray[np.float64]
+
+def hnr_db(
+    samples: npt.ArrayLike, sample_rate_hz: int, *, min_pitch: float = 75.0
+) -> float | None: ...
+def intensity(
+    samples: npt.ArrayLike, sample_rate_hz: int, *, min_pitch: float = 75.0
+) -> Intensity: ...
+def ltas(samples: npt.ArrayLike, sample_rate_hz: int) -> Ltas | None: ...
+def perturbation(
+    samples: npt.ArrayLike, rate: float, f0: npt.ArrayLike, first_s: float, hop_s: float
+) -> dict[str, float | None]: ...
+
+class _SibilantBand(TypedDict):
+    center_of_gravity_hz: float
+    spread_hz: float
+    skewness: float
+    kurtosis: float
+    peak_freq_hz: float
+    frame_count: int
+    segment_count: int
+    total_duration_s: float
+
+def sibilant_batch(
+    pcm_16khz: npt.ArrayLike, voiced_times: npt.ArrayLike, source: npt.ArrayLike, source_rate: float, windows: npt.ArrayLike | None = None
+) -> dict[str, _SibilantBand | None]: ...
+
+class ProbPitchFrame(TypedDict):
+    time_s: float
+    f0_hz: float | None
+    voiced: bool
+    confidence: float
+
+def track_pitch_viterbi(
+    samples: npt.ArrayLike,
+    sample_rate_hz: int,
+    *,
+    pitch_floor_hz: float = ...,
+    pitch_ceiling_hz: float = ...,
+    hop_s: float = ...,
+    window_s: float = ...,
+    voicing_threshold: float | None = ...,
+    voicing_switch_cost: float | None = ...,
+    octave_cost_per_oct: float | None = ...,
+    nacf_weight: float | None = ...,
+    salience_weight: float | None = ...,
+) -> list[ProbPitchFrame]: ...
+def burg_formants(
+    samples: npt.ArrayLike, sample_rate: int, max_formant_hz: int = 5500, max_num_formants: int = 5
+) -> npt.NDArray[np.float64]: ...
+def resonance_scale_batch(
+    samples: npt.ArrayLike, sample_rate: int, pitch_times_s: npt.ArrayLike, pitch_f0_hz: npt.ArrayLike
+) -> dict[str, float] | str: ...

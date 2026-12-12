@@ -1,4 +1,8 @@
 {
+  "band_edge_tolerances": {
+    "expressiveness": 0.2,
+    "pitch": 2.0
+  },
   "catalog": {
     "fields": [
       {
@@ -40,6 +44,11 @@
         "family": "Resonance",
         "is_family_default": true,
         "key": "formant_dispersion"
+      },
+      {
+        "family": "Resonance",
+        "is_family_default": false,
+        "key": "resonance_scale"
       },
       {
         "family": "Resonance",
@@ -249,6 +258,7 @@
     "goal_profile": "custom_tracking_only",
     "goal_profile_chosen": false,
     "goal_profile_origin": null,
+    "goal_set_at": null,
     "show_classification": true,
     "supported_backends": [
       "auto",
@@ -263,6 +273,270 @@
     ],
     "whisper_backend": "auto",
     "whisper_model": "small"
+  },
+  "display": {
+    "high_f0": 175.0,
+    "minimum_rate": 16000,
+    "ranges": {
+      "expressiveness": {
+        "high": 6.0,
+        "label": "Continuity target",
+        "low": 3.0
+      },
+      "pitch": {
+        "high": 175,
+        "label": "Androgynous",
+        "low": 145
+      },
+      "resonance": {
+        "high": 1175,
+        "label": "Androgynous",
+        "low": 1100
+      },
+      "spectral_tilt": {
+        "high": 4,
+        "label": "Androgynous",
+        "low": 1
+      }
+    },
+    "reasons": {
+      "competing_scale_minimum": "ambiguous spectral match",
+      "correction_failed": "H1-H2 correction fell back",
+      "harmonics_above_nyquist": "pitch too high for H1-H2 at this sample rate",
+      "harmonics_invalid_pitch": "no usable median pitch for H1-H2",
+      "high_f0_burg_instability": "high F0 above 200 Hz",
+      "high_f0_suppression": "high F0 above the suppression threshold",
+      "incompatible_model": "model trained on other measurement methods",
+      "insufficient_usable_formants": "fewer than 3 usable formants",
+      "low_effective_bandwidth": "effective bandwidth at or below 4 kHz",
+      "low_snr": "low SNR",
+      "model_not_installed": "speaker model not installed",
+      "sample_rate_below_16khz": "sample rate below 16 kHz",
+      "scale_out_of_range": "outside the estimator's shift range",
+      "source_filter_coupling": "F0 close to F1",
+      "too_few_voiced_frames": "under 3 seconds of usable voiced speech",
+      "too_little_sound_variety": "not enough speech variety (e.g. a sustained vowel)",
+      "voice_quality_extraction_failed": "voice-quality extraction failed"
+    },
+    "scalars": {
+      "dynamism": [
+        {
+          "digits": 3,
+          "field": "pitch_dynamism_quotient",
+          "key": "pitch_dynamism_quotient",
+          "label": "Pitch Dynamism Quotient",
+          "unit": ""
+        }
+      ],
+      "expressiveness": [
+        {
+          "digits": 1,
+          "field": "std_dev_semitones",
+          "key": "pitch_expressiveness",
+          "label": "Pitch Expressiveness",
+          "unit": "ST"
+        }
+      ],
+      "formants": [
+        {
+          "digits": 1,
+          "field": "f1_median",
+          "key": "f1_median",
+          "label": "F1 median",
+          "unit": "Hz"
+        },
+        {
+          "digits": 1,
+          "field": "f2_median",
+          "key": "f2_median",
+          "label": "F2 median",
+          "unit": "Hz"
+        },
+        {
+          "digits": 1,
+          "field": "f3_median",
+          "key": "f3_median",
+          "label": "F3 median",
+          "unit": "Hz"
+        },
+        {
+          "digits": 1,
+          "field": "f4_median",
+          "key": "f4_median",
+          "label": "F4 median",
+          "unit": "Hz"
+        },
+        {
+          "digits": 0,
+          "field": "formant_ceiling_hz",
+          "key": "formant_ceiling_hz",
+          "label": "Formant ceiling",
+          "unit": "Hz"
+        },
+        {
+          "digits": 0,
+          "field": "num_voiced_frames",
+          "key": "num_voiced_frames",
+          "label": "Voiced frames",
+          "unit": ""
+        }
+      ],
+      "length": [
+        {
+          "digits": 2,
+          "field": "vtl_cm",
+          "key": "vtl_cm",
+          "label": "Apparent tract length",
+          "unit": "cm"
+        }
+      ],
+      "sibilants": [
+        {
+          "digits": 0,
+          "field": "spread_hz",
+          "key": "sibilant_spread",
+          "label": "Sibilant spectral spread",
+          "unit": "Hz"
+        },
+        {
+          "digits": 3,
+          "field": "skewness",
+          "key": "sibilant_skewness",
+          "label": "Sibilant spectral skewness",
+          "unit": ""
+        },
+        {
+          "digits": 3,
+          "field": "kurtosis",
+          "key": "sibilant_kurtosis",
+          "label": "Sibilant spectral kurtosis",
+          "unit": ""
+        }
+      ],
+      "voice_quality": [
+        {
+          "digits": 1,
+          "field": "cpps_db",
+          "key": "cpps_db",
+          "label": "CPPS (Vocal Clarity)",
+          "unit": "dB"
+        },
+        {
+          "digits": 1,
+          "field": "alpha_ratio_db",
+          "key": "alpha_ratio",
+          "label": "Alpha Ratio (LTAS)",
+          "unit": "dB"
+        },
+        {
+          "digits": 1,
+          "field": "hammarberg_index_db",
+          "key": "hammarberg_index",
+          "label": "Hammarberg Index",
+          "unit": "dB"
+        },
+        {
+          "digits": 1,
+          "field": "spectral_slope_db_per_oct",
+          "key": "spectral_slope",
+          "label": "Spectral Slope",
+          "unit": "dB/oct"
+        },
+        {
+          "digits": 3,
+          "field": "jitter_local_percent",
+          "key": "jitter_local",
+          "label": "Local Jitter",
+          "unit": "%"
+        },
+        {
+          "digits": 3,
+          "field": "shimmer_local_percent",
+          "key": "shimmer_local",
+          "label": "Local Shimmer",
+          "unit": "%"
+        }
+      ]
+    },
+    "warning_openings": {
+      "clipping_detected": "Recording appears clipped",
+      "high_f0_burg_instability": "High pitch makes formant tracking less accurate",
+      "low_effective_bandwidth": "Recording lacks high frequencies",
+      "low_snr": "Recording appears noisy",
+      "sample_rate_below_16khz": "Sample rate is below 16 kHz"
+    }
+  },
+  "display_fields": {
+    "audio_info": [
+      "duration_seconds",
+      "sample_rate"
+    ],
+    "f0_tilt_coherence": [
+      "score",
+      "classification"
+    ],
+    "harmonicity": [
+      "mean_hnr_db"
+    ],
+    "pitch": [
+      "median",
+      "range",
+      "percentage_voiced",
+      "p5_hz",
+      "p95_hz",
+      "iqr_hz",
+      "std_dev_semitones",
+      "pitch_dynamism_quotient"
+    ],
+    "resonance_scale": [
+      "scale",
+      "interval_low",
+      "interval_high",
+      "voiced_s",
+      "fit_rms_db",
+      "template_variety"
+    ],
+    "sibilants": [
+      "center_of_gravity_hz",
+      "spread_hz",
+      "skewness",
+      "kurtosis",
+      "method",
+      "segment_count",
+      "total_duration_s"
+    ],
+    "speaker_similarity": [
+      "cosine_similarity",
+      "reference_name",
+      "embedding_model_name",
+      "embedding_model_version",
+      "reference_model_name",
+      "reference_model_version"
+    ],
+    "voice_quality": [
+      "preferred_metric",
+      "raw_h1_h2_suppressed_at_high_f0",
+      "correction_failed",
+      "raw_h1_h2_db",
+      "corrected_h1_h2_db",
+      "h1_a3_db",
+      "cpps_db",
+      "alpha_ratio_db",
+      "hammarberg_index_db",
+      "spectral_slope_db_per_oct",
+      "jitter_local_percent",
+      "shimmer_local_percent"
+    ],
+    "voice_quality_perception": [
+      "severity",
+      "roughness",
+      "breathiness",
+      "strain",
+      "uncertainty_mae",
+      "model_name",
+      "model_version",
+      "evidence_status"
+    ]
   },
   "docs_links": {
     "alpha_ratio": "/docs/spectral#alpha-ratio",
@@ -286,7 +560,8 @@
     "pitch_dynamism_quotient": "/docs/pitch#relative-pitch-variation",
     "pitch_expressiveness": "/docs/pitch#expressiveness",
     "pitch_range": "/docs/pitch#pitch-range",
-    "resonance_f1_f3": "/docs/practice#live-numbers-are-not-the-saved-analysis",
+    "resonance_f1_f3": "/docs/resonance#resonance-f1f3",
+    "resonance_scale": "/docs/resonance#resonance-scale",
     "sample_rate": "/docs/recording#accepted-files",
     "shimmer_local": "/docs/quality#jitter-shimmer",
     "sibilant_cog": "/docs/spectral#sibilant-cog",
@@ -297,7 +572,7 @@
     "spectral_slope": "/docs/spectral#spectral-slope",
     "voice_quality": "/docs/quality#voice-quality-h1",
     "voice_quality_perception": "/docs/quality#voice-quality-estimated",
-    "vtl_cm": "/docs/resonance#vocal-tract-length"
+    "vtl_cm": "/docs/resonance#apparent-tract-length"
   },
   "evidence": {
     "metrics": [
@@ -446,6 +721,12 @@
         "tier": "experimental"
       },
       {
+        "description": "An early-stage measurement with less evidence behind it.",
+        "key": "resonance_scale",
+        "label": "Experimental",
+        "tier": "experimental"
+      },
+      {
         "description": "Reported for context. It isn't compared with outside reference measurements or with the project's saved benchmark results.",
         "key": "sample_rate",
         "label": "Descriptive only",
@@ -537,3999 +818,11 @@
     },
     "validation_boundary": "Evidence status for acoustic metrics and explicitly labeled PVQD voice-quality perception metrics only. These tiers do not claim perceived gender, listener-gender classification, clinical, or outcome validation."
   },
-  "exercises": {
-    "androgynous_reference": {
-      "items": [
-        {
-          "cue": "Hum through a straw, or on 'mmm', and feel the buzz on your lips. Keep it easy.",
-          "duration_s": 8.0,
-          "id": "sovte-warmup",
-          "kind": "sovte_warmup",
-          "metric": "pitch_hz",
-          "schema_version": "exercise-definition-v2",
-          "scoring_enabled": true,
-          "separation_policy": null,
-          "sequences": [],
-          "stage_kind": "warmup",
-          "summary": "An easy hum to start.",
-          "syllable_points": [],
-          "targets": [
-            {
-              "time_s": 0.0,
-              "value": 180.0
-            },
-            {
-              "time_s": 8.0,
-              "value": 180.0
-            }
-          ],
-          "title": "Warmup, straw hum",
-          "tolerance": 290.0,
-          "tolerance_unit": "cents"
-        },
-        {
-          "cue": "Hold one easy note on 'ah', at an effort you could keep up.",
-          "duration_s": 8.0,
-          "id": "constant-pitch",
-          "kind": "constant_pitch",
-          "metric": "pitch_hz",
-          "schema_version": "exercise-definition-v2",
-          "scoring_enabled": true,
-          "separation_policy": null,
-          "sequences": [],
-          "stage_kind": "drill",
-          "summary": "Hold a steady pitch near your recent median.",
-          "syllable_points": [],
-          "targets": [
-            {
-              "time_s": 0.0,
-              "value": 180.0
-            },
-            {
-              "time_s": 8.0,
-              "value": 180.0
-            }
-          ],
-          "title": "Constant pitch",
-          "tolerance": 115.0,
-          "tolerance_unit": "cents"
-        },
-        {
-          "cue": "Glide evenly across your easy range. If it takes effort, make the glide smaller.",
-          "duration_s": 8.0,
-          "id": "pitch-glide",
-          "kind": "pitch_glide",
-          "metric": "pitch_hz",
-          "schema_version": "exercise-definition-v2",
-          "scoring_enabled": true,
-          "separation_policy": "scored",
-          "sequences": [],
-          "stage_kind": "drill",
-          "summary": "Glide across your recent comfortable pitch range.",
-          "syllable_points": [],
-          "targets": [
-            {
-              "time_s": 0.0,
-              "value": 160.0
-            },
-            {
-              "time_s": 8.0,
-              "value": 200.0
-            }
-          ],
-          "title": "Pitch glide",
-          "tolerance": 175.0,
-          "tolerance_unit": "cents"
-        },
-        {
-          "cue": "Step up and down as on stairs. Settle on each note before the next.",
-          "duration_s": 10.0,
-          "id": "pitch-stair",
-          "kind": "pitch_stair",
-          "metric": "pitch_hz",
-          "schema_version": "exercise-definition-v2",
-          "scoring_enabled": true,
-          "separation_policy": "scored",
-          "sequences": [],
-          "stage_kind": "drill",
-          "summary": "Step between low, middle and high targets.",
-          "syllable_points": [],
-          "targets": [
-            {
-              "time_s": 0.0,
-              "value": 160.0
-            },
-            {
-              "time_s": 2.5,
-              "value": 180.0
-            },
-            {
-              "time_s": 5.0,
-              "value": 200.0
-            },
-            {
-              "time_s": 7.5,
-              "value": 180.0
-            },
-            {
-              "time_s": 10.0,
-              "value": 160.0
-            }
-          ],
-          "title": "Pitch stair",
-          "tolerance": 155.0,
-          "tolerance_unit": "cents"
-        },
-        {
-          "cue": "Chant 'na-na-na' softly and evenly.",
-          "duration_s": 10.0,
-          "id": "chant",
-          "kind": "chant",
-          "metric": "pitch_hz",
-          "schema_version": "exercise-definition-v2",
-          "scoring_enabled": true,
-          "separation_policy": null,
-          "sequences": [],
-          "stage_kind": "drill",
-          "summary": "Chant on one note, close to your recent pitch.",
-          "syllable_points": [],
-          "targets": [
-            {
-              "time_s": 0.0,
-              "value": 180.0
-            },
-            {
-              "time_s": 10.0,
-              "value": 180.0
-            }
-          ],
-          "title": "Chant",
-          "tolerance": 95.0,
-          "tolerance_unit": "cents"
-        },
-        {
-          "cue": "Rise toward the end, as when you ask 'right?'.",
-          "duration_s": 9.0,
-          "id": "intonation-arc",
-          "kind": "intonation",
-          "metric": "pitch_hz",
-          "schema_version": "exercise-definition-v2",
-          "scoring_enabled": true,
-          "separation_policy": "unscored-narrow-span",
-          "sequences": [],
-          "stage_kind": "drill",
-          "summary": "Follow a small rise and fall, as in a question.",
-          "syllable_points": [],
-          "targets": [
-            {
-              "time_s": 0.0,
-              "value": 180.0
-            },
-            {
-              "time_s": 3.0,
-              "value": 192.0
-            },
-            {
-              "time_s": 6.0,
-              "value": 180.0
-            },
-            {
-              "time_s": 9.0,
-              "value": 200.0
-            }
-          ],
-          "title": "Intonation arc",
-          "tolerance": 155.0,
-          "tolerance_unit": "cents"
-        },
-        {
-          "cue": "Try a brighter vowel, then a darker one, and listen to the difference.",
-          "duration_s": 10.0,
-          "id": "resonance-target",
-          "kind": "resonance_target",
-          "metric": "formant_dispersion_hz",
-          "schema_version": "exercise-definition-v2",
-          "scoring_enabled": false,
-          "separation_policy": null,
-          "sequences": [
-            {
-              "description": "as in see",
-              "end": "stop",
-              "group": "chain-ee",
-              "id": "chain-ee-1",
-              "segments": [
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "ee-1-1",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "see",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "ee-1-2",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "see three",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "ee-1-3",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "see three trees",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "ee-1-4",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "we see three green trees",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "ee-1-5",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "we see three green trees each evening",
-                  "title": null
-                }
-              ],
-              "start": "first",
-              "supplied_group": null,
-              "title": "ee"
-            },
-            {
-              "description": "as in see",
-              "end": "stop",
-              "group": "chain-ee",
-              "id": "chain-ee-2",
-              "segments": [
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "ee-2-1",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "keep",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "ee-2-2",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "keep sweet",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "ee-2-3",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "keep sweet peas",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "ee-2-4",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "Jean keeps sweet peas",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "ee-2-5",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "Jean keeps sweet peas each week",
-                  "title": null
-                }
-              ],
-              "start": "first",
-              "supplied_group": null,
-              "title": "ee"
-            },
-            {
-              "description": "as in bed",
-              "end": "stop",
-              "group": "chain-eh",
-              "id": "chain-eh-1",
-              "segments": [
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "eh-1-1",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "bed",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "eh-1-2",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "red bed",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "eh-1-3",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "ten red beds",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "eh-1-4",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "Ben sent ten red beds",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "eh-1-5",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "Ben sent ten red beds, then left",
-                  "title": null
-                }
-              ],
-              "start": "first",
-              "supplied_group": null,
-              "title": "eh"
-            },
-            {
-              "description": "as in bed",
-              "end": "stop",
-              "group": "chain-eh",
-              "id": "chain-eh-2",
-              "segments": [
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "eh-2-1",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "fed",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "eh-2-2",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "fed Jen",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "eh-2-3",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "fed Jen eggs",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "eh-2-4",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "Fred fed Jen eggs",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "eh-2-5",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "Fred fed Jen eggs, then fresh bread",
-                  "title": null
-                }
-              ],
-              "start": "first",
-              "supplied_group": null,
-              "title": "eh"
-            },
-            {
-              "description": "as in day",
-              "end": "stop",
-              "group": "chain-ay",
-              "id": "chain-ay-1",
-              "segments": [
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "ay-1-1",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "rain",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "ay-1-2",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "gray rain",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "ay-1-3",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "gray rain came",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "ay-1-4",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "gray rain came today",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "ay-1-5",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "gray rain came late today, they say",
-                  "title": null
-                }
-              ],
-              "start": "first",
-              "supplied_group": null,
-              "title": "ay"
-            },
-            {
-              "description": "as in day",
-              "end": "stop",
-              "group": "chain-ay",
-              "id": "chain-ay-2",
-              "segments": [
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "ay-2-1",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "name",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "ay-2-2",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "same name",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "ay-2-3",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "same name today",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "ay-2-4",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "Jane gave the same name today",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "ay-2-5",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "Jane gave the same name eight days straight",
-                  "title": null
-                }
-              ],
-              "start": "first",
-              "supplied_group": null,
-              "title": "ay"
-            },
-            {
-              "description": "as in father, in General American English; no r follows the vowel, because r moves the reading",
-              "end": "stop",
-              "group": "chain-ah",
-              "id": "chain-ah-1",
-              "segments": [
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "ah-1-1",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "hot",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "ah-1-2",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "hot pot",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "ah-1-3",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "Tom's hot pot",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "ah-1-4",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "Tom got a hot pot",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "ah-1-5",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "Tom got a hot pot on top",
-                  "title": null
-                }
-              ],
-              "start": "first",
-              "supplied_group": null,
-              "title": "ah"
-            },
-            {
-              "description": "as in father, in General American English; no r follows the vowel, because r moves the reading",
-              "end": "stop",
-              "group": "chain-ah",
-              "id": "chain-ah-2",
-              "segments": [
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "ah-2-1",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "spa",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "ah-2-2",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "calm spa",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "ah-2-3",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "Mom's calm spa",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "ah-2-4",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "Bob got a calm spa job",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "ah-2-5",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "Bob got a calm spa job like Mom's",
-                  "title": null
-                }
-              ],
-              "start": "first",
-              "supplied_group": null,
-              "title": "ah"
-            },
-            {
-              "description": "as in go",
-              "end": "stop",
-              "group": "chain-oh",
-              "id": "chain-oh-1",
-              "segments": [
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "oh-1-1",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "go",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "oh-1-2",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "go home",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "oh-1-3",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "go home slowly",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "oh-1-4",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "Joe goes home slowly",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "oh-1-5",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "Joe goes home slowly over snow",
-                  "title": null
-                }
-              ],
-              "start": "first",
-              "supplied_group": null,
-              "title": "oh"
-            },
-            {
-              "description": "as in go",
-              "end": "stop",
-              "group": "chain-oh",
-              "id": "chain-oh-2",
-              "segments": [
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "oh-2-1",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "boat",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "oh-2-2",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "old boat",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "oh-2-3",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "old gold boat",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "oh-2-4",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "Rose rows an old gold boat",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "oh-2-5",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "Rose rows an old gold boat alone",
-                  "title": null
-                }
-              ],
-              "start": "first",
-              "supplied_group": null,
-              "title": "oh"
-            },
-            {
-              "description": "as in too",
-              "end": "stop",
-              "group": "chain-oo",
-              "id": "chain-oo-1",
-              "segments": [
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "oo-1-1",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "moon",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "oo-1-2",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "blue moon",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "oo-1-3",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "two blue moons",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "oo-1-4",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "Sue drew two blue moons",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "oo-1-5",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "Sue drew two blue moons in June",
-                  "title": null
-                }
-              ],
-              "start": "first",
-              "supplied_group": null,
-              "title": "oo"
-            },
-            {
-              "description": "as in too",
-              "end": "stop",
-              "group": "chain-oo",
-              "id": "chain-oo-2",
-              "segments": [
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "oo-2-1",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "soup",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "oo-2-2",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "cool soup",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "oo-2-3",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "cool soup at noon",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "oo-2-4",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "Lou's cool soup at noon",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "oo-2-5",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "Lou spoons cool soup at noon, too",
-                  "title": null
-                }
-              ],
-              "start": "first",
-              "supplied_group": null,
-              "title": "oo"
-            }
-          ],
-          "stage_kind": "drill",
-          "summary": "Watch your live resonance move. It is not scored.",
-          "syllable_points": [],
-          "targets": [],
-          "title": "Resonance target",
-          "tolerance": 120.0,
-          "tolerance_unit": "hz"
-        },
-        {
-          "cue": "Answer out loud as you would in conversation: what did you have for breakfast?",
-          "duration_s": 8.0,
-          "id": "carryover-prompt",
-          "kind": "carryover_prompt",
-          "metric": "pitch_hz",
-          "schema_version": "exercise-definition-v2",
-          "scoring_enabled": true,
-          "separation_policy": null,
-          "sequences": [],
-          "stage_kind": "carryover",
-          "summary": "Speak freely with the gauges hidden.",
-          "syllable_points": [],
-          "targets": [
-            {
-              "time_s": 0.0,
-              "value": 180.0
-            },
-            {
-              "time_s": 8.0,
-              "value": 180.0
-            }
-          ],
-          "title": "Carryover, say it like you'd say it",
-          "tolerance": 230.0,
-          "tolerance_unit": "cents"
-        }
-      ],
-      "profile": {
-        "history_count": 0,
-        "pitch_anchor_hz": 180.0,
-        "pitch_anchor_source": "default",
-        "pitch_high_hz": 200.0,
-        "pitch_low_hz": 160.0
-      },
-      "schema_version": "exercise-library-v1",
-      "session_plan": {
-        "plan_id": "guided-balanced",
-        "rationale": "A starter session. It changes as you save takes.",
-        "schema_version": "session-plan-v1",
-        "stages": [
-          {
-            "duration_s": 120.0,
-            "exercise_id": "sovte-warmup",
-            "stage_kind": "warmup",
-            "title": "Warmup, straw hum"
-          },
-          {
-            "duration_s": 180.0,
-            "exercise_id": "pitch-glide",
-            "stage_kind": "drill",
-            "title": "Pitch glide"
-          },
-          {
-            "duration_s": 120.0,
-            "exercise_id": "carryover-prompt",
-            "stage_kind": "carryover",
-            "title": "Carryover, say it like you'd say it"
-          }
-        ],
-        "title": "Balanced"
-      }
-    },
-    "custom_tracking_only": {
-      "items": [
-        {
-          "cue": "Hum through a straw, or on 'mmm', and feel the buzz on your lips. Keep it easy.",
-          "duration_s": 8.0,
-          "id": "sovte-warmup",
-          "kind": "sovte_warmup",
-          "metric": "pitch_hz",
-          "schema_version": "exercise-definition-v2",
-          "scoring_enabled": true,
-          "separation_policy": null,
-          "sequences": [],
-          "stage_kind": "warmup",
-          "summary": "An easy hum to start.",
-          "syllable_points": [],
-          "targets": [
-            {
-              "time_s": 0.0,
-              "value": 180.0
-            },
-            {
-              "time_s": 8.0,
-              "value": 180.0
-            }
-          ],
-          "title": "Warmup, straw hum",
-          "tolerance": 290.0,
-          "tolerance_unit": "cents"
-        },
-        {
-          "cue": "Hold one easy note on 'ah', at an effort you could keep up.",
-          "duration_s": 8.0,
-          "id": "constant-pitch",
-          "kind": "constant_pitch",
-          "metric": "pitch_hz",
-          "schema_version": "exercise-definition-v2",
-          "scoring_enabled": true,
-          "separation_policy": null,
-          "sequences": [],
-          "stage_kind": "drill",
-          "summary": "Hold a steady pitch near your recent median.",
-          "syllable_points": [],
-          "targets": [
-            {
-              "time_s": 0.0,
-              "value": 180.0
-            },
-            {
-              "time_s": 8.0,
-              "value": 180.0
-            }
-          ],
-          "title": "Constant pitch",
-          "tolerance": 115.0,
-          "tolerance_unit": "cents"
-        },
-        {
-          "cue": "Glide evenly across your easy range. If it takes effort, make the glide smaller.",
-          "duration_s": 8.0,
-          "id": "pitch-glide",
-          "kind": "pitch_glide",
-          "metric": "pitch_hz",
-          "schema_version": "exercise-definition-v2",
-          "scoring_enabled": true,
-          "separation_policy": "scored",
-          "sequences": [],
-          "stage_kind": "drill",
-          "summary": "Glide across your recent comfortable pitch range.",
-          "syllable_points": [],
-          "targets": [
-            {
-              "time_s": 0.0,
-              "value": 160.0
-            },
-            {
-              "time_s": 8.0,
-              "value": 200.0
-            }
-          ],
-          "title": "Pitch glide",
-          "tolerance": 175.0,
-          "tolerance_unit": "cents"
-        },
-        {
-          "cue": "Step up and down as on stairs. Settle on each note before the next.",
-          "duration_s": 10.0,
-          "id": "pitch-stair",
-          "kind": "pitch_stair",
-          "metric": "pitch_hz",
-          "schema_version": "exercise-definition-v2",
-          "scoring_enabled": true,
-          "separation_policy": "scored",
-          "sequences": [],
-          "stage_kind": "drill",
-          "summary": "Step between low, middle and high targets.",
-          "syllable_points": [],
-          "targets": [
-            {
-              "time_s": 0.0,
-              "value": 160.0
-            },
-            {
-              "time_s": 2.5,
-              "value": 180.0
-            },
-            {
-              "time_s": 5.0,
-              "value": 200.0
-            },
-            {
-              "time_s": 7.5,
-              "value": 180.0
-            },
-            {
-              "time_s": 10.0,
-              "value": 160.0
-            }
-          ],
-          "title": "Pitch stair",
-          "tolerance": 155.0,
-          "tolerance_unit": "cents"
-        },
-        {
-          "cue": "Chant 'na-na-na' softly and evenly.",
-          "duration_s": 10.0,
-          "id": "chant",
-          "kind": "chant",
-          "metric": "pitch_hz",
-          "schema_version": "exercise-definition-v2",
-          "scoring_enabled": true,
-          "separation_policy": null,
-          "sequences": [],
-          "stage_kind": "drill",
-          "summary": "Chant on one note, close to your recent pitch.",
-          "syllable_points": [],
-          "targets": [
-            {
-              "time_s": 0.0,
-              "value": 180.0
-            },
-            {
-              "time_s": 10.0,
-              "value": 180.0
-            }
-          ],
-          "title": "Chant",
-          "tolerance": 95.0,
-          "tolerance_unit": "cents"
-        },
-        {
-          "cue": "Rise toward the end, as when you ask 'right?'.",
-          "duration_s": 9.0,
-          "id": "intonation-arc",
-          "kind": "intonation",
-          "metric": "pitch_hz",
-          "schema_version": "exercise-definition-v2",
-          "scoring_enabled": true,
-          "separation_policy": "unscored-narrow-span",
-          "sequences": [],
-          "stage_kind": "drill",
-          "summary": "Follow a small rise and fall, as in a question.",
-          "syllable_points": [],
-          "targets": [
-            {
-              "time_s": 0.0,
-              "value": 180.0
-            },
-            {
-              "time_s": 3.0,
-              "value": 192.0
-            },
-            {
-              "time_s": 6.0,
-              "value": 180.0
-            },
-            {
-              "time_s": 9.0,
-              "value": 200.0
-            }
-          ],
-          "title": "Intonation arc",
-          "tolerance": 155.0,
-          "tolerance_unit": "cents"
-        },
-        {
-          "cue": "Try a brighter vowel, then a darker one, and listen to the difference.",
-          "duration_s": 10.0,
-          "id": "resonance-target",
-          "kind": "resonance_target",
-          "metric": "formant_dispersion_hz",
-          "schema_version": "exercise-definition-v2",
-          "scoring_enabled": false,
-          "separation_policy": null,
-          "sequences": [
-            {
-              "description": "as in see",
-              "end": "stop",
-              "group": "chain-ee",
-              "id": "chain-ee-1",
-              "segments": [
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "ee-1-1",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "see",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "ee-1-2",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "see three",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "ee-1-3",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "see three trees",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "ee-1-4",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "we see three green trees",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "ee-1-5",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "we see three green trees each evening",
-                  "title": null
-                }
-              ],
-              "start": "first",
-              "supplied_group": null,
-              "title": "ee"
-            },
-            {
-              "description": "as in see",
-              "end": "stop",
-              "group": "chain-ee",
-              "id": "chain-ee-2",
-              "segments": [
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "ee-2-1",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "keep",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "ee-2-2",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "keep sweet",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "ee-2-3",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "keep sweet peas",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "ee-2-4",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "Jean keeps sweet peas",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "ee-2-5",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "Jean keeps sweet peas each week",
-                  "title": null
-                }
-              ],
-              "start": "first",
-              "supplied_group": null,
-              "title": "ee"
-            },
-            {
-              "description": "as in bed",
-              "end": "stop",
-              "group": "chain-eh",
-              "id": "chain-eh-1",
-              "segments": [
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "eh-1-1",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "bed",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "eh-1-2",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "red bed",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "eh-1-3",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "ten red beds",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "eh-1-4",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "Ben sent ten red beds",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "eh-1-5",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "Ben sent ten red beds, then left",
-                  "title": null
-                }
-              ],
-              "start": "first",
-              "supplied_group": null,
-              "title": "eh"
-            },
-            {
-              "description": "as in bed",
-              "end": "stop",
-              "group": "chain-eh",
-              "id": "chain-eh-2",
-              "segments": [
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "eh-2-1",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "fed",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "eh-2-2",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "fed Jen",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "eh-2-3",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "fed Jen eggs",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "eh-2-4",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "Fred fed Jen eggs",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "eh-2-5",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "Fred fed Jen eggs, then fresh bread",
-                  "title": null
-                }
-              ],
-              "start": "first",
-              "supplied_group": null,
-              "title": "eh"
-            },
-            {
-              "description": "as in day",
-              "end": "stop",
-              "group": "chain-ay",
-              "id": "chain-ay-1",
-              "segments": [
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "ay-1-1",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "rain",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "ay-1-2",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "gray rain",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "ay-1-3",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "gray rain came",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "ay-1-4",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "gray rain came today",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "ay-1-5",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "gray rain came late today, they say",
-                  "title": null
-                }
-              ],
-              "start": "first",
-              "supplied_group": null,
-              "title": "ay"
-            },
-            {
-              "description": "as in day",
-              "end": "stop",
-              "group": "chain-ay",
-              "id": "chain-ay-2",
-              "segments": [
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "ay-2-1",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "name",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "ay-2-2",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "same name",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "ay-2-3",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "same name today",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "ay-2-4",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "Jane gave the same name today",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "ay-2-5",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "Jane gave the same name eight days straight",
-                  "title": null
-                }
-              ],
-              "start": "first",
-              "supplied_group": null,
-              "title": "ay"
-            },
-            {
-              "description": "as in father, in General American English; no r follows the vowel, because r moves the reading",
-              "end": "stop",
-              "group": "chain-ah",
-              "id": "chain-ah-1",
-              "segments": [
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "ah-1-1",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "hot",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "ah-1-2",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "hot pot",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "ah-1-3",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "Tom's hot pot",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "ah-1-4",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "Tom got a hot pot",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "ah-1-5",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "Tom got a hot pot on top",
-                  "title": null
-                }
-              ],
-              "start": "first",
-              "supplied_group": null,
-              "title": "ah"
-            },
-            {
-              "description": "as in father, in General American English; no r follows the vowel, because r moves the reading",
-              "end": "stop",
-              "group": "chain-ah",
-              "id": "chain-ah-2",
-              "segments": [
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "ah-2-1",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "spa",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "ah-2-2",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "calm spa",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "ah-2-3",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "Mom's calm spa",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "ah-2-4",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "Bob got a calm spa job",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "ah-2-5",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "Bob got a calm spa job like Mom's",
-                  "title": null
-                }
-              ],
-              "start": "first",
-              "supplied_group": null,
-              "title": "ah"
-            },
-            {
-              "description": "as in go",
-              "end": "stop",
-              "group": "chain-oh",
-              "id": "chain-oh-1",
-              "segments": [
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "oh-1-1",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "go",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "oh-1-2",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "go home",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "oh-1-3",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "go home slowly",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "oh-1-4",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "Joe goes home slowly",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "oh-1-5",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "Joe goes home slowly over snow",
-                  "title": null
-                }
-              ],
-              "start": "first",
-              "supplied_group": null,
-              "title": "oh"
-            },
-            {
-              "description": "as in go",
-              "end": "stop",
-              "group": "chain-oh",
-              "id": "chain-oh-2",
-              "segments": [
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "oh-2-1",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "boat",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "oh-2-2",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "old boat",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "oh-2-3",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "old gold boat",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "oh-2-4",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "Rose rows an old gold boat",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "oh-2-5",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "Rose rows an old gold boat alone",
-                  "title": null
-                }
-              ],
-              "start": "first",
-              "supplied_group": null,
-              "title": "oh"
-            },
-            {
-              "description": "as in too",
-              "end": "stop",
-              "group": "chain-oo",
-              "id": "chain-oo-1",
-              "segments": [
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "oo-1-1",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "moon",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "oo-1-2",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "blue moon",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "oo-1-3",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "two blue moons",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "oo-1-4",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "Sue drew two blue moons",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "oo-1-5",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "Sue drew two blue moons in June",
-                  "title": null
-                }
-              ],
-              "start": "first",
-              "supplied_group": null,
-              "title": "oo"
-            },
-            {
-              "description": "as in too",
-              "end": "stop",
-              "group": "chain-oo",
-              "id": "chain-oo-2",
-              "segments": [
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "oo-2-1",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "soup",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "oo-2-2",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "cool soup",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "oo-2-3",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "cool soup at noon",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "oo-2-4",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "Lou's cool soup at noon",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "oo-2-5",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "Lou spoons cool soup at noon, too",
-                  "title": null
-                }
-              ],
-              "start": "first",
-              "supplied_group": null,
-              "title": "oo"
-            }
-          ],
-          "stage_kind": "drill",
-          "summary": "Watch your live resonance move. It is not scored.",
-          "syllable_points": [],
-          "targets": [],
-          "title": "Resonance target",
-          "tolerance": 120.0,
-          "tolerance_unit": "hz"
-        },
-        {
-          "cue": "Answer out loud as you would in conversation: what did you have for breakfast?",
-          "duration_s": 8.0,
-          "id": "carryover-prompt",
-          "kind": "carryover_prompt",
-          "metric": "pitch_hz",
-          "schema_version": "exercise-definition-v2",
-          "scoring_enabled": true,
-          "separation_policy": null,
-          "sequences": [],
-          "stage_kind": "carryover",
-          "summary": "Speak freely with the gauges hidden.",
-          "syllable_points": [],
-          "targets": [
-            {
-              "time_s": 0.0,
-              "value": 180.0
-            },
-            {
-              "time_s": 8.0,
-              "value": 180.0
-            }
-          ],
-          "title": "Carryover, say it like you'd say it",
-          "tolerance": 230.0,
-          "tolerance_unit": "cents"
-        }
-      ],
-      "profile": {
-        "history_count": 0,
-        "pitch_anchor_hz": 180.0,
-        "pitch_anchor_source": "default",
-        "pitch_high_hz": 200.0,
-        "pitch_low_hz": 160.0
-      },
-      "schema_version": "exercise-library-v1",
-      "session_plan": {
-        "plan_id": "guided-balanced",
-        "rationale": "A starter session. It changes as you save takes.",
-        "schema_version": "session-plan-v1",
-        "stages": [
-          {
-            "duration_s": 120.0,
-            "exercise_id": "sovte-warmup",
-            "stage_kind": "warmup",
-            "title": "Warmup, straw hum"
-          },
-          {
-            "duration_s": 180.0,
-            "exercise_id": "pitch-glide",
-            "stage_kind": "drill",
-            "title": "Pitch glide"
-          },
-          {
-            "duration_s": 120.0,
-            "exercise_id": "carryover-prompt",
-            "stage_kind": "carryover",
-            "title": "Carryover, say it like you'd say it"
-          }
-        ],
-        "title": "Balanced"
-      }
-    },
-    "feminine_reference": {
-      "items": [
-        {
-          "cue": "Hum through a straw, or on 'mmm', and feel the buzz on your lips. Keep it easy.",
-          "duration_s": 8.0,
-          "id": "sovte-warmup",
-          "kind": "sovte_warmup",
-          "metric": "pitch_hz",
-          "schema_version": "exercise-definition-v2",
-          "scoring_enabled": true,
-          "separation_policy": null,
-          "sequences": [],
-          "stage_kind": "warmup",
-          "summary": "An easy hum to start.",
-          "syllable_points": [],
-          "targets": [
-            {
-              "time_s": 0.0,
-              "value": 180.0
-            },
-            {
-              "time_s": 8.0,
-              "value": 180.0
-            }
-          ],
-          "title": "Warmup, straw hum",
-          "tolerance": 290.0,
-          "tolerance_unit": "cents"
-        },
-        {
-          "cue": "Hold one easy note on 'ah', at an effort you could keep up.",
-          "duration_s": 8.0,
-          "id": "constant-pitch",
-          "kind": "constant_pitch",
-          "metric": "pitch_hz",
-          "schema_version": "exercise-definition-v2",
-          "scoring_enabled": true,
-          "separation_policy": null,
-          "sequences": [],
-          "stage_kind": "drill",
-          "summary": "Hold a steady pitch near your recent median.",
-          "syllable_points": [],
-          "targets": [
-            {
-              "time_s": 0.0,
-              "value": 180.0
-            },
-            {
-              "time_s": 8.0,
-              "value": 180.0
-            }
-          ],
-          "title": "Constant pitch",
-          "tolerance": 115.0,
-          "tolerance_unit": "cents"
-        },
-        {
-          "cue": "Glide up lightly, as if calling to a friend across a small room. If it takes effort, make the glide smaller.",
-          "duration_s": 8.0,
-          "id": "pitch-glide",
-          "kind": "pitch_glide",
-          "metric": "pitch_hz",
-          "schema_version": "exercise-definition-v2",
-          "scoring_enabled": true,
-          "separation_policy": "scored",
-          "sequences": [],
-          "stage_kind": "drill",
-          "summary": "Glide across your recent comfortable pitch range.",
-          "syllable_points": [],
-          "targets": [
-            {
-              "time_s": 0.0,
-              "value": 160.0
-            },
-            {
-              "time_s": 8.0,
-              "value": 200.0
-            }
-          ],
-          "title": "Pitch glide",
-          "tolerance": 175.0,
-          "tolerance_unit": "cents"
-        },
-        {
-          "cue": "Step up and down as on stairs. Settle on each note before the next.",
-          "duration_s": 10.0,
-          "id": "pitch-stair",
-          "kind": "pitch_stair",
-          "metric": "pitch_hz",
-          "schema_version": "exercise-definition-v2",
-          "scoring_enabled": true,
-          "separation_policy": "scored",
-          "sequences": [],
-          "stage_kind": "drill",
-          "summary": "Step between low, middle and high targets.",
-          "syllable_points": [],
-          "targets": [
-            {
-              "time_s": 0.0,
-              "value": 160.0
-            },
-            {
-              "time_s": 2.5,
-              "value": 180.0
-            },
-            {
-              "time_s": 5.0,
-              "value": 200.0
-            },
-            {
-              "time_s": 7.5,
-              "value": 180.0
-            },
-            {
-              "time_s": 10.0,
-              "value": 160.0
-            }
-          ],
-          "title": "Pitch stair",
-          "tolerance": 155.0,
-          "tolerance_unit": "cents"
-        },
-        {
-          "cue": "Chant 'na-na-na' softly and evenly.",
-          "duration_s": 10.0,
-          "id": "chant",
-          "kind": "chant",
-          "metric": "pitch_hz",
-          "schema_version": "exercise-definition-v2",
-          "scoring_enabled": true,
-          "separation_policy": null,
-          "sequences": [],
-          "stage_kind": "drill",
-          "summary": "Chant on one note, close to your recent pitch.",
-          "syllable_points": [],
-          "targets": [
-            {
-              "time_s": 0.0,
-              "value": 180.0
-            },
-            {
-              "time_s": 10.0,
-              "value": 180.0
-            }
-          ],
-          "title": "Chant",
-          "tolerance": 95.0,
-          "tolerance_unit": "cents"
-        },
-        {
-          "cue": "Rise toward the end, as when you ask 'right?'.",
-          "duration_s": 9.0,
-          "id": "intonation-arc",
-          "kind": "intonation",
-          "metric": "pitch_hz",
-          "schema_version": "exercise-definition-v2",
-          "scoring_enabled": true,
-          "separation_policy": "unscored-narrow-span",
-          "sequences": [],
-          "stage_kind": "drill",
-          "summary": "Follow a small rise and fall, as in a question.",
-          "syllable_points": [],
-          "targets": [
-            {
-              "time_s": 0.0,
-              "value": 180.0
-            },
-            {
-              "time_s": 3.0,
-              "value": 192.0
-            },
-            {
-              "time_s": 6.0,
-              "value": 180.0
-            },
-            {
-              "time_s": 9.0,
-              "value": 200.0
-            }
-          ],
-          "title": "Intonation arc",
-          "tolerance": 155.0,
-          "tolerance_unit": "cents"
-        },
-        {
-          "cue": "Keep the sound bright and forward, as if the tone lands behind your top teeth.",
-          "duration_s": 10.0,
-          "id": "resonance-target",
-          "kind": "resonance_target",
-          "metric": "formant_dispersion_hz",
-          "schema_version": "exercise-definition-v2",
-          "scoring_enabled": false,
-          "separation_policy": null,
-          "sequences": [
-            {
-              "description": "as in see",
-              "end": "stop",
-              "group": "chain-ee",
-              "id": "chain-ee-1",
-              "segments": [
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "ee-1-1",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "see",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "ee-1-2",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "see three",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "ee-1-3",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "see three trees",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "ee-1-4",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "we see three green trees",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "ee-1-5",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "we see three green trees each evening",
-                  "title": null
-                }
-              ],
-              "start": "first",
-              "supplied_group": null,
-              "title": "ee"
-            },
-            {
-              "description": "as in see",
-              "end": "stop",
-              "group": "chain-ee",
-              "id": "chain-ee-2",
-              "segments": [
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "ee-2-1",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "keep",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "ee-2-2",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "keep sweet",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "ee-2-3",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "keep sweet peas",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "ee-2-4",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "Jean keeps sweet peas",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "ee-2-5",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "Jean keeps sweet peas each week",
-                  "title": null
-                }
-              ],
-              "start": "first",
-              "supplied_group": null,
-              "title": "ee"
-            },
-            {
-              "description": "as in bed",
-              "end": "stop",
-              "group": "chain-eh",
-              "id": "chain-eh-1",
-              "segments": [
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "eh-1-1",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "bed",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "eh-1-2",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "red bed",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "eh-1-3",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "ten red beds",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "eh-1-4",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "Ben sent ten red beds",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "eh-1-5",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "Ben sent ten red beds, then left",
-                  "title": null
-                }
-              ],
-              "start": "first",
-              "supplied_group": null,
-              "title": "eh"
-            },
-            {
-              "description": "as in bed",
-              "end": "stop",
-              "group": "chain-eh",
-              "id": "chain-eh-2",
-              "segments": [
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "eh-2-1",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "fed",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "eh-2-2",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "fed Jen",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "eh-2-3",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "fed Jen eggs",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "eh-2-4",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "Fred fed Jen eggs",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "eh-2-5",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "Fred fed Jen eggs, then fresh bread",
-                  "title": null
-                }
-              ],
-              "start": "first",
-              "supplied_group": null,
-              "title": "eh"
-            },
-            {
-              "description": "as in day",
-              "end": "stop",
-              "group": "chain-ay",
-              "id": "chain-ay-1",
-              "segments": [
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "ay-1-1",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "rain",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "ay-1-2",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "gray rain",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "ay-1-3",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "gray rain came",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "ay-1-4",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "gray rain came today",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "ay-1-5",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "gray rain came late today, they say",
-                  "title": null
-                }
-              ],
-              "start": "first",
-              "supplied_group": null,
-              "title": "ay"
-            },
-            {
-              "description": "as in day",
-              "end": "stop",
-              "group": "chain-ay",
-              "id": "chain-ay-2",
-              "segments": [
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "ay-2-1",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "name",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "ay-2-2",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "same name",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "ay-2-3",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "same name today",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "ay-2-4",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "Jane gave the same name today",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "ay-2-5",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "Jane gave the same name eight days straight",
-                  "title": null
-                }
-              ],
-              "start": "first",
-              "supplied_group": null,
-              "title": "ay"
-            },
-            {
-              "description": "as in father, in General American English; no r follows the vowel, because r moves the reading",
-              "end": "stop",
-              "group": "chain-ah",
-              "id": "chain-ah-1",
-              "segments": [
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "ah-1-1",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "hot",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "ah-1-2",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "hot pot",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "ah-1-3",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "Tom's hot pot",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "ah-1-4",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "Tom got a hot pot",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "ah-1-5",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "Tom got a hot pot on top",
-                  "title": null
-                }
-              ],
-              "start": "first",
-              "supplied_group": null,
-              "title": "ah"
-            },
-            {
-              "description": "as in father, in General American English; no r follows the vowel, because r moves the reading",
-              "end": "stop",
-              "group": "chain-ah",
-              "id": "chain-ah-2",
-              "segments": [
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "ah-2-1",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "spa",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "ah-2-2",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "calm spa",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "ah-2-3",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "Mom's calm spa",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "ah-2-4",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "Bob got a calm spa job",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "ah-2-5",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "Bob got a calm spa job like Mom's",
-                  "title": null
-                }
-              ],
-              "start": "first",
-              "supplied_group": null,
-              "title": "ah"
-            },
-            {
-              "description": "as in go",
-              "end": "stop",
-              "group": "chain-oh",
-              "id": "chain-oh-1",
-              "segments": [
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "oh-1-1",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "go",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "oh-1-2",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "go home",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "oh-1-3",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "go home slowly",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "oh-1-4",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "Joe goes home slowly",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "oh-1-5",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "Joe goes home slowly over snow",
-                  "title": null
-                }
-              ],
-              "start": "first",
-              "supplied_group": null,
-              "title": "oh"
-            },
-            {
-              "description": "as in go",
-              "end": "stop",
-              "group": "chain-oh",
-              "id": "chain-oh-2",
-              "segments": [
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "oh-2-1",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "boat",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "oh-2-2",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "old boat",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "oh-2-3",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "old gold boat",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "oh-2-4",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "Rose rows an old gold boat",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "oh-2-5",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "Rose rows an old gold boat alone",
-                  "title": null
-                }
-              ],
-              "start": "first",
-              "supplied_group": null,
-              "title": "oh"
-            },
-            {
-              "description": "as in too",
-              "end": "stop",
-              "group": "chain-oo",
-              "id": "chain-oo-1",
-              "segments": [
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "oo-1-1",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "moon",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "oo-1-2",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "blue moon",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "oo-1-3",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "two blue moons",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "oo-1-4",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "Sue drew two blue moons",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "oo-1-5",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "Sue drew two blue moons in June",
-                  "title": null
-                }
-              ],
-              "start": "first",
-              "supplied_group": null,
-              "title": "oo"
-            },
-            {
-              "description": "as in too",
-              "end": "stop",
-              "group": "chain-oo",
-              "id": "chain-oo-2",
-              "segments": [
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "oo-2-1",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "soup",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "oo-2-2",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "cool soup",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "oo-2-3",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "cool soup at noon",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "oo-2-4",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "Lou's cool soup at noon",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "oo-2-5",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "Lou spoons cool soup at noon, too",
-                  "title": null
-                }
-              ],
-              "start": "first",
-              "supplied_group": null,
-              "title": "oo"
-            }
-          ],
-          "stage_kind": "drill",
-          "summary": "Watch your live resonance move. It is not scored.",
-          "syllable_points": [],
-          "targets": [],
-          "title": "Resonance target",
-          "tolerance": 120.0,
-          "tolerance_unit": "hz"
-        },
-        {
-          "cue": "Answer out loud as you would in conversation: what did you have for breakfast?",
-          "duration_s": 8.0,
-          "id": "carryover-prompt",
-          "kind": "carryover_prompt",
-          "metric": "pitch_hz",
-          "schema_version": "exercise-definition-v2",
-          "scoring_enabled": true,
-          "separation_policy": null,
-          "sequences": [],
-          "stage_kind": "carryover",
-          "summary": "Speak freely with the gauges hidden.",
-          "syllable_points": [],
-          "targets": [
-            {
-              "time_s": 0.0,
-              "value": 180.0
-            },
-            {
-              "time_s": 8.0,
-              "value": 180.0
-            }
-          ],
-          "title": "Carryover, say it like you'd say it",
-          "tolerance": 230.0,
-          "tolerance_unit": "cents"
-        }
-      ],
-      "profile": {
-        "history_count": 0,
-        "pitch_anchor_hz": 180.0,
-        "pitch_anchor_source": "default",
-        "pitch_high_hz": 200.0,
-        "pitch_low_hz": 160.0
-      },
-      "schema_version": "exercise-library-v1",
-      "session_plan": {
-        "plan_id": "guided-lift",
-        "rationale": "A starter session that works on raising pitch toward your band. It changes as you save takes.",
-        "schema_version": "session-plan-v1",
-        "stages": [
-          {
-            "duration_s": 120.0,
-            "exercise_id": "sovte-warmup",
-            "stage_kind": "warmup",
-            "title": "Warmup, straw hum"
-          },
-          {
-            "duration_s": 180.0,
-            "exercise_id": "pitch-glide",
-            "stage_kind": "drill",
-            "title": "Pitch glide"
-          },
-          {
-            "duration_s": 120.0,
-            "exercise_id": "carryover-prompt",
-            "stage_kind": "carryover",
-            "title": "Carryover, say it like you'd say it"
-          }
-        ],
-        "title": "Higher pitch"
-      }
-    },
-    "masculine_reference": {
-      "items": [
-        {
-          "cue": "Hum through a straw, or on 'mmm', and feel the buzz on your lips. Keep it easy.",
-          "duration_s": 8.0,
-          "id": "sovte-warmup",
-          "kind": "sovte_warmup",
-          "metric": "pitch_hz",
-          "schema_version": "exercise-definition-v2",
-          "scoring_enabled": true,
-          "separation_policy": null,
-          "sequences": [],
-          "stage_kind": "warmup",
-          "summary": "An easy hum to start.",
-          "syllable_points": [],
-          "targets": [
-            {
-              "time_s": 0.0,
-              "value": 180.0
-            },
-            {
-              "time_s": 8.0,
-              "value": 180.0
-            }
-          ],
-          "title": "Warmup, straw hum",
-          "tolerance": 290.0,
-          "tolerance_unit": "cents"
-        },
-        {
-          "cue": "Hold one easy note on 'ah', at an effort you could keep up.",
-          "duration_s": 8.0,
-          "id": "constant-pitch",
-          "kind": "constant_pitch",
-          "metric": "pitch_hz",
-          "schema_version": "exercise-definition-v2",
-          "scoring_enabled": true,
-          "separation_policy": null,
-          "sequences": [],
-          "stage_kind": "drill",
-          "summary": "Hold a steady pitch near your recent median.",
-          "syllable_points": [],
-          "targets": [
-            {
-              "time_s": 0.0,
-              "value": 180.0
-            },
-            {
-              "time_s": 8.0,
-              "value": 180.0
-            }
-          ],
-          "title": "Constant pitch",
-          "tolerance": 115.0,
-          "tolerance_unit": "cents"
-        },
-        {
-          "cue": "Glide down and let the note settle, like a relaxed 'hmm'. If it takes effort, make the glide smaller.",
-          "duration_s": 8.0,
-          "id": "pitch-glide",
-          "kind": "pitch_glide",
-          "metric": "pitch_hz",
-          "schema_version": "exercise-definition-v2",
-          "scoring_enabled": true,
-          "separation_policy": "scored",
-          "sequences": [],
-          "stage_kind": "drill",
-          "summary": "Glide across your recent comfortable pitch range.",
-          "syllable_points": [],
-          "targets": [
-            {
-              "time_s": 0.0,
-              "value": 200.0
-            },
-            {
-              "time_s": 8.0,
-              "value": 160.0
-            }
-          ],
-          "title": "Pitch glide",
-          "tolerance": 175.0,
-          "tolerance_unit": "cents"
-        },
-        {
-          "cue": "Step up and down as on stairs. Settle on each note before the next.",
-          "duration_s": 10.0,
-          "id": "pitch-stair",
-          "kind": "pitch_stair",
-          "metric": "pitch_hz",
-          "schema_version": "exercise-definition-v2",
-          "scoring_enabled": true,
-          "separation_policy": "scored",
-          "sequences": [],
-          "stage_kind": "drill",
-          "summary": "Step between low, middle and high targets.",
-          "syllable_points": [],
-          "targets": [
-            {
-              "time_s": 0.0,
-              "value": 160.0
-            },
-            {
-              "time_s": 2.5,
-              "value": 180.0
-            },
-            {
-              "time_s": 5.0,
-              "value": 200.0
-            },
-            {
-              "time_s": 7.5,
-              "value": 180.0
-            },
-            {
-              "time_s": 10.0,
-              "value": 160.0
-            }
-          ],
-          "title": "Pitch stair",
-          "tolerance": 155.0,
-          "tolerance_unit": "cents"
-        },
-        {
-          "cue": "Chant 'na-na-na' softly and evenly.",
-          "duration_s": 10.0,
-          "id": "chant",
-          "kind": "chant",
-          "metric": "pitch_hz",
-          "schema_version": "exercise-definition-v2",
-          "scoring_enabled": true,
-          "separation_policy": null,
-          "sequences": [],
-          "stage_kind": "drill",
-          "summary": "Chant on one note, close to your recent pitch.",
-          "syllable_points": [],
-          "targets": [
-            {
-              "time_s": 0.0,
-              "value": 180.0
-            },
-            {
-              "time_s": 10.0,
-              "value": 180.0
-            }
-          ],
-          "title": "Chant",
-          "tolerance": 95.0,
-          "tolerance_unit": "cents"
-        },
-        {
-          "cue": "Rise toward the end, as when you ask 'right?'.",
-          "duration_s": 9.0,
-          "id": "intonation-arc",
-          "kind": "intonation",
-          "metric": "pitch_hz",
-          "schema_version": "exercise-definition-v2",
-          "scoring_enabled": true,
-          "separation_policy": "unscored-narrow-span",
-          "sequences": [],
-          "stage_kind": "drill",
-          "summary": "Follow a small rise and fall, as in a question.",
-          "syllable_points": [],
-          "targets": [
-            {
-              "time_s": 0.0,
-              "value": 180.0
-            },
-            {
-              "time_s": 3.0,
-              "value": 192.0
-            },
-            {
-              "time_s": 6.0,
-              "value": 180.0
-            },
-            {
-              "time_s": 9.0,
-              "value": 200.0
-            }
-          ],
-          "title": "Intonation arc",
-          "tolerance": 155.0,
-          "tolerance_unit": "cents"
-        },
-        {
-          "cue": "Let the sound open and settle back, as if it fills the space behind your tongue.",
-          "duration_s": 10.0,
-          "id": "resonance-target",
-          "kind": "resonance_target",
-          "metric": "formant_dispersion_hz",
-          "schema_version": "exercise-definition-v2",
-          "scoring_enabled": false,
-          "separation_policy": null,
-          "sequences": [
-            {
-              "description": "as in see",
-              "end": "stop",
-              "group": "chain-ee",
-              "id": "chain-ee-1",
-              "segments": [
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "ee-1-1",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "see",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "ee-1-2",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "see three",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "ee-1-3",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "see three trees",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "ee-1-4",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "we see three green trees",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "ee-1-5",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "we see three green trees each evening",
-                  "title": null
-                }
-              ],
-              "start": "first",
-              "supplied_group": null,
-              "title": "ee"
-            },
-            {
-              "description": "as in see",
-              "end": "stop",
-              "group": "chain-ee",
-              "id": "chain-ee-2",
-              "segments": [
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "ee-2-1",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "keep",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "ee-2-2",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "keep sweet",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "ee-2-3",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "keep sweet peas",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "ee-2-4",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "Jean keeps sweet peas",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "ee-2-5",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "Jean keeps sweet peas each week",
-                  "title": null
-                }
-              ],
-              "start": "first",
-              "supplied_group": null,
-              "title": "ee"
-            },
-            {
-              "description": "as in bed",
-              "end": "stop",
-              "group": "chain-eh",
-              "id": "chain-eh-1",
-              "segments": [
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "eh-1-1",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "bed",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "eh-1-2",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "red bed",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "eh-1-3",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "ten red beds",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "eh-1-4",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "Ben sent ten red beds",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "eh-1-5",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "Ben sent ten red beds, then left",
-                  "title": null
-                }
-              ],
-              "start": "first",
-              "supplied_group": null,
-              "title": "eh"
-            },
-            {
-              "description": "as in bed",
-              "end": "stop",
-              "group": "chain-eh",
-              "id": "chain-eh-2",
-              "segments": [
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "eh-2-1",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "fed",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "eh-2-2",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "fed Jen",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "eh-2-3",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "fed Jen eggs",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "eh-2-4",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "Fred fed Jen eggs",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "eh-2-5",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "Fred fed Jen eggs, then fresh bread",
-                  "title": null
-                }
-              ],
-              "start": "first",
-              "supplied_group": null,
-              "title": "eh"
-            },
-            {
-              "description": "as in day",
-              "end": "stop",
-              "group": "chain-ay",
-              "id": "chain-ay-1",
-              "segments": [
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "ay-1-1",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "rain",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "ay-1-2",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "gray rain",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "ay-1-3",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "gray rain came",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "ay-1-4",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "gray rain came today",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "ay-1-5",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "gray rain came late today, they say",
-                  "title": null
-                }
-              ],
-              "start": "first",
-              "supplied_group": null,
-              "title": "ay"
-            },
-            {
-              "description": "as in day",
-              "end": "stop",
-              "group": "chain-ay",
-              "id": "chain-ay-2",
-              "segments": [
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "ay-2-1",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "name",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "ay-2-2",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "same name",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "ay-2-3",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "same name today",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "ay-2-4",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "Jane gave the same name today",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "ay-2-5",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "Jane gave the same name eight days straight",
-                  "title": null
-                }
-              ],
-              "start": "first",
-              "supplied_group": null,
-              "title": "ay"
-            },
-            {
-              "description": "as in father, in General American English; no r follows the vowel, because r moves the reading",
-              "end": "stop",
-              "group": "chain-ah",
-              "id": "chain-ah-1",
-              "segments": [
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "ah-1-1",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "hot",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "ah-1-2",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "hot pot",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "ah-1-3",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "Tom's hot pot",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "ah-1-4",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "Tom got a hot pot",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "ah-1-5",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "Tom got a hot pot on top",
-                  "title": null
-                }
-              ],
-              "start": "first",
-              "supplied_group": null,
-              "title": "ah"
-            },
-            {
-              "description": "as in father, in General American English; no r follows the vowel, because r moves the reading",
-              "end": "stop",
-              "group": "chain-ah",
-              "id": "chain-ah-2",
-              "segments": [
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "ah-2-1",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "spa",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "ah-2-2",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "calm spa",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "ah-2-3",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "Mom's calm spa",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "ah-2-4",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "Bob got a calm spa job",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "ah-2-5",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "Bob got a calm spa job like Mom's",
-                  "title": null
-                }
-              ],
-              "start": "first",
-              "supplied_group": null,
-              "title": "ah"
-            },
-            {
-              "description": "as in go",
-              "end": "stop",
-              "group": "chain-oh",
-              "id": "chain-oh-1",
-              "segments": [
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "oh-1-1",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "go",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "oh-1-2",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "go home",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "oh-1-3",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "go home slowly",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "oh-1-4",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "Joe goes home slowly",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "oh-1-5",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "Joe goes home slowly over snow",
-                  "title": null
-                }
-              ],
-              "start": "first",
-              "supplied_group": null,
-              "title": "oh"
-            },
-            {
-              "description": "as in go",
-              "end": "stop",
-              "group": "chain-oh",
-              "id": "chain-oh-2",
-              "segments": [
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "oh-2-1",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "boat",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "oh-2-2",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "old boat",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "oh-2-3",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "old gold boat",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "oh-2-4",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "Rose rows an old gold boat",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "oh-2-5",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "Rose rows an old gold boat alone",
-                  "title": null
-                }
-              ],
-              "start": "first",
-              "supplied_group": null,
-              "title": "oh"
-            },
-            {
-              "description": "as in too",
-              "end": "stop",
-              "group": "chain-oo",
-              "id": "chain-oo-1",
-              "segments": [
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "oo-1-1",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "moon",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "oo-1-2",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "blue moon",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "oo-1-3",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "two blue moons",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "oo-1-4",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "Sue drew two blue moons",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "oo-1-5",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "Sue drew two blue moons in June",
-                  "title": null
-                }
-              ],
-              "start": "first",
-              "supplied_group": null,
-              "title": "oo"
-            },
-            {
-              "description": "as in too",
-              "end": "stop",
-              "group": "chain-oo",
-              "id": "chain-oo-2",
-              "segments": [
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "oo-2-1",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "soup",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "oo-2-2",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "cool soup",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "oo-2-3",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "cool soup at noon",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "oo-2-4",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "Lou's cool soup at noon",
-                  "title": null
-                },
-                {
-                  "advance": "manual",
-                  "feedback": "default",
-                  "id": "oo-2-5",
-                  "instruction": "Chant it on one note first, then say it naturally.",
-                  "shows_supplied_text": false,
-                  "syllables": [],
-                  "text": "Lou spoons cool soup at noon, too",
-                  "title": null
-                }
-              ],
-              "start": "first",
-              "supplied_group": null,
-              "title": "oo"
-            }
-          ],
-          "stage_kind": "drill",
-          "summary": "Watch your live resonance move. It is not scored.",
-          "syllable_points": [],
-          "targets": [],
-          "title": "Resonance target",
-          "tolerance": 120.0,
-          "tolerance_unit": "hz"
-        },
-        {
-          "cue": "Answer out loud as you would in conversation: what did you have for breakfast?",
-          "duration_s": 8.0,
-          "id": "carryover-prompt",
-          "kind": "carryover_prompt",
-          "metric": "pitch_hz",
-          "schema_version": "exercise-definition-v2",
-          "scoring_enabled": true,
-          "separation_policy": null,
-          "sequences": [],
-          "stage_kind": "carryover",
-          "summary": "Speak freely with the gauges hidden.",
-          "syllable_points": [],
-          "targets": [
-            {
-              "time_s": 0.0,
-              "value": 180.0
-            },
-            {
-              "time_s": 8.0,
-              "value": 180.0
-            }
-          ],
-          "title": "Carryover, say it like you'd say it",
-          "tolerance": 230.0,
-          "tolerance_unit": "cents"
-        }
-      ],
-      "profile": {
-        "history_count": 0,
-        "pitch_anchor_hz": 180.0,
-        "pitch_anchor_source": "default",
-        "pitch_high_hz": 200.0,
-        "pitch_low_hz": 160.0
-      },
-      "schema_version": "exercise-library-v1",
-      "session_plan": {
-        "plan_id": "guided-settle",
-        "rationale": "A starter session that works on lowering pitch toward your band. It changes as you save takes.",
-        "schema_version": "session-plan-v1",
-        "stages": [
-          {
-            "duration_s": 120.0,
-            "exercise_id": "sovte-warmup",
-            "stage_kind": "warmup",
-            "title": "Warmup, straw hum"
-          },
-          {
-            "duration_s": 180.0,
-            "exercise_id": "pitch-glide",
-            "stage_kind": "drill",
-            "title": "Pitch glide"
-          },
-          {
-            "duration_s": 120.0,
-            "exercise_id": "carryover-prompt",
-            "stage_kind": "carryover",
-            "title": "Carryover, say it like you'd say it"
-          }
-        ],
-        "title": "Lower pitch"
-      }
-    }
+  "headline_paths": {
+    "f0": "pitch.median",
+    "formant_dispersion": "formants.formant_dispersion_hz",
+    "pitch_expressiveness": "pitch.std_dev_semitones",
+    "resonance_scale": "resonance_scale.scale"
   },
   "installed_limits": {
     "analysis_max_seconds": null,
@@ -4551,6 +844,10 @@
       "resonance_unit": "dispersion_hz"
     },
     "layout": {},
+    "reading_passage": {
+      "mode": "standard",
+      "text": ""
+    },
     "schema_version": 2,
     "surface_display": {},
     "target_overrides": {}
@@ -4668,17 +965,601 @@
       }
     ]
   },
+  "reading_passage_max_length": 500,
+  "saved": {
+    "alignment": [
+      {
+        "backend_name": null,
+        "language": "en",
+        "phone_segments": [],
+        "phone_status": {
+          "message": "Transcript unavailable for alignment.",
+          "reason": "transcript_unavailable",
+          "state": "unavailable"
+        },
+        "requested_backend": null,
+        "vowel_segments": [],
+        "vowel_status": {
+          "message": "Transcript unavailable for alignment.",
+          "reason": "transcript_unavailable",
+          "state": "unavailable"
+        },
+        "word_segments": [],
+        "word_status": {
+          "message": "Transcript unavailable for alignment.",
+          "reason": "transcript_unavailable",
+          "state": "unavailable"
+        }
+      },
+      {
+        "backend_name": "transcript",
+        "language": "en",
+        "phone_segments": [],
+        "phone_status": {
+          "message": "Phone alignment requires an optional phone-level alignment backend; transcript word timestamps are still available.",
+          "reason": "phone_model_unavailable",
+          "state": "unavailable"
+        },
+        "requested_backend": "transcript",
+        "vowel_segments": [],
+        "vowel_status": {
+          "message": "Vowel alignment requires an optional phone-level alignment backend; transcript word timestamps are still available.",
+          "reason": "phone_model_unavailable",
+          "state": "unavailable"
+        },
+        "word_segments": [],
+        "word_status": {
+          "reason": "transcript_segments",
+          "state": "available"
+        }
+      },
+      {
+        "backend_name": "transcript",
+        "language": "en",
+        "phone_segments": [],
+        "phone_status": {
+          "message": "Phone and vowel alignment unavailable; using transcript word timestamps only.",
+          "reason": "alignment_backend_unavailable",
+          "state": "unavailable"
+        },
+        "requested_backend": "ctc_wav2vec2",
+        "vowel_segments": [],
+        "vowel_status": {
+          "message": "Phone and vowel alignment unavailable; using transcript word timestamps only.",
+          "reason": "alignment_backend_unavailable",
+          "state": "unavailable"
+        },
+        "word_segments": [],
+        "word_status": {
+          "message": "Requested alignment backend is unavailable; using transcript word timestamps.",
+          "reason": "transcript_backend_fallback",
+          "state": "available"
+        }
+      }
+    ],
+    "bars": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 500 220\" width=\"100%\" style=\"max-width:500px\" aria-label=\"Per-vowel F2 bar chart\">\n<line x1=\"50\" y1=\"160.0\" x2=\"480\" y2=\"160.0\" stroke=\"#2A2E3D\" stroke-width=\"0.5\"/>\n<text x=\"44\" y=\"163.0\" text-anchor=\"end\" font-size=\"9\" fill=\"#555B6E\" font-family=\"Menlo,Consolas,monospace\">1000</text>\n<line x1=\"50\" y1=\"120.0\" x2=\"480\" y2=\"120.0\" stroke=\"#2A2E3D\" stroke-width=\"0.5\"/>\n<text x=\"44\" y=\"123.0\" text-anchor=\"end\" font-size=\"9\" fill=\"#555B6E\" font-family=\"Menlo,Consolas,monospace\">1400</text>\n<line x1=\"50\" y1=\"80.0\" x2=\"480\" y2=\"80.0\" stroke=\"#2A2E3D\" stroke-width=\"0.5\"/>\n<text x=\"44\" y=\"83.0\" text-anchor=\"end\" font-size=\"9\" fill=\"#555B6E\" font-family=\"Menlo,Consolas,monospace\">1800</text>\n<line x1=\"50\" y1=\"40.0\" x2=\"480\" y2=\"40.0\" stroke=\"#2A2E3D\" stroke-width=\"0.5\"/>\n<text x=\"44\" y=\"43.0\" text-anchor=\"end\" font-size=\"9\" fill=\"#555B6E\" font-family=\"Menlo,Consolas,monospace\">2200</text>\n{bars}\n</svg>",
+    "edit": "1",
+    "ranges": {
+      "formant_dispersion": {
+        "androgynous": {
+          "high": 1175,
+          "low": 1100
+        },
+        "feminine": {
+          "high": 1300,
+          "low": 1175
+        },
+        "masculine": {
+          "high": 1100,
+          "low": 990
+        },
+        "metric_name": "Formant Dispersion",
+        "unit": "Hz"
+      },
+      "pitch": {
+        "androgynous": {
+          "high": 175,
+          "low": 145
+        },
+        "feminine": {
+          "high": 255,
+          "low": 165
+        },
+        "masculine": {
+          "high": 155,
+          "low": 90
+        },
+        "metric_name": "Fundamental Frequency (F0)",
+        "unit": "Hz"
+      }
+    },
+    "space": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 400 400\" width=\"100%\" style=\"max-width:400px\" aria-label=\"Vowel space scatter chart\">\n<line x1=\"324\" y1=\"45\" x2=\"324\" y2=\"355\" stroke=\"#2A2E3D\" stroke-width=\"0.5\"/>\n<text x=\"324\" y=\"369\" text-anchor=\"middle\" font-size=\"9\" fill=\"#555B6E\" font-family=\"Menlo,Consolas,monospace\">1000</text>\n<line x1=\"262\" y1=\"45\" x2=\"262\" y2=\"355\" stroke=\"#2A2E3D\" stroke-width=\"0.5\"/>\n<text x=\"262\" y=\"369\" text-anchor=\"middle\" font-size=\"9\" fill=\"#555B6E\" font-family=\"Menlo,Consolas,monospace\">1400</text>\n<line x1=\"200\" y1=\"45\" x2=\"200\" y2=\"355\" stroke=\"#2A2E3D\" stroke-width=\"0.5\"/>\n<text x=\"200\" y=\"369\" text-anchor=\"middle\" font-size=\"9\" fill=\"#555B6E\" font-family=\"Menlo,Consolas,monospace\">1800</text>\n<line x1=\"138\" y1=\"45\" x2=\"138\" y2=\"355\" stroke=\"#2A2E3D\" stroke-width=\"0.5\"/>\n<text x=\"138\" y=\"369\" text-anchor=\"middle\" font-size=\"9\" fill=\"#555B6E\" font-family=\"Menlo,Consolas,monospace\">2200</text>\n<line x1=\"76\" y1=\"45\" x2=\"76\" y2=\"355\" stroke=\"#2A2E3D\" stroke-width=\"0.5\"/>\n<text x=\"76\" y=\"369\" text-anchor=\"middle\" font-size=\"9\" fill=\"#555B6E\" font-family=\"Menlo,Consolas,monospace\">2600</text>\n<line x1=\"45\" y1=\"89\" x2=\"355\" y2=\"89\" stroke=\"#2A2E3D\" stroke-width=\"0.5\"/>\n<text x=\"39\" y=\"92\" text-anchor=\"end\" font-size=\"9\" fill=\"#555B6E\" font-family=\"Menlo,Consolas,monospace\">300</text>\n<line x1=\"45\" y1=\"178\" x2=\"355\" y2=\"178\" stroke=\"#2A2E3D\" stroke-width=\"0.5\"/>\n<text x=\"39\" y=\"181\" text-anchor=\"end\" font-size=\"9\" fill=\"#555B6E\" font-family=\"Menlo,Consolas,monospace\">500</text>\n<line x1=\"45\" y1=\"266\" x2=\"355\" y2=\"266\" stroke=\"#2A2E3D\" stroke-width=\"0.5\"/>\n<text x=\"39\" y=\"269\" text-anchor=\"end\" font-size=\"9\" fill=\"#555B6E\" font-family=\"Menlo,Consolas,monospace\">700</text>\n<text x=\"200.0\" y=\"396\" text-anchor=\"middle\" font-size=\"10\" fill=\"#8B8FA3\" font-family=\"Menlo,Consolas,monospace\">F2 (Hz) \u2190 front \u2003 back \u2192</text>\n<text x=\"10\" y=\"200.0\" text-anchor=\"middle\" font-size=\"10\" fill=\"#8B8FA3\" font-family=\"Menlo,Consolas,monospace\" transform=\"rotate(-90 10 200.0)\">F1 (Hz) \u2191 close \u2003 open \u2193</text>\n<circle cx=\"91.5\" cy=\"115.9\" r=\"12\" fill=\"#7ECFB0\" opacity=\"0.12\"/>\n<circle cx=\"161.2\" cy=\"191.1\" r=\"12\" fill=\"#E6C04A\" opacity=\"0.12\"/>\n<circle cx=\"285.2\" cy=\"275.3\" r=\"12\" fill=\"#E8845C\" opacity=\"0.12\"/>\n<circle cx=\"324.0\" cy=\"164.6\" r=\"12\" fill=\"#4A90D9\" opacity=\"0.12\"/>\n<circle cx=\"331.8\" cy=\"124.7\" r=\"12\" fill=\"#9B72CF\" opacity=\"0.12\"/>\n<circle cx=\"262.0\" cy=\"213.3\" r=\"12\" fill=\"#D94A8C\" opacity=\"0.12\"/>\n{dots}\n<text x=\"91.5\" y=\"101.9\" text-anchor=\"middle\" font-size=\"8\" fill=\"#7ECFB0\" paint-order=\"stroke\" stroke=\"#0E1014\" stroke-width=\"2.5\" stroke-linejoin=\"round\" font-family=\"Menlo,Consolas,monospace\">close-front</text>\n<text x=\"161.2\" y=\"177.1\" text-anchor=\"middle\" font-size=\"8\" fill=\"#E6C04A\" paint-order=\"stroke\" stroke=\"#0E1014\" stroke-width=\"2.5\" stroke-linejoin=\"round\" font-family=\"Menlo,Consolas,monospace\">mid-front</text>\n<text x=\"285.2\" y=\"261.3\" text-anchor=\"middle\" font-size=\"8\" fill=\"#E8845C\" paint-order=\"stroke\" stroke=\"#0E1014\" stroke-width=\"2.5\" stroke-linejoin=\"round\" font-family=\"Menlo,Consolas,monospace\">open</text>\n<text x=\"324.0\" y=\"150.6\" text-anchor=\"middle\" font-size=\"8\" fill=\"#4A90D9\" paint-order=\"stroke\" stroke=\"#0E1014\" stroke-width=\"2.5\" stroke-linejoin=\"round\" font-family=\"Menlo,Consolas,monospace\">mid-back</text>\n<text x=\"331.8\" y=\"110.7\" text-anchor=\"middle\" font-size=\"8\" fill=\"#9B72CF\" paint-order=\"stroke\" stroke=\"#0E1014\" stroke-width=\"2.5\" stroke-linejoin=\"round\" font-family=\"Menlo,Consolas,monospace\">close-back</text>\n<text x=\"262.0\" y=\"199.3\" text-anchor=\"middle\" font-size=\"8\" fill=\"#D94A8C\" paint-order=\"stroke\" stroke=\"#0E1014\" stroke-width=\"2.5\" stroke-linejoin=\"round\" font-family=\"Menlo,Consolas,monospace\">mid-central</text>\n</svg>",
+    "versions": [
+      {
+        "audio_info.effective_bandwidth_hz": "2",
+        "audio_info.estimated_snr_db": "2",
+        "audio_info.noise_floor_dbfs": "2",
+        "audio_info.spl_stability_db": "2",
+        "center_of_gravity_hz": "5",
+        "corrected_h1_h2_db": "7",
+        "f0_tilt_coherence.classification": "6",
+        "f0_tilt_coherence.score": "6",
+        "formants.f1_median": "13",
+        "formants.f2_median": "13",
+        "formants.f3_median": "13",
+        "formants.f4_median": "7",
+        "formants.formant_ceiling_hz": "6",
+        "formants.formant_dispersion_hz": "8",
+        "formants.num_voiced_frames": "2",
+        "formants.per_vowel.aggregate.f1_median": "15",
+        "formants.per_vowel.aggregate.f2_median": "15",
+        "formants.per_vowel.aggregate.f3_median": "15",
+        "formants.per_vowel.evidence.mean_stability": "8",
+        "formants.per_vowel.evidence.segment_count": "8",
+        "formants.per_vowel.evidence.vowel_class_count": "8",
+        "formants.per_vowel.formant_ceiling_hz": "6",
+        "formants.per_vowel.vowel_segments.duration": "6",
+        "formants.per_vowel.vowel_segments.end_time": "6",
+        "formants.per_vowel.vowel_segments.f1": "6",
+        "formants.per_vowel.vowel_segments.f2": "6",
+        "formants.per_vowel.vowel_segments.f3": "6",
+        "formants.per_vowel.vowel_segments.stability_score": "6",
+        "formants.per_vowel.vowel_segments.start_time": "6",
+        "formants.per_vowel.vowel_segments.vowel_class": "6",
+        "formants.per_vowel.vowel_summaries.count": "6",
+        "formants.per_vowel.vowel_summaries.f1_median": "6",
+        "formants.per_vowel.vowel_summaries.f1_std": "6",
+        "formants.per_vowel.vowel_summaries.f2_median": "6",
+        "formants.per_vowel.vowel_summaries.f2_std": "6",
+        "formants.per_vowel.vowel_summaries.f3_median": "6",
+        "formants.per_vowel.vowel_summaries.vowel_class": "6",
+        "formants.vtl_cm": "8",
+        "formants.whole_recording.f1_median": "13",
+        "formants.whole_recording.f2_median": "13",
+        "formants.whole_recording.f3_median": "13",
+        "formants.whole_recording.f4_median": "7",
+        "formants.whole_recording.formant_ceiling_hz": "6",
+        "formants.whole_recording.formant_dispersion_hz": "8",
+        "formants.whole_recording.num_voiced_frames": "2",
+        "formants.whole_recording.vtl_cm": "8",
+        "h1_a3_db": "7",
+        "harmonicity.mean_hnr_db": "3",
+        "intensity.mean_db": "3",
+        "jitter_local_percent": "3",
+        "kurtosis": "5",
+        "pitch.effective_ceiling_hz": "2",
+        "pitch.effective_floor_hz": "2",
+        "pitch.iqr_hz": "2",
+        "pitch.max": "2",
+        "pitch.mean": "2",
+        "pitch.median": "2",
+        "pitch.min": "2",
+        "pitch.p25_hz": "2",
+        "pitch.p5_hz": "2",
+        "pitch.p75_hz": "2",
+        "pitch.p95_hz": "2",
+        "pitch.percentage_voiced": "2",
+        "pitch.pitch_dynamism_quotient": "2",
+        "pitch.range": "3",
+        "pitch.std_dev": "2",
+        "pitch.std_dev_semitones": "2",
+        "raw_h1_h2_db": "2",
+        "resonance_scale.fit_rms_db": "3",
+        "resonance_scale.interval_high": "3",
+        "resonance_scale.interval_low": "3",
+        "resonance_scale.scale": "3",
+        "resonance_scale.template_variety": "3",
+        "resonance_scale.voiced_s": "3",
+        "shimmer_local_percent": "3",
+        "sibilants.segment_count": "2",
+        "sibilants.total_duration_s": "2",
+        "sibilants.wide_band.center_of_gravity_hz": "2",
+        "sibilants.wide_band.kurtosis": "2",
+        "sibilants.wide_band.skewness": "2",
+        "sibilants.wide_band.spread_hz": "2",
+        "skewness": "5",
+        "spectral_tilt": "2",
+        "spread_hz": "5",
+        "voice_quality.alpha_ratio_db": "2",
+        "voice_quality.cpps_db": "2",
+        "voice_quality.hammarberg_index_db": "2",
+        "voice_quality.spectral_slope_db_per_oct": "2"
+      },
+      {
+        "audio_info.effective_bandwidth_hz": "2",
+        "audio_info.estimated_snr_db": "2",
+        "audio_info.noise_floor_dbfs": "2",
+        "audio_info.spl_stability_db": "2",
+        "center_of_gravity_hz": "5",
+        "corrected_h1_h2_db": "7",
+        "f0_tilt_coherence.classification": "6",
+        "f0_tilt_coherence.score": "6",
+        "formants.f1_median": "15",
+        "formants.f2_median": "15",
+        "formants.f3_median": "15",
+        "formants.f4_median": "7",
+        "formants.formant_ceiling_hz": "6",
+        "formants.formant_dispersion_hz": "8",
+        "formants.num_voiced_frames": "2",
+        "formants.per_vowel.aggregate.f1_median": "15",
+        "formants.per_vowel.aggregate.f2_median": "15",
+        "formants.per_vowel.aggregate.f3_median": "15",
+        "formants.per_vowel.evidence.mean_stability": "8",
+        "formants.per_vowel.evidence.segment_count": "8",
+        "formants.per_vowel.evidence.vowel_class_count": "8",
+        "formants.per_vowel.formant_ceiling_hz": "6",
+        "formants.per_vowel.vowel_segments.duration": "6",
+        "formants.per_vowel.vowel_segments.end_time": "6",
+        "formants.per_vowel.vowel_segments.f1": "6",
+        "formants.per_vowel.vowel_segments.f2": "6",
+        "formants.per_vowel.vowel_segments.f3": "6",
+        "formants.per_vowel.vowel_segments.stability_score": "6",
+        "formants.per_vowel.vowel_segments.start_time": "6",
+        "formants.per_vowel.vowel_segments.vowel_class": "6",
+        "formants.per_vowel.vowel_summaries.count": "6",
+        "formants.per_vowel.vowel_summaries.f1_median": "6",
+        "formants.per_vowel.vowel_summaries.f1_std": "6",
+        "formants.per_vowel.vowel_summaries.f2_median": "6",
+        "formants.per_vowel.vowel_summaries.f2_std": "6",
+        "formants.per_vowel.vowel_summaries.f3_median": "6",
+        "formants.per_vowel.vowel_summaries.vowel_class": "6",
+        "formants.vtl_cm": "8",
+        "formants.whole_recording.f1_median": "13",
+        "formants.whole_recording.f2_median": "13",
+        "formants.whole_recording.f3_median": "13",
+        "formants.whole_recording.f4_median": "7",
+        "formants.whole_recording.formant_ceiling_hz": "6",
+        "formants.whole_recording.formant_dispersion_hz": "8",
+        "formants.whole_recording.num_voiced_frames": "2",
+        "formants.whole_recording.vtl_cm": "8",
+        "h1_a3_db": "7",
+        "harmonicity.mean_hnr_db": "3",
+        "intensity.mean_db": "3",
+        "jitter_local_percent": "3",
+        "kurtosis": "5",
+        "pitch.effective_ceiling_hz": "2",
+        "pitch.effective_floor_hz": "2",
+        "pitch.iqr_hz": "2",
+        "pitch.max": "2",
+        "pitch.mean": "2",
+        "pitch.median": "2",
+        "pitch.min": "2",
+        "pitch.p25_hz": "2",
+        "pitch.p5_hz": "2",
+        "pitch.p75_hz": "2",
+        "pitch.p95_hz": "2",
+        "pitch.percentage_voiced": "2",
+        "pitch.pitch_dynamism_quotient": "2",
+        "pitch.range": "3",
+        "pitch.std_dev": "2",
+        "pitch.std_dev_semitones": "2",
+        "raw_h1_h2_db": "2",
+        "resonance_scale.fit_rms_db": "3",
+        "resonance_scale.interval_high": "3",
+        "resonance_scale.interval_low": "3",
+        "resonance_scale.scale": "3",
+        "resonance_scale.template_variety": "3",
+        "resonance_scale.voiced_s": "3",
+        "shimmer_local_percent": "3",
+        "sibilants.segment_count": "2",
+        "sibilants.total_duration_s": "2",
+        "sibilants.wide_band.center_of_gravity_hz": "2",
+        "sibilants.wide_band.kurtosis": "2",
+        "sibilants.wide_band.skewness": "2",
+        "sibilants.wide_band.spread_hz": "2",
+        "skewness": "5",
+        "spectral_tilt": "2",
+        "spread_hz": "5",
+        "voice_quality.alpha_ratio_db": "2",
+        "voice_quality.cpps_db": "2",
+        "voice_quality.hammarberg_index_db": "2",
+        "voice_quality.spectral_slope_db_per_oct": "2"
+      },
+      {
+        "audio_info.effective_bandwidth_hz": "2",
+        "audio_info.estimated_snr_db": "2",
+        "audio_info.noise_floor_dbfs": "2",
+        "audio_info.spl_stability_db": "2",
+        "center_of_gravity_hz": "5",
+        "corrected_h1_h2_db": "8",
+        "f0_tilt_coherence.classification": "7",
+        "f0_tilt_coherence.score": "7",
+        "formants.f1_median": "14",
+        "formants.f2_median": "14",
+        "formants.f3_median": "14",
+        "formants.f4_median": "8",
+        "formants.formant_ceiling_hz": "7",
+        "formants.formant_dispersion_hz": "9",
+        "formants.num_voiced_frames": "2",
+        "formants.per_vowel.aggregate.f1_median": "16",
+        "formants.per_vowel.aggregate.f2_median": "16",
+        "formants.per_vowel.aggregate.f3_median": "16",
+        "formants.per_vowel.evidence.mean_stability": "9",
+        "formants.per_vowel.evidence.segment_count": "9",
+        "formants.per_vowel.evidence.vowel_class_count": "9",
+        "formants.per_vowel.formant_ceiling_hz": "7",
+        "formants.per_vowel.vowel_segments.duration": "7",
+        "formants.per_vowel.vowel_segments.end_time": "7",
+        "formants.per_vowel.vowel_segments.f1": "7",
+        "formants.per_vowel.vowel_segments.f2": "7",
+        "formants.per_vowel.vowel_segments.f3": "7",
+        "formants.per_vowel.vowel_segments.stability_score": "7",
+        "formants.per_vowel.vowel_segments.start_time": "7",
+        "formants.per_vowel.vowel_segments.vowel_class": "7",
+        "formants.per_vowel.vowel_summaries.count": "7",
+        "formants.per_vowel.vowel_summaries.f1_median": "7",
+        "formants.per_vowel.vowel_summaries.f1_std": "7",
+        "formants.per_vowel.vowel_summaries.f2_median": "7",
+        "formants.per_vowel.vowel_summaries.f2_std": "7",
+        "formants.per_vowel.vowel_summaries.f3_median": "7",
+        "formants.per_vowel.vowel_summaries.vowel_class": "7",
+        "formants.vtl_cm": "9",
+        "formants.whole_recording.f1_median": "14",
+        "formants.whole_recording.f2_median": "14",
+        "formants.whole_recording.f3_median": "14",
+        "formants.whole_recording.f4_median": "8",
+        "formants.whole_recording.formant_ceiling_hz": "7",
+        "formants.whole_recording.formant_dispersion_hz": "9",
+        "formants.whole_recording.num_voiced_frames": "2",
+        "formants.whole_recording.vtl_cm": "9",
+        "h1_a3_db": "8",
+        "harmonicity.mean_hnr_db": "3",
+        "intensity.mean_db": "3",
+        "jitter_local_percent": "3",
+        "kurtosis": "5",
+        "pitch.effective_ceiling_hz": "2",
+        "pitch.effective_floor_hz": "2",
+        "pitch.iqr_hz": "2",
+        "pitch.max": "2",
+        "pitch.mean": "2",
+        "pitch.median": "2",
+        "pitch.min": "2",
+        "pitch.p25_hz": "2",
+        "pitch.p5_hz": "2",
+        "pitch.p75_hz": "2",
+        "pitch.p95_hz": "2",
+        "pitch.percentage_voiced": "2",
+        "pitch.pitch_dynamism_quotient": "2",
+        "pitch.range": "3",
+        "pitch.std_dev": "2",
+        "pitch.std_dev_semitones": "2",
+        "raw_h1_h2_db": "2",
+        "resonance_scale.fit_rms_db": "3",
+        "resonance_scale.interval_high": "3",
+        "resonance_scale.interval_low": "3",
+        "resonance_scale.scale": "3",
+        "resonance_scale.template_variety": "3",
+        "resonance_scale.voiced_s": "3",
+        "shimmer_local_percent": "3",
+        "sibilants.segment_count": "2",
+        "sibilants.total_duration_s": "2",
+        "sibilants.wide_band.center_of_gravity_hz": "2",
+        "sibilants.wide_band.kurtosis": "2",
+        "sibilants.wide_band.skewness": "2",
+        "sibilants.wide_band.spread_hz": "2",
+        "skewness": "5",
+        "spectral_tilt": "2",
+        "spread_hz": "5",
+        "voice_quality.alpha_ratio_db": "2",
+        "voice_quality.cpps_db": "2",
+        "voice_quality.hammarberg_index_db": "2",
+        "voice_quality.spectral_slope_db_per_oct": "2"
+      },
+      {
+        "audio_info.effective_bandwidth_hz": "2",
+        "audio_info.estimated_snr_db": "2",
+        "audio_info.noise_floor_dbfs": "2",
+        "audio_info.spl_stability_db": "2",
+        "center_of_gravity_hz": "5",
+        "corrected_h1_h2_db": "8",
+        "f0_tilt_coherence.classification": "7",
+        "f0_tilt_coherence.score": "7",
+        "formants.f1_median": "16",
+        "formants.f2_median": "16",
+        "formants.f3_median": "16",
+        "formants.f4_median": "8",
+        "formants.formant_ceiling_hz": "7",
+        "formants.formant_dispersion_hz": "9",
+        "formants.num_voiced_frames": "2",
+        "formants.per_vowel.aggregate.f1_median": "16",
+        "formants.per_vowel.aggregate.f2_median": "16",
+        "formants.per_vowel.aggregate.f3_median": "16",
+        "formants.per_vowel.evidence.mean_stability": "9",
+        "formants.per_vowel.evidence.segment_count": "9",
+        "formants.per_vowel.evidence.vowel_class_count": "9",
+        "formants.per_vowel.formant_ceiling_hz": "7",
+        "formants.per_vowel.vowel_segments.duration": "7",
+        "formants.per_vowel.vowel_segments.end_time": "7",
+        "formants.per_vowel.vowel_segments.f1": "7",
+        "formants.per_vowel.vowel_segments.f2": "7",
+        "formants.per_vowel.vowel_segments.f3": "7",
+        "formants.per_vowel.vowel_segments.stability_score": "7",
+        "formants.per_vowel.vowel_segments.start_time": "7",
+        "formants.per_vowel.vowel_segments.vowel_class": "7",
+        "formants.per_vowel.vowel_summaries.count": "7",
+        "formants.per_vowel.vowel_summaries.f1_median": "7",
+        "formants.per_vowel.vowel_summaries.f1_std": "7",
+        "formants.per_vowel.vowel_summaries.f2_median": "7",
+        "formants.per_vowel.vowel_summaries.f2_std": "7",
+        "formants.per_vowel.vowel_summaries.f3_median": "7",
+        "formants.per_vowel.vowel_summaries.vowel_class": "7",
+        "formants.vtl_cm": "9",
+        "formants.whole_recording.f1_median": "14",
+        "formants.whole_recording.f2_median": "14",
+        "formants.whole_recording.f3_median": "14",
+        "formants.whole_recording.f4_median": "8",
+        "formants.whole_recording.formant_ceiling_hz": "7",
+        "formants.whole_recording.formant_dispersion_hz": "9",
+        "formants.whole_recording.num_voiced_frames": "2",
+        "formants.whole_recording.vtl_cm": "9",
+        "h1_a3_db": "8",
+        "harmonicity.mean_hnr_db": "3",
+        "intensity.mean_db": "3",
+        "jitter_local_percent": "3",
+        "kurtosis": "5",
+        "pitch.effective_ceiling_hz": "2",
+        "pitch.effective_floor_hz": "2",
+        "pitch.iqr_hz": "2",
+        "pitch.max": "2",
+        "pitch.mean": "2",
+        "pitch.median": "2",
+        "pitch.min": "2",
+        "pitch.p25_hz": "2",
+        "pitch.p5_hz": "2",
+        "pitch.p75_hz": "2",
+        "pitch.p95_hz": "2",
+        "pitch.percentage_voiced": "2",
+        "pitch.pitch_dynamism_quotient": "2",
+        "pitch.range": "3",
+        "pitch.std_dev": "2",
+        "pitch.std_dev_semitones": "2",
+        "raw_h1_h2_db": "2",
+        "resonance_scale.fit_rms_db": "3",
+        "resonance_scale.interval_high": "3",
+        "resonance_scale.interval_low": "3",
+        "resonance_scale.scale": "3",
+        "resonance_scale.template_variety": "3",
+        "resonance_scale.voiced_s": "3",
+        "shimmer_local_percent": "3",
+        "sibilants.segment_count": "2",
+        "sibilants.total_duration_s": "2",
+        "sibilants.wide_band.center_of_gravity_hz": "2",
+        "sibilants.wide_band.kurtosis": "2",
+        "sibilants.wide_band.skewness": "2",
+        "sibilants.wide_band.spread_hz": "2",
+        "skewness": "5",
+        "spectral_tilt": "2",
+        "spread_hz": "5",
+        "voice_quality.alpha_ratio_db": "2",
+        "voice_quality.cpps_db": "2",
+        "voice_quality.hammarberg_index_db": "2",
+        "voice_quality.spectral_slope_db_per_oct": "2"
+      }
+    ],
+    "vowels": [
+      {
+        "color": "#7ECFB0",
+        "f1_center": 360,
+        "f2_center": 2500,
+        "label": "close-front (ee, ih)",
+        "name": "close-front"
+      },
+      {
+        "color": "#E6C04A",
+        "f1_center": 530,
+        "f2_center": 2050,
+        "label": "mid-front (eh, ay)",
+        "name": "mid-front"
+      },
+      {
+        "color": "#E8845C",
+        "f1_center": 720,
+        "f2_center": 1250,
+        "label": "open (ah, aa)",
+        "name": "open"
+      },
+      {
+        "color": "#4A90D9",
+        "f1_center": 470,
+        "f2_center": 1000,
+        "label": "mid-back (aw, oh)",
+        "name": "mid-back"
+      },
+      {
+        "color": "#9B72CF",
+        "f1_center": 380,
+        "f2_center": 950,
+        "label": "close-back (oo, uh)",
+        "name": "close-back"
+      },
+      {
+        "color": "#D94A8C",
+        "f1_center": 580,
+        "f2_center": 1400,
+        "label": "mid-central (uh, er)",
+        "name": "mid-central"
+      }
+    ]
+  },
   "schema_version": 1,
   "session_headline_keys": [
     "f0",
     "formant_dispersion",
-    "pitch_expressiveness"
+    "pitch_expressiveness",
+    "resonance_scale"
   ],
+  "short_labels": {
+    "alpha_ratio": "Alpha ratio",
+    "cpps_db": "CPPS",
+    "duration_seconds": "Duration",
+    "f0": "Median F0",
+    "f0_distribution": "Distribution",
+    "f0_tilt_coherence": "F0 / tilt coherence",
+    "f1_median": "F1 median",
+    "f2_median": "F2 median",
+    "f3_median": "F3 median",
+    "f4_median": "F4 median",
+    "formant_ceiling_hz": "Formant search limit",
+    "formant_dispersion": "Formant dispersion",
+    "hammarberg_index": "Hammarberg",
+    "hnr_db": "HNR, clarity",
+    "jitter_local": "Jitter",
+    "num_voiced_frames": "Voiced frames",
+    "per_vowel_coverage": "Per-vowel coverage",
+    "percentage_voiced": "% Voiced",
+    "pitch_dynamism_quotient": "Relative pitch variation",
+    "pitch_expressiveness": "Expressiveness",
+    "pitch_range": "Pitch range",
+    "resonance_scale": "Resonance scale",
+    "sample_rate": "Sample rate",
+    "shimmer_local": "Shimmer",
+    "sibilant_cog": "Sibilant CoG",
+    "sibilant_kurtosis": "Sibilant kurtosis",
+    "sibilant_skewness": "Sibilant skewness",
+    "sibilant_spread": "Sibilant spread",
+    "speaker_similarity": "Speaker similarity",
+    "spectral_slope": "Spectral slope",
+    "voice_quality": "Voice quality H1*",
+    "voice_quality_perception": "Voice quality, estimated",
+    "vtl_cm": "Apparent tract length"
+  },
   "tooltips": {
+    "alpha_ratio": "The average level from 1 to 5 kHz minus the average level from 50 Hz to 1 kHz, in dB, from the long-term average spectrum. Higher means more high-frequency energy, which often goes with a brighter, less breathy voice.",
+    "cpps_db": "Smoothed cepstral peak prominence: how strongly the voice's repeating pattern stands out. Higher is clearer; breathy voices read lower.",
+    "duration_seconds": "The length of the recording in seconds.",
     "f0": "How high or low your voice sits, as the middle of your speaking pitch across a recording.",
-    "formant_dispersion": "How bright or dark your voice sounds, as one number for a whole recording. Higher is brighter. You can show it in centimeters of vocal tract instead, under Display; it is the same measurement.",
+    "f0_distribution": "The 5th percentile, median and 95th percentile of your pitch, with the spread of the middle half. Steadier than the lowest and highest values.",
+    "f0_tilt_coherence": "Compares where your median pitch sits in your profile's pitch bands with where your H1\u2013H2 voice-quality value sits in its tilt bands. 1 means the same position and 0 the furthest apart. It is the project's own measure; no study links it to how listeners hear a voice.",
+    "f1_median": "The middle value of the first formant over the voiced parts of the recording.",
+    "f2_median": "The middle value of the second formant over the voiced parts of the recording.",
+    "f3_median": "The middle value of the third formant over the voiced parts of the recording.",
+    "f4_median": "The middle value of the fourth formant over the voiced parts of the recording.",
+    "formant_ceiling_hz": "The highest formant frequency the tracker looked for in this recording. The app chose it for you; it is not a measurement of your voice.",
+    "formant_dispersion": "How bright or dark your voice sounds, as one number for a whole recording. Higher is brighter. In Display, choose cm to show it as apparent tract length.",
+    "hammarberg_index": "The strongest level below 2 kHz minus the strongest level between 2 and 5 kHz, in dB, from the long-term average spectrum. Higher means the low frequencies dominate more.",
+    "hnr_db": "Harmonics-to-noise ratio: how much of the voiced sound is regular vibration. Higher is clearer; breathiness, roughness and background noise lower it.",
+    "jitter_local": "How much the length of each vibration differs from the next, as a percentage. It rises with noise and pitch-tracking errors, so read it as a description of this recording.",
+    "num_voiced_frames": "How many analysis frames had voicing. The whole-recording formant values come from these.",
+    "per_vowel_coverage": "How many vowel segments and vowel classes the per-vowel formants rest on, with a stability score from 0 to 1; higher is steadier.",
+    "percentage_voiced": "The share of the recording in which a pitch was found. Pauses and whispered or unvoiced sounds lower it.",
+    "pitch_dynamism_quotient": "How much your pitch varies, as its standard deviation divided by its mean. Like Expressiveness it measures variation, on a scale that doesn't depend on how high your voice is.",
     "pitch_expressiveness": "How much your pitch moves while you speak, in semitones. Every reference profile starts with the same band, because expressiveness has no masculine or feminine range; you can change it in Settings.",
-    "resonance_f1_f3": "How bright or dark your voice sounds as you speak, from the spacing of your first three formants over the last few seconds. It also moves with pitch and with the sounds around each vowel, and reads higher than a saved recording's resonance."
+    "pitch_range": "The gap in Hz between the 5th and 95th percentiles of voiced pitch, covering the middle 90% of detected pitch values.",
+    "pitch_range_v1": "The gap in Hz between the lowest and highest voiced pitches.",
+    "resonance_f1_f3": "How bright or dark your voice sounds from half the spacing between your first three formants (F1 to F3). Shown on the live gauge in Practice, on the Timeline and Compare resonance lanes and on saved-take cards; it omits F4 and can differ from a saved recording's whole-recording resonance.",
+    "resonance_scale": "Overall vocal-tract brightness across varied connected speech, expressed as a dimensionless ratio (1.00\u00d7 is the training mean; higher is brighter, lower is darker). Withheld on sustained vowels, recordings under 3 seconds of voiced speech, or audio below 16 kHz. It is never converted to formant dispersion (Hz) or tract length (cm).",
+    "sample_rate": "The recording's sample rate in Hz.",
+    "shimmer_local": "How much the loudness of each vibration differs from the next, as a percentage. It rises with noise and pitch-tracking errors, so read it as a description of this recording.",
+    "sibilant_cog": "The average frequency of the hiss in /s/-like sounds. Higher sounds sharper.",
+    "sibilant_kurtosis": "How peaked the hiss's spectrum is. Higher usually means a sharper peak, though energy far from the center raises it too.",
+    "sibilant_skewness": "Whether the hiss's energy leans toward lower or higher frequencies.",
+    "sibilant_spread": "How widely the hiss's energy is spread around its center of gravity. Higher is broader.",
+    "speaker_similarity": "How alike two recordings sound to a speaker-recognition model, such as this one and a reference you enrolled. Higher means more alike; it is not a gender score.",
+    "spectral_slope": "How fast the long-term average spectrum falls from 100 Hz to 5 kHz, in dB per octave. More negative means the high frequencies are weaker.",
+    "voice_quality": "The level of the first harmonic against a higher part of the spectrum, in dB. Higher values often go with a breathier voice. It has no reference ranges.",
+    "voice_quality_high_f0": "The level of the first harmonic against a higher part of the spectrum, in dB. Above a median pitch of 175 Hz it depends more on the vowel being spoken and is less certain.",
+    "voice_quality_perception": "How a clinician might rate the overall quality of your voice from 0 to 100, estimated by a model; 0 is a voice with nothing unusual to hear. It is not about gender, and it is not a diagnosis.",
+    "vtl_cm": "The length in centimeters of an idealized tube with the same formant spacing. It is the speed of sound divided by twice the dispersion. Shorter is brighter."
   },
   "transcription_method_versions": {
     "faster-whisper": "1",

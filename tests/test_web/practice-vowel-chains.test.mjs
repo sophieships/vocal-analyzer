@@ -1,4 +1,5 @@
 // Vowel chains and the live snapshot reference on Resonance target, in the booted Practice surface.
+import { starterLibrary } from './browser-application-fixture.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
@@ -8,7 +9,7 @@ import { closeTakeSettings, openTakeSettings } from '../web_golden/practice-take
 const catalog = JSON.parse(
   readFileSync(new URL('../../web/app/application/catalog.json', import.meta.url))
 );
-const chains = catalog.exercises.feminine_reference.items.find(
+const chains = (await starterLibrary()).items.find(
   (item) => item.id === 'resonance-target'
 ).sequences;
 
@@ -94,7 +95,7 @@ test('Start freezes oo, chain 2, step 4 into the take; the controls lock and Sav
   );
   assert.deepEqual(
     [...doc.querySelectorAll('.va-vowel-chains button')]
-      .filter((node) => !node.disabled)
+      .filter((node) => !node.disabled && node.getAttribute('aria-disabled') !== 'true')
       .map((node) => node.textContent),
     []
   );
@@ -186,6 +187,7 @@ test('Pin reads the newest take of the current vowel and step from the live esti
   const control = (name) =>
     [...doc.querySelectorAll('.va-snapshot button')].find((node) => node.textContent === name);
   const caption = () => doc.querySelector('.va-snapshot__caption').textContent;
+  const announcement = () => doc.querySelector('.va-snapshot [aria-live="polite"]').textContent;
   // The reference on the resonance gauge's value axis: its line, its label and the live spread.
   const ref = () => ({
     line: !doc.querySelector('.lg-ref').hidden,
@@ -194,41 +196,49 @@ test('Pin reads the newest take of the current vowel and step from the live esti
     spread: !doc.querySelector('.lg-ref-spread').hidden,
   });
   assert.equal(ref().line, false);
-  assert.equal(control('Snapshot').disabled, true);
+  assert.equal(control('Snapshot').getAttribute('aria-disabled'), 'true');
   await c.click(control('Pin matching take'));
   assert.match(
     caption(),
-    /^The live snapshot reference is 1100 Hz from a saved take on .+ \(ee, step 1\)\.$/
+    /^Your mark is 1100 Hz from a saved take on “ee” step 1, recorded .+\. Measured with live_lpc_f1_f3_v1\.$/
   );
   assert.deepEqual(ref(), {
     line: true,
     variant: 'saved',
     spread: false,
-    label: 'The saved take (ee, step 1) reads 1100 Hz with live_lpc_f1_f3_v1.',
+    label: '1100 Hz from a saved take on “ee” step 1.',
   });
   await c.click(control('Pin another take (exploration)'));
-  assert.equal(
+  assert.match(
     caption(),
-    'This exploration uses 900 Hz from a saved take for another task (oo, step 1).'
+    /^Your mark is 900 Hz from a saved take without audio on “oo” step 1, recorded .+, not your current task\. Measured with live_lpc_f1_f3_v1\.$/
+  );
+  assert.match(
+    announcement(),
+    /^Your mark is 900 Hz from a saved take without audio on “oo” step 1, recorded .+, not your current task\.$/
   );
   // The oo take was kept without its audio: the mark says so and draws apart from a playable one.
   assert.deepEqual(ref(), {
     line: true,
     variant: 'unavailable',
     spread: false,
-    label:
-      'The exploration (oo, step 1) reads 900 Hz with live_lpc_f1_f3_v1 and its audio is unavailable.',
+    label: '900 Hz from a saved take without audio on “oo” step 1, not your current task.',
   });
   await closeTakeSettings(c.window, c.click);
   await c.click(button('More complex'));
   await openTakeSettings(c.window, c.click);
-  assert.equal(control('Pin matching take').disabled, true);
+  assert.equal(control('Pin matching take').getAttribute('aria-disabled'), 'true');
   assert.equal(
     doc.querySelector('.va-snapshot__reason').textContent,
     'Pin needs a saved take of ee, step 2.'
   );
-  await c.click(control('Clear'));
+  const clear = control('Clear');
+  clear.focus();
+  await c.click(clear);
+  assert.equal(doc.activeElement, clear);
+  assert.equal(clear.getAttribute('aria-disabled'), 'true');
   assert.equal(caption(), '');
+  assert.equal(announcement(), 'Your mark was cleared.');
   assert.equal(ref().line, false);
 });
 
@@ -287,7 +297,7 @@ test('a live snapshot keeps naming its vowel after the vowel changes; the next o
   await c.click(control('Snapshot'));
   assert.equal(
     caption(),
-    'The live snapshot reference (ee, step 1) is 1180 Hz at a pitch near 180 Hz.'
+    'Your mark is 1180 Hz from a live snapshot on “ee” step 1, pitch near 180 Hz. Measured with live_lpc_f1_f3_v1.'
   );
   assert.equal(doc.querySelector('.lg-ref-spread').hidden, false);
   // The step row repeats the gauge's value for a phone, hidden from assistive technology.
@@ -301,7 +311,7 @@ test('a live snapshot keeps naming its vowel after the vowel changes; the next o
   await openTakeSettings(c.window, c.click);
   assert.equal(
     caption(),
-    'The live snapshot reference (ee, step 1) is 1180 Hz at a pitch near 180 Hz.'
+    'Your mark is 1180 Hz from a live snapshot on “ee” step 1, pitch near 180 Hz. Measured with live_lpc_f1_f3_v1.'
   );
   await closeTakeSettings(c.window, c.click);
   await c.start();
@@ -310,7 +320,7 @@ test('a live snapshot keeps naming its vowel after the vowel changes; the next o
   await c.click(control('Snapshot'));
   assert.equal(
     caption(),
-    'The live snapshot reference (oo, step 1) is 910 Hz at a pitch near 180 Hz.'
+    'Your mark is 910 Hz from a live snapshot on “oo” step 1, pitch near 180 Hz. Measured with live_lpc_f1_f3_v1.'
   );
   assert.equal(doc.querySelectorAll('.va-snapshot__caption').length, 1);
 });

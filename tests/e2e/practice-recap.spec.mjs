@@ -3,6 +3,7 @@
 // the rating, and the rating stays checked once the numbers show (PRACTICE-SCREENS.md §Recap).
 import { expect, test } from './fixtures.mjs';
 import { fakeMicrophone, playTone } from './browsers.mjs';
+import { startInstalledApp } from './installed-app.mjs';
 import { assembleRelease, site, startPracticeTake, takeLogged } from './releases.mjs';
 import { skipWithoutFileSystem } from './seed.mjs';
 
@@ -10,7 +11,7 @@ test.use({ launchOptions: fakeMicrophone() });
 
 let server;
 test.beforeAll(async () => {
-  server = await site(await assembleRelease({ pyodide: true }));
+  server = await site(await assembleRelease());
 });
 test.afterAll(async () => {
   await server?.close();
@@ -31,6 +32,110 @@ async function recordAndStop(page) {
   await takeLogged(page);
   await transport(page).getByRole('button', { name: 'Stop', exact: true }).click();
   await expect(recap(page)).toBeVisible();
+}
+
+test('keyboard Save and analyze keeps focus while the save request is pending', async ({
+  page,
+  browserName,
+}) => {
+  test.skip(browserName === 'webkit', 'Playwright WebKit has no fake microphone');
+  const app = await startInstalledApp();
+  const response = Promise.withResolvers();
+  try {
+    await page.route('**/api/v1/practice-records', async (route) => {
+      if (route.request().method() !== 'POST') return route.continue();
+      await response.promise;
+      await route.fulfill({ status: 503 });
+    });
+    await page.goto(`${app.origin}#practice`);
+    await startPracticeTake(page);
+    await takeLogged(page);
+    await transport(page).getByRole('button', { name: 'Stop', exact: true }).click();
+    const save = transport(page).getByRole('button', { name: 'Save and analyze' });
+    await save.focus();
+    const request = page.waitForRequest(
+      (request) => request.method() === 'POST' && request.url().endsWith('/practice-records')
+    );
+    await page.keyboard.press('Enter');
+    await request;
+    await expect(save).toBeDisabled();
+    await page.evaluate(
+      () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+    );
+    expect(await save.evaluate((button) => document.activeElement === button)).toBe(true);
+
+    response.resolve();
+    await expect(recap(page).getByRole('alert')).toContainText("Couldn't save");
+    await expect(save).toBeEnabled();
+    await expect(save).toBeFocused();
+  } finally {
+    response.resolve();
+    await app.close();
+  }
+});
+
+for (const width of [390, 1280]) {
+  test(`the saved analysis takes the gauge area through completion at ${width}px`, async ({
+    page,
+  }) => {
+    await skipWithoutFileSystem(page, server.url);
+    await page.setViewportSize({ width, height: 844 });
+    await page.evaluate(() => {
+      const send = Worker.prototype.postMessage;
+      window.analysisRuns = 0;
+      Worker.prototype.postMessage = function (message, transfer) {
+        if (message.request?.type !== 'analyze') return send.call(this, message, transfer);
+        window.analysisRuns += 1;
+        window.finishAnalysis = (outcome) => {
+          if (outcome === 'done') return send.call(this, message, transfer);
+          const { version, jobId, requestId, generation } = message.request;
+          this.dispatchEvent(
+            new MessageEvent('message', {
+              data: {
+                version,
+                jobId,
+                requestId,
+                generation,
+                type: 'error',
+                error: { code: 'ENGINE_ERROR', message: 'Analysis interrupted.' },
+              },
+            })
+          );
+        };
+      };
+    });
+    await recordAndStop(page);
+    await expect.poll(() => page.evaluate(() => window.analysisRuns)).toBe(1);
+    await transport(page).getByRole('button', { name: 'Save and analyze' }).click();
+
+    const start = transport(page).getByRole('button', { name: 'Start', exact: true });
+    const gaugeArea = page.locator('#practice-view .va-practice__panel');
+    const analyzing = gaugeArea.getByRole('status').filter({ hasText: 'Analyzing your take' });
+    await expect(analyzing).toBeVisible();
+    await expect(pitch(page)).toBeHidden();
+    await expect(start).toBeDisabled();
+    await page.evaluate(() => document.activeElement?.blur());
+    await page.keyboard.press('Space');
+    await expect(analyzing).toBeVisible();
+    await expect.poll(() => page.evaluate(() => window.analysisRuns)).toBe(1);
+
+    if (width === 390) {
+      await page.evaluate(() => window.finishAnalysis('fail'));
+      const error = gaugeArea.getByRole('alert').filter({ hasText: 'The full analysis failed' });
+      await expect(error).toBeVisible();
+      await expect(start).toBeEnabled();
+      await error.getByRole('button', { name: 'Try again' }).click();
+      await expect(analyzing).toBeVisible();
+      await expect(start).toBeDisabled();
+      await expect.poll(() => page.evaluate(() => window.analysisRuns)).toBe(2);
+    }
+    await page.evaluate(() => window.finishAnalysis('done'));
+    await expect(gaugeArea.getByText('The full reading is ready')).toBeVisible();
+    await expect(gaugeArea.getByText('Resonance (F1–F3)', { exact: true })).toBeVisible();
+    await expect(start).toBeEnabled();
+    await start.click();
+    await expect(pitch(page).locator('.lg-value')).toHaveText('200');
+  });
 }
 
 test('on a desktop the transport names the take and holds Discard and Save; the numbers wait for the rating', async ({

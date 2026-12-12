@@ -20,6 +20,7 @@ import {
   type StepContext,
 } from './first-run-steps';
 import { saveChange, saveGoalProfile } from './settings-save';
+import { setControlLocked } from './shared/control-lock';
 import { el } from './shared/dom-helpers';
 import { parseRoute } from './studio/routes';
 import { readViewState, writeViewState } from './shared/view-storage';
@@ -42,6 +43,7 @@ const state = {
 };
 const status = saveStatus();
 const footer = el('div', { class: 'va-first-run__foot' });
+const continueButton = button({ label: 'Continue', kind: 'primary', onPress: next });
 const root = el('div', { class: 'va-first-run' });
 
 function context(): StepContext {
@@ -93,16 +95,12 @@ function render() {
 // Continue is disabled, with the reason as its label, until a starting point is chosen.
 function drawFooter() {
   const waiting = state.step === 0 && !state.choice;
+  continueButton.textContent = waiting ? 'Choose a starting point to continue' : 'Continue';
+  continueButton.disabled = waiting;
+  setControlLocked(continueButton, state.busy);
   footer.replaceChildren(
     ...[
-      state.step < 3
-        ? button({
-            label: waiting ? 'Choose a starting point to continue' : 'Continue',
-            kind: 'primary',
-            disabled: waiting || state.busy,
-            onPress: next,
-          })
-        : null,
+      state.step < 3 ? continueButton : null,
       state.step === 2 ? status.root : null,
       state.step === 0
         ? el('p', {
@@ -146,7 +144,7 @@ function next() {
     read: () => state.busy,
     show(busy) {
       state.busy = busy;
-      drawFooter();
+      setControlLocked(continueButton, busy);
     },
     save: () =>
       saveGoalProfile(state.choice).then(() => {

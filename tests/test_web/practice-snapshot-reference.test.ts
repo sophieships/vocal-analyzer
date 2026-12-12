@@ -1,11 +1,9 @@
-// The live snapshot reference's rules: which saved take Pin uses, what its caption and
-// announcement say, and which gauge mark it becomes (web/app/practice/snapshot-reference.ts).
+// Pin eligibility and accessible captions for live and saved marks.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   announcement,
   caption,
-  mark,
   pinChoices,
   type Reference,
   type SavedTake,
@@ -69,7 +67,7 @@ test('Pin defaults to the take of the current vowel and step; another task is on
   assert.equal(step3.reason, 'Pin needs a saved take of ee, step 3.');
 });
 
-test('the shown unit leaves eligibility alone: Hz is checked before it is converted', () => {
+test('a saved mark outside a chain uses the display unit after matching in Hz', () => {
   const records = [take('a', 1100, '2026-10-01T10:00:00Z')];
   assert.equal(pinChoices(records, LIVE, none).matched?.id, 'a');
   const saved: Reference = {
@@ -81,98 +79,93 @@ test('the shown unit leaves eligibility alone: Hz is checked before it is conver
     audio: true,
   };
   assert.equal(
-    caption(saved, hz),
-    'The live snapshot reference is 1100 Hz from a saved take on Oct 1 (no vowel chain).'
+    caption(saved, hz, LIVE),
+    'Your mark is 1100 Hz from a saved take outside a vowel chain, recorded Oct 1. Measured with live_lpc_f1_f3_v1.'
   );
   assert.equal(
-    caption(saved, cm),
-    'The live snapshot reference is 15.9 cm from a saved take on Oct 1 (no vowel chain).'
-  );
-  assert.equal(
-    caption({ ...saved, takenAt: null }, hz),
-    'The live snapshot reference is 1100 Hz from a saved take (no vowel chain).'
+    announcement(saved, cm),
+    'Your mark is 15.9 cm from a saved take outside a vowel chain, recorded Oct 1.'
   );
 });
 
-test('a live snapshot names the vowel, step and pitch it was taken at, whatever the task is now', () => {
+test('a snapshot announces pitch in Hz and its range in the chosen display unit', () => {
   const ref: Reference = {
     source: 'live',
     median: 1180,
     lo: 1120,
     hi: 1240,
-    task: { vowel: 'ee', step: 2 },
-    pitchHz: 181.4,
+    task: { vowel: 'ee', step: 1 },
+    pitchHz: 180.4,
   };
   assert.equal(
-    caption(ref, hz),
-    'The live snapshot reference (ee, step 2) is 1180 Hz at a pitch near 181 Hz.'
-  );
-  assert.equal(
-    caption({ ...ref, task: none, pitchHz: null }, hz),
-    'The live snapshot reference (no vowel chain) is 1180 Hz.'
+    caption(ref, cm, LIVE),
+    'Your mark is 14.8 cm from a live snapshot on “ee” step 1, pitch near 180 Hz. Measured with live_lpc_f1_f3_v1.'
   );
   assert.equal(
     announcement(ref, hz),
-    'Snapshot set. The live snapshot reference (ee, step 2) is 1180 Hz at a pitch near 181 Hz. The reading varied over 1120–1240 Hz.'
+    'Your mark is 1180 Hz from a live snapshot on “ee” step 1, pitch near 180 Hz. The reading varied over 1120–1240 Hz.'
   );
   assert.equal(
     announcement(ref, cm),
-    'Snapshot set. The live snapshot reference (ee, step 2) is 14.8 cm at a pitch near 181 Hz. The reading varied over 14.1–15.6 cm.'
+    'Your mark is 14.8 cm from a live snapshot on “ee” step 1, pitch near 180 Hz. The reading varied over 14.1–15.6 cm.'
   );
 });
 
-test('an exploration pin says it is not the current task', () => {
+test('a live mark omits missing pitch and range', () => {
+  const ref: Reference = {
+    source: 'live',
+    median: 1180,
+    lo: null,
+    hi: null,
+    task: { vowel: 'ee', step: 1 },
+    pitchHz: null,
+  };
+  assert.equal(
+    caption(ref, hz, LIVE),
+    'Your mark is 1180 Hz from a live snapshot on “ee” step 1. Measured with live_lpc_f1_f3_v1.'
+  );
+  assert.equal(announcement(ref, hz), 'Your mark is 1180 Hz from a live snapshot on “ee” step 1.');
+});
+
+test('a missing recording is identified in the accessible caption and announcement', () => {
+  const saved: Reference = {
+    source: 'saved',
+    median: 1100,
+    recordId: 'ee',
+    takenAt: 'Oct 1',
+    task: { vowel: 'ee', step: 1 },
+    audio: false,
+  };
+  assert.equal(
+    caption(saved, hz, LIVE),
+    'Your mark is 1100 Hz from a saved take without audio on “ee” step 1, recorded Oct 1. Measured with live_lpc_f1_f3_v1.'
+  );
+  assert.equal(
+    announcement(saved, hz),
+    'Your mark is 1100 Hz from a saved take without audio on “ee” step 1, recorded Oct 1.'
+  );
+});
+
+test('a different task is identified after the recording date when available', () => {
   const ref: Reference = {
     source: 'exploration',
     median: 900,
     recordId: 'oo',
     takenAt: null,
-    task: { vowel: 'oo', step: 2 },
+    task: { vowel: 'oo', step: 1 },
     audio: true,
   };
   assert.equal(
-    caption(ref, hz),
-    'This exploration uses 900 Hz from a saved take for another task (oo, step 2).'
+    caption(ref, hz, LIVE),
+    'Your mark is 900 Hz from a saved take on “oo” step 1, not your current task. Measured with live_lpc_f1_f3_v1.'
   );
-  assert.equal(announcement({ source: 'none' }, hz), 'Snapshot reference cleared');
+  assert.equal(
+    announcement({ ...ref, audio: false, takenAt: 'Oct 1, 2025' }, hz),
+    'Your mark is 900 Hz from a saved take without audio on “oo” step 1, recorded Oct 1, 2025, not your current task.'
+  );
 });
 
-test('each reference becomes a mark naming its source, task and estimator', () => {
-  const ee = { vowel: 'ee', step: 2 };
-  const saved = { source: 'saved', median: 900, recordId: 'a', takenAt: null, task: ee } as const;
-  const labels = { task: 'ee, step 2', estimator: 'live_lpc_f1_f3_v1' };
-  assert.deepEqual(mark({ ...saved, audio: true }, LIVE), {
-    variant: 'saved',
-    value: 900,
-    spread: null,
-    source: 'saved take',
-    ...labels,
-  });
-  // A saved take kept without its audio stays readable but says the audio is gone.
-  assert.deepEqual(mark({ ...saved, audio: false }, LIVE), {
-    variant: 'unavailable',
-    value: 900,
-    spread: null,
-    source: 'saved take',
-    ...labels,
-  });
-  assert.deepEqual(mark({ ...saved, source: 'exploration', audio: false }, LIVE), {
-    variant: 'unavailable',
-    value: 900,
-    spread: null,
-    source: 'exploration',
-    ...labels,
-  });
-  // A live snapshot keeps the spread its reading had.
-  assert.deepEqual(
-    mark({ source: 'live', median: 1100, lo: 1080, hi: 1130, task: ee, pitchHz: 180 }, LIVE),
-    {
-      variant: 'live',
-      value: 1100,
-      spread: { low: 1080, high: 1130 },
-      source: 'snapshot',
-      ...labels,
-    }
-  );
-  assert.deepEqual(mark({ source: 'none' }, LIVE), { variant: 'none' });
+test('Clear removes the caption and announces the change', () => {
+  assert.equal(caption({ source: 'none' }, hz, LIVE), '');
+  assert.equal(announcement({ source: 'none' }, hz), 'Your mark was cleared.');
 });

@@ -14,8 +14,8 @@ import { IDBFactory } from 'fake-indexeddb';
 
 import { exitOnUnhandledRejection } from './app-shell.mjs';
 import {
-  GUIDED_EXERCISES,
   SAVED_REPORT,
+  profileCore,
   closeWindow,
   runCases,
   deferred,
@@ -151,11 +151,16 @@ const CASES = {
     await ctx.click(ctx.ui.transportBtn);
     const finishing = snapshot(ctx);
     ctx.clock.now += 10_000; // the stop round trip
-    ctx.ui.transportBtn.disabled = false; // a second click that reaches stop()
     await ctx.click(ctx.ui.transportBtn);
     ctx.client.cb.onStopped('job-1');
     await drain();
-    return { finishing, stops: ctx.client.stops, ...beforeRating(ctx) };
+    await ctx.click(ctx.ui.transportBtn);
+    return {
+      finishing,
+      stops: ctx.client.stops,
+      clients: ctx.clients.length,
+      ...beforeRating(ctx),
+    };
   },
 
   // A rated take: three earlier comparable takes rated 3, 3 and 4, the newest at a 280 Hz median
@@ -398,15 +403,14 @@ const CASES = {
         window.structuredClone = (value) => window.JSON.parse(JSON.stringify(value));
         await store.putSetting('app-config', window.JSON.parse('{"goal_profile_chosen": true}'));
         const app = M.createBrowserApplication({
+          core: profileCore,
           store,
           identity: { id: 'praat', version: '1' },
           runtime: {
             analyze: async () => window.JSON.parse(JSON.stringify(SAVED_REPORT)),
-            presentReport: async (report) => report,
             cancel() {},
             dispose() {},
           },
-          exercises: async () => GUIDED_EXERCISES,
         });
         // Node's File: saving a take hashes its bytes, and jsdom's File has no arrayBuffer().
         ({ job_id: heldJobId } = await app.finalizeRecording(
@@ -439,7 +443,13 @@ const CASES = {
     });
     // The store's IndexedDB requests settle over more turns than one drain.
     const settled = async () => {
-      for (let i = 0; i < 40 && shown(ctx.ui.recapPanel) && ctx.ui.saveBtn.disabled; i += 1)
+      for (
+        let i = 0;
+        i < 40 &&
+        shown(ctx.ui.recapPanel) &&
+        ctx.ui.saveBtn.getAttribute('aria-disabled') === 'true';
+        i += 1
+      )
         await drain();
     };
     await ctx.takeToRecap({ jobId: heldJobId });
@@ -448,6 +458,8 @@ const CASES = {
     const failed = snapshot(ctx);
     await ctx.click(ctx.ui.saveBtn);
     await settled();
+    // The journal read and completion transaction finish after recap closes.
+    for (let i = 0; i < 50 && !(await hasAnalysis(heldJobId)); i++) await drain();
     return {
       failed,
       saved: snapshot(ctx),

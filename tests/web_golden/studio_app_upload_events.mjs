@@ -100,8 +100,8 @@ export async function uploadFollowsJobEvents() {
     'the reading stays while it is analyzed again'
   );
   assert.strictEqual(
-    doc.getElementById('reanalyze-btn').disabled,
-    true,
+    doc.getElementById('reanalyze-btn').getAttribute('aria-disabled'),
+    'true',
     'Re-analyze waits for the running one'
   );
 }

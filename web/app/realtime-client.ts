@@ -12,6 +12,7 @@ import {
   detectSupport,
   microphoneError,
   openMicrophone,
+  setupFingerprint,
 } from './microphone-access';
 
 type RealtimeState = 'idle' | 'starting' | 'running' | 'stopping';
@@ -26,6 +27,7 @@ export interface Interruption {
 }
 export interface RealtimeCallbacks {
   onPacket?(packet: Contracts['RealtimePacket']): void;
+  onPcm?(samples: Float32Array, sampleRateHz: number): void;
   onStarted?(config: Contracts['RealtimeConfig']): void;
   // `interruption` says why capture ended early when the take was saved after an
   // interruption rather than a Stop.
@@ -296,7 +298,9 @@ export function create(callbacks: RealtimeCallbacks = {}): RealtimeController {
       const frames = Math.min(data.buffer.byteLength / 4, maxFrames - receivedFrames);
       const kept =
         frames * 4 === data.buffer.byteLength ? data.buffer : data.buffer.slice(0, frames * 4);
-      take?.append(pcm16(new Float32Array(kept)).buffer);
+      const floatSamples = new Float32Array(kept);
+      take?.append(pcm16(floatSamples).buffer);
+      callbacks.onPcm?.(floatSamples, sampleRate);
       capture.sendAudio(kept);
       receivedFrames += frames;
       expectedSequence++;
@@ -366,6 +370,17 @@ export function create(callbacks: RealtimeCallbacks = {}): RealtimeController {
           sample_rate_hz: Math.round(context.sampleRate),
           channel_count: 1,
         };
+        let fingerprintTimer: ReturnType<typeof setTimeout>;
+        const deadline = new Promise<undefined>((resolve) => {
+          fingerprintTimer = setTimeout(() => resolve(undefined), 750);
+        });
+        const fingerprint = await wait(
+          Promise.race([
+            setupFingerprint(acquired.getAudioTracks()[0]).catch(() => undefined),
+            deadline,
+          ])
+        ).finally(() => clearTimeout(fingerprintTimer));
+        if (fingerprint) config.setup_fingerprint = fingerprint;
         ({ liveMaxSeconds } = await wait(application.getCapabilities()));
         maxFrames =
           liveMaxSeconds === null

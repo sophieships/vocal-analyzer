@@ -88,7 +88,6 @@ const CASES = {
     const idle = snapshot(ctx);
     await ctx.click(ctx.ui.transportBtn);
     const starting = snapshot(ctx);
-    ctx.ui.transportBtn.disabled = false; // a second click that reaches start()
     await ctx.click(ctx.ui.transportBtn);
     ctx.client.cb.onStatus('Requesting microphone permission…');
     await drain();
@@ -339,13 +338,16 @@ const CASES = {
       },
     });
     const options = () => Array.from(ctx.ui.exerciseSelect.options).map((o) => o.value);
+    const error = () => (ctx.ui.exerciseStatus.hidden ? null : text(ctx.ui.exerciseStatus));
     const afterFailure = options();
+    const firstError = error();
     await ctx.navigate('progress');
     await ctx.navigate('practice');
     const afterRetry = options();
+    const retryError = error();
     await ctx.navigate('progress');
     await ctx.navigate('practice');
-    return { afterFailure, afterRetry, attempts: attempt, warnings: warnLogs(ctx) };
+    return { afterFailure, firstError, afterRetry, retryError, attempts: attempt };
   },
 
   async rail_describes_the_selected_exercise() {

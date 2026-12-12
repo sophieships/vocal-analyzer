@@ -11,6 +11,8 @@ per-platform divergence that made the PVQD rated baseline fail on Linux. The pro
 rather than building its own Parselmouth wheel, so the native Mac CLI and server
 can show numbers that differ from Linux, Docker and the browser by up to:
 
+**Run unknown** — Native macOS arm64 versus x86_64 comparison (browser-parity fixtures). Numbers last changed on 2026-10-13 in `335da504`.
+
 | Output | Largest arm64 vs x86_64 difference |
 |---|---|
 | Serialized formant tracks | 15.6 Hz (CMU speech); 12.9 Hz with a fixed ceiling; 1.4 Hz at 48 kHz without preprocessing; 0.7 Hz on the noisy vowel |
@@ -21,6 +23,6 @@ can show numbers that differ from Linux, Docker and the browser by up to:
 | `voice_quality.h1_a3_db` | 0.01 dB (48 kHz without preprocessing) |
 | `intensity_contour` | 0.1 dB at one point (speech with fixed pitch) |
 
-The median, CPPS and H1-A3 differences are within their tolerances in
-`benchmarks/tolerances.py`; serialized tracks and individual `intensity_contour`
-points have no tolerance there.
+The median, CPPS, and H1-A3 differences are within their tolerances in
+`src/vocal_analyzer/benchmark_reader/tolerances.py`; serialized tracks and
+individual `intensity_contour` points have no tolerance there.

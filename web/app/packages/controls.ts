@@ -1,6 +1,12 @@
 import { APP_CANCELED } from '../shared/cancellation';
+import { setControlLocked } from '../shared/control-lock';
 import { PackageDamagedError, PackageInstaller, type InstallProgress } from './installer';
-import { PackageInUseError, PackageUnsupportedError, WorkerControlError } from './errors';
+import {
+  isPackageQuotaExceeded,
+  PackageInUseError,
+  PackageUnsupportedError,
+  WorkerControlError,
+} from './errors';
 import { errorMessage } from '../shared/dom-helpers';
 import { damagedPackageText, formatBytes, packageInUseText, packageSizes } from './device-logic';
 import { registerPackageWorker } from './register';
@@ -102,7 +108,7 @@ export function createPackageControls(options: PackageControlsOptions): {
   install.addEventListener('click', () => {
     if (!manifestUrl) return;
     controller = new AbortController();
-    install.disabled = true;
+    setControlLocked(install, true);
     cancel.hidden = false;
     status.textContent = 'Preparing offline storage';
     void (async () => {
@@ -127,7 +133,7 @@ export function createPackageControls(options: PackageControlsOptions): {
         // Retrying in a browser that lacks a capability cannot help (SYSTEM-STATES.md).
         install.hidden = error instanceof PackageUnsupportedError;
       } finally {
-        install.disabled = false;
+        setControlLocked(install, false);
         cancel.hidden = true;
         progress.hidden = true;
         controller = undefined;
@@ -136,7 +142,7 @@ export function createPackageControls(options: PackageControlsOptions): {
   });
   cancel.addEventListener('click', () => controller?.abort(APP_CANCELED));
   remove.addEventListener('click', () => {
-    remove.disabled = true;
+    setControlLocked(remove, true);
     const removePackage = options.remove ?? (() => installer.remove(options.id).then(() => true));
     void removePackage()
       .then(async (removed) => {
@@ -150,7 +156,7 @@ export function createPackageControls(options: PackageControlsOptions): {
           error instanceof PackageInUseError ? packageInUseText() : errorMessage(error);
       })
       .finally(() => {
-        remove.disabled = false;
+        setControlLocked(remove, false);
       });
   });
   const ready = refresh().catch((error) => {
@@ -161,7 +167,7 @@ export function createPackageControls(options: PackageControlsOptions): {
 
 /** What a failed install says on the row: what happened, and what the person can do about it. */
 function installFailedText(error: unknown): string {
-  if (error instanceof DOMException && error.name === 'QuotaExceededError')
+  if (isPackageQuotaExceeded(error))
     return 'This browser has no room for the download. Free some space, then press Retry.';
   if (error instanceof PackageUnsupportedError)
     return 'This browser cannot install this download. Use a current version of Chrome, Firefox or Safari.';

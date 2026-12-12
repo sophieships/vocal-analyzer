@@ -3,6 +3,73 @@
 Measurement-method changes that move stored numbers or a model's evidence tier.
 The evidence tiers themselves are in [validation.md](validation.md).
 
+## Saved audio resampling
+
+The clean-room Rust resampler downsamples saved audio above 16 kHz.
+Small differences in the rolloff near 8 kHz can shift the sibilant center
+of gravity. They can also move voicing boundaries, changing which frames
+contribute to pitch and formant measurements. The Rust least-squares fit
+for formant dispersion can round a tie differently by 0.1 Hz.
+
+Each comparison started with an empty normalized-audio cache and covered
+all 296 PVQD recordings. The table gives maximum absolute differences from
+`pvqd-pilot-v0.7-rust` with the formant-ceiling corridor off and
+`pvqd-pilot-corridor-on-v4-rust` with it on. Each maximum uses the
+recordings with a measurement for that metric. Both comparisons had zero
+failures and zero warnings. Method versions are unchanged.
+
+| Measurement | Corridor off | Corridor on |
+| --- | ---: | ---: |
+| Mean pitch (Hz) | 0.3 | 0.3 |
+| Median pitch (Hz) | 0 | 0 |
+| Pitch range (Hz) | 2.3 | 2.3 |
+| Pitch standard deviation (Hz) | 0.1 | 0.1 |
+| Pitch expressiveness (semitones) | 0.02 | 0.02 |
+| Voiced frames (percentage points) | 0.1 | 0.1 |
+| Whole-recording F1, F2, F3, F4 medians (Hz) | 0.9, 1.9, 1.4, 4.8 | 0.9, 1.1, 0.5, 0.1 |
+| Formant dispersion (Hz) | 1.1 | 0.4 |
+| Apparent tract length (cm) | 0.01 | 0.01 |
+| Per-vowel aggregate F1, F2, F3 (Hz) | 0.1, 0.2, 0.1 | 0.3, 1.1, 0.4 |
+| Mean intensity (dB) | 0.34 | 0.34 |
+| Corrected H1\*−H2\* and H1\*−A3\* (dB) | 0.04, 0.07 | 0.05, 0.03 |
+| CPPS (dB) | 0.01 | 0.01 |
+| Jitter and shimmer (percentage points) | 0.052, 0.138 | 0.052, 0.138 |
+| Sibilant center of gravity and spread (Hz) | 0.6, 1.1 | 0.6, 1.1 |
+| Sibilant skewness and kurtosis | 0.005, 0.078 | 0.005, 0.078 |
+
+## Other method changes
+
+- The [saved Rust estimators](design/measurement-methods.md) replace Praat
+  acoustic extraction. Burg uses a Kaiser-windowed FIR resampler and a 10 ms
+  frame grid. Pole assignments can move the corridor winner, corrected
+  harmonics, coherence and whole-recording or per-vowel medians. Dispersion
+  still fits the whole-recording medians. Shimmer now uses interpolated
+  peak-to-peak amplitudes in pulse-centered windows. Jitter uses the decoded
+  pitch contour. CPPS, HNR, intensity, LTAS and its bandwidth estimate
+  also receive new stamps. Sibilants, raw H1–H2, spectral tilt and resonance
+  scale retain their versions. Existing reports keep their original stamps.
+- [PVQD v4](validation-perceptual-models.md) restores predictions for the
+  default saved methods. Its held-out macro MAE rose from 11.06 to 11.27.
+  Only breathiness had lower held-out error. The training cohort includes
+  two recordings without voiced frames and six reduced-order retries.
+- Saved pitch uses the [probabilistic tracker](../benchmarks/validation/PROB_PITCH.md).
+  Median, spread and voiced-frame selection use the Viterbi path. Pitch and
+  expressiveness are method 2 and percentile range is method 3. PVQD v3
+  required Praat pitch and declined these inputs.
+
+- Pitch range (`pitch.range`, method 2) is the 95th minus the 5th percentile of
+  voiced F0, with linear interpolation between sorted frames. A single frame can
+  set either endpoint of the old minimum-to-maximum span. On the PVQD pilot
+  recording `pvqd-la5003-enss`, a 0.1 Hz difference in the adaptive Praat floor
+  moved the frame grid and shifted that span from 211.8 Hz on macOS arm64 to
+  223.0 Hz on Linux x86_64. The percentile spans are 107.1 and 107.6 Hz,
+  respectively, a 0.47% difference relative to macOS and within the 5%
+  tolerance. Formant dispersion is 1176.8 and 1173.9 Hz, respectively.
+  Compare flags saved readings made with different range methods. The shipped
+  PVQD model's range feature still spans the pitch extrema. It now derives the
+  span from the saved endpoints, which can shift the feature by one 0.1 Hz
+  rounding step.
+
 - A plausible five-formant ceiling-search winner with a median F4 bandwidth above 900 Hz
   and a median F5 bandwidth of at most 600 Hz, whose F4 sits within 850 Hz of F3
   or has a median bandwidth of at least 1,100 Hz, is refit with four formants at
@@ -11,7 +78,7 @@ The evidence tiers themselves are in [validation.md](validation.md).
   F4; F1-F3,
   per-vowel formants, voice quality and the timeline stay on the five-formant
   fit. The refit changes the search estimator, so every analysis with the search
-  stamps F4 version 4 and dispersion and VTL version 5 (ADR 0013); whether a
+  stamps F4 version 4 and dispersion and apparent tract length version 5 (ADR 0013); whether a
   recording's F4 came from the refit is recorded as `formants.f4_refit_adopted`.
   On the Hillenbrand /hVd/ vowels (one full run of `make bench-hillenbrand`) the
   refit was adopted on 52 of 1,668 tokens, including 27 of the 29 tokens the
@@ -36,11 +103,11 @@ The evidence tiers themselves are in [validation.md](validation.md).
   outside Hillenbrand has F4 labels, so the result on recorded voices is in-sample only.
   On the 296 rated PVQD recordings the refit was adopted on none and every measurement
   equals the run without it, so the PVQD model's coefficients are unchanged and only its
-  pinned dispersion and VTL versions move. A prediction for a recording whose F4 came from
+  pinned dispersion and apparent tract length versions move. A prediction for a recording whose F4 came from
   the refit gets the experimental tier, because no rated recording was measured that way.
 - On the SpAA-LAB sustained female /e/, the adopted four-formant refit changed
   the saved F4 from 3,382 Hz to 3,947 Hz, dispersion from 890.6 Hz to 1,060.1 Hz
-  and VTL from 19.65 cm to 16.51 cm; F3 stays at 2,868 Hz. An
+  and apparent tract length from 19.65 cm to 16.51 cm; F3 stays at 2,868 Hz. An
   independent cepstral envelope placed F4 at 3,866 Hz and autocorrelation LPC
   placed it at 3,912 Hz, so the earlier estimate fell in the trough between F3
   and F4. The corridor-on sustained-vowel baseline is re-blessed for this row;
@@ -50,44 +117,30 @@ The evidence tiers themselves are in [validation.md](validation.md).
   rate. Tests check it against an independent polynomial transfer function
   at 16, 22.05, 44.1 and 48 kHz; that validates the correction arithmetic, not the
   formant estimates it uses.
-- The PVQD perception model was retrained on method-2 features as
-  `pvqd-perception-v2`. The feature vector (`perception-feature-vector-v2`)
-  drops residual H1*, which is no longer measured. Training features come from
-  the `pvqd-pilot` suite with the formant ceiling search on, as analyses run by
-  default; v1 was trained with it off. The artifact's `method_versions` lists
-  the method version of the 10 measurements behind the features, including
-  formant dispersion and VTL, whose versions record whether the ceiling search
-  ran. The runtime refuses results measured with other versions
-  (`incompatible_model`), so analyses run with the ceiling search off get no
-  rating. On the same grouped held-out split as v1 (296 files, 60 test files,
-  seed 0), macro MAE fell from 11.515 to 11.181 and macro R² rose from 0.483
-  to 0.521. Per-target MAE: severity 13.634 to 13.673, roughness 9.157 to
-  8.711, breathiness 12.074 to 11.941, strain 11.194 to 10.401. The 30 dB SNR
-  refusal threshold is unchanged.
-- The reduced-order formant retry stamps other method versions on
-  all 10 pinned measurements: 3 for corrected H1-H2, H1-A3, dispersion and VTL,
-  6 for per-vowel aggregate F1-F3 and 4 for the per-vowel evidence counts and
-  stability. The `pvqd-perception-v2` artifact (schema
-  `pvqd-voice-quality-artifact-v2`) lists those versions in
-  `experimental_method_versions`. A result whose stamps differ from
-  `method_versions` only by those versions gets a prediction with evidence
-  status `experimental`; any other difference is refused with
-  `incompatible_model`. Coefficients and `model_version` are unchanged.
-  The model's features are identical in value on every real recording
-  measured, because the retry ran on none of them: 0 of the 505 analyses
-  of the first ceiling pilot (350 S1 analyses, 132 S4 fixtures, 23 degraded speech controls)
-  and 0 of the 296 rated PVQD files in phase 0 of the second pilot (275 predictions, 21
-  `low_signal_quality` refusals). The parked per-fit trigger runs the
-  retry on 1 of the 23 controls and changes none of its acoustic values. Those
-  measurements used the earlier retry rule, which ran only when every plausible
-  original-order coarse fit had an F2 or F3 median bandwidth above 600 Hz, the
-  sign of a broad surplus pole in that slot; it ran on 44 of 96 synthetic
-  klattwerk anchors. The current rule runs the retry when the original order's
-  coarse winner has an F1, F2 or F3 median bandwidth above 600 Hz. Either way a
-  value changes only when the fit with one fewer pole pair wins the ranking,
-  which removes that pole. The label is experimental because no recording measured with the
-  retry has a human rating.
-- `pvqd-perception-v3` is trained on the 16 kHz features production
+- **PVQD `pvqd-perception-v2` (historical, superseded by `v3`):** Retrained on
+  method-2 features (`perception-feature-vector-v2`, dropping residual H1\*)
+  from `pvqd-pilot` with the formant-ceiling search enabled (the default; `v1`
+  had it off). The artifact pinned 10 measurement method versions and refused
+  mismatched versions (`incompatible_model`), so corridor-off analyses received
+  no rating. On the grouped held-out split (296 files, 60 test, seed 0), macro
+  MAE fell from 11.515 to 11.181 and macro R² rose from 0.483 to 0.521
+  (severity 13.634 → 13.673, roughness 9.157 → 8.711, breathiness
+  12.074 → 11.941, strain 11.194 → 10.401). The 30 dB SNR refusal threshold was
+  unchanged.
+- **Reduced-order formant retry (pre-ADR-0013 behavior vs. current rule):**
+  Under `pvqd-perception-v2`, the reduced-order formant retry stamped separate
+  method versions (`3` for corrected H1-H2, H1-A3, dispersion, and VTL; `6` for
+  per-vowel aggregate F1-F3; `4` for per-vowel evidence), listed in
+  `experimental_method_versions` so matching results received `experimental`
+  status. Those earlier measurements (0 of 505 speech/control analyses and 0 of
+  296 PVQD files; 44 of 96 synthetic klattwerk anchors) used an earlier trigger
+  requiring every plausible coarse fit to have F2 or F3 median bandwidth > 600 Hz.
+  The current trigger runs the retry whenever the original order's coarse winner
+  has any F1–F3 median bandwidth > 600 Hz, and since [ADR 0013](adr/0013-one-method-version-per-estimator.md)
+  the retry no longer alters method versions—it records
+  `formants.reduced_order_search_ran` as a diagnostic instead, while still
+  tagging affected PVQD predictions as `experimental`.
+- The earlier `pvqd-perception-v3` was trained on the 16 kHz features production
   computes; v2 was trained on 44.1 kHz features. The feature vector
   (`perception-feature-vector-v3`) enters two counts as rates per second of
   recording: `whole_voiced_frames_per_second` and

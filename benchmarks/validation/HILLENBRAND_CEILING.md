@@ -9,6 +9,8 @@ table describes that leg over its own available pairs.
 
 ## F4 ceiling comparison on common tokens
 
+**Run** — `make bench-hillenbrand` (Hillenbrand vowels) on 2026-11-22 at `0e50424ba`.
+
 | Cohort | F4 labels | Matched tokens | Saved MAE (Hz) | Heuristic MAE (Hz) | Saved missing (%) | Heuristic missing (%) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | all | 1425 | 1417 | 150.7 | 174.7 | 0.6% | 0.0% |
@@ -17,6 +19,8 @@ table describes that leg over its own available pairs.
 | children | 471 | 466 | 157.2 | 189.0 | 1.1% | 0.0% |
 
 ## Selected ceilings
+
+**Run** — `make bench-hillenbrand` (Hillenbrand vowels) on 2026-11-22 at `0e50424ba`.
 
 | Ceiling (Hz) | Men | Women | Children |
 | ---: | ---: | ---: | ---: |
@@ -34,6 +38,8 @@ table describes that leg over its own available pairs.
 ## Heuristic ceiling errors by cohort, vowel and reference F0 bin
 
 ### Saved, heuristic ceiling
+
+**Run** — `make bench-hillenbrand` (Hillenbrand vowels) on 2026-11-22 at `0e50424ba`.
 
 | Split | Stratum | Tokens | F1 | F2 | F3 | F4 |
 | --- | --- | ---: | --- | --- | --- | --- |

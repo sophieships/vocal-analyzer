@@ -23,24 +23,26 @@ export function recordingFile(
   chunks: ArrayBuffer[],
   sampleCount: number,
   sampleRate: number,
-  name: string
+  name: string,
+  encoding: 'int16' | 'float32' = 'int16'
 ): File {
   const header = new ArrayBuffer(WAV_HEADER_BYTES);
   const view = new DataView(header);
   const word = (offset: number, value: string) =>
     [...value].forEach((c, i) => view.setUint8(offset + i, c.charCodeAt(0)));
-  const dataBytes = sampleCount * BYTES_PER_SAMPLE;
+  const width = encoding === 'float32' ? 4 : BYTES_PER_SAMPLE;
+  const dataBytes = sampleCount * width;
   word(0, 'RIFF');
   view.setUint32(4, 36 + dataBytes, true);
   word(8, 'WAVE');
   word(12, 'fmt ');
   view.setUint32(16, 16, true);
-  view.setUint16(20, 1, true);
+  view.setUint16(20, encoding === 'float32' ? 3 : 1, true);
   view.setUint16(22, 1, true);
   view.setUint32(24, sampleRate, true);
-  view.setUint32(28, sampleRate * BYTES_PER_SAMPLE, true);
-  view.setUint16(32, BYTES_PER_SAMPLE, true);
-  view.setUint16(34, 8 * BYTES_PER_SAMPLE, true);
+  view.setUint32(28, sampleRate * width, true);
+  view.setUint16(32, width, true);
+  view.setUint16(34, 8 * width, true);
   word(36, 'data');
   view.setUint32(40, dataBytes, true);
   return new File([header, ...chunks], name, { type: 'audio/wav' });

@@ -28,7 +28,7 @@ A backup file is the only copy of your results and settings outside this browser
 
 ## Back up
 
-Settings → **Storage and backup** → **Export backup** downloads one file, `vocal-analyzer-backup-` followed by the date and `.vab`. It holds every recording with its audio and results, your preferences and settings, and your practice records. A recording whose analysis failed, was canceled or hadn't finished when you exported is in the backup too, and after a restore it is listed as a **Couldn't finish** row, ready to try again. It doesn't include the analyzer, which the app downloads again when it needs it, or the speaker model, which you install again in Settings.
+Settings → **Storage and backup** → **Export backup** downloads one file, `vocal-analyzer-backup-` followed by the date and `.vab`. It holds every recording with its audio and results, your preferences and settings, and your practice records. A recording whose analysis failed, was canceled or hadn't finished when you exported is in the backup too, and after a restore it is listed as a **Couldn't finish** row, ready to try again. The analyzer comes with the app. If you use the optional speaker model, install it again in Settings after restoring.
 
 Export a backup regularly, and keep it somewhere other than this browser. The file contains recordings of your voice ([Backups](/docs/privacy#backups)). The backup is the only way to save your recordings with their results and settings out of the browser version. A recording's audio alone can be downloaded only from a few notices, such as the one for a take kept after the app closed before you saved it.
 
@@ -43,7 +43,6 @@ A restore adds the recordings, practice records and speaker references that aren
 ## Delete
 
 - **One recording or practice take:** the trash on its row in **Recordings**, then **Delete**. Deleting removes its analysis and audio, and a Practice take's practice record.
-- **The analyzer:** **Remove** under Settings → **Analyzer** to free space. It asks first, and the app downloads it again for your next analysis. An analyzer or model from an earlier version goes at once, with **Undo**.
 - **The speaker model:** **Remove** under Settings → **Analyzer** → **Speaker similarity model**. Results and speaker references stay; new analyses go without speaker similarity until you install it again.
 - **Everything:** clear the site's data; see [Delete everything](/docs/privacy#delete-everything).
 

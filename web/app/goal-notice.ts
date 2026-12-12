@@ -1,6 +1,7 @@
 import { application } from './application/bootstrap';
 import { notice } from './components/notice';
 import { placeSheetNotice } from './components/sheet';
+import { setControlLocked } from './shared/control-lock';
 import { el, errorMessage } from './shared/dom-helpers';
 
 // Someone who never chose a goal but had recordings when tracking only became the unchosen
@@ -35,13 +36,13 @@ export function showLegacyGoalNotice(host: HTMLElement, before: Element | null) 
       });
       const keepButton = card.querySelector<HTMLButtonElement>('button');
       function keep() {
-        if (keepButton) keepButton.disabled = true;
+        if (keepButton) setControlLocked(keepButton, true);
         application.updateConfig({ goal_profile: 'feminine_reference' }).then(
           function () {
             slot.remove();
           },
           function (err) {
-            if (keepButton) keepButton.disabled = false;
+            if (keepButton) setControlLocked(keepButton, false);
             status.textContent = "Couldn't save your goal: " + errorMessage(err);
           }
         );

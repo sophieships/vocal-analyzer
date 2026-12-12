@@ -1,17 +1,21 @@
 /*
  * The saved take's analysis, followed from the Practice screen: after a linked Save a notice
  * tracks the analysis to its terminal state, which is the saved take's card once the result is
- * read (saved-card.ts), and a take started while it runs says it waits for the worker. Each Save
- * has its own machine (saved-take-machine.ts); this file runs its effects and draws its notice.
+ * read (saved-card.ts). The browser shows this in the gauge panel while the acoustic worker is
+ * busy. Each Save has its own machine (saved-take-machine.ts).
  */
 import { application } from '../application/bootstrap';
+import { ApplicationError } from '../application/contracts';
+import { applicationMode } from '../application/mode';
 import { notice, setNoticeProgress } from '../components/notice';
 import { focusBeforeNoticeRemoval, placeSheetNotice } from '../components/sheet';
-import { el } from '../shared/dom-helpers';
+import { jobFailure, TRY_AGAIN } from '../job-rows';
+import { setControlLocked } from '../shared/control-lock';
+import { el, errorMessage } from '../shared/dom-helpers';
 import type { Effects } from '../shared/machine';
 import { jobStepText } from '../studio/studio-notices';
 import { studioLibrary } from '../studio/studio-library';
-import { uploadQueue } from '../upload-queue';
+import { retryFailedJob, uploadQueue } from '../upload-queue';
 import { savedResonance, savedResonanceFailed } from './saved-card';
 import { savedCardPlayer } from './saved-card-player';
 import { createSavedTakeMachine, type SavedEvent, type SavedState } from './saved-take-machine';
@@ -23,6 +27,8 @@ export interface SavedFollowHost {
   unit(): string;
   /** True while Practice is not the page shown. */
   away(): boolean;
+  syncTransport(): void;
+  runtimeAgreed(signal: AbortSignal): Promise<boolean>;
 }
 
 type CardPlayer = ReturnType<typeof savedCardPlayer>;
@@ -38,15 +44,13 @@ interface SavedFollow {
 // The Save followed now: only one take's analysis is followed at a time, since this surface
 // shows a single saved-take notice. A newer Save replaces it.
 let followed: SavedFollow | null = null;
+const browser = applicationMode === 'browser';
 
-// A take started while a saved take is being analyzed waits for the worker;
-// say so in the startup status instead of leaving "Requesting microphone…"
-// on screen for the length of the analysis.
-export function startupStatus(msg: string) {
-  const state = followed?.machine.get();
-  return state?.kind === 'analyzing' && state.waits
-    ? msg + ' The take will start when the running analysis finishes.'
-    : msg;
+// In the browser a running analysis holds the acoustic worker. Keep the gauge area on the
+// saved take until its reading or error is visible.
+export function savedAnalysisPending() {
+  const kind = followed?.machine.get().kind;
+  return browser && (kind === 'analyzing' || kind === 'reading' || kind === 'submitting');
 }
 
 /** Takes the saved take's notice off the page (Start, Dismiss); an analysis still running is still followed. */
@@ -90,7 +94,7 @@ function openRecordings(jobId: string) {
 // the scope ends.
 function effects(host: SavedFollowHost, jobId: string, name: string, player: CardPlayer) {
   return function enter(
-    _state: SavedState,
+    state: SavedState,
     scope: string,
     { signal, dispatch }: Effects<SavedEvent>
   ) {
@@ -108,15 +112,24 @@ function effects(host: SavedFollowHost, jobId: string, name: string, player: Car
       void playAudio(jobId, player, signal);
       return;
     }
-    // In the browser build one acoustic worker serves both analysis and live capture, and a live
-    // take is granted the worker only when the running analysis finishes; the native server runs
-    // the two independently.
-    application.getCapabilities().then(
-      (caps) => dispatch({ type: 'waits', waits: caps.environment === 'browser' }),
-      (error: unknown) => {
-        console.warn('Practice could not read the application capabilities', error);
-      }
-    );
+    if (state.kind === 'submitting') {
+      retryFailedJob(jobId, () => host.runtimeAgreed(signal)).then(
+        (outcome) => {
+          if (outcome === 'queued') dispatch({ type: 'submitted' });
+          else if (outcome === 'done') dispatch({ type: 'done' });
+          else dispatch({ type: 'ended', failure: { outcome: 'failed', code: state.code } });
+        },
+        (error: unknown) =>
+          dispatch({
+            type: 'ended',
+            failure:
+              error instanceof ApplicationError && error.status === 404
+                ? { outcome: 'gone' }
+                : { outcome: 'failed', code: state.code, detail: errorMessage(error) },
+          })
+      );
+      return;
+    }
     const stop = uploadQueue.subscribe((event) => {
       if (event.type === 'changed' || event.id !== jobId) return;
       const entry = uploadQueue.jobs.get(jobId);
@@ -135,12 +148,14 @@ function effects(host: SavedFollowHost, jobId: string, name: string, player: Car
         void refreshSavedAnalysisLists();
         dispatch({ type: 'done' });
       } else if (event.type === 'failed') {
-        if (entry?.code === 'CONNECTION_LOST') dispatch({ type: 'ended', outcome: 'unchecked' });
-        else if (entry?.code === 'JOB_GONE') dispatch({ type: 'ended', outcome: 'gone' });
+        if (entry?.code === 'CONNECTION_LOST')
+          dispatch({ type: 'ended', failure: { outcome: 'unchecked' } });
+        else if (entry?.code === 'JOB_GONE' || (browser && entry?.code === 'NOT_FOUND'))
+          dispatch({ type: 'ended', failure: { outcome: 'gone' } });
         else {
           // Keep the server's diagnostic rather than dropping it behind the generic notice.
           console.warn('Practice saved-analysis failed', entry?.code, entry?.message);
-          dispatch({ type: 'ended', outcome: 'failed' });
+          dispatch({ type: 'ended', failure: { outcome: 'failed', code: entry?.code } });
         }
       }
     });
@@ -149,7 +164,7 @@ function effects(host: SavedFollowHost, jobId: string, name: string, player: Car
       uploadQueue.adopt(jobId, name);
     } catch (error) {
       console.warn('Practice saved-analysis watcher could not attach', error);
-      dispatch({ type: 'ended', outcome: 'unchecked' });
+      dispatch({ type: 'ended', failure: { outcome: 'unchecked' } });
     }
   };
 }
@@ -167,8 +182,7 @@ async function playAudio(jobId: string, player: CardPlayer, signal: AbortSignal)
   }
 }
 
-// The Save's notice at the top of Practice's content column: one notice for this subject, updated
-// in place while the analysis runs and replaced by its outcome. It never takes focus; a
+// One notice, updated in place while the analysis runs and replaced by its outcome. It never takes focus; a
 // replacement keeps focus on its action. `focus`: the replaced Save's notice had focus.
 function savedNotice(
   host: SavedFollowHost,
@@ -178,11 +192,14 @@ function savedNotice(
   focus: boolean
 ) {
   const { ui } = host;
+  const slot = browser ? ui.savedAnalysisSlot : ui.noticeSlot;
   const dismiss = {
     label: 'Dismiss',
     kind: 'quiet' as const,
     onPress: () => machine.dispatch({ type: 'dismiss' }),
   };
+  const retry = { label: TRY_AGAIN, onPress: () => machine.dispatch({ type: 'retry' }) };
+  const open = openRecordings(jobId);
   let node: HTMLElement | null = null;
   // The card's body, filled in place by Retry and by a change of unit.
   let body: HTMLElement | null = null;
@@ -194,8 +211,9 @@ function savedNotice(
     node?.remove();
     node = next;
     body = null;
+    if (browser) ui.main.toggleAttribute('data-saved-analysis', next !== null);
     if (!next) return;
-    ui.noticeSlot.prepend(next);
+    slot.prepend(next);
     placeSheetNotice(next);
     if (hadFocus) next.querySelector<HTMLElement>('.va-notice__actions button')?.focus();
   }
@@ -210,7 +228,7 @@ function savedNotice(
         title: 'Analyzing your take',
         caption,
         fraction,
-        actions: [openRecordings(jobId), dismiss],
+        actions: browser ? [open] : [open, dismiss],
       })
     );
   }
@@ -230,7 +248,7 @@ function savedNotice(
           kind: 'finished',
           title: 'The full reading is ready',
           body: el('div', { class: 'va-saved-card', children }),
-          actions: [openRecordings(jobId), dismiss],
+          actions: [open, dismiss],
         })
       );
       body = slot;
@@ -238,7 +256,7 @@ function savedNotice(
     }
     if (state.kind === 'unread' && state.retrying) {
       body.querySelectorAll('button').forEach((b) => {
-        b.disabled = true;
+        setControlLocked(b, true);
       });
       return;
     }
@@ -265,37 +283,53 @@ function savedNotice(
             state.checking ? 'Checking how the analysis is going…' : jobStepText(state.phase)
           );
         return;
-      // The progress notice stays until the take's result is read.
+      case 'submitting':
+        progress(0, 'Retrying the analysis…');
+        return;
       case 'reading':
+        if (browser) progress(1, 'Opening your reading…');
         return;
       case 'card':
-      case 'unread':
         card(state);
         return;
+      case 'unread':
+        if (browser)
+          put(
+            notice({
+              kind: 'error',
+              title: "Couldn't open the full reading",
+              caption: 'Your take is saved.',
+              actions: [retry, open],
+            })
+          );
+        else card(state);
+        return;
       case 'ended':
-        if (state.outcome === 'failed')
+        if (state.outcome === 'failed') {
+          const failure = jobFailure(state.code ? { code: state.code } : undefined);
           put(
             notice({
               kind: 'error',
               title: 'The full analysis failed',
-              caption: 'Your practice summary is saved.',
-              actions: [openRecordings(jobId), dismiss],
+              caption: browser ? (state.detail ?? failure.text) : 'Your practice summary is saved.',
+              actions: browser && failure.retryable ? [retry, open] : [open, dismiss],
             })
           );
-        else if (state.outcome === 'unchecked')
+        } else if (state.outcome === 'unchecked')
           put(
             notice({
-              kind: 'warning',
+              kind: browser ? 'error' : 'warning',
               title: "Couldn't check the full analysis",
-              caption:
-                'Your practice summary is saved. Reload to check the analysis in Recordings.',
-              actions: [openRecordings(jobId), dismiss],
+              caption: browser
+                ? 'Your take is saved.'
+                : 'Your practice summary is saved. Reload to check the analysis in Recordings.',
+              actions: browser ? [retry, open] : [open, dismiss],
             })
           );
         else
           put(
             notice({
-              kind: 'warning',
+              kind: browser ? 'error' : 'warning',
               title: 'The full analysis is no longer available',
               caption: 'Your practice summary is saved.',
               actions: [dismiss],
@@ -326,8 +360,14 @@ export function watchSavedAnalysis(host: SavedFollowHost, jobId: string, name: s
   const player = savedCardPlayer();
   const machine = createSavedTakeMachine(effects(host, jobId, name, player));
   const view = savedNotice(host, jobId, machine, player, hadFocus);
-  machine.subscribe(view.render);
+  followed = { machine, focused: view.focused, redraw: view.redraw };
+  let pending = savedAnalysisPending();
+  machine.subscribe((state) => {
+    view.render(state);
+    const next = savedAnalysisPending();
+    if (pending !== next) host.syncTransport();
+    pending = next;
+  });
   // The follow may have ended while the machine started (the queue could not adopt the job).
   view.render(machine.get());
-  followed = { machine, focused: view.focused, redraw: view.redraw };
 }

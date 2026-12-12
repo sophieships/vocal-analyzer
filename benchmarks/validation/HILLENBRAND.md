@@ -98,6 +98,8 @@ See the [judge-window table](HILLENBRAND_ALIGNED.md) and the
 
 ### Saved
 
+**Run** — `make bench-hillenbrand` (Hillenbrand vowels) on 2026-11-22 at `0e50424ba`.
+
 | Split | Stratum | Tokens | F1 | F2 | F3 | F4 |
 | --- | --- | ---: | --- | --- | --- | --- |
 | Overall | All tokens | 1668 | -14.6 / 34.3 / 52.8 / 0.0% / 0.0% / 89.3% | +37.9 / 130.4 / 190.0 / 0.6% / 0.0% / 60.6% | +18.5 / 88.2 / 181.9 / 2.5% / 0.0% / 86.8% | +42.1 / 150.7 / 294.5 / 14.6% / 0.6% / 79.5% |
@@ -132,6 +134,8 @@ See the [judge-window table](HILLENBRAND_ALIGNED.md) and the
 | Cohort and F0 | children, >260 Hz | 94 | -8.9 / 33.5 / 58.1 / 0.0% / 0.0% / 90.4% | +37.9 / 145.7 / 207.2 / 3.2% / 0.0% / 60.4% | -2.3 / 93.9 / 197.3 / 0.0% / 0.0% / 88.3% | +19.9 / 154.8 / 294.2 / 11.7% / 1.2% / 79.3% |
 
 ## Saved F4 and broad-pole diagnostic
+
+**Run** — `make bench-hillenbrand` (Hillenbrand vowels) on 2026-11-22 at `0e50424ba`.
 
 | Cohort | Tokens | F4 labels | Compared | Median signed error (Hz) | Median abs. error (Hz) | B4 >600 Hz | F4-F3 <=400 Hz | F4 low | F5 matches | Median candidates | Window evaluable | Window matches | Candidates with window match |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |

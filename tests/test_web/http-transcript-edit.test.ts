@@ -29,9 +29,7 @@ const stored = makeEditedTranscript({
 
 test('an edited transcript is PUT to the session as JSON words', async () => {
   const { app, calls } = recordingApp(stored);
-  await app.putSessionTranscript('s1', [{ text: 'Hello', start: 0.5, end: 0.9 }], async () =>
-    assert.fail('Unexpected browser runtime check in the installed adapter.')
-  );
+  await app.putSessionTranscript('s1', [{ text: 'Hello', start: 0.5, end: 0.9 }]);
   assert.equal(calls[0].method, 'PUT');
   assert.equal(calls[0].url, '/api/v1/sessions/s1/transcript');
   assert.deepEqual(JSON.parse(String(calls[0].body)), {

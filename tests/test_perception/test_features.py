@@ -88,6 +88,18 @@ def test_feature_vector_serializes_schema_and_order() -> None:
     np.testing.assert_allclose(restored.as_array(), vector.as_array())
 
 
+def test_pitch_range_feature_retains_the_extrema_span() -> None:
+    result = AnalysisResult.from_dict(json.loads(FIXTURE.read_text()))
+    result.pitch.min = 120.1
+    result.pitch.max = 235.3
+    result.pitch.range = 65.0
+    result.analysis_method_version = {"pitch.range": "2"}
+
+    vector = export_feature_vector(result)
+
+    assert vector.values[vector.names.index("pitch_range_hz")] == 115.2
+
+
 def test_feature_vector_does_not_export_suppressed_raw_h1_h2() -> None:
     result = AnalysisResult.from_dict(json.loads(FIXTURE.read_text()))
     voice_quality = result.voice_quality

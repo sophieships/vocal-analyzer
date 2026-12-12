@@ -71,7 +71,30 @@ export function pinChoices(records: readonly SavedTake[], estimator: string, tas
   return { matched, other, reason };
 }
 
-const value = (median: number, format: ValueFormat) => format.numeral(median) + ' ' + format.unit();
+type ActiveReference = Exclude<Reference, { source: 'none' }>;
+
+function sourceText(reference: ActiveReference, surface: 'panel' | 'gauge') {
+  const { vowel, step } = reference.task;
+  const task = vowel
+    ? `on “${vowel}”${step === null ? '' : ` step ${step}`}`
+    : 'outside a vowel chain';
+  if (reference.source === 'live') {
+    const pitch =
+      surface === 'panel' && reference.pitchHz !== null
+        ? `, pitch near ${Math.round(reference.pitchHz)} Hz`
+        : '';
+    return `a live snapshot ${task}${pitch}`;
+  }
+  const audio = reference.audio ? '' : ' without audio';
+  const date = surface === 'panel' && reference.takenAt ? `, recorded ${reference.takenAt}` : '';
+  const other = reference.source === 'exploration' ? ', not your current task' : '';
+  return `a saved take${audio} ${task}${date}${other}`;
+}
+
+function markSentence(reference: ActiveReference, format: ValueFormat) {
+  const value = `${format.numeral(reference.median)} ${format.unit()}`;
+  return `Your mark is ${value} from ${sourceText(reference, 'panel')}.`;
+}
 
 function spread(lo: number, hi: number, format: ValueFormat) {
   const ends = [format.numeral(lo), format.numeral(hi)].sort(
@@ -80,47 +103,29 @@ function spread(lo: number, hi: number, format: ValueFormat) {
   return ends.join('–') + ' ' + format.unit();
 }
 
-export function caption(reference: Reference, format: ValueFormat): string {
+export function caption(reference: Reference, format: ValueFormat, estimator: string): string {
   if (reference.source === 'none') return '';
-  const reading = value(reference.median, format);
-  const task = taskText(reference.task);
-  if (reference.source === 'live') {
-    const pitch =
-      reference.pitchHz === null ? '' : ` at a pitch near ${Math.round(reference.pitchHz)} Hz`;
-    return `The live snapshot reference (${task}) is ${reading}${pitch}.`;
-  }
-  if (reference.source === 'exploration')
-    return `This exploration uses ${reading} from a saved take for another task (${task}).`;
-  const date = reference.takenAt ? ` on ${reference.takenAt}` : '';
-  return `The live snapshot reference is ${reading} from a saved take${date} (${task}).`;
+  return `${markSentence(reference, format)} Measured with ${estimator}.`;
 }
 
 export function announcement(reference: Reference, format: ValueFormat): string {
-  if (reference.source === 'none') return 'Snapshot reference cleared';
-  const action = reference.source === 'live' ? 'Snapshot set.' : 'Take pinned.';
+  if (reference.source === 'none') return 'Your mark was cleared.';
   const varied =
     reference.source === 'live' && reference.lo !== null && reference.hi !== null
       ? ` The reading varied over ${spread(reference.lo, reference.hi, format)}.`
       : '';
-  return `${action} ${caption(reference, format)}${varied}`;
+  return markSentence(reference, format) + varied;
 }
 
-/** The reference as the live gauge draws it on its value axis, naming its source, task and `estimator`. */
-export function mark(reference: Reference, estimator: string): ReferenceMark {
+export function mark(reference: Reference): ReferenceMark {
   if (reference.source === 'none') return { variant: 'none' };
-  const labels = { task: taskText(reference.task), estimator };
-  if (reference.source === 'live') {
-    const spread =
-      reference.lo !== null && reference.hi !== null
-        ? { low: reference.lo, high: reference.hi }
-        : null;
-    return { variant: 'live', value: reference.median, spread, source: 'snapshot', ...labels };
-  }
   return {
-    variant: reference.audio ? 'saved' : 'unavailable',
+    variant: reference.source === 'live' ? 'live' : reference.audio ? 'saved' : 'unavailable',
     value: reference.median,
-    spread: null,
-    source: reference.source === 'exploration' ? 'exploration' : 'saved take',
-    ...labels,
+    spread:
+      reference.source === 'live' && reference.lo !== null && reference.hi !== null
+        ? { low: reference.lo, high: reference.hi }
+        : null,
+    source: sourceText(reference, 'gauge'),
   };
 }

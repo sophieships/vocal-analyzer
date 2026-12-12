@@ -27,7 +27,7 @@ The container runs as an unprivileged user on a read-only file system, and its p
 
 ## Without Docker
 
-You need Python 3.11 or later, [uv](https://docs.astral.sh/uv/), Node.js 24, npm and a C compiler, and [rustup](https://rustup.rs/) for the Rust toolchain the live analysis is built with. Below, the `curl` line installs rustup and the `rustup toolchain install` line installs the toolchain version the app pins. You also need [ffmpeg](https://ffmpeg.org) on your `PATH` to read `.m4a` files and to transcribe with MLX, the backend Apple Silicon Macs use; install it with your package manager (`brew install ffmpeg` on macOS). The image `make up` builds includes ffmpeg.
+You need Python 3.11 or later, [uv](https://docs.astral.sh/uv/), Node.js 24, npm, a C compiler and [rustup](https://rustup.rs/) for the Rust toolchain that builds live analysis. Below, the `curl` line installs rustup and the `rustup toolchain install` line installs the toolchain version the app pins. You also need [ffmpeg](https://ffmpeg.org) on your `PATH` to read `.m4a` files and to transcribe with MLX, the backend Apple Silicon Macs use; install it with your package manager (`brew install ffmpeg` on macOS). The image `make up` builds includes ffmpeg.
 
 ```bash
 curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain none
@@ -50,6 +50,33 @@ After a `git pull`, run `make sync` and `make dev-serve` again; `make sync` rebu
 `vocal-analyzer doctor` lists the optional features (transcription, speaker similarity) and how to install any that are missing. It also says whether ffmpeg is installed and whether the transcription model size chosen in Settings is downloaded, and what each one's absence changes. Run it as `uv run vocal-analyzer doctor`, or in Docker as `docker compose exec vocal-analyzer vocal-analyzer doctor`. The server also prints a line at startup when a feature is missing.
 
 The first analysis with transcription downloads the speech-recognition model; see [Transcription and alignment](/docs/transcription).
+
+## Optional phone aligner
+
+For [your vowel baseline](/docs/resonance#your-vowel-baseline), the installed app needs Whisper to recognize English words and ONNX Runtime to time their sounds. The `transcribe` and `neural` extras provide these dependencies. Both `make sync` and the image built by `make up` include them.
+
+Download the int8 phone model, its vocabulary and the CMU pronunciation dictionary once (about 322 MB in all). Run this command from the repository folder under the account that runs the app. For Docker, replace `uv run python` on the first line with `docker compose exec -T vocal-analyzer python`.
+
+```bash
+uv run python - <<'PYTHON'
+from urllib.request import urlretrieve
+from vocal_analyzer.engine.ctc_alignment import MODEL_VARIANTS, VOCAB
+from vocal_analyzer.engine.neural.cache import resolve_model_path
+from vocal_analyzer.engine.neural.manifest import verify_sha256
+from vocal_analyzer.engine.pronunciation import CMUDICT_MANIFEST, CMUDICT_URL
+
+for url, model in (MODEL_VARIANTS["int8"], VOCAB, (CMUDICT_URL, CMUDICT_MANIFEST)):
+    path = resolve_model_path(model.name, model.version, model.filename)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    download = path.with_suffix(".part")
+    urlretrieve(url, download)
+    verify_sha256(download, model)
+    download.replace(path)
+    print("Verified", model.filename)
+PYTHON
+```
+
+Wait for three **Verified** lines. The command checks each file against the checksum for this release before placing it in the model cache. If you set `VOCAL_ANALYZER_MODEL_CACHE`, use the same setting when you run the command and the app. Whisper downloads its own model on first use.
 
 ## Speaker similarity model
 

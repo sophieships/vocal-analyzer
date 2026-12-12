@@ -10,7 +10,8 @@ import {
 } from './practice-registry-fixture.mjs';
 
 const checked = (c) => [...c.hooks.ui.ratingRadios].map((radio) => radio.checked);
-const disabled = (c) => [...c.hooks.ui.ratingRadios].map((radio) => radio.disabled);
+const disabled = (c) =>
+  [...c.hooks.ui.ratingRadios].map((radio) => radio.getAttribute('aria-disabled') === 'true');
 // The numbers are in the page only once the rating or Skip has revealed them.
 const numbersShown = (c) => c.hooks.ui.numbersBlock.isConnected;
 const ratingError = (c) => c.hooks.ui.ratingBlock.querySelector('[role="alert"]');
@@ -185,7 +186,7 @@ test('a rating write that fails through Save is announced beside the rating and 
   await c.click(c.hooks.ui.saveBtn);
   assert.equal(ratingError(c).textContent, 'The browser storage is full.');
   assert.equal(c.hooks.ui.saveError.style.display, 'none');
-  assert.equal(c.hooks.ui.saveBtn.disabled, false);
+  assert.notEqual(c.hooks.ui.saveBtn.getAttribute('aria-disabled'), 'true');
   assert.equal(c.window.document.activeElement, c.hooks.ui.saveBtn);
   assert.equal(numbersShown(c), false);
   assert.equal(c.creates.length, 0);
@@ -216,10 +217,16 @@ for (const [press, rating] of [
       }
       return update(patch);
     };
-    press(c).click();
-    press(c).click();
+    const control = press(c);
+    control.focus();
+    control.click();
+    control.click();
+    c.hooks.ui.ratingRadios[0].click();
     c.hooks.ui.saveBtn.click();
     await drain();
+    assert.equal(c.window.document.activeElement, control);
+    assert.equal(control.getAttribute('aria-disabled'), 'true');
+    assert.equal(c.hooks.ui.ratingRadios[0].checked, false);
     assert.equal(c.creates.length, 0);
     assert.equal(numbersShown(c), false);
     pending.resolve();

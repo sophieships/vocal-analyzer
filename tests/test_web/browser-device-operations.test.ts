@@ -12,8 +12,6 @@ function deviceFor(store: Awaited<ReturnType<typeof openBrowserStore>>) {
   return createDeviceOperations({
     store,
     packages: {} as PackageInstaller,
-    watchRuntimeDownload: () => () => {},
-    downloadRuntime: async () => {},
     speaker: {} as BrowserSpeakerInference,
     release: {
       runtimeId: 'runtime',

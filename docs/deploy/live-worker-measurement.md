@@ -90,6 +90,8 @@ after the first invocation, and 3.08 before and 10.63 after the second.
 
 The ranges are across the 8 takes after each invocation's first:
 
+**Run** — `scripts/live-worker-bench.mjs` (CMU ARCTIC speech, Chromium) on 2026-12-01 at `cf698b85`.
+
 | Per take | Median (ms) | p95 (ms) | Max (ms) |
 |---|---|---|---|
 | `compute_ms` | 0.575–1.06 | 0.64–3.015 | 0.94–3.775 |
@@ -116,6 +118,8 @@ same Mac. The old path was the base commit's `BrowserRealtimeSession` in Pyodide
 load average of 8.2–13.8. The ranges are across those 5 runs. The harness timed the
 handler's feed steps in Node, not a worker in a browser, so compare the two paths within
 this table and not with the browser times above.
+
+**Run** — Node live-feed harness (Pyodide and WebAssembly; fixture unrecorded) on 2026-11-15 at `51c5d71e5`.
 
 | Metrics | Pyodide per feed, median (ms) | WebAssembly per feed, median (ms) |
 |---|---|---|

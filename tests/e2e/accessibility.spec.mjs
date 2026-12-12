@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { readFileSync } from 'node:fs';
 import { expect, test } from './fixtures.mjs';
-import { agreeToRuntimeDownload, assembleRelease, openTakeSettings, site } from './releases.mjs';
+import { assembleRelease, openTakeSettings, site } from './releases.mjs';
 import { SPEECH_WAV } from './runtime/studio.mjs';
 import { backupFile, restoreBackup, SPEECH_REPORT } from './seed.mjs';
 
@@ -146,7 +146,6 @@ test.describe('with a saved analysis', () => {
   test('Analysis has no serious or critical accessibility violations', async ({ page }) => {
     await page.goto(server.url + '#recordings/take-1');
     const seek = page.getByRole('slider', { name: 'Seek within recording' });
-    await agreeToRuntimeDownload(page, seek);
     await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeEnabled();
     await expect(seek).toBeEnabled();
     await expect(page.locator('#timeline-canvas')).toBeVisible();
@@ -160,7 +159,6 @@ test.describe('with a saved analysis', () => {
   }) => {
     await page.goto(server.url + '#recordings/take-2');
     const seek = page.getByRole('slider', { name: 'Seek within recording' });
-    await agreeToRuntimeDownload(page, seek);
     await expect(page.locator('#timeline-canvas')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeDisabled();
     await expect(seek).toBeEnabled();
@@ -173,6 +171,7 @@ test.describe('with a saved analysis', () => {
   });
 
   test('the document title follows the current view', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(server.url + '#practice');
     await expect(page).toHaveTitle('Practice | Vocal Analyzer');
     await page.getByRole('link', { name: 'Progress', exact: true }).click();

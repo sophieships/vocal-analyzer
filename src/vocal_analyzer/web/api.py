@@ -12,12 +12,12 @@ from fastapi.responses import JSONResponse
 from vocal_analyzer.capabilities import capabilities
 from vocal_analyzer.config import UserConfig, load_config, persist_config_update
 from vocal_analyzer.engine.transcription import SUPPORTED_BACKENDS, SUPPORTED_MODELS
-from vocal_analyzer.exercises.library import present_exercise_library
+from vocal_analyzer.exercises.library import exercise_library
 from vocal_analyzer.exercises.targets import MAX_PITCH_TARGET_HZ, MIN_PITCH_TARGET_HZ
 from vocal_analyzer.models.profiles import (
-    BUILTIN_PROFILES,
     UNCHOSEN_PROFILE_KEY,
     VoiceGoalProfile,
+    builtin_goal_profiles,
 )
 from vocal_analyzer.models.results import AnalysisResult
 from vocal_analyzer.pipeline import analysis_settings_payload
@@ -174,7 +174,7 @@ def _get_exercises_sync() -> ExerciseLibraryView:
             )
             continue
     library = ExerciseLibraryView.model_validate(
-        present_exercise_library(
+        exercise_library(
             results, profile, pitch_anchor_hz=pitch.anchor if pitch is not None else None
         )
     )
@@ -191,6 +191,7 @@ def config_view_response(config: UserConfig) -> AppConfigView:
         supported_backends=tuple(SUPPORTED_BACKENDS),
         goal_profile=config.goal_profile,
         goal_profile_chosen=config.goal_profile_chosen,
+        goal_set_at=config.goal_set_at,
         goal_profile_origin=config.goal_profile_origin,
         show_classification=config.show_classification,
         capabilities=capabilities(),
@@ -383,6 +384,7 @@ async def update_preferences(
             layout=layout,
             display=display,
             surface_display=surface_display,
+            reading_passage=patch.reading_passage,
             if_match=if_match,
         )
     except PreferencesConflictError as exc:
@@ -423,7 +425,7 @@ async def get_profiles() -> ProfilesView:
     payload) — what differs is which band each profile targets.
     """
     return ProfilesView(
-        profiles=tuple(profile_view(profile) for profile in BUILTIN_PROFILES.values()),
+        profiles=tuple(profile_view(profile) for profile in builtin_goal_profiles().values()),
         default_profile=UNCHOSEN_PROFILE_KEY,
     )
 

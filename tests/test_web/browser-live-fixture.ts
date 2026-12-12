@@ -45,7 +45,6 @@ export async function recording(
   const saves: { file: File; mode: string; label?: string }[] = [];
   const liveConfig = { ...config, sample_rate_hz: options.sampleRate ?? 16000 };
   const runtime = createBrowserLiveRuntime({
-    manifestUrl: '/manifest.json',
     runtime: { reserveLive: async () => ({ worker, release() {} }) },
     finalize: async (file, _settings, mode, label) => {
       saves.push({ file, mode, label });

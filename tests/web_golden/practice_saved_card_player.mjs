@@ -8,7 +8,7 @@
 
 import { exitOnUnhandledRejection, holdTimeouts } from './app-shell.mjs';
 import { boot, closeWindow, deferred, drain, runCases, text } from './practice_flow_fixture.mjs';
-import { absentRuntime, consentButton } from './runtime_consent_fixture.mjs';
+import { installMicrophone } from './practice_microphone_fixture.mjs';
 import { savedNotice } from './saved-notice.mjs';
 import { installMediaStubs } from './media-stubs.mjs';
 
@@ -298,56 +298,20 @@ const CASES = {
     await metadata(ctx, media);
     return { failed, filled: readPlayer(ctx.ui), reads: ctx.callsOf('sessionAudio') };
   },
-  // Start pressed while the play is on: the card and its audio go at the press, whatever Start then
-  // waits for (the analyzer check, the download question, the microphone prompt), and stay gone
-  // when that start is given up.
+  // Start pressed while the play is on: the card and its audio go at the press, while Start waits
+  // for the microphone prompt, and stay gone when the person blocks the microphone.
   async start_while_start_waits() {
     const results = {};
     const ways = {
-      // The analyzer check has not answered yet.
-      async analyzer_check(ctx) {
-        const check = deferred();
-        ctx.M.installDevice({
-          runtimeInstalled: () => check.promise,
-          runtimeDownloadSize: async () => 0,
-          earlierRuntimeStored: async () => false,
-        });
-        await ctx.click(ctx.ui.transportBtn);
-        return () => {
-          check.reject(new Error('offline'));
-        };
-      },
-      // The download question is open; the person answers Not now.
-      async download_question(ctx) {
-        ctx.M.installDevice(absentRuntime().device);
-        await ctx.click(ctx.ui.transportBtn);
-        await drain();
-        return () => ctx.click(consentButton(ctx.window.document, 'Not now'));
-      },
       // The browser's microphone prompt is open; the person blocks it.
       async microphone_prompt(ctx) {
-        const answer = deferred();
-        Object.defineProperty(ctx.window, 'isSecureContext', { configurable: true, value: true });
-        Object.defineProperty(ctx.window.navigator, 'mediaDevices', {
-          configurable: true,
-          value: {
-            getUserMedia: () => answer.promise,
-            enumerateDevices: async () => [],
-            addEventListener() {},
-          },
-        });
-        Object.defineProperty(ctx.window.navigator, 'permissions', {
-          configurable: true,
-          value: { query: async () => ({ state: 'prompt' }) },
-        });
-        ctx.window.AudioWorkletNode = class {};
-        ctx.window.AudioContext = class {};
+        const mic = { permission: 'prompt', devices: [], hold: deferred() };
+        installMicrophone(ctx.window, mic);
         await ctx.click(ctx.ui.transportBtn);
         await drain();
         return () => {
-          answer.reject(
-            Object.assign(new ctx.window.Error('blocked'), { name: 'NotAllowedError' })
-          );
+          mic.refuse = 'NotAllowedError';
+          mic.hold.resolve();
         };
       },
     };

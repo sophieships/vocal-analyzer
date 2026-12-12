@@ -2,13 +2,15 @@
  * The recap's ear-first gate (S10–S12): the Rating and, until the numbers show, the note that the
  * ear goes first and "Skip to the numbers". The numbers are built and put in the page under the
  * Rating only when a rating or Skip reveals them, once per take. The Rating stays with its choice
- * raised and the ear's history as its caption; choosing again re-rates the take.
+ * raised and the ear's history as its caption. Blind keeps the choice made before reveal.
  */
 import type { PracticeRecordCreate2 } from '../application/generated';
 import { button } from '../components/button';
 import { rating } from '../components/rating';
+import { setControlLocked } from '../shared/control-lock';
 import { el, errorMessage } from '../shared/dom-helpers';
 import type { TakeWriter } from '../application/take-log';
+import { earCalibration } from './ear-calibration';
 import { earHistory } from './recap-comparison';
 import type { PracticeState, PracticeUI } from './types';
 
@@ -58,12 +60,17 @@ export function createRecapRating(host: RecapRatingHost) {
 
   // Write the rating to the take log row first, so a Save, its retry and recovery after a reload
   // all send it; then reveal the numbers under the Rating the first time. A failed write keeps the
-  // numbers out and gives the rating back for another try. Disabling the radios for the write
-  // drops their focus, so a rating hands it back to the chosen value; Skip hands it to the numbers.
+  // numbers out and gives the rating back for another try. Skip hands focus to the numbers.
   function choose(value: number | null, focus = true): Promise<void> {
     if (writing) return writing;
+    const blind = state.lastSummary?.feedbackMode === 'blind';
+    if (shown && blind) {
+      ratingControl.set(state.selfRating);
+      return Promise.resolve();
+    }
     ratingError.hidden = true;
-    ratingControl.setDisabled(true);
+    ratingControl.setLocked(true);
+    setControlLocked(skip, true);
     const writer = host.writer();
     writing = (
       writer && state.take
@@ -76,8 +83,11 @@ export function createRecapRating(host: RecapRatingHost) {
       .then(
         () => {
           state.selfRating = value;
-          ratingControl.setDisabled(false);
-          ratingControl.setCaption(value === null ? '' : (earHistory(state) ?? ''));
+          const calibration =
+            blind && !state.practiceRecordsFailed ? earCalibration(state.practiceRecords) : null;
+          ratingControl.setCaption(
+            value === null ? '' : [earHistory(state), calibration].filter(Boolean).join(' ')
+          );
           if (!shown) {
             shown = true;
             gate.remove();
@@ -89,7 +99,6 @@ export function createRecapRating(host: RecapRatingHost) {
           if (focus) (value === null ? ui.numbersBlock : ratingControl).focus();
         },
         (error) => {
-          ratingControl.setDisabled(false);
           ratingControl.set(state.selfRating);
           showError(error);
           throw error;
@@ -97,6 +106,8 @@ export function createRecapRating(host: RecapRatingHost) {
       )
       .finally(() => {
         writing = null;
+        ratingControl.setLocked(shown && blind);
+        setControlLocked(skip, false);
       });
     return writing;
   }
@@ -107,8 +118,8 @@ export function createRecapRating(host: RecapRatingHost) {
       shown = false;
       render = draw;
       state.selfRating = null;
+      ratingControl.setLocked(false);
       ratingControl.set(null);
-      ratingControl.setDisabled(false);
       ratingControl.setCaption('');
       ratingError.hidden = true;
       ui.ratingBlock.replaceChildren(ratingControl.root, gate, skip, ratingError);

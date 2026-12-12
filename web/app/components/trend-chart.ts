@@ -18,6 +18,7 @@ export interface TrendPoint {
   t: string;
   v: number;
   method?: string | null;
+  setupChange?: string;
 }
 export interface TrendChartProps {
   /** Sets the line hue. */
@@ -109,6 +110,21 @@ function draw(props: TrendChartProps, W: number, H: number): SVGSVGElement {
       y2: H - PAD_BOTTOM,
     })
   );
+  for (const point of props.recordings) {
+    if (!point.setupChange) continue;
+    const at = x(Date.parse(point.t));
+    svg.append(
+      svgEl('line', {
+        class: 'va-trend-chart__setup',
+        x1: at,
+        x2: at,
+        y1: PAD_TOP,
+        y2: H - PAD_BOTTOM,
+        stroke: 'var(--text-3)',
+        'stroke-dasharray': '3 4',
+      })
+    );
+  }
   const values = props.recordings.concat(props.practice).map((p) => p.v);
   const edges = props.band
     ? [props.band.low, props.band.high]
@@ -143,7 +159,9 @@ function plot(
   const d = drawn
     .map((p, i) => {
       const join =
-        i > 0 && (kind === 'practice' || (p.method ?? null) === (drawn[i - 1].method ?? null));
+        i > 0 &&
+        !p.setupChange &&
+        (kind === 'practice' || (p.method ?? null) === (drawn[i - 1].method ?? null));
       return (join ? 'L' : 'M') + x(Date.parse(p.t)).toFixed(1) + ',' + y(p.v).toFixed(1);
     })
     .join(' ');

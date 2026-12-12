@@ -3,6 +3,7 @@
 import re
 from html import escape
 
+from vocal_analyzer.cli.display import render_markdown
 from vocal_analyzer.cli.html_report import render_html
 from vocal_analyzer.models.results import (
     AnalysisResult,
@@ -263,11 +264,13 @@ def test_html_shows_whole_recording_formant_dispersion_in_hz():
     # 35000 cm/s / (2 * 1100 Hz) = 15.91 cm, the VTL the model requires alongside it.
     html = _render(formant_dispersion_hz=1100.0, vtl_cm=15.91)
     assert "<dt>Formant dispersion</dt><dd>1100.0 Hz</dd>" in html
+    assert "<dt>Apparent tract length</dt><dd>15.91 cm</dd>" in html
 
 
 def test_html_shows_missing_formant_dispersion_as_unavailable():
     html = _render(formant_dispersion_hz=None, vtl_cm=None)
     assert "<dt>Formant dispersion</dt><dd>unavailable</dd>" in html
+    assert "<dt>Apparent tract length</dt><dd>unavailable</dd>" in html
 
 
 def test_html_contains_summary_panel():
@@ -510,11 +513,14 @@ def test_html_hides_band_labels_when_classification_off() -> None:
     """Metrics built through a hidden-classification profile drop every
     gender-coding surface (gauges, spectrum, radar, legend) while values
     stay in the detailed sections."""
-    from vocal_analyzer.models.profiles import get_profile, resolve_effective_profile
+    from vocal_analyzer.models.profiles import (
+        profile_for,
+        resolve_goal_profile,
+    )
 
     result = _make_result()
-    hidden_profile = resolve_effective_profile(
-        get_profile(result.goal_profile), show_classification=False
+    hidden_profile = resolve_goal_profile(
+        profile_for(result.goal_profile), show_classification=False
     )
     metrics = build_metric_displays(result, goal_profile=hidden_profile)
     summary = generate_summary(result)
@@ -535,3 +541,15 @@ def test_html_shows_band_labels_when_classification_on() -> None:
     assert "Masculine" in html
     assert 'class="gauge-card"' in html
     assert 'aria-label="Voice profile radar chart"' in html
+
+
+def test_reports_render_saved_pitch_range():
+    result = _make_result()
+    result.analysis_method_version = {"pitch.range": "2"}
+    result.pitch.min = 120.0
+    result.pitch.max = 240.0
+    result.pitch.range = 50.5
+    value = next(m.formatted_value for m in build_metric_displays(result) if m.key == "pitch_range")
+    assert value == "50.5 Hz"
+    assert "**Pitch Range (P5-P95):** 50.5 Hz" in render_markdown(result, "summary")
+    assert "<dt>Pitch Range (P5-P95)</dt><dd>50.5 Hz</dd>" in render_html(result, "summary")

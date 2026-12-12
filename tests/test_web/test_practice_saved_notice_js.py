@@ -64,34 +64,15 @@ def test_the_saved_notice_walks_the_analysis_to_its_reading(saved) -> None:
     assert case["afterStart"] is None
 
 
-def test_the_saved_notice_follows_the_analysis_job_events(saved) -> None:
-    """The browser build's phases, loading included, read as steps; Start takes the
-    notice off the page and a done after it brings nothing back."""
+def test_start_can_open_the_next_take_while_the_installed_app_analyzes(saved) -> None:
+    """Job phases read as steps until Start. The completed reading stays off the active take."""
     case = saved["save_follows_analysis"]
-    assert case["browser"]["notes"] == [
+    assert case["notes"] == [
         QUEUED,
         QUEUED,
         "progress | Analyzing your take | Starting the analyzer, step 1 of 4",
         "progress | Analyzing your take | Analyzing, step 3 of 4",
     ]
-    assert case["browser"]["noticeAfterDone"] is None
-    assert case["failed"]["notice"] == (
-        "error | The full analysis failed | Your practice summary is saved."
-    )
-
-
-def test_start_during_the_analysis_says_the_take_waits_for_it(saved) -> None:
-    """In the browser build live capture shares the acoustic worker with the
-    analysis, so a Start pressed while it runs waits for it and says so,
-    including through the client's own startup hints. Once the analysis
-    has ended, or on the native server, Start says nothing about waiting."""
-    wait = " The take will start when the running analysis finishes."
-    browser = saved["save_follows_analysis"]["browser"]
-    assert browser["waiting"] == "Requesting microphone…" + wait
-    assert browser["clientHint"] == "Requesting microphone…" + wait
-    assert browser["started"] == "The clock starts when you speak."
-    assert browser["afterDoneStart"] == "Requesting microphone…"
-    assert saved["save_follows_analysis"]["failed"]["startStatus"] == "Requesting microphone…"
-    native = saved["save_follows_analysis"]["http"]
-    assert native["waiting"] == "Requesting microphone…"
-    assert native["clientHint"] == "Requesting microphone…"
+    assert case["waiting"] == "Requesting microphone…"
+    assert case["afterStart"] is None
+    assert case["afterDone"] is None

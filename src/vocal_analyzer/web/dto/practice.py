@@ -9,7 +9,11 @@ from pydantic import ConfigDict, Field, StrictBool, model_validator
 from vocal_analyzer.exercises.models import ErrorUnit
 from vocal_analyzer.web.dto._base import BaseDTO
 from vocal_analyzer.web.dto.take_context import RecordId, TakeContextView
-from vocal_analyzer.web.practice_record import PracticeRecord, check_practice_details
+from vocal_analyzer.web.practice_record import (
+    PHRASE_TEXT_MAX_LENGTH,
+    PracticeRecord,
+    check_practice_details,
+)
 
 _TARGET_BAND_FIELDS = ("target_low", "target_high", "percent_in_target")
 
@@ -60,7 +64,7 @@ class PracticeRecordDetails(BaseDTO):
     offset_iqr: float | None = Field(default=None, ge=0)
     scored_seconds: float | None = Field(default=None, ge=0)
     segment_scores: tuple[SegmentScoreView, ...] | None = Field(default=None, max_length=8)
-    phrase_text: str | None = Field(default=None, max_length=500)
+    phrase_text: str | None = Field(default=None, max_length=PHRASE_TEXT_MAX_LENGTH)
     chain_vowel: str | None = Field(default=None, min_length=1, max_length=16)
     chain_index: int | None = Field(default=None, ge=1, strict=True)
     chain_step: int | None = Field(default=None, ge=1, le=5, strict=True)

@@ -1,8 +1,8 @@
-"""Formant frequency extraction (F1-F4), dispersion, and VTL estimation.
+"""Formant frequency extraction (F1-F4), dispersion, and apparent tract length.
 
 Provides whole-recording median formants and per-vowel-segment formant
 analysis. Whole-recording formant dispersion follows the Reby & McComb
-(2003) regression method, and vocal tract length is derived from that
+(2003) regression method, and apparent tract length is derived from that
 dispersion using the Fitch (1997) formula.
 
 Notes:
@@ -31,20 +31,18 @@ from vocal_analyzer.engine.analysis_types import (
 )
 from vocal_analyzer.engine.formant_analysis import (
     PreparedFormantAnalysis,
-    is_formant_within_ceiling,
-    is_out_of_band_formant,
     prepare_formant_analysis,
 )
 from vocal_analyzer.engine.pitch import VoicedFrameInfo
+from vocal_analyzer.engine.saved import measure, optional
 from vocal_analyzer.engine.vowel_segments import (
-    compute_weighted_formants,
     detect_vowel_segments,
     measure_aligned_vowel_segments,
     summarize_by_vowel_class,
+    weighted_summary,
 )
 from vocal_analyzer.models.acoustics import (
     MAX_CREDIBLE_VTL_CM,
-    vtl_cm_from_dispersion,
 )
 from vocal_analyzer.models.results import (
     FormantAggregate,
@@ -71,49 +69,31 @@ def _compute_formant_dispersion_hz(
     at least three usable formants so sparse legacy payloads do not overstate
     precision.
     """
-    points = [
-        (1.0, f1),
-        (2.0, f2),
-        (3.0, f3),
-        (4.0, f4),
-    ]
-    usable = [(index, value) for index, value in points if value is not None and value > 0]
-    if len(usable) < 3:
-        return None
-
-    indices = np.array([index for index, _ in usable], dtype=float)
-    values = np.array([value for _, value in usable], dtype=float)
-    slope, _intercept = np.polyfit(indices, values, deg=1)
-    if not math.isfinite(slope) or slope <= 0:
-        return None
-    dispersion_hz = round(float(slope), 1)
-    if dispersion_hz <= 0:
-        return None
-    return dispersion_hz
+    return optional(measure("dispersion", [f1, f2, f3, f4])[0])
 
 
 def _dispersion_and_vtl(
     formant_dispersion_hz: float | None,
 ) -> tuple[float | None, float | None]:
-    """Pair a dispersion estimate with its implied vocal tract length.
+    """Pair a dispersion estimate with its apparent tract length.
 
     The two are one measurement in different units, and the result model
     enforces that they are present together or both omitted. An implausible
-    VTL means the dispersion estimate itself is not credible (typically
+    apparent tract length means the dispersion estimate is unreliable (typically
     clustered formant medians from noisy material), so both are discarded
     rather than letting a half-populated pair crash the analysis.
     """
     if formant_dispersion_hz is None or formant_dispersion_hz <= 0:
         return None, None
-    vtl_cm = vtl_cm_from_dispersion(formant_dispersion_hz)
-    if vtl_cm > MAX_CREDIBLE_VTL_CM:
+    dispersion, vtl_cm = measure("vtl", (), (), formant_dispersion_hz, MAX_CREDIBLE_VTL_CM)
+    if math.isnan(dispersion):
         logger.warning(
-            "Discarding implausible VTL %.2f cm (and its dispersion %.3f Hz).",
+            "Discarding implausible apparent tract length %.2f cm (dispersion %.3f Hz).",
             vtl_cm,
             formant_dispersion_hz,
         )
         return None, None
-    return formant_dispersion_hz, vtl_cm
+    return float(dispersion), float(vtl_cm)
 
 
 def extract_formants(
@@ -204,28 +184,20 @@ def collect_whole_recording_formants(
 ) -> WholeRecordingFormantSummary:
     """Collect in-band F1-F4 medians and support over all voiced frames."""
     ceiling_hz = analysis.formant_ceiling_hz
-    values: dict[str, list[float]] = {f"f{i}": [] for i in range(1, 5)}
-    out_of_band = 0
-    for t in voiced_info.voiced_times:
-        for index, bucket in enumerate(values.values(), start=1):
-            value = analysis.formant_for(index).get_value_at_time(index, t)
-            if is_formant_within_ceiling(value, ceiling_hz):
-                bucket.append(value)
-            elif is_out_of_band_formant(value, ceiling_hz):
-                out_of_band += 1
-
+    rows = np.empty((len(voiced_info.voiced_times), 4))
+    for j, t in enumerate(voiced_info.voiced_times):
+        rows[j] = [analysis.formant_for(i).get_value_at_time(i, t) for i in range(1, 5)]
+    data = measure("medians", rows, (), ceiling_hz)
+    out_of_band = int(data[8])
     if out_of_band:
         logger.warning(
-            "Discarded %d out-of-band formant reading(s) above the %.0f Hz Burg ceiling; "
-            "a nonzero count can indicate a defective Praat/BLAS build.",
+            "Discarded %d out-of-band formant reading(s) above the %.0f Hz Burg ceiling.",
             out_of_band,
             ceiling_hz,
         )
     return WholeRecordingFormantSummary(
-        medians={
-            key: float(np.median(bucket)) if bucket else None for key, bucket in values.items()
-        },
-        counts={key: len(bucket) for key, bucket in values.items()},
+        medians={f"f{i + 1}": optional(data[i]) for i in range(4)},
+        counts={f"f{i + 1}": int(data[i + 4]) for i in range(4)},
         num_voiced_frames=len(voiced_info.voiced_times),
         formant_ceiling_hz=ceiling_hz,
     )
@@ -251,33 +223,28 @@ def extract_per_vowel_formants(
     if len(voiced_info.voiced_times) == 0:
         return None
 
-    try:
-        if aligned_vowel_segments:
-            segments = measure_aligned_vowel_segments(
-                aligned_vowel_segments,
-                voiced_info,
-                analysis.formant,
-                sound_duration=sound.get_total_duration(),
-                ceiling_hz=analysis.formant_ceiling_hz,
-            )
-        else:
-            segments = detect_vowel_segments(
-                sound,
-                voiced_info,
-                formant=analysis.formant,
-                ceiling_hz=analysis.formant_ceiling_hz,
-            )
-    except parselmouth.PraatError as exc:
-        logger.warning("Per-vowel formant analysis unavailable: %s", exc)
-        return None
+    # An empty alignment explicitly rules out every candidate in a supplied passage.
+    if aligned_vowel_segments is not None:
+        segments = measure_aligned_vowel_segments(
+            aligned_vowel_segments,
+            voiced_info,
+            analysis.formant,
+            sound_duration=sound.get_total_duration(),
+            ceiling_hz=analysis.formant_ceiling_hz,
+        )
+    else:
+        segments = detect_vowel_segments(
+            sound,
+            voiced_info,
+            formant=analysis.formant,
+            ceiling_hz=analysis.formant_ceiling_hz,
+        )
     if not segments:
         logger.info("Per-vowel formant analysis found no usable vowel segments.")
         return None
 
-    f1_weighted, f2_weighted, f3_weighted = compute_weighted_formants(segments)
+    f1_weighted, f2_weighted, f3_weighted, mean_stability = weighted_summary(segments)
     summaries = summarize_by_vowel_class(segments)
-    stabilities = [s.stability_score for s in segments]
-    mean_stability = float(np.mean(stabilities)) if stabilities else None
     evidence = PerVowelEvidence(
         segment_count=len(segments),
         vowel_class_count=len(summaries),

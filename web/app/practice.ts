@@ -22,6 +22,7 @@ import { freezeTake, seedRecap, seedRunning, start } from './practice/take-start
 import { takeBusy, takeState, type TakeInterruption } from './practice/take-machine';
 import {
   clearSessionPanel,
+  confirmPracticeDownload,
   persistExposure,
   segmentAction,
   setStartLabel,
@@ -54,10 +55,10 @@ import { phoneLayout } from './phone-layout';
 import { focusRenderedRoute, parseRoute } from './studio/routes';
 import { createGaugeDefs } from './practice/gauge-defs';
 import {
-  advanceStage,
   applyActiveStage,
   effectiveStageKind,
   railLocked,
+  resolveStage,
   updateExerciseInfo,
 } from './practice/session-ladder';
 
@@ -86,6 +87,7 @@ const state: PracticeState = {
   exercisesStale: false,
   exercisesKeepPlan: false,
   pitchSamples: [],
+  audibleSibilantS: 0,
   dispersionSamples: [],
   trace: [],
   resonanceTrace: [],
@@ -95,7 +97,7 @@ const state: PracticeState = {
   voiceStartMs: 0,
   levels: [],
   voicedS: 0,
-  pitchScoredS: 0, // voiced pitch time after uncertain prior overrides are removed
+  pitchScoredS: 0, // voiced pitch time excluding ambiguous frames
   inTargetS: 0, // voiced time spent inside the pitch band this take
   audioS: 0, // streamed audio this take
   clippedS: 0, // streamed audio time whose samples clipped
@@ -122,6 +124,8 @@ const state: PracticeState = {
 };
 // DOM handles created in build()
 const ui = {} as PracticeUI;
+let consentRoute = new AbortController();
+const consentSignal = () => consentRoute.signal;
 const run: TakeRun = {
   takeWriter: null,
   takePractice: {},
@@ -133,7 +137,13 @@ const run: TakeRun = {
   recapAudioArtifact: null,
   recapLock: null,
 };
-const savedFollow = { ui, unit: () => state.resonanceUnit, away: () => !isActive() };
+const savedFollow = {
+  ui,
+  unit: () => state.resonanceUnit,
+  away: () => !isActive(),
+  syncTransport: () => syncTransport(surface),
+  runtimeAgreed: (signal: AbortSignal) => confirmPracticeDownload(ui, signal),
+};
 const decision = createRecapDecision({
   state,
   ui,
@@ -146,12 +156,17 @@ const decision = createRecapDecision({
   clearSessionPanel: () => clearSessionPanel(surface),
   showGauges: () => showGauges(surface),
   showTakeNumbers: () => figures.show(),
-  advanceStage: () => advanceStage(surface),
+  resolveStage: (outcome, switchToFree) => resolveStage(surface, outcome, switchToFree),
   reloadDeferred: () => library.reloadDeferred(),
   loadPracticeRecords: () => {
     void loadPracticeRecords(state);
   },
   watchSavedAnalysis: (jobId, name) => watchSavedAnalysis(savedFollow, jobId, name),
+  consentSignal,
+  analyzerAgreed: async (signal) => {
+    if (await runtimeUsableWithoutAsking()) return true;
+    return confirmPracticeDownload(ui, signal);
+  },
 });
 const figures = createTakeFigures({ state, ui });
 const fading = createFeedbackFading({
@@ -168,7 +183,6 @@ const { applyFeedbackMode } = fading;
 const library = createLibraryLoader({
   state,
   ui,
-  runtimeUsable: runtimeUsableWithoutAsking,
   updateExerciseInfo: () => updateExerciseInfo(surface),
   applyActiveStage: () => applyActiveStage(surface),
   railLocked: () => railLocked(state),
@@ -191,8 +205,10 @@ const surface: PracticeSurface = {
   state,
   ui,
   run,
+  // eslint-disable-next-line no-restricted-syntax -- initialized immediately after surface creation
   slots: undefined as unknown as PracticeSlots,
   readouts,
+  // eslint-disable-next-line no-restricted-syntax -- initialized immediately after surface creation
   microphone: undefined as unknown as ReturnType<typeof createMicrophone>,
   gaugeDefs: GAUGE_DEFS,
   figures,
@@ -245,6 +261,7 @@ function build() {
     syncTransport: () => syncTransport(surface),
     reloadExercises: reloadExercisesAfterTake,
     applyFeedbackMode,
+    moveSegment: (action) => segmentAction(surface, action),
   });
   placeForLayout();
   if (phoneLayout) phoneLayout.addEventListener('change', placeForLayout);
@@ -362,6 +379,11 @@ window.addEventListener('hashchange', function () {
     activate();
     return;
   }
+  const audio = ui.recapPlayer?.audio;
+  if (audio && !audio.paused) audio.pause();
+  ui.closeComparison?.('leave');
+  consentRoute.abort();
+  consentRoute = new AbortController();
   // Navigating away mid-take used to leave the microphone hot with no
   // visible transport anywhere (the sticky bar lives inside this view).
   // Stop the take instead: the server finalizes the audio into a held job

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Annotated, Literal
 
-from pydantic import Field
+from pydantic import Field, StrictBool
 
 from vocal_analyzer.engine.analysis_types import SavedFormantMode, SibilantAnalysisMethod
 from vocal_analyzer.engine.constants import (
@@ -24,6 +24,7 @@ class AppConfigView(BaseDTO):
     supported_backends: tuple[str, ...]
     goal_profile: str
     goal_profile_chosen: bool
+    goal_set_at: float | None = None
     # "legacy_default" while the feminine profile written for someone who never
     # chose a goal is unconfirmed; Home asks them once.
     goal_profile_origin: Literal["legacy_default", "tracking_default"] | None = None
@@ -38,9 +39,15 @@ class ConfigUpdate(BaseDTO):
     whisper_model: str | None = None
     whisper_backend: str | None = None
     goal_profile: str | None = None
-    show_classification: bool | None = None
+    # Strict scalars: the contract says boolean and number, so "false", 0.0 and "75"
+    # are refused instead of being coerced into a saved setting.
+    show_classification: StrictBool | None = None
     # Analysis defaults; /config reports the saved values in analysis_settings.
-    pitch_floor: Annotated[float | None, Field(ge=PITCH_FLOOR_MIN, le=PITCH_FLOOR_MAX)] = None
-    pitch_ceiling: Annotated[float | None, Field(ge=PITCH_CEILING_MIN, le=PITCH_CEILING_MAX)] = None
+    pitch_floor: Annotated[
+        float | None, Field(ge=PITCH_FLOOR_MIN, le=PITCH_FLOOR_MAX, strict=True)
+    ] = None
+    pitch_ceiling: Annotated[
+        float | None, Field(ge=PITCH_CEILING_MIN, le=PITCH_CEILING_MAX, strict=True)
+    ] = None
     formant_mode: SavedFormantMode | None = None
     sibilant_method: SibilantAnalysisMethod | None = None

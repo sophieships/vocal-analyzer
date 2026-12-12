@@ -1,16 +1,13 @@
 // The Experimental label on the live resonance gauge and on Resonance target, in the booted
 // Practice surface, with the resonance gauge chosen by a saved layout. The exercise list is the
-// shipped feminine library from catalog.json, whose Resonance target is unscored and has no
+// shipped feminine library from the core, whose Resonance target is unscored and has no
 // targets, so a Practice that dropped unscored exercises would fail the picker tests.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { readFileSync } from 'node:fs';
+import { starterLibrary } from './browser-application-fixture.ts';
 import { boot, drain } from './practice-registry-fixture.mjs';
 
-const catalog = JSON.parse(
-  readFileSync(new URL('../../web/app/application/catalog.json', import.meta.url))
-);
-const shipped = catalog.exercises.feminine_reference;
+const shipped = await starterLibrary();
 
 async function setup(t) {
   const c = await boot(t);
@@ -50,11 +47,11 @@ test("the resonance gauge's Explain names the same tier as its chip and describe
   assert.equal(sheet.querySelector('.va-evidence__label').textContent, 'Evidence: Experimental');
   assert.match(
     sheet.querySelector('.va-sheet__body').textContent,
-    /^How bright or dark your voice sounds as you speak, from the spacing of your first three formants/
+    /^How bright or dark your voice sounds from half the spacing between your first three formants/
   );
   assert.equal(
     sheet.querySelector('.va-explain-sheet__links a').getAttribute('href'),
-    '/docs/practice#live-numbers-are-not-the-saved-analysis'
+    '/docs/resonance#resonance-f1f3'
   );
 });
 

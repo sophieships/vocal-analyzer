@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import math
 from typing import TYPE_CHECKING
 
 import numpy as np
@@ -10,18 +9,18 @@ import parselmouth
 
 from vocal_analyzer.engine.constants import LOW_SAMPLE_RATE_SKIP_HZ
 from vocal_analyzer.engine.formant_analysis import prepare_formant_analysis
-from vocal_analyzer.engine.pitch import PitchFrameTrack
+from vocal_analyzer.engine.intensity import intensity_track
+from vocal_analyzer.engine.pitch import PitchFrameTrack, extract_pitch_frame_track
+from vocal_analyzer.engine.saved import BurgTrack
+from vocal_analyzer.engine.saved_stage2 import stage2
 from vocal_analyzer.engine.voicing import (
     DEFAULT_VOICING_TOLERANCE_S,
-    is_near_voiced_time,
     validate_voiced_times,
 )
 from vocal_analyzer.models.timeline import TimelineData
 
 if TYPE_CHECKING:
     from vocal_analyzer.engine.analyzer import AnalysisWorkspace
-
-TARGET_WAVEFORM_POINTS = 4000
 
 
 def extract_timeline(
@@ -32,7 +31,7 @@ def extract_timeline(
     pitch_median_hz: float | None = None,
     pitch_frame_track: PitchFrameTrack | None = None,
     voiced_times: np.ndarray | None = None,
-    formant_obj: parselmouth.Formant | None = None,
+    formant_obj: BurgTrack | None = None,
 ) -> TimelineData:
     """Extract time-series contour data from a Sound for visualization.
 
@@ -44,9 +43,9 @@ def extract_timeline(
     --------------------------
     When the caller has already run a pitch / formant analysis (e.g.
     via :func:`prepare_analysis_workspace`), it can short-circuit the
-    expensive Praat passes by passing them in:
+    analysis passes by passing them in:
 
-    * ``pitch_frame_track`` — replaces the internal ``to_pitch_ac``
+    * ``pitch_frame_track`` — replaces the internal pitch extraction
       call. ``pitch_floor`` / ``pitch_ceiling`` are then ignored for
       the contour but are still used for the intensity pass below.
     * ``voiced_times`` — used directly for formant-track gating;
@@ -71,11 +70,7 @@ def extract_timeline(
 
     * **Pitch contour**: emits one point per pitch frame. The value
       is ``None`` whenever the pitch tracker marks the frame
-      unvoiced — via NaN on the legacy ``to_pitch_ac`` path, or via
-      the ``frequencies_hz <= 0`` zero-sentinel on the
-      ``pitch_frame_track`` path. Both conventions yield the same
-      semantic result; the source just differs by API. Voiced regions
-      report a numeric f0; unvoiced regions are sparse.
+      unvoiced (zero in the pitch track).
     * **Formant tracks**: emit one point per *formant* frame, but the
       value is gated to ``None`` whenever the timestamp is more than
       ``DEFAULT_VOICING_TOLERANCE_S`` away from a voiced frame in
@@ -92,13 +87,13 @@ def extract_timeline(
     duration = sound.get_total_duration()
 
     if pitch_frame_track is None:
-        pitch_contour, voiced_times = _extract_pitch_contour(sound, pitch_floor, pitch_ceiling)
-    else:
-        pitch_contour, track_voiced_times = _extract_pitch_contour_from_track(
-            pitch_frame_track,
+        pitch_frame_track = extract_pitch_frame_track(
+            sound, pitch_floor, pitch_ceiling, adaptive=False
         )
-        if voiced_times is None:
-            voiced_times = track_voiced_times
+    track = pitch_frame_track
+    pitch = list(zip(track.times_s.tolist(), track.frequencies_hz.tolist(), strict=True))
+    if voiced_times is None:
+        voiced_times = track.times_s[track.frequencies_hz > 0]
     formant_tracks = []
     if sound.sampling_frequency >= LOW_SAMPLE_RATE_SKIP_HZ:
         if formant_obj is None:
@@ -113,16 +108,21 @@ def extract_timeline(
             formant_obj,
             voiced_times=voiced_times,
         )
-    intensity_contour = _extract_intensity_contour(sound, pitch_floor)
-    waveform_samples, waveform_sr = _extract_waveform(sound)
-
-    return TimelineData(
-        duration=duration,
-        pitch_contour=pitch_contour,
-        formant_tracks=formant_tracks,
-        intensity_contour=intensity_contour,
-        waveform_samples=waveform_samples,
-        waveform_sample_rate=waveform_sr,
+    intensity = intensity_track(sound, pitch_floor)
+    return TimelineData.from_dict(
+        stage2(
+            "timeline",
+            sound.values[0],
+            rate=sound.sampling_frequency,
+            duration=duration,
+            pitch=pitch,
+            voiced=voiced_times.tolist(),
+            formants=formant_tracks,
+            tolerance=DEFAULT_VOICING_TOLERANCE_S,
+            first=intensity.first_time_s,
+            step=intensity.step_s,
+            intensity=intensity.values_db.tolist(),
+        )
     )
 
 
@@ -148,110 +148,11 @@ def extract_timeline_from_workspace(workspace: AnalysisWorkspace) -> TimelineDat
     )
 
 
-def _extract_pitch_contour(
-    sound: parselmouth.Sound,
-    pitch_floor: float,
-    pitch_ceiling: float,
-) -> tuple[list[tuple[float, float | None]], np.ndarray]:
-    """Extract contour points plus voiced timestamps from the pitch analysis."""
-    pitch = sound.to_pitch_ac(
-        pitch_floor=pitch_floor,
-        pitch_ceiling=pitch_ceiling,
-        very_accurate=True,
-    )
-    contour: list[tuple[float, float | None]] = []
-    voiced_time_list: list[float] = []
-    pitch_values = pitch.selected_array["frequency"]
-    for i in range(pitch.n_frames):
-        t = pitch.get_time_from_frame_number(i + 1)
-        f0 = pitch.get_value_in_frame(i + 1)
-        contour.append((round(t, 4), round(f0, 1) if not math.isnan(f0) else None))
-        if pitch_values[i] > 0:
-            voiced_time_list.append(t)
-    return contour, np.asarray(voiced_time_list, dtype=float)
-
-
-def _extract_pitch_contour_from_track(
-    track: PitchFrameTrack,
-) -> tuple[list[tuple[float, float | None]], np.ndarray]:
-    contour: list[tuple[float, float | None]] = []
-    voiced_time_list: list[float] = []
-    for t, f0 in zip(track.times_s, track.frequencies_hz, strict=True):
-        contour.append((round(float(t), 4), round(float(f0), 1) if f0 > 0 else None))
-        if f0 > 0:
-            voiced_time_list.append(float(t))
-    return contour, np.asarray(voiced_time_list, dtype=float)
-
-
 def _extract_formant_tracks(
-    formant: parselmouth.Formant,
+    formant: BurgTrack,
     voiced_times: np.ndarray,
-    voicing_tolerance_s: float = DEFAULT_VOICING_TOLERANCE_S,
-) -> list[tuple[float, float | None, float | None, float | None]]:
-    """Extract (time, f1, f2, f3) tuples from formant analysis.
-
-    ``voiced_times`` is required: ``None`` would silently disable voicing gating. Pass
-    ``np.array([])`` to indicate "no voiced frames in this recording" — every track row will be
-    gated to None.
-    """
+) -> list[list[float]]:
+    """Supply raw poles on their own grid. Rust applies the voiced gate before rounding."""
     validate_voiced_times(voiced_times)
-    tracks: list[tuple[float, float | None, float | None, float | None]] = []
-    for i in range(formant.n_frames):
-        t = formant.get_time_from_frame_number(i + 1)
-        rounded_time = round(t, 4)
-        if not is_near_voiced_time(
-            t,
-            voiced_times,
-            tolerance_s=voicing_tolerance_s,
-        ):
-            tracks.append((rounded_time, None, None, None))
-            continue
-        vals: list[float | None] = []
-        for fn in (1, 2, 3):
-            v = formant.get_value_at_time(fn, t)
-            vals.append(round(v, 1) if not math.isnan(v) else None)
-        tracks.append((rounded_time, vals[0], vals[1], vals[2]))
-    return tracks
-
-
-def _extract_intensity_contour(
-    sound: parselmouth.Sound,
-    min_pitch: float,
-) -> list[tuple[float, float]]:
-    """Extract (time, dB) pairs from the intensity analysis."""
-    intensity = sound.to_intensity(minimum_pitch=min_pitch)
-    contour: list[tuple[float, float]] = []
-    # Access intensity values through the underlying matrix (row 0)
-    values = intensity.values[0]
-    for i in range(intensity.n_frames):
-        t = intensity.get_time_from_frame_number(i + 1)
-        db = float(values[i])
-        if not math.isnan(db):
-            contour.append((round(t, 4), round(db, 1)))
-    return contour
-
-
-def _extract_waveform(
-    sound: parselmouth.Sound,
-) -> tuple[list[float], float]:
-    """Downsample audio to ~4000 points for waveform display.
-
-    Returns (samples, effective_sample_rate).
-    """
-    samples = sound.values[0]  # first channel
-    n = len(samples)
-    sr = sound.sampling_frequency
-
-    if n <= TARGET_WAVEFORM_POINTS:
-        return [round(float(s), 6) for s in samples], sr
-
-    # Downsample to a peak envelope: split into TARGET_WAVEFORM_POINTS
-    # bins and take the max absolute value in each bin. This preserves
-    # transient energy that mean-downsampling would average away.
-    bin_size = n // TARGET_WAVEFORM_POINTS
-    n_bins = n // bin_size
-    trimmed = samples[: n_bins * bin_size].reshape(n_bins, bin_size)
-    peaks = np.max(np.abs(trimmed), axis=1)
-    effective_sr = sr / bin_size
-
-    return [round(float(p), 6) for p in peaks], effective_sr
+    times = (formant.get_time_from_frame_number(i + 1) for i in range(formant.n_frames))
+    return [[t, *(formant.get_value_at_time(k, t) for k in (1, 2, 3))] for t in times]

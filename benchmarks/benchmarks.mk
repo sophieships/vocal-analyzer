@@ -33,6 +33,12 @@ bench-munson-dolquist-report: ## Report workbook comparisons, perturbations and 
 bench-palette-vowels: ## Compare the local Palette run's vowel nuclei with TextGrid intervals (RUN_DIR=...)
 	@uv run python -m benchmarks.validation.palette_vowels "$(RUN_DIR)"
 
+.PHONY: bench-l2-arctic-sibilants
+bench-l2-arctic-sibilants: ## Report corrected sibilant diagnostics (L2_ARCTIC_DIR=... L2_ARCTIC_OUT=...)
+	@test -n "$(L2_ARCTIC_DIR)" -a -n "$(L2_ARCTIC_OUT)" || { \
+		echo "Set L2_ARCTIC_DIR and L2_ARCTIC_OUT." >&2; exit 1; }
+	uv run python -m benchmarks.validation.l2_arctic_sibilants "$(L2_ARCTIC_DIR)" "$(L2_ARCTIC_OUT)"
+
 .PHONY: bench-compare
 bench-compare: ## Run a suite and compare it to the registry baseline (SUITE=public-seed CORRIDOR=off)
 	@command -v jq >/dev/null 2>&1 || { echo "bench-compare requires jq"; exit 1; }
@@ -78,6 +84,14 @@ include benchmarks/resonance_scale/resonance_scale.mk
 .PHONY: bench-tube-truth
 bench-tube-truth: ## Render the tube-model corpus and tabulate saved-analysis error against its true resonances (takes minutes)
 	uv run python -m benchmarks.tube.report --output benchmarks/.artifacts/tube-truth $(TUBE_TRUTH_ARGS)
+
+.PHONY: bench-prob-pitch-cache
+bench-prob-pitch-cache: ## Populate the pitch comparison cache, including research-only OPENGLOT
+	uv run --group pitch-bench python -m benchmarks.validation.prob_pitch_cache
+
+.PHONY: bench-prob-pitch
+bench-prob-pitch: ## Compare Praat, Viterbi and fixed-lag pitch on cached corpora
+	uv run python -m benchmarks.validation.prob_pitch
 
 .PHONY: bench-neural-pitch
 bench-neural-pitch: ## Score the SwiftF0 pitch candidate beside shipped pitch (NEURAL_PITCH_ARGS="--take ID=PATH ...")
@@ -125,3 +139,7 @@ bench-sensitivity: ## Run registered synthetic sensitivity diagnostics (requires
 .PHONY: bench-openglot
 bench-openglot: ## Compare OPENGLOT pressure/source pairs in the research-local cache (about 183 MB)
 	uv run python -m benchmarks.validation.openglot_report $(OPENGLOT_ARGS)
+
+.PHONY: bench-vocal-weight
+bench-vocal-weight: ## Compare microphone cues with EGG contact and synthetic phonation contrasts
+	uv run python -m benchmarks.validation.vocal_weight $(VOCAL_WEIGHT_ARGS)

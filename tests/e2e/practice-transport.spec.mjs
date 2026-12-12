@@ -10,7 +10,6 @@ import {
   chooseTakeSetting,
   openTakeSettings,
   site,
-  agreeToRuntimeDownload,
 } from './releases.mjs';
 import { skipWithoutFileSystem } from './seed.mjs';
 
@@ -40,7 +39,6 @@ async function openPractice(page) {
 
 async function startIntoSilence(page) {
   await page.getByRole('button', { name: 'Start', exact: true }).click();
-  await agreeToRuntimeDownload(page, page.getByRole('button', { name: 'Stop', exact: true }));
   await expect(page.getByRole('button', { name: 'Stop', exact: true })).toBeVisible();
 }
 

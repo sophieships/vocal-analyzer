@@ -4,7 +4,7 @@
 # Each `ignore_imports` entry under "Known violations" is an import that breaks its contract
 # on main today. import-linter fails a contract whose ignore entry no longer matches an
 # import, so the PR that removes an import must also delete its entry, and the lists can only
-# shrink. docs/adr/0006-fitness-functions-in-ci.md explains the mechanism.
+# shrink. CONTRIBUTING.md ("Size limits") explains the metrics ratchet.
 # Entries outside a "Known violations" block are permanent exemptions.
 #
 # `cli` sits above `web` because `serve` is a CLI command. `capabilities` reports what is

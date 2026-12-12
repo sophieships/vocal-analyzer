@@ -9,7 +9,6 @@ import {
   chooseFeminineReference,
   openTakeSettings,
   site,
-  agreeToRuntimeDownload,
   takeLogged,
 } from './releases.mjs';
 import { skipWithoutFileSystem } from './seed.mjs';
@@ -78,7 +77,6 @@ test('a running take keeps the gauge on the first screen, folds the exercise pic
   const start = page.getByRole('button', { name: 'Start', exact: true });
   await expect(start).toBeEnabled();
   await start.click();
-  await agreeToRuntimeDownload(page, page.getByRole('button', { name: 'Stop', exact: true }));
   await expect(page.getByRole('button', { name: 'Stop', exact: true })).toBeVisible();
   const stop = page.getByRole('button', { name: 'Stop', exact: true });
   await expect(stop).toBeEnabled();

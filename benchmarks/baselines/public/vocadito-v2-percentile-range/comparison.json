@@ -1,0 +1,12 @@
+{
+  "baseline_name": "vocadito-v2-percentile-range",
+  "failures": [],
+  "passed": true,
+  "run_dir": "benchmarks/.artifacts/runs/vocadito-off/20261202T215032Z-75f3e50c",
+  "summary": {
+    "failure_count": 0,
+    "warning_count": 0
+  },
+  "total_files": 40,
+  "warnings": []
+}

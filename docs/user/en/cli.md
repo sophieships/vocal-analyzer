@@ -23,7 +23,12 @@ The installed app has a command-line tool, `vocal-analyzer`. In a native install
 
 ## Analyze from the command line
 
-`vocal-analyzer analyze` saves each analysis, with a copy of the audio, in the same library that **Recordings** shows, so it appears there and in `vocal-analyzer history`. `--no-save` skips saving and `--no-save-audio` saves the result without the audio. `--format md` or `html` also writes a report file, which is a separate copy, next to the recording or at `--output <file>`. `--format json` prints to the terminal and rejects `--output`; to keep a file, redirect it and add `--no-save`, because a saved analysis prints a line after the JSON. `--format json` prints the saved report: `analysis` holds the results and `provenance` records the sha256 of the file you gave, the settings (with the `--max-formant` ceiling, or `null` for the automatic search, and whether preprocessing ran), your profile with your band edits, and the app version and revision that produced it. `--provenance` prints that `provenance` object as JSON after the table or the saved-file line.
+`vocal-analyzer analyze` saves each analysis and a copy of its audio to the same library **Recordings** and `vocal-analyzer history` read.
+
+- **Skip saving:** `--no-save` saves nothing; `--no-save-audio` saves only the result without audio.
+- **Markdown and HTML reports:** `--format md` or `--format html` writes a standalone report next to the audio file or at `--output <file>`.
+- **JSON output:** `--format json` prints the saved report (`analysis` plus `provenance`: input SHA-256, settings including `--max-formant` or `null` for automatic search, active profile and band edits, app version and revision) to stdout and rejects `--output`. To redirect pure JSON to a file, add `--no-save` so the saved-file confirmation line isn't appended.
+- **Provenance summary:** `--provenance` prints the `provenance` JSON object after the table or saved-file line.
 
 Every analysis uses the saved analysis defaults from Settings → **Analysis defaults**. These options change them for one run:
 

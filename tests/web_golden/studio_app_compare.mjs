@@ -2,6 +2,9 @@ import { createRequire } from 'node:module';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert';
+import { readFileSync } from 'node:fs';
+import { jsonResponse } from './boot-fetch.mjs';
+import { sessionPayload } from './studio_app_fixture.mjs';
 
 import {
   FakeServer,
@@ -20,6 +23,55 @@ const require = createRequire(import.meta.url);
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = resolve(HERE, '..', '..');
 const compareLogic = require(resolve(REPO_ROOT, 'web/app/studio/compare-logic.ts'));
+
+export async function compareReadingPassages() {
+  const server = new FakeServer(TWO);
+  const context = JSON.parse(
+    readFileSync(new URL('../fixtures/web/take_context.json', import.meta.url))
+  );
+  context.exercise.id = 'phrase-read';
+  context.supplied.passage_id = 'custom-1c8da3d098163095';
+  const record = (id, context) => ({
+    id,
+    timestamp: '2026-06-02T10:00:00Z',
+    duration_seconds: 5,
+    exercise_id: 'phrase-read',
+    context,
+    ...Object.fromEntries(
+      [
+        'percent_in_target',
+        'exercise',
+        'exercise_adherence',
+        'dispersion_estimator',
+        'median_pitch_hz',
+        'median_dispersion_hz',
+        'target_low',
+        'target_high',
+        'session_id',
+        'self_rating',
+        'feedback_mode',
+        'stage_kind',
+        'plan_id',
+      ].map((field) => [field, null])
+    ),
+  });
+  const records = [record('s1-take', null), record('s2-take', context)];
+  server.handlers.push((method, path) => {
+    if (method !== 'GET') return;
+    if (path === '/api/v1/practice-records')
+      return jsonResponse({ items: records, deleted_ids: [] });
+    const id = path.match(/^\/api\/v1\/sessions\/(s[12])$/)?.[1];
+    if (id) return jsonResponse({ ...sessionPayload(id), record_id: `${id}-take` });
+  });
+  const { window, doc } = await boot(server);
+  await setHash(window, 'recordings/s2/vs/s1');
+  assert.strictEqual(window.location.hash, '#recordings');
+  assert.strictEqual(doc.getElementById('studio-compare'), null);
+  assert.match(doc.body.textContent, /Reading passages differ/);
+  records[0].context = context;
+  await setHash(window, 'recordings/s2/vs/s1');
+  assert.strictEqual(doc.querySelector('#studio-compare h1')?.textContent, 'Compare s2 and s1');
+}
 
 // Select mode's Compare, with two rows selected, deep-links to #recordings/<a>/vs/<b>; the route opens
 // the compare view from one fetch per take, and the view carries each take's

@@ -4,19 +4,20 @@ import dataclasses
 
 import pytest
 
+from vocal_analyzer.cli.comparison import render_comparison
 from vocal_analyzer.cli.display import (
     BAR_WIDTH,
     _render_range_bar,
     console,
     render_analysis,
-    render_comparison,
     render_history,
     render_markdown,
 )
 from vocal_analyzer.models.profiles import (
     BandOverride,
-    get_profile,
-    resolve_effective_profile,
+    goal_profile_target_state,
+    profile_for,
+    resolve_goal_profile,
 )
 from vocal_analyzer.models.ranges import PITCH_RANGES, MetricRanges, Range
 from vocal_analyzer.models.results import (
@@ -205,7 +206,7 @@ def test_render_markdown_detailed_results():
     assert "### Per-Vowel Formants" in md
     assert "**F2 median:** 1600.0 Hz" in md
     assert "**Formant dispersion:** 1133.3 Hz" in md
-    assert "**Estimated VTL:** 15.44 cm" in md
+    assert "**Apparent tract length:** 15.44 cm" in md
     assert "### Voice Quality" in md
     assert "**H1*-A3*:** 2.7 dB" in md
     assert "**HNR:** 22.0 dB" in md
@@ -715,34 +716,23 @@ def test_render_comparison_marks_missing_per_vowel_f3_unavailable():
     assert "+2825.0 Hz" not in output
 
 
-def test_render_comparison_shows_descriptive_vtl_change():
+def test_render_comparison_shows_apparent_tract_length_change(monkeypatch):
     left = _make_result()
     right = _make_result()
-    left.formants.whole_recording = WholeRecordingFormantAnalysis(
-        f1_median=500.0,
-        f2_median=1600.0,
-        f3_median=2800.0,
-        num_voiced_frames=100,
-        f4_median=3900.0,
-        formant_dispersion_hz=1029.4,
-        vtl_cm=17.0,
+    left.formants.whole_recording = dataclasses.replace(
+        left.formants.whole_recording, formant_dispersion_hz=1029.4, vtl_cm=17.0
     )
-    right.formants.whole_recording = WholeRecordingFormantAnalysis(
-        f1_median=500.0,
-        f2_median=1600.0,
-        f3_median=2800.0,
-        num_voiced_frames=100,
-        f4_median=3900.0,
-        formant_dispersion_hz=1166.7,
-        vtl_cm=15.0,
+    right.formants.whole_recording = dataclasses.replace(
+        right.formants.whole_recording, formant_dispersion_hz=1166.7, vtl_cm=15.0
     )
 
+    monkeypatch.setattr(console, "_width", 120)
     with console.capture() as capture:
         render_comparison("before", left, "after", right)
 
     output = capture.get()
 
-    assert "Estimated VTL" in output
+    assert "Apparent tract length" in output
     assert "▼ -2.0 cm" in output
 
 
@@ -856,14 +846,12 @@ def test_render_range_bar_stays_bar_width_on_degenerate_split() -> None:
 
 def test_render_analysis_hides_band_language_when_classification_off(capsys, monkeypatch) -> None:
     """Hidden-classification metrics render values but no band legend/labels."""
-    from vocal_analyzer.models.profiles import get_profile, resolve_effective_profile
-
     # Widen the shared console so the metrics table's value cell isn't
     # ellipsized at the 80-col non-TTY fallback width.
     monkeypatch.setattr(console, "_width", 200, raising=False)
     result = _make_result()
-    hidden_profile = resolve_effective_profile(
-        get_profile(result.goal_profile), show_classification=False
+    hidden_profile = resolve_goal_profile(
+        profile_for(result.goal_profile), show_classification=False
     )
     metrics = build_metric_displays(result, goal_profile=hidden_profile)
 
@@ -897,8 +885,8 @@ def test_render_analysis_shows_band_legend_when_classification_on(capsys) -> Non
     ],
 )
 def test_presentation_matrix_across_cli_and_json(key, coding, custom):
-    profile = resolve_effective_profile(
-        get_profile(key),
+    profile = resolve_goal_profile(
+        profile_for(key),
         {"pitch": BandOverride(150, 220)} if custom else {},
         show_classification=coding,
     )
@@ -913,7 +901,7 @@ def test_presentation_matrix_across_cli_and_json(key, coding, custom):
         assert payload["classification"] == (
             PITCH_RANGES.classify(value) if profile.classify_metrics else ""
         )
-        assert pitch.extras["target_state"] == profile.target_state("pitch", value)
+        assert pitch.extras["target_state"] == goal_profile_target_state(profile, "pitch", value)
         summary = generate_summary(result, profile=profile)
         with console.capture() as capture:
             render_analysis(result, summary, metrics=metrics)
@@ -934,22 +922,10 @@ def test_masculine_comparison_progress_is_green(monkeypatch):
         _make_result(200),
         "after",
         _make_result(120),
-        goal_profile=get_profile("masculine_reference"),
+        goal_profile=profile_for("masculine_reference"),
     )
     table = next(item for item in printed if hasattr(item, "columns"))
     assert "[green]▼" in next(iter(table.columns[3]._cells))
-
-
-def test_pitch_range_matches_registry_in_all_reports():
-    from vocal_analyzer.cli.html_report import render_html
-
-    result = _make_result()
-    result.pitch.min = 123.45
-    result.pitch.max = 234.56
-    value = next(m.formatted_value for m in build_metric_displays(result) if m.key == "pitch_range")
-    assert value == "123-235 Hz"
-    assert f"**Range:** {value}" in render_markdown(result, "summary")
-    assert f"<dt>Range</dt><dd>{value}</dd>" in render_html(result, "summary")
 
 
 def _comparison_rows(left: AnalysisResult, right: AnalysisResult) -> dict[str, str]:

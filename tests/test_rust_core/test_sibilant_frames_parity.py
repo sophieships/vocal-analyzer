@@ -62,6 +62,7 @@ import numpy as np
 import pytest
 import vocal_analyzer_core
 
+from benchmarks import sibilants as engine
 from tests.test_rust_core.replay import ReplayStream, replay_streams
 from tests.test_rust_core.sibilant_trace import (
     MOMENTS,
@@ -70,7 +71,6 @@ from tests.test_rust_core.sibilant_trace import (
     trace_segments,
     trace_view,
 )
-from vocal_analyzer.engine import sibilants as engine
 
 CANDIDATE_FIELDS = (*MOMENTS, "high_band_ratio", "high_band_db_relative", "zero_crossing_rate")
 EXACT_FIELDS = ("start_time", "end_time", "center_time", "zero_crossing_rate")
@@ -244,8 +244,7 @@ def test_segment_rules_at_their_limits_match_the_engine(
 
 
 def test_the_decision_takes_the_engine_keywords() -> None:
-    """The live path passes ``voiced_times=np.array([])``; a non-empty array needs the
-    voiced-time veto, which is not ported, and raises."""
+    """The live helper accepts empty voiced times. Only sibilant_batch applies the veto."""
     frame = _fricative_frame(1.0)
     trace = trace_view(frame, float(EXACT_RATE), 0.25)
     assert trace.view is not None

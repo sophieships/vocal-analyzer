@@ -38,11 +38,15 @@ export type AnalysisMethodVersion =
       [k: string]: string;
     };
 export type DurationSeconds = number;
+export type EffectiveBandwidthHz = number | null;
 export type EstimatedSnrDb = number | null;
 export type FilePath = string;
+export type NoiseFloorDbfs = number | null;
 export type NumChannels = number;
 export type RecordingDate = string | null;
 export type SampleRate = number;
+export type SetupFingerprint = string | null;
+export type SplStabilityDb = number | null;
 export type Classification = "matched" | "neutral" | "divergent";
 export type Score = number;
 export type CeilingSearchRan = boolean | null;
@@ -152,14 +156,17 @@ export type Severity = number;
 export type Strain = number;
 export type UncertaintyMae = number;
 export type AdaptivePitch = boolean | null;
-export type AlignmentBackend = ("transcript" | "mfa") | null;
+export type AlignmentBackend = ("transcript" | "mfa" | "ctc_wav2vec2") | null;
 export type AlignmentLanguage = string | null;
 export type FormantMode = ("whole" | "per_vowel" | "both") | null;
 export type MaxFormantHz = number | null;
 export type OptimizeFormantCeiling = boolean | null;
+export type PassageId = string | null;
+export type PassageText = string | null;
 export type PitchCeiling = number | null;
 export type PitchFloor = number | null;
 export type Preprocess = boolean | null;
+export type SetupFingerprint1 = string | null;
 export type SpeakerReference = string | null;
 /**
  * Where a metric should appear in a typical dashboard layout.
@@ -199,6 +206,12 @@ export type ShortLabel = string;
 export type Tooltip = string;
 export type Unit = string;
 export type Value = number | null;
+export type FormantMode1 = string;
+export type GoalProfile1 = string;
+export type MaxFormantHz1 = number | null;
+export type OptimizeFormantCeiling1 = boolean;
+export type PassageId1 = string | null;
+export type TokenCount = number;
 export type RowEstimator = string;
 export type Series = [number, number | null][];
 export type Estimator = string;
@@ -233,9 +246,37 @@ export type F2Median3 = number | null;
 export type F3Median3 = number | null;
 export type NumFrames = number;
 export type VowelFormants = VowelFormant[];
-export type GoalProfile1 = string;
+export type Count1 = number;
+/**
+ * @minItems 3
+ * @maxItems 3
+ */
+export type BaselineHz = [number, number, number];
+/**
+ * @minItems 3
+ * @maxItems 3
+ */
+export type CurrentHz = [number, number, number];
+export type Label3 = string;
+export type ShiftPercent = number | null;
+export type VariationLog = number;
+export type Matched = VowelComparison[];
+export type MeanLogShift = number | null;
+export type ShiftPercent1 = number | null;
+export type Status =
+  | "unavailable"
+  | "set_goal"
+  | "outside_goal"
+  | "building"
+  | "baseline"
+  | "comparison"
+  | "no_match"
+  | "sparse"
+  | "incompatible";
+export type GoalProfile2 = string;
 export type GoalProfileChosen = boolean;
 export type GoalProfileOrigin = ("legacy_default" | "tracking_default") | null;
+export type GoalSetAt = number | null;
 export type ShowClassification = boolean;
 export type SupportedBackends = string[];
 export type SupportedModels = string[];
@@ -251,14 +292,14 @@ export type BenchmarkPayload =
 export type AcceptsFields = boolean;
 export type Addable = boolean;
 export type AllowedFields = string[];
-export type Label3 = string;
+export type Label4 = string;
 export type Singleton = boolean;
 export type Type = string;
 export type BlockTypes = BlockType[];
 export type MaxBlocks = number;
 export type Surface = string;
-export type FormantMode1 = ("whole" | "both") | null;
-export type GoalProfile2 = string | null;
+export type FormantMode2 = ("whole" | "both") | null;
+export type GoalProfile3 = string | null;
 export type PitchCeiling1 = number | null;
 export type PitchFloor1 = number | null;
 export type ShowClassification1 = boolean | null;
@@ -267,6 +308,7 @@ export type WhisperBackend1 = string | null;
 export type WhisperModel1 = string | null;
 export type Cue = string;
 export type DurationS = number;
+export type Guardrail = "pitch_band" | null;
 export type Id1 = string;
 export type Kind =
   | "constant_pitch"
@@ -369,6 +411,7 @@ export type StartedAt = string;
 export type ChainIndex1 = number | null;
 export type ChainStep1 = number | null;
 export type ChainVowel1 = string | null;
+export type PassageId2 = string | null;
 export type SequenceId1 = string | null;
 export type StartSegmentId = string | null;
 export type TextIds = string[] | null;
@@ -511,6 +554,8 @@ export type ResonanceUnit = "dispersion_hz" | "vtl_cm";
 export type Fields = string[];
 export type Id7 = string;
 export type Type1 = string;
+export type Mode1 = "standard" | "custom";
+export type Text3 = string;
 export type ChantLevel = number;
 export type FeedbackMode3 = "guide" | "glance" | "blind";
 export type TourSeen = boolean;
@@ -548,9 +593,12 @@ export type High2 = number;
 export type Low2 = number;
 export type Profiles = ProfileView[];
 export type ChannelCount = number;
-export type EnabledMetrics = ("levels" | "pitch" | "rolling_pitch" | "sibilants" | "quality" | "resonance")[];
+export type EnabledMetrics = (
+  "levels" | "pitch" | "rolling_pitch" | "sibilants" | "quality" | "resonance" | "resonance_scale"
+)[];
 export type Cue1 = string;
 export type DurationS2 = number;
+export type Guardrail1 = "pitch_band" | null;
 export type Id9 = string;
 export type Kind1 =
   | "constant_pitch"
@@ -579,7 +627,7 @@ export type Id11 = string;
 export type Instruction1 = string | null;
 export type ShowsSuppliedText1 = boolean;
 export type Syllables1 = string[];
-export type Text3 = string | null;
+export type Text4 = string | null;
 export type Title5 = string | null;
 export type Start6 = "first" | "daily";
 export type SuppliedGroup1 = string | null;
@@ -640,6 +688,10 @@ export type Reasons2 = (
   | "dropped_packets"
   | "final_only"
   | "experimental"
+  | "sample_rate_below_16khz"
+  | "scale_out_of_range"
+  | "too_little_sound_variety"
+  | "competing_scale_minimum"
 )[];
 export type RmsDbfs = number | null;
 export type TimestampS1 = number;
@@ -667,6 +719,10 @@ export type Reasons3 = (
   | "dropped_packets"
   | "final_only"
   | "experimental"
+  | "sample_rate_below_16khz"
+  | "scale_out_of_range"
+  | "too_little_sound_variety"
+  | "competing_scale_minimum"
 )[];
 export type SpectralSlopeDbPerOctave = number | null;
 export type Confidence5 = "high" | "moderate" | "low" | "unavailable";
@@ -687,16 +743,14 @@ export type Reasons4 = (
   | "dropped_packets"
   | "final_only"
   | "experimental"
+  | "sample_rate_below_16khz"
+  | "scale_out_of_range"
+  | "too_little_sound_variety"
+  | "competing_scale_minimum"
 )[];
 export type Confidence6 = "high" | "moderate" | "low" | "unavailable";
-export type IqrF0Hz = number | null;
-export type MedianF0Hz = number | null;
-export type P25F0Hz = number | null;
-export type P5F0Hz = number | null;
-export type P75F0Hz = number | null;
-export type P95F0Hz = number | null;
-export type PercentageVoiced1 = number | null;
-export type PitchDynamismQuotient1 = number | null;
+export type FitRmsDb1 = number | null;
+export type Margin = number | null;
 export type Reasons5 = (
   | "live_preview"
   | "pitch_ambiguous"
@@ -710,12 +764,24 @@ export type Reasons5 = (
   | "dropped_packets"
   | "final_only"
   | "experimental"
+  | "sample_rate_below_16khz"
+  | "scale_out_of_range"
+  | "too_little_sound_variety"
+  | "competing_scale_minimum"
 )[];
-export type StdDevSemitones1 = number | null;
-export type WindowDurationS = number;
-export type CenterOfGravityHz2 = number | null;
+export type Scale1 = number | null;
+export type TemplateVariety1 = number | null;
+export type UncertaintyPct = number | null;
+export type VoicedS1 = number;
 export type Confidence7 = "high" | "moderate" | "low" | "unavailable";
-export type Kurtosis2 = number | null;
+export type IqrF0Hz = number | null;
+export type MedianF0Hz = number | null;
+export type P25F0Hz = number | null;
+export type P5F0Hz = number | null;
+export type P75F0Hz = number | null;
+export type P95F0Hz = number | null;
+export type PercentageVoiced1 = number | null;
+export type PitchDynamismQuotient1 = number | null;
 export type Reasons6 = (
   | "live_preview"
   | "pitch_ambiguous"
@@ -729,15 +795,16 @@ export type Reasons6 = (
   | "dropped_packets"
   | "final_only"
   | "experimental"
+  | "sample_rate_below_16khz"
+  | "scale_out_of_range"
+  | "too_little_sound_variety"
+  | "competing_scale_minimum"
 )[];
-export type SegmentCount2 = number;
-export type Skewness2 = number | null;
-export type SpreadHz2 = number | null;
-export type TotalDurationS1 = number;
-export type AnalysisLatencyMs = number;
-export type DroppedPackets = number;
-export type DroppedSamples = number;
-export type QueueDepth = number;
+export type StdDevSemitones1 = number | null;
+export type WindowDurationS = number;
+export type CenterOfGravityHz2 = number | null;
+export type Confidence8 = "high" | "moderate" | "low" | "unavailable";
+export type Kurtosis2 = number | null;
 export type Reasons7 = (
   | "live_preview"
   | "pitch_ambiguous"
@@ -751,18 +818,52 @@ export type Reasons7 = (
   | "dropped_packets"
   | "final_only"
   | "experimental"
+  | "sample_rate_below_16khz"
+  | "scale_out_of_range"
+  | "too_little_sound_variety"
+  | "competing_scale_minimum"
+)[];
+export type SegmentCount2 = number;
+export type Skewness2 = number | null;
+export type SpreadHz2 = number | null;
+export type TotalDurationS1 = number;
+export type AnalysisLatencyMs = number;
+export type DroppedPackets = number;
+export type DroppedSamples = number;
+export type QueueDepth = number;
+export type Reasons8 = (
+  | "live_preview"
+  | "pitch_ambiguous"
+  | "trailing_window"
+  | "warming_up"
+  | "insufficient_signal"
+  | "insufficient_voiced_frames"
+  | "clipping_detected"
+  | "low_snr"
+  | "queue_backpressure"
+  | "dropped_packets"
+  | "final_only"
+  | "experimental"
+  | "sample_rate_below_16khz"
+  | "scale_out_of_range"
+  | "too_little_sound_variety"
+  | "competing_scale_minimum"
 )[];
 export type TimestampS2 = number;
 export type AdaptivePitch1 = boolean | null;
-export type AlignmentBackend1 = ("transcript" | "mfa") | null;
+export type AlignmentBackend1 = ("transcript" | "mfa" | "ctc_wav2vec2") | null;
 export type AlignmentLanguage1 = string | null;
 export type ChannelCount1 = number;
-export type EnabledMetrics1 = ("levels" | "pitch" | "rolling_pitch" | "sibilants" | "quality" | "resonance")[];
-export type FormantMode2 = ("whole" | "per_vowel" | "both") | null;
-export type MaxFormantHz1 = number | null;
+export type EnabledMetrics1 = (
+  "levels" | "pitch" | "rolling_pitch" | "sibilants" | "quality" | "resonance" | "resonance_scale"
+)[];
+export type FormantMode3 = ("whole" | "per_vowel" | "both") | null;
+export type MaxFormantHz2 = number | null;
 export type MinLevelDbfs1 = number;
-export type OptimizeFormantCeiling1 = boolean | null;
+export type OptimizeFormantCeiling2 = boolean | null;
 export type PacketDurationS1 = number;
+export type PassageId3 = string | null;
+export type PassageText1 = string | null;
 export type PitchCeiling2 = number | null;
 export type PitchCeilingHz1 = number;
 export type PitchFloor2 = number | null;
@@ -770,6 +871,7 @@ export type PitchFloorHz1 = number;
 export type Preprocess1 = boolean | null;
 export type RollingWindowS1 = number;
 export type SampleRateHz1 = number;
+export type SetupFingerprint2 = string | null;
 export type SpeakerReference1 = string | null;
 export type RecordId2 = string;
 export type CreatedAt = string;
@@ -781,7 +883,12 @@ export type EmbeddingModelName2 = string;
 export type EmbeddingModelVersion2 = string;
 export type Name2 = string;
 export type References = ReferenceView1[];
-export type Label4 = string;
+export type EffectiveBandwidthHz1 = number | null;
+export type EstimatedSnrDb1 = number | null;
+export type NoiseFloorDbfs1 = number | null;
+export type SampleRate1 = number;
+export type SetupFingerprint3 = string | null;
+export type Label5 = string;
 export type SessionId3 = string;
 export type Similarity = number;
 export type Timestamp3 = string;
@@ -791,7 +898,7 @@ export type EmbeddingModelName3 = string;
 export type EmbeddingModelVersion3 = string;
 export type Id12 = string;
 export type Kind2 = "earliest_session" | "speaker_reference";
-export type Label5 = string;
+export type Label6 = string;
 export type UnavailableSessionCount = number;
 export type AssessmentId1 = string | null;
 export type ContextVersion1 = "take-context-v1";
@@ -806,7 +913,7 @@ export type WorkerEvent =
       jobId: string;
       requestId: string;
       type: "ready";
-      version: 1;
+      version: 2;
     }
   | {
       generation: number;
@@ -814,7 +921,7 @@ export type WorkerEvent =
       progress: JobProgress;
       requestId: string;
       type: "progress";
-      version: 1;
+      version: 2;
     }
   | {
       artifacts: {
@@ -829,16 +936,7 @@ export type WorkerEvent =
       requestId: string;
       result: AnalysisReport;
       type: "result";
-      version: 1;
-    }
-  | {
-      generation: number;
-      heapBytes: number;
-      jobId: string;
-      requestId: string;
-      result: ExerciseLibraryView;
-      type: "exercises-result";
-      version: 1;
+      version: 2;
     }
   | {
       generation: number;
@@ -847,14 +945,14 @@ export type WorkerEvent =
       requestId: string;
       result: EditedTranscript;
       type: "edit-transcript-result";
-      version: 1;
+      version: 2;
     }
   | {
       generation: number;
       jobId: string;
       requestId: string;
       type: "cancelled";
-      version: 1;
+      version: 2;
     }
   | {
       error: OperationError;
@@ -862,7 +960,7 @@ export type WorkerEvent =
       jobId: string;
       requestId: string;
       type: "error";
-      version: 1;
+      version: 2;
     };
 export type WorkerRequest =
   | {
@@ -1424,27 +1522,7 @@ export type WorkerRequest =
       ];
       speakerUnavailableReason?: string;
       type: "analyze";
-      version: 1;
-    }
-  | {
-      config: AppConfigView;
-      generation: number;
-      jobId: string;
-      preferences: Preferences;
-      report: AnalysisReport;
-      requestId: string;
-      type: "present";
-      version: 1;
-    }
-  | {
-      config: AppConfigView;
-      generation: number;
-      jobId: string;
-      preferences: Preferences;
-      reports: AnalysisReport[];
-      requestId: string;
-      type: "exercises";
-      version: 1;
+      version: 2;
     }
   | {
       generation: number;
@@ -1453,7 +1531,7 @@ export type WorkerRequest =
       requestId: string;
       result: AnalysisReport | null;
       type: "edit-transcript";
-      version: 1;
+      version: 2;
       words: Words;
     }
   | {
@@ -1461,7 +1539,7 @@ export type WorkerRequest =
       jobId: string;
       requestId: string;
       type: "cancel";
-      version: 1;
+      version: 2;
     }
   | {
       artifacts: {
@@ -1474,11 +1552,11 @@ export type WorkerRequest =
       jobId: string;
       requestId: string;
       type: "release";
-      version: 1;
+      version: 2;
     };
 export type End7 = number | null;
 export type Start7 = number | null;
-export type Text4 = string;
+export type Text5 = string;
 export type Words = TypedWord[];
 
 export interface ApplicationContracts {
@@ -1572,6 +1650,7 @@ export interface AnalysisReport {
       unit: string;
     };
   };
+  reading_vowels?: ReadingVowels;
   resonance_f1_f3?: F1F3Resonance;
   runtime_sha256?: string;
   summary?: string;
@@ -1590,6 +1669,7 @@ export interface AnalysisReport {
     [k: string]: unknown;
   } | null;
   vowel_bars_svg?: string | null;
+  vowel_baseline?: VowelBaseline;
   vowel_space_svg?: string | null;
 }
 /**
@@ -1698,11 +1778,15 @@ export interface AnalysisResultWire {
  */
 export interface AudioInfo {
   duration_seconds: DurationSeconds;
+  effective_bandwidth_hz?: EffectiveBandwidthHz;
   estimated_snr_db?: EstimatedSnrDb;
   file_path: FilePath;
+  noise_floor_dbfs?: NoiseFloorDbfs;
   num_channels: NumChannels;
   recording_date?: RecordingDate;
   sample_rate: SampleRate;
+  setup_fingerprint?: SetupFingerprint;
+  spl_stability_db?: SplStabilityDb;
 }
 /**
  * F0/spectral-tilt position coherence.
@@ -2006,9 +2090,12 @@ export interface AnalysisSettings {
   max_formant_hz?: MaxFormantHz;
   model?: ("tiny" | "base" | "small" | "medium") | null;
   optimize_formant_ceiling?: OptimizeFormantCeiling;
+  passage_id?: PassageId;
+  passage_text?: PassageText;
   pitch_ceiling?: PitchCeiling;
   pitch_floor?: PitchFloor;
   preprocess?: Preprocess;
+  setup_fingerprint?: SetupFingerprint1;
   sibilant_method?: ("off" | "energy" | "word_gated") | null;
   speaker_reference?: SpeakerReference;
   speaker_similarity_method?: ("off" | "cosine") | null;
@@ -2083,6 +2170,26 @@ export interface ReportProvenance {
       };
   stored_sha256: string | null;
   transcript_source?: "edited";
+}
+export interface ReadingVowels {
+  formant_mode: FormantMode1;
+  goal_profile: GoalProfile1;
+  max_formant_hz: MaxFormantHz1;
+  method_versions: MethodVersions;
+  optimize_formant_ceiling: OptimizeFormantCeiling1;
+  passage_id: PassageId1;
+  token_count: TokenCount;
+  vowels: Vowels;
+}
+export interface MethodVersions {
+  [k: string]: string;
+}
+export interface Vowels {
+  /**
+   * @minItems 3
+   * @maxItems 3
+   */
+  [k: string]: [number, number, number];
 }
 /**
  * The per-row F1-F3 series the timeline draws and the take's summary.
@@ -2176,12 +2283,27 @@ export interface VowelFormant {
   num_frames: NumFrames;
   segment: TranscriptSegment;
 }
+export interface VowelBaseline {
+  count: Count1;
+  matched: Matched;
+  mean_log_shift?: MeanLogShift;
+  shift_percent?: ShiftPercent1;
+  status: Status;
+}
+export interface VowelComparison {
+  baseline_hz: BaselineHz;
+  current_hz: CurrentHz;
+  label: Label3;
+  shift_percent: ShiftPercent;
+  variation_log: VariationLog;
+}
 export interface AppConfigView {
   analysis_settings: AnalysisSettings;
   capabilities: Capabilities;
-  goal_profile: GoalProfile1;
+  goal_profile: GoalProfile2;
   goal_profile_chosen: GoalProfileChosen;
   goal_profile_origin?: GoalProfileOrigin;
+  goal_set_at?: GoalSetAt;
   show_classification: ShowClassification;
   supported_backends: SupportedBackends;
   supported_models: SupportedModels;
@@ -2225,13 +2347,13 @@ export interface BlockType {
   accepts_fields?: AcceptsFields;
   addable?: Addable;
   allowed_fields?: AllowedFields;
-  label: Label3;
+  label: Label4;
   singleton?: Singleton;
   type: Type;
 }
 export interface ConfigUpdate {
-  formant_mode?: FormantMode1;
-  goal_profile?: GoalProfile2;
+  formant_mode?: FormantMode2;
+  goal_profile?: GoalProfile3;
   pitch_ceiling?: PitchCeiling1;
   pitch_floor?: PitchFloor1;
   show_classification?: ShowClassification1;
@@ -2288,6 +2410,7 @@ export interface ExerciseLibraryView {
 export interface ExerciseDefinitionView {
   cue: Cue;
   duration_s: DurationS;
+  guardrail?: Guardrail;
   id: Id1;
   kind: Kind;
   metric: Metric;
@@ -2452,6 +2575,7 @@ export interface TakeSupplied {
   chain_index: ChainIndex1;
   chain_step: ChainStep1;
   chain_vowel: ChainVowel1;
+  passage_id?: PassageId2;
   sequence_id: SequenceId1;
   start_segment_id: StartSegmentId;
   text_ids: TextIds;
@@ -2541,6 +2665,7 @@ export interface PracticeRecordView2 {
 export interface Preferences {
   display?: DisplayPrefs;
   layout?: Layout;
+  reading_passage?: ReadingPassage;
   schema_version: 2;
   surface_display?: SurfaceDisplay;
   target_overrides?: TargetOverrides;
@@ -2566,6 +2691,10 @@ export interface LayoutBlock {
   fields?: Fields;
   id: Id7;
   type: Type1;
+}
+export interface ReadingPassage {
+  mode: Mode1;
+  text: Text3;
 }
 export interface SurfaceDisplay {
   [k: string]: SurfaceDisplayPrefs;
@@ -2605,6 +2734,7 @@ export interface TargetOverride {
 export interface PreferencesPatch {
   display?: DisplayPrefsDTO | null;
   layout?: Layout1;
+  reading_passage?: ReadingPassage1 | null;
   surface_display?: SurfaceDisplay1;
   target_overrides?: TargetOverrides1;
 }
@@ -2616,6 +2746,10 @@ export interface LayoutBlockDTO {
   fields?: Fields1;
   id: Id8;
   type: Type2;
+}
+export interface ReadingPassage1 {
+  mode: Mode1;
+  text: Text3;
 }
 export interface SurfaceDisplayDTO {
   chant_level?: ChantLevel1;
@@ -2681,6 +2815,7 @@ export interface RealtimeConfig {
 export interface ExerciseDefinition {
   cue?: Cue1;
   duration_s: DurationS2;
+  guardrail?: Guardrail1;
   id: Id9;
   kind: Kind1;
   metric: Metric1;
@@ -2712,7 +2847,7 @@ export interface Segment {
   instruction?: Instruction1;
   shows_supplied_text?: ShowsSuppliedText1;
   syllables?: Syllables1;
-  text?: Text3;
+  text?: Text4;
   title?: Title5;
 }
 /**
@@ -2732,6 +2867,7 @@ export interface RealtimePacket {
   packet_index: PacketIndex;
   quality?: RealtimeQualityEstimate | null;
   resonance?: RealtimeResonanceEstimate | null;
+  resonance_scale?: RealtimeResonanceScaleEstimate | null;
   rolling?: RealtimeRollingMetrics | null;
   schema_version?: "realtime-packet-v2";
   sibilants?: RealtimeSibilantEstimate | null;
@@ -2802,10 +2938,23 @@ export interface RealtimeResonanceEstimate {
   reasons?: Reasons4;
 }
 /**
+ * Streaming harmonic-envelope resonance scale estimate.
+ */
+export interface RealtimeResonanceScaleEstimate {
+  confidence: Confidence6;
+  fit_rms_db?: FitRmsDb1;
+  margin?: Margin;
+  reasons?: Reasons5;
+  scale?: Scale1;
+  template_variety?: TemplateVariety1;
+  uncertainty_pct?: UncertaintyPct;
+  voiced_s?: VoicedS1;
+}
+/**
  * Trailing-window pitch distribution and voicing statistics.
  */
 export interface RealtimeRollingMetrics {
-  confidence: Confidence6;
+  confidence: Confidence7;
   iqr_f0_hz?: IqrF0Hz;
   median_f0_hz?: MedianF0Hz;
   p25_f0_hz?: P25F0Hz;
@@ -2814,7 +2963,7 @@ export interface RealtimeRollingMetrics {
   p95_f0_hz?: P95F0Hz;
   percentage_voiced?: PercentageVoiced1;
   pitch_dynamism_quotient?: PitchDynamismQuotient1;
-  reasons?: Reasons5;
+  reasons?: Reasons6;
   std_dev_semitones?: StdDevSemitones1;
   window_duration_s: WindowDurationS;
 }
@@ -2823,9 +2972,9 @@ export interface RealtimeRollingMetrics {
  */
 export interface RealtimeSibilantEstimate {
   center_of_gravity_hz?: CenterOfGravityHz2;
-  confidence: Confidence7;
+  confidence: Confidence8;
   kurtosis?: Kurtosis2;
-  reasons?: Reasons6;
+  reasons?: Reasons7;
   segment_count?: SegmentCount2;
   skewness?: Skewness2;
   spread_hz?: SpreadHz2;
@@ -2839,7 +2988,7 @@ export interface RealtimeStatus {
   dropped_packets?: DroppedPackets;
   dropped_samples?: DroppedSamples;
   queue_depth?: QueueDepth;
-  reasons?: Reasons7;
+  reasons?: Reasons8;
 }
 /**
  * Client-selected realtime analysis settings.
@@ -2855,14 +3004,16 @@ export interface RealtimeConfig1 {
   channel_count?: ChannelCount1;
   enabled_metrics?: EnabledMetrics1;
   exercise?: ExerciseDefinition | null;
-  formant_mode?: FormantMode2;
+  formant_mode?: FormantMode3;
   goal_profile?:
     ("feminine_reference" | "masculine_reference" | "androgynous_reference" | "custom_tracking_only") | null;
-  max_formant_hz?: MaxFormantHz1;
+  max_formant_hz?: MaxFormantHz2;
   min_level_dbfs?: MinLevelDbfs1;
   model?: ("tiny" | "base" | "small" | "medium") | null;
-  optimize_formant_ceiling?: OptimizeFormantCeiling1;
+  optimize_formant_ceiling?: OptimizeFormantCeiling2;
   packet_duration_s?: PacketDurationS1;
+  passage_id?: PassageId3;
+  passage_text?: PassageText1;
   pitch_ceiling?: PitchCeiling2;
   pitch_ceiling_hz?: PitchCeilingHz1;
   pitch_floor?: PitchFloor2;
@@ -2872,6 +3023,7 @@ export interface RealtimeConfig1 {
   rolling_window_s?: RollingWindowS1;
   sample_rate_hz?: SampleRateHz1;
   schema_version?: "realtime-config-v1";
+  setup_fingerprint?: SetupFingerprint2;
   sibilant_method?: ("off" | "energy" | "word_gated") | null;
   speaker_reference?: SpeakerReference1;
   speaker_similarity_method?: ("off" | "cosine") | null;
@@ -2897,6 +3049,7 @@ export interface Session {
   has_audio: boolean;
   id: string;
   label: string | null;
+  record_id?: string | null;
   result: AnalysisReport | null;
   timestamp: string;
 }
@@ -2931,6 +3084,13 @@ export interface SessionList {
   };
 }
 export interface SessionSummary {
+  audio_info?: {
+    effective_bandwidth_hz?: EffectiveBandwidthHz1;
+    estimated_snr_db?: EstimatedSnrDb1;
+    noise_floor_dbfs?: NoiseFloorDbfs1;
+    sample_rate: SampleRate1;
+    setup_fingerprint?: SetupFingerprint3;
+  };
   duration_seconds?: number | null;
   filename?: string | null;
   has_analysis?: boolean;
@@ -2941,6 +3101,11 @@ export interface SessionSummary {
   id: string;
   label?: string | null;
   method_versions?: HeadlineMethodVersions;
+  pitch_iqr_hz?: number;
+  record_id?: string | null;
+  resonance_scale_voiced_s?: number;
+  sibilant_cog_hz?: number;
+  sibilant_duration_s?: number;
   timestamp: string;
 }
 export interface SimilarityTrajectoryView {
@@ -2949,7 +3114,7 @@ export interface SimilarityTrajectoryView {
   unavailable_session_count: UnavailableSessionCount;
 }
 export interface SimilarityTrajectoryPointView {
-  label: Label4;
+  label: Label5;
   session_id: SessionId3;
   similarity: Similarity;
   timestamp: Timestamp3;
@@ -2960,7 +3125,7 @@ export interface SimilarityTrajectoryReferenceView {
   embedding_model_version: EmbeddingModelVersion3;
   id: Id12;
   kind: Kind2;
-  label: Label5;
+  label: Label6;
 }
 export interface TakeContextView1 {
   assessment_id?: AssessmentId1;
@@ -2996,5 +3161,5 @@ export interface Targets2 {
 export interface TypedWord {
   end?: End7;
   start?: Start7;
-  text: Text4;
+  text: Text5;
 }

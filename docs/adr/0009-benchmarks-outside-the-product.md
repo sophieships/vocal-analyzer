@@ -1,38 +1,27 @@
-# 0009. The benchmark harness stays outside the installed product
+# ADR-0009: Keep the benchmark harness outside the installed product
 
-Status: accepted, 2026-10-24. Packaging decision updated when the wheel stopped shipping `benchmarks`.
-Scenarios: S11, S5, S1.
+**Status:** Accepted
 
-## Context
+## Problem
 
-The installed benchmark dashboard reads run history and compares saved runs
-against blessed baselines. The checkout harness downloads corpora, runs the
-engine, and writes those artifacts. Shipping the harness as a top-level
-`benchmarks` package made it collide with other packages of that name and
-brought manifests and downloaders into the web app's import graph.
+The installed benchmark dashboard reads run history and compares saved runs against blessed baselines, while the checkout harness downloads corpora, runs the engine in batch, and writes benchmark artifacts. Shipping `benchmarks/` as a top-level package inside the wheel caused name collisions and pulled corpus manifests and downloaders into the web app's import graph.
 
 ## Decision
 
-- The wheel includes `vocal_analyzer.benchmark_reader`, the public baseline
-  registry, and the baseline metadata and results used in comparisons.
-  `web.benchmark_api` reads artifacts through this package. The checkout
-  harness uses the same comparator and suite tolerances.
-- The harness stays in `benchmarks/` and drives the engine. The Python import
-  contracts prohibit product imports of the harness and preserve the
-  harness-to-shell boundary. The realtime websocket performance probe is the
-  exception because it measures the server.
-- Checkout reads use the baseline tree under `benchmarks/`. Installed reads
-  use baseline data bundled with the reader. Installed history and runs
-  use the user data directory and honor the benchmark path overrides.
-- The harness keeps its own import cycle metrics.
+- The wheel ships `src/vocal_analyzer/benchmark_reader/`, the public baseline registry, and the baseline metadata/results required for comparisons. `src/vocal_analyzer/web/benchmark_api.py` reads benchmark data exclusively through `benchmark_reader`; the checkout harness uses the same comparator and suite tolerances.
+- The harness stays in `benchmarks/` and calls the engine as a library. `.importlinter` forbids product imports from `benchmarks` and preserves the harness-to-shell boundary (with the realtime WebSocket performance probe as the single explicit exemption because it measures the server).
+- Checkout reads use `benchmarks/baselines/`; installed reads use the bundled reader data. Installed runs and history live in the user data directory and honor benchmark path overrides.
+- `benchmarks/` tracks its own import-cycle metrics in `.repo-gates.toml`.
 
-Packaging the reader preserves the dashboard in an installed app and leaves
-benchmark execution and corpus handling in the checkout. Keeping the baseline
-registry in the checkout gives the harness, release checks, and wheel build
-one source for the blessed names.
+## Rejected options
+
+- **Bundling the full `benchmarks/` harness inside the wheel:** Rejected because it creates a generic top-level `benchmarks` package collision and couples runtime installs to corpus downloaders and manifests.
+- **Removing benchmark viewing from the installed app:** Rejected because the installed web UI provides a read-only view over public baselines and local runs.
 
 ## Verification
 
-`make fitness` checks the import boundaries. `tests/test_packaging.py`
-starts the installed web app from outside the checkout and verifies that
-the benchmark API can run without the harness.
+`make fitness` enforces the import boundaries via `.importlinter`. `tests/test_packaging.py` boots the installed web app outside the repository checkout and verifies the benchmark API serves baseline data without `benchmarks/`.
+
+## Revisit trigger
+
+Splitting the benchmark harness into a separate repository or dropping the installed read-only benchmark view.

@@ -10,6 +10,8 @@
 
 Entries in common: 10. Values compared per family (one value per entry and metric), the largest absolute shift, and the values outside the comparison tolerance:
 
+**Runs** — Baseline comparison from `benchmarks.run` (`sustained-vowel`), 2026-10-11 at `fd646d543` → 2026-10-24 at `69821b198`.
+
 | Family | Values | Max \|Δ\| | At | Outside tolerance |
 |---|---|---|---|---|
 | Pitch | 80 | 0.30 | `spaa-male-i` `pitch.max` | 0 |
@@ -27,6 +29,8 @@ Harmonic metrics (raw and corrected H1-H2, H1*-A3*): 26 of 30 values (86.7%) mov
 
 ### Values outside tolerance
 
+**Runs** — Baseline comparison from `benchmarks.run` (`sustained-vowel`), 2026-10-11 at `fd646d543` → 2026-10-24 at `69821b198`.
+
 | Entry | Metric | Before | After | Δ | Allowed | Cause |
 |---|---|---|---|---|---|---|
 | `spaa-female-e` | `voice_quality.corrected_h1_h2_db` | 9.60 | 10.93 | +1.33 | 1.00 | 1 |
@@ -37,6 +41,8 @@ Causes:
 1. Harmonic peak choice: H1, H2 and A3 are read from the spectrum of the 16 kHz signal; H1*-A3* takes the harmonic nearest F3 and the corrections use F1-F3, so a different peak or a shifted formant moves the value by more than 1 dB on this entry.
 
 ## Metric shifts
+
+**Runs** — `benchmarks.baseline_delta` from `benchmarks.run` (`sustained-vowel`), 2026-10-11 at `fd646d543` → 2026-10-24 at `69821b198`.
 
 | Metric | Count | Mean Δ | Median Δ | Max \|Δ\| |
 |---|---|---|---|---|

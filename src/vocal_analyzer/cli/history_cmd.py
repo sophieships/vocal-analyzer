@@ -7,7 +7,8 @@ from typing import Annotated
 
 import typer
 
-from vocal_analyzer.cli.display import HistoryRow, console, render_comparison, render_history
+from vocal_analyzer.cli.comparison import render_comparison
+from vocal_analyzer.cli.display import HistoryRow, console, render_history
 from vocal_analyzer.cli.presentation import load_presentation_profile
 from vocal_analyzer.models.results import AnalysisResult
 from vocal_analyzer.storage.job_rows import Job, JobReadError, UnsupportedSchemaVersionError

@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { bootAppShell, installClock } from '../web_golden/app-shell.mjs';
 import { bootBodyKey, defaultBootBodies, jsonResponse } from '../web_golden/boot-fetch.mjs';
 import { chooseSetting } from '../web_golden/practice-take-settings.mjs';
+import { setHash } from '../web_golden/studio_app_harness.mjs';
 import { validate } from '../../web/app/application/contracts.ts';
 
 export const drain = async () => {
@@ -203,8 +204,12 @@ export async function boot(t, locks, { blockStorage = false } = {}) {
       expectedModuleErrors.push(id);
     },
     async activate() {
-      M.practice.activate();
-      await drain();
+      if (window.location.hash === '#practice') {
+        M.practice.activate();
+        await drain();
+      } else {
+        await setHash(window, 'practice');
+      }
     },
     chooseMetric: (label) => chooseSetting(window, 'Show', label, click),
     async pick(id) {

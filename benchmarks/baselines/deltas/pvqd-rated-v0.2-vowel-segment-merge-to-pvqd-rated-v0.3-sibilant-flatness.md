@@ -34,6 +34,8 @@ entries carry the method-version warning.
 
 ## Metric shifts
 
+**Runs** — `benchmarks.baseline_delta` from `benchmarks.run` (`pvqd-pilot`), 2026-10-11 at `3724b9a5d` → 2026-10-14 at `aafb4ef04`.
+
 | Metric | Count | Mean Δ | Median Δ | Max \|Δ\| |
 |---|---|---|---|---|
 | `formants.f1_median` | 296 | +0.00 | +0.00 | 0.00 |

@@ -19,24 +19,21 @@ To see a result without recording anything, open the sample recording at
 ![The sample recording in the browser version: pitch 184 Hz and resonance 1205 Hz inside the bands of the feminine reference, expressiveness 2.3 ST under its band, and the transcript below](docs/images/sample-recording.png)
 
 To record or upload your own voice, open <https://app.vocal-analyzer.com>. The browser
-version needs no account and no installation, and it analyzes recordings on your device:
-recordings, results and settings stay in the browser's storage and are not uploaded.
-Before the first analysis it asks to download the analyzer; while the analyzer stays
-installed, analysis also works offline. A new release downloads its update, and removing
-the analyzer or the browser clearing its storage means downloading it again.
+version needs no account and installs nothing on your computer, and it analyzes recordings
+on your device: recordings, results and settings stay in the browser's storage and are not
+uploaded. The app includes the analyzer. Once the browser caches the app, you can
+practice, save and analyze recordings offline. Imports can be up to 30 minutes
+and 128 MiB each. Live takes can be up to five minutes.
 
 ## How it is built
 
-- **One analysis engine.** `src/vocal_analyzer/engine/` measures a recording with
-  Parselmouth (Praat) and NumPy and returns one `AnalysisResult`. The web UI, the
-  command line and the benchmark harness all call it, so a recording analyzed with the
-  same settings gives the same numbers on every path. The benchmark harness turns the
-  formant-ceiling search off by default, where the app keeps it on.
+- **Shared measurements.** The installed app, CLI and benchmarks call the Rust
+  estimators through Python. The browser runs those estimators as WebAssembly.
+  The benchmark harness turns the formant-ceiling search off by default, where the
+  app keeps it on.
 - **Two ways to run the web UI.** The TypeScript UI in `web/app/` talks either to a local
-  FastAPI server (the installed app) or to a Web Worker that runs the same Python engine
-  compiled with Pyodide (the browser version, a static site). The browser version
-  analyzes on the user's device; the installed app analyzes on the computer that runs its
-  server, which can be another machine.
+  FastAPI server (the installed app) or to a Web Worker on the user's device (the
+  browser version, a static site).
 - **Live feedback in Rust.** The estimators behind live practice are a Rust crate
   (`rust/crates/vocal-core`) built as a Python binding for the server and as WebAssembly
   for the browser, so both give the same numbers
@@ -46,8 +43,8 @@ the analyzer or the browser clearing its storage means downloading it again.
   frame for Practice's metrics, where the Rust core took 0.38–0.39 ms, and its runtime held
   189–194 MB ([measurements](docs/deploy/live-worker-measurement.md#results)).
 
-[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) describes the packages, the data flow and the
-invariants that changes must keep.
+[`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) describes the packages, data flow, and
+invariants; [`docs/README.md`](docs/README.md) indexes the full documentation set.
 
 ## How the measurements are checked
 
@@ -70,11 +67,13 @@ invariants that changes must keep.
 Results of four of these checks, one run each; each source gives the method, the
 breakdowns and the intervals:
 
+**Runs** — `benchmarks.ptdb_expansion` (PTDB-TUG, 2026-11-08, `0cc52a52c`), `benchmarks.validation.svd_report` (Saarbrücken Voice Database, 2026-11-08, `dd5b301cd`), `benchmarks.perception.pvqd_voice_quality` (PVQD input run 2026-11-23 UTC at `cbba2dcfe`) and `make bench-no-change` (RAVDESS, PTDB-TUG and CMU ARCTIC, run date unknown, `a157e5400`). Summary numbers last changed on 2026-12-01 in `ee22905e`.
+
 | Check | Data | Result | Source |
 | --- | --- | --- | --- |
 | Pitch against laryngograph-derived reference tracks | PTDB-TUG: 400 read sentences from 10 women and 10 men | 2.6 % of the frames both tracks call voiced are more than 20 % off; on the other frames the mean absolute error is 3.4 Hz. 14 % of the reference's voiced frames are unvoiced in the analyzer's track. | [benchmarks/PTDB_EXPANSION.md](benchmarks/PTDB_EXPANSION.md) |
 | Octave errors against tracks derived from the electroglottograph | Saarbrücken Voice Database: 919 high and gliding vowels from 233 speakers | 0.31 % of high-vowel frames (95 % interval 0.04–0.67 %) and 0.63 % of glide frames | [benchmarks/validation/SVD_EGG.md](benchmarks/validation/SVD_EGG.md) |
-| Voice-quality readout against listener ratings | PVQD: 296 recordings with published CAPE-V ratings; 60 held out from training | Mean absolute error on the 0–100 CAPE-V scale: 13.1 for severity (95 % interval 10.7–15.9), 11.1 averaged over severity, roughness, breathiness and strain | [pvqd_voice_quality_v3_report.json](benchmarks/perception/pvqd_voice_quality_v3_report.json) |
+| Voice-quality readout against listener ratings | PVQD: 296 recordings with published CAPE-V ratings; 60 held out from training | Mean absolute error on the 0–100 CAPE-V scale: 13.7 for severity (95 % interval 11.1–16.4), 11.3 averaged over severity, roughness, breathiness and strain | [pvqd_voice_quality_v4_report.json](benchmarks/perception/pvqd_voice_quality_v4_report.json) |
 | Repeatability of a voice that did not change | 848 recordings of read speech (RAVDESS, PTDB-TUG, CMU ARCTIC) | Two recordings of one sentence each differ in median pitch by more than about 26 Hz 5 % of the time; two 48 s recordings, by more than 7.6 Hz | [benchmarks/NO_CHANGE.md](benchmarks/NO_CHANGE.md) |
 
 [docs/validation.md](docs/validation.md) lists each metric's evidence tier and what each
@@ -119,23 +118,24 @@ The supported Python versions are 3.11, 3.12, 3.13, and 3.14. You also need
 The Rust toolchain version is pinned in `rust/rust-toolchain.toml`. The web UI
 also needs Node.js 24 and npm.
 
-Install the engine and analyze the committed sample clip (a CMU ARCTIC utterance,
+Install the core engine and analyze the committed sample clip (a CMU ARCTIC utterance
 described in [spikes/fixtures/README.md](spikes/fixtures/README.md)):
 
 ```bash
 git clone https://github.com/sophieships/vocal-analyzer.git
 cd vocal-analyzer
 (cd rust && ~/.cargo/bin/rustup toolchain install)
-uv sync
+make sync
 uv run vocal-analyzer analyze spikes/fixtures/cmu-slt-a0001.wav
 ```
 
-`uv sync` builds the Rust binding. Each analysis is saved to the history in your user
-data folder; `--no-save` skips that, and `VOCAL_ANALYZER_DATA_DIR` and
-`VOCAL_ANALYZER_CONFIG_DIR` point the app at other folders. `--format json` prints the
-full result, `uv run vocal-analyzer history` lists saved analyses, and
-`uv run vocal-analyzer doctor` reports which optional parts (transcription, speaker
-similarity) are installed.
+`make sync` installs the `web`, `transcribe`, and `neural` extras plus the `docs` group
+and builds the Rust binding (use `uv sync` for the minimal CLI-only engine without extras).
+Each analysis saves to your user data folder (`--no-save` skips saving;
+`VOCAL_ANALYZER_DATA_DIR` and `VOCAL_ANALYZER_CONFIG_DIR` override the folders).
+`--format json` prints the full result, `uv run vocal-analyzer history` lists saved
+analyses, and `uv run vocal-analyzer doctor` reports which optional capabilities are
+installed.
 
 Start the web UI at <http://localhost:8642>:
 
@@ -144,13 +144,12 @@ make web-install   # front-end build tools
 make dev-serve     # builds the UI and starts the server
 ```
 
-`make sync` installs the web, transcription and speaker-similarity extras and the docs
-build in place of `uv sync`; the synthetic-anchor group and the other benchmark extras are
-installed separately when needed. With Docker and Compose,
-`make up` builds and starts the app at <http://localhost:8642>, `make logs` follows its
-output and `make down` stops it. [The install guide](docs/user/en/install.md) covers both
-paths, and [the remote-access guide](docs/user/en/remote-access.md) covers running it as
-a service and opening it from a phone.
+Synthetic-anchor (`anchors`) and other benchmark extras are installed separately when
+needed. With Docker and Compose, `make up` builds and starts the app at
+<http://localhost:8642>, `make logs` follows its output, and `make down` stops it.
+[The install guide](docs/user/en/install.md) covers both paths, and
+[the remote-access guide](docs/user/en/remote-access.md) covers running it as a service
+and opening it from a phone.
 
 ## User guide
 
@@ -167,7 +166,7 @@ Setup, the checks to run before a pull request and the repository conventions ar
 
 ## License
 
-MIT; see [LICENSE](LICENSE). The browser version's analyzer bundles Parselmouth
+MIT; see [LICENSE](LICENSE). The separate legacy browser runtime bundles Parselmouth
 (GPL-3.0-or-later) and the Praat code it includes (GPL-2.0-or-later). The combined analyzer
 is distributed under GPL-3.0-or-later; see
 [`web/browser-runtime/NOTICES.md`](web/browser-runtime/NOTICES.md). Files derived from

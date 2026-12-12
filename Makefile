@@ -243,8 +243,12 @@ METRICS_BASELINE := $(shell sed -n 's/^baseline *= *"\(.*\)".*/\1/p' .repo-gates
 METRICS_SOURCES := $(foreach dir,src/vocal_analyzer benchmarks,'$(dir)/*.py' '$(dir)/*.pyi') \
 	$(foreach ext,ts tsx mts cts js jsx mjs cjs,'web/app/*.$(ext)')
 
+.PHONY: check-exercise-migration
+check-exercise-migration: ## Reject new callers of the Python rules moving to Rust
+	python3 scripts/check_exercise_migration.py
+
 .PHONY: metrics-ratchet
-metrics-ratchet: ## Fail when an architecture metric is worse than the committed baseline
+metrics-ratchet: check-exercise-migration ## Fail when an architecture metric is worse than the committed baseline
 	$(REPO_GATES) metrics check
 
 # tighten keeps the recorded mutation scores and stamps the baseline with HEAD. The
@@ -276,7 +280,7 @@ metrics-baseline: ## Move the metrics baseline to every metric that improved at 
 # (import-linter fails on an entry that no longer matches), which can only shrink. The
 # web/app contracts have none: any dependency-cruiser violation fails.
 .PHONY: fitness
-fitness: $(NODE_DEPS) ## Check the Python import contracts against their known violations and the TypeScript ones strictly
+fitness: check-exercise-migration $(NODE_DEPS) ## Check the migration and import contracts
 	PYTHONPATH=src:. uv run lint-imports
 	node_modules/.bin/depcruise --config web/.dependency-cruiser.cjs --ts-config tsconfig.json \
 		--output-type err-long web/app
@@ -292,10 +296,14 @@ check-ci-imports: ## Collect the test suite with PR CI's dependency set (no extr
 		> $(CI_ENV)/collect.log 2>&1 || { cat $(CI_ENV)/collect.log; exit 1; }
 	@echo "check-ci-imports: the suite collects with PR CI's dependency set"
 
+.PHONY: doc-style
+doc-style: ## Check Markdown links, anchors, banned boilerplate, and ADR structure
+	python3 scripts/check_doc_style.py
+
 # scripts/ci_changes.py prints ui=false when every path changed since BASE_REF, uncommitted
 # and untracked files included, is science-only; such a diff cannot change web/app.
 .PHONY: static
-static: gates lint typecheck fitness check-contracts ## Run the static checks (the pre-push hook runs these)
+static: gates doc-style lint typecheck fitness check-contracts ## Run the static checks (the pre-push hook runs these)
 	@if [ "$$(EVENT_NAME=pull_request BASE_SHA=$(BASE_REF) python3 scripts/ci_changes.py | sed -n 's/^ui=//p')" != false ]; then \
 		$(MAKE) web-typecheck; \
 	fi

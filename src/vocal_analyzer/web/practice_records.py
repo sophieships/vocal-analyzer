@@ -25,7 +25,11 @@ from vocal_analyzer.exercises.take_context import TakeContext
 from vocal_analyzer.models.coercion import opt_float, opt_int, opt_rating, opt_str
 from vocal_analyzer.storage import practice_db
 from vocal_analyzer.storage.paths import DEFAULT_DATA_ROOT
-from vocal_analyzer.web.practice_record import PracticeRecord, check_practice_details
+from vocal_analyzer.web.practice_record import (
+    PHRASE_TEXT_MAX_LENGTH,
+    PracticeRecord,
+    check_practice_details,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -67,7 +71,9 @@ def _coerce_details(record: dict[str, Any]) -> dict[str, Any]:
             value = None
         details[name] = value
     phrase = opt_str(record.get("phrase_text"))
-    details["phrase_text"] = phrase if phrase is None or len(phrase) <= 500 else None
+    details["phrase_text"] = (
+        phrase if phrase is None or len(phrase) <= PHRASE_TEXT_MAX_LENGTH else None
+    )
     chain = {
         "chain_vowel": opt_str(record.get("chain_vowel")),
         "chain_index": opt_int(record.get("chain_index")),

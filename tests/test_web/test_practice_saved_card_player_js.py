@@ -4,8 +4,8 @@
 media element's play and load stubbed (nothing sounds), saves a take, finishes its analysis and
 answers the application's session audio with artifacts that count their releases: playing the
 saved recording, "No audio", and the audio's release, once, with the element paused, when the card
-is dismissed, at the press of Start (also while Start waits for the analyzer, its download question
-or the microphone prompt), when a newer Save replaces it and when Practice is left. Session reads
+is dismissed, at the press of Start (also while Start waits for the microphone prompt), when a
+newer Save replaces it and when Practice is left. Session reads
 and artifacts that answer after the card left get no player and are released once; a load left
 behind ends with its request and timeout; a change of unit keeps the player playing.
 """
@@ -109,12 +109,10 @@ def test_retry_brings_the_player_with_the_resonance(players) -> None:
     assert [args[0] for args in case["reads"]] == ["job-7"]
 
 
-@pytest.mark.parametrize("wait", ["analyzer_check", "download_question", "microphone_prompt"])
-def test_start_stops_playback_at_the_press_while_it_waits(players, wait: str) -> None:
-    """Start pressed during playback stops and releases it while Start waits for the analyzer
-    check, the download question or the microphone prompt; Not now or a blocked microphone does
-    not bring the card back."""
-    case = players["start_while_start_waits"][wait]
+def test_start_stops_playback_at_the_press_while_it_waits(players) -> None:
+    """Start pressed during playback stops and releases it while Start waits for the microphone
+    prompt; a blocked microphone does not bring the card back."""
+    case = players["start_while_start_waits"]["microphone_prompt"]
     gone = {**_holding((FIRST, 1)), "element": STOPPED, "player": None, "clients": 0}
     assert case["waiting"] == gone
     assert case["givenUp"] == gone

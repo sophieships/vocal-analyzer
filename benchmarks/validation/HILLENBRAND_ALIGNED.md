@@ -7,6 +7,8 @@ the same window. [Method and units](HILLENBRAND.md#method)
 
 ### Judge window
 
+**Run** — `make bench-hillenbrand` (Hillenbrand vowels) on 2026-11-22 at `0e50424ba`.
+
 | Split | Stratum | Tokens | F1 | F2 | F3 | F4 |
 | --- | --- | ---: | --- | --- | --- | --- |
 | Overall | All tokens | 1668 | +5.1 / 18.4 / 32.2 / 0.0% / 0.0% / 96.8% | -10.7 / 43.5 / 90.7 / 0.6% / 0.0% / 93.5% | +6.0 / 76.1 / 181.0 / 2.5% / 0.0% / 89.6% | +16.1 / 144.5 / 298.2 / 14.6% / 1.7% / 80.4% |

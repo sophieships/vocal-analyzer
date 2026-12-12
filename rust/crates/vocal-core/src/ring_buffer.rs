@@ -134,6 +134,22 @@ impl MonoRingBuffer {
         Ok(self.chronological(self.earliest_pos() + offset, count))
     }
 
+    /// Return stored samples in the half-open absolute range `[start_index, end_index)`.
+    pub fn samples_range(&self, start_index: u64, end_index: u64) -> Vec<f32> {
+        if self.size == 0 || end_index <= start_index {
+            return Vec::new();
+        }
+        let earliest = self.total_samples_written - self.size as u64;
+        let lo = start_index.max(earliest);
+        let hi = end_index.min(self.total_samples_written);
+        if hi <= lo {
+            return Vec::new();
+        }
+        let offset = (lo - earliest) as usize;
+        let count = (hi - lo) as usize;
+        self.chronological(self.earliest_pos() + offset, count)
+    }
+
     /// Return the latest `sample_count` samples (at most `size`) in chronological order.
     pub fn latest_samples(&self, sample_count: usize) -> Vec<f32> {
         let count = sample_count.min(self.size);

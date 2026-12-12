@@ -6,6 +6,8 @@ stored result was deserialized and passed through the new PVQD eligibility
 policy; the preferred ladder was independently evaluated against its retained
 raw/corrected fields. No committed baseline was modified.
 
+**Run** — metric-policy replay (gold-standard, PVQD, public-seed and sustained-vowel) at `7ef0a179` (run date and command unknown). Numbers last changed on 2026-09-19 in `6176cf56`.
+
 | Suite / pinned baseline | Rows | Preferred selection changes | PVQD replay |
 | --- | ---: | --- | --- |
 | gold-standard / v0.5-clean-provenance | 49 | 49 residual H1 → H1-A3 | 49 insufficient features |

@@ -26,11 +26,8 @@ A saved report is presented under the current goal profile and band overrides, l
 every other surface, in both runtimes; the profile snapshot stored with it
 (`provenance.profile`, ADR 0004) stays in the record (ADR 0010).
 
-At 152 Hz with a feminine-reference personal target of 150–220 Hz, target_state
+At 152 Hz with a feminine-reference personal target of 150–220 Hz, `target_state`
 is `in` while reference classification remains `masculine`.
-The original proposal's example contradicted its own requirement that target overrides never change
-reference classification; this design follows the requirement, and was agreed in
-the proposal before it was implemented.
 
 ## Canonical default metric per family
 
@@ -40,13 +37,18 @@ field unless the user customizes a surface. The defaults are: Pitch, `f0` (media
 Resonance, `formant_dispersion`; Weight & quality, `hnr_db`; Spectral & sibilants,
 `alpha_ratio`. The resonance family's canonical value is whole-recording formant dispersion
 in Hz (D4, the slope over the F1–F4 medians): the report headline ("Resonance"), history,
-benchmarks and Compare's headline row show it, next to its target band. Vocal-tract length
-in cm is derived from dispersion and is only a display unit; F1–F3 medians are dispersion's
-inputs and appear as detail. F1–F3 spacing, (F3 − F1) / 2, is a separate named, descriptive
-quantity, "Resonance (F1–F3)", under that one name on the live gauge, the timeline, Compare's
+benchmarks and Compare's headline row show it, next to its target band. Apparent tract length
+in cm is a display unit. The reading and band edges use the same conversion from dispersion.
+F1–F3 medians are dispersion's inputs and appear as detail. F1–F3 spacing, (F3 − F1) / 2,
+is a separate descriptive quantity, "Resonance (F1–F3)", under that one name on the live gauge, the timeline, Compare's
 timeline rows and the saved-take card. It follows the resonance unit setting
 like D4, and it is never shown with a band or a score
-(`docs/science/resonance-estimators.md`). There is no 0–100 resonance score:
+(`docs/science/resonance-estimators.md`). Practice's Take settings panel also shows two
+neutral, relative live readouts from `vocal-core` — streaming connected-speech `resonance_scale`
+(`%` and ratio) and personal vowel snapshot shift (`%` vs the learner's calibrated baseline) —
+and Recordings, Progress, and Compare surface saved `resonance_scale` alongside canonical D4
+as a dimensionless ratio / relative `%` delta with explicit withholding reasons; none of these
+is converted to D4 Hz/cm or shown with a band or score. There is no 0–100 resonance score:
 resonance has a target range, and a score where 100 is best would reward overshoot.
 Dispersion bands are continuity-oriented, with weaker perceptual validation than
 speaking F0 (`docs/validation.md`).
@@ -54,7 +56,7 @@ speaking F0 (`docs/validation.md`).
 ## Recording names
 
 Every web surface that names a recording uses one rule, `displayName` in
-`web/app/recordings-format.ts` (Phase 0 of the 29 Oct 2026 UI overhaul): the Recordings library
+`web/app/recordings-format.ts`: the Recordings library
 rows, the reading title, the phone header, the Player, Compare, the row menus, the
 "Latest:" link and the failure notices. A practice take is named after its exercise, "Free practice"
 or "Warmup, straw hum", with a comma between an exercise and its variant; labels stored as

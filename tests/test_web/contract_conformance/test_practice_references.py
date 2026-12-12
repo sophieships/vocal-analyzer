@@ -225,7 +225,7 @@ def test_practice_record_id_with_a_nul_byte(client):
         ("self_rating", 6),
         ("feedback_mode", "x" * 33),
         ("exercise_id", "x" * 65),
-        ("phrase_text", "x" * 501),
+        ("phrase_text", "x" * 1001),
         ("chain_step", 6),
     ],
 )

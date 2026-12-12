@@ -12,6 +12,8 @@ All ten entries carry the method versions of ADR 0013 (settings alone choose the
 
 ## Metric shifts
 
+**Runs** — `benchmarks.baseline_delta` from `benchmarks.run` (`sustained-vowel`, corridor on), 2026-11-05 at `55069f6d0` → 2026-11-23 at `b5d31cc23`.
+
 | Metric | Count | Mean Δ | Median Δ | Max \|Δ\| |
 |---|---|---|---|---|
 | `formants.f1_median` | 10 | +0.00 | +0.00 | 0.00 |

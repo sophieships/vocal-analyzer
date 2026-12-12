@@ -24,6 +24,8 @@ from scripts.ci_changes import (
         "spikes/fixtures/cmu-slt-a0001.wav",
         "web/app/application/catalog.json",
         "web/app/application/audio-length.ts",
+        "web/app/application/audio-decode.ts",
+        "rust/crates/vocal-core/src/mp3.rs",
         ".github/workflows/browser-runtime.yml",
     ],
 )
@@ -83,7 +85,13 @@ def test_shell_and_storage_owners_select_the_parity_cases(path: str) -> None:
         "tests/fixtures/rust_core/analyzer_packets.json.xz",
         "src/vocal_analyzer/realtime/core_analyzer.py",
         "src/vocal_analyzer/web/realtime_sessions.py",
+        "src/vocal_analyzer/engine/analyzer.py",
+        "src/vocal_analyzer/engine/coherence.py",
+        "src/vocal_analyzer/engine/saved_stage2.py",
         "src/vocal_analyzer/engine/sibilants.py",
+        "src/vocal_analyzer/engine/timeline.py",
+        "src/vocal_analyzer/perception/features.py",
+        "src/vocal_analyzer/perception/pvqd_voice_quality.py",
         "src/vocal_analyzer/exercises/scoring.py",
         "src/vocal_analyzer/models/profiles.py",
         "scripts/ci_rust_toolchain.sh",
@@ -95,6 +103,18 @@ def test_shell_and_storage_owners_select_the_parity_cases(path: str) -> None:
 )
 def test_the_core_its_hosts_and_what_its_tests_import_select_the_rust_job(path: str) -> None:
     assert needs_rust_core([path])
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "rust/crates/vocal-core/assets/pvqd_voice_quality_v4.json",
+        "src/vocal_analyzer/perception/artifacts/pvqd_voice_quality_v4.json",
+    ],
+)
+def test_pvqd_model_changes_run_parity_and_packaging(path: str) -> None:
+    assert needs_rust_core([path])
+    assert needs_packaged_artifacts([path])
 
 
 def test_engine_and_frontend_changes_skip_the_rust_job() -> None:

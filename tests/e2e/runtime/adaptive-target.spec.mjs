@@ -1,13 +1,11 @@
 // The golden run of cents scoring and the adaptive pitch target (../adaptive-target.mjs) in the
-// browser release, whose live and saved analysis and exercise library run in the real acoustic
-// runtime, on a 390 px phone at 200% text and at desktop width. The two runs use profiles of their
+// browser release, on a 390 px phone at 200% text and at desktop width. The two runs use profiles of their
 // own and run side by side. The golden scenario runs in Chromium; the engines share its decision
 // code.
 import { readFile } from 'node:fs/promises';
 import { expect, skipFirstRun, test } from '../fixtures.mjs';
 import { RUNS, adaptiveTargetRun, backupBody, press } from '../adaptive-target.mjs';
 import { fakeMicrophone, toneMicrophone } from '../browsers.mjs';
-import { agreeToRuntimeDownload } from '../releases.mjs';
 import { restoreBackup, openSettingsSection, skipWithoutFileSystem } from '../seed.mjs';
 
 test.use({ launchOptions: fakeMicrophone() });
@@ -85,11 +83,6 @@ const browserMode = (browser, run) => ({
   },
   async startTake(page, pressKey) {
     await pressKey(page.getByRole('button', { name: 'Start', exact: true }));
-    await agreeToRuntimeDownload(
-      page,
-      page.getByRole('button', { name: 'Stop', exact: true }),
-      pressKey
-    );
   },
 });
 

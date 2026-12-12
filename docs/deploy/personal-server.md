@@ -34,17 +34,23 @@ git clone https://github.com/sophieships/vocal-analyzer.git ~/services/vocal-ana
 cd ~/services/vocal-analyzer/slot-a
 (cd rust && ~/.cargo/bin/rustup toolchain install)
 make sync
-VOCAL_ALLOWED_HOSTS=<machine>.<tailnet>.ts.net make service-install
+export VOCAL_ALLOWED_HOSTS='<machine>.<tailnet>.ts.net'
+export VOCAL_WEB_SECRET="$(openssl rand -base64 24)"
+make service-install
+make service-verify
 ln -s slot-a ../current
 make tailnet-on
 ```
 
 The service answers only loopback names and the names in `VOCAL_ALLOWED_HOSTS`, which the
 installer saves in `~/.config/vocal-analyzer/service.env` and every later deploy keeps.
-`make tailnet-on` warns when the service does not answer the tailnet name.
+`make tailnet-on` checks that the running service accepts the tailnet name and has an
+access key configured. Follow the [remote access instructions](../user/en/remote-access.md)
+to restrict read access to trusted devices before opening the port.
 
 `make tailnet-on` serves the app on the tailnet's port 443. When another service holds
-443, serve it on its own port instead:
+443, restrict access to a separate port in your tailnet policy. Run `make service-verify`
+before adding the route directly:
 
 ```sh
 tailscale serve --bg --https=8642 http://127.0.0.1:8642

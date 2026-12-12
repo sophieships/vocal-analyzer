@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from vocal_analyzer.models.profiles import BUILTIN_PROFILES
+from vocal_analyzer.models.profiles import builtin_goal_profiles
 from vocal_analyzer.summaries.presentation import present_targets
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -49,7 +49,7 @@ def _browser_entry():
 def test_browser_target_resolver_matches_python(tmp_path, monkeypatch):
     entry = _browser_entry()
     cases = []
-    for profile in BUILTIN_PROFILES:
+    for profile in builtin_goal_profiles():
         for name, overrides in OVERRIDES.items():
             preferences = {"target_overrides": overrides}
             expected = present_targets(entry._profile(profile, preferences))
@@ -81,48 +81,6 @@ def test_browser_target_resolver_matches_python(tmp_path, monkeypatch):
     assert f"# pass {len(cases) + 1}" in completed.stdout, completed.stdout
 
 
-def _exercises_request(reports, goal_profile="feminine_reference"):
-    config = {"goal_profile": goal_profile}
-    return json.dumps({"reports": reports, "config": config, "preferences": {}})
-
-
-@pytest.mark.parametrize("goal_profile", sorted(BUILTIN_PROFILES))
-def test_catalog_exercises_are_the_runtime_library_without_recordings(goal_profile):
-    catalog = json.loads((REPO_ROOT / "web" / "app" / "application" / "catalog.json").read_text())
-    entry = _browser_entry()
-    runtime_library = json.loads(entry.exercises_json(_exercises_request([], goal_profile)))
-    assert runtime_library == catalog["exercises"][goal_profile]
-
-
-def test_exercises_from_analysis_sections_match_full_reports(
-    tmp_path, sine_120hz, sine_170hz, sine_200hz
-):
-    entry = _browser_entry()
-    reports = []
-    for index, sound in enumerate((sine_120hz, sine_170hz, sine_200hz)):
-        audio = tmp_path / f"take-{index}.wav"
-        sound.scale_peak(0.5)
-        sound.save(str(audio), "WAV")
-        request = {
-            "path": str(audio),
-            "settings": {},
-            "config": {
-                "goal_profile": "feminine_reference",
-                "whisper_model": "base",
-                "whisper_backend": "auto",
-            },
-            "preferences": {},
-        }
-        response = json.loads(
-            entry.analyze_json(json.dumps(request), lambda _: None, lambda: False)
-        )
-        reports.append(response["report"])
-    full = json.loads(entry.exercises_json(_exercises_request(reports)))
-    projected = [{"analysis": report["analysis"]} for report in reports]
-    assert json.loads(entry.exercises_json(_exercises_request(projected))) == full
-    assert full != json.loads(entry.exercises_json(_exercises_request([])))
-
-
 def test_the_digest_fixture_is_a_definition_the_server_serves():
     # goal-fingerprint.test.ts digests this fixture as the definition the server serves.
     from vocal_analyzer.exercises.models import ExerciseDefinition
@@ -130,4 +88,5 @@ def test_the_digest_fixture_is_a_definition_the_server_serves():
     payload = json.loads((REPO_ROOT / "tests/fixtures/web/digest_definition.json").read_text())
     served = ExerciseDefinition.from_dict(payload).to_dict()
     assert served.pop("separation_policy") is None
+    assert served.pop("guardrail") is None
     assert served == payload

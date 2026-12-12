@@ -429,6 +429,7 @@ test('focus moves to the next row after a delete, and to Undo when no row is lef
   assert.equal(doc.activeElement!.id, 'r1');
   pending.focusRowAt(rows(), 5);
   assert.equal(doc.activeElement!.id, 'r2');
+  pending.defer(item('r2', []));
   pending.focusRowAt([], 0);
   assert.equal(doc.activeElement, bar().querySelector('button'));
 });

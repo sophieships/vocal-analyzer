@@ -49,6 +49,7 @@ def test_stop_opens_the_recap_to_listen_and_rate_with_no_number_in_the_page(flow
     assert recap["recapShown"] is True
     assert recap["gaugesShown"] is False
     assert recap["startDisabled"] is True
+    assert case["clients"] == 1
     assert recap["selectDisabled"] is False
     assert recap["transportTitle"] == "Free practice take, 0:30"
     assert recap["status"] == "Not saved yet."

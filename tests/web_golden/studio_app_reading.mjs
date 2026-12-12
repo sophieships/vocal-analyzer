@@ -250,11 +250,32 @@ async function oneRerunPerPress() {
   await drain();
   assert.strictEqual(rerunPosts(server, 's1'), 1, 'two presses start one re-analysis');
 
-  const versions = {
-    s1: { ...FULL_RESULT, method_versions: { f0: '1' } },
-    s2: { ...FULL_RESULT, method_versions: { f0: '2' } },
+  const reading = { ...FULL_RESULT, method_versions: { f0: '1', formant_dispersion: '1' } };
+  const results = {
+    s1: { ...reading, analysis_settings: { max_formant_hz: 4800 } },
+    s2: {
+      ...reading,
+      provenance: {
+        analysis_settings: { max_formant_hz: 5000 },
+        method_versions: { 'formants.formant_dispersion_hz': '1' },
+        input_sha256: null,
+        stored_sha256: null,
+        runtime: {
+          kind: 'installed',
+          package_version: '1.0.0',
+          revision: null,
+          revision_source: 'none',
+        },
+        profile: {
+          key: 'feminine_reference',
+          target_bands: {},
+          target_directions: {},
+          overrides: {},
+        },
+      },
+    },
   };
-  const compared = withAudio(TWO, ['s1', 's2'], {}, versions);
+  const compared = withAudio(TWO, ['s1', 's2'], {}, results);
   compared.handlers.push(async (method, path) =>
     method === 'POST' && /^\/api\/v1\/sessions\/s[12]\/jobs$/.test(path)
       ? jsonResponse({ job_id: 'n1' })
@@ -262,7 +283,12 @@ async function oneRerunPerPress() {
   );
   const other = await boot(compared, {}, compareLogic.compareArg('s1', 's2'));
   await drain();
-  const same = [...other.doc.querySelectorAll('#studio-compare button')].find((b) =>
+  const resonance = other.doc.querySelector('#studio-compare [data-metric="resonance"]');
+  assert.match(resonance.textContent, /Method changed/);
+  assert.strictEqual(resonance.querySelector('.va-delta'), null);
+  assert.strictEqual(resonance.querySelector('.bs-dot--older'), null);
+  assert.ok(other.doc.querySelector('#studio-compare [data-metric="pitch"] .bs-dot--older'));
+  const same = [...resonance.querySelectorAll('button')].find((b) =>
     / the same way$/.test(b.textContent)
   );
   assert.ok(same, 'Compare offers Re-analyze … the same way');
@@ -324,16 +350,28 @@ async function reanalyzeWaitsForAudio() {
   const { window, doc } = await boot(server, {}, 'recordings/s1');
   await drain();
   assert.deepStrictEqual(openSessions(doc), ['s1']);
-  assert.strictEqual(reanalyze(doc).disabled, true, 'disabled while the audio loads');
+  assert.strictEqual(
+    reanalyze(doc).getAttribute('aria-disabled'),
+    'true',
+    'disabled while the audio loads'
+  );
   held.open();
   await drain();
-  assert.strictEqual(reanalyze(doc).disabled, false, 'enabled once the audio attaches');
+  assert.notEqual(
+    reanalyze(doc).getAttribute('aria-disabled'),
+    'true',
+    'enabled once the audio attaches'
+  );
 
   answer = 500;
   await setHash(window, 'recordings/s2');
   await setHash(window, 'recordings/s1');
   assert.deepStrictEqual(openSessions(doc), ['s1']);
-  assert.strictEqual(reanalyze(doc).disabled, true, 'disabled when the audio fails');
+  assert.strictEqual(
+    reanalyze(doc).getAttribute('aria-disabled'),
+    'true',
+    'disabled when the audio fails'
+  );
 }
 
 // Hazard f: deleting s1 from the rail while it is re-analyzed closes its reading, and the

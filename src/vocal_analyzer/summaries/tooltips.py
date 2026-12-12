@@ -19,8 +19,7 @@ TOOLTIPS: Final[dict[str, str]] = {
     ),
     "formant_dispersion": (
         "How bright or dark your voice sounds, as one number for a whole recording. Higher "
-        "is brighter. You can show it in centimeters of vocal tract instead, under Display; "
-        "it is the same measurement."
+        "is brighter. In Display, choose cm to show it as apparent tract length."
     ),
     "pitch_expressiveness": (
         "How much your pitch moves while you speak, in semitones. Every reference profile starts "
@@ -28,9 +27,10 @@ TOOLTIPS: Final[dict[str, str]] = {
         "change it in Settings."
     ),
     "pitch_range": (
-        "The lowest and highest pitch found in the recording. One creaky or squeaky moment "
-        "can set either end, so Distribution is the steadier view."
+        "The gap in Hz between the 5th and 95th percentiles of voiced pitch, "
+        "covering the middle 90% of detected pitch values."
     ),
+    "pitch_range_v1": "The gap in Hz between the lowest and highest voiced pitches.",
     "f0_distribution": (
         "The 5th percentile, median and 95th percentile of your pitch, with the spread of the "
         "middle half. Steadier than the lowest and highest values."
@@ -51,8 +51,8 @@ TOOLTIPS: Final[dict[str, str]] = {
         "unvoiced sounds lower it."
     ),
     "vtl_cm": (
-        "Formant dispersion converted to a length in centimeters: the speed of sound divided "
-        "by twice the dispersion. Shorter is brighter."
+        "The length in centimeters of an idealized tube with the same formant spacing. "
+        "It is the speed of sound divided by twice the dispersion. Shorter is brighter."
     ),
     "hnr_db": (
         "Harmonics-to-noise ratio: how much of the voiced sound is regular vibration. Higher "
@@ -133,8 +133,16 @@ TOOLTIPS: Final[dict[str, str]] = {
         "a reference you enrolled. Higher means more alike; it is not a gender score."
     ),
     "resonance_f1_f3": (
-        "How bright or dark your voice sounds as you speak, from the spacing of your first "
-        "three formants over the last few seconds. It also moves with pitch and with the "
-        "sounds around each vowel, and reads higher than a saved recording's resonance."
+        "How bright or dark your voice sounds from half the spacing between your first "
+        "three formants (F1 to F3). Shown on the live gauge in Practice, on the Timeline "
+        "and Compare resonance lanes and on saved-take cards; it omits F4 and can differ "
+        "from a saved recording's whole-recording resonance."
+    ),
+    "resonance_scale": (
+        "Overall vocal-tract brightness across varied connected speech, expressed as a "
+        "dimensionless ratio (1.00\u00d7 is the training mean; higher is brighter, lower is "
+        "darker). Withheld on sustained vowels, recordings under 3 seconds of voiced speech, "
+        "or audio below 16 kHz. It is never converted to formant dispersion (Hz) or tract "
+        "length (cm)."
     ),
 }

@@ -5,11 +5,7 @@ import { openBrowserStore } from '../storage/store';
 import { BrowserAnalysisRuntime } from '../worker/scheduler';
 import { createBrowserLiveRuntime } from '../worker/live-capture';
 import { openTakeLog } from '../storage/takes';
-import { PackageDamagedError, PackageInstaller } from '../packages/installer';
-import { PackageNotInstalledError } from '../packages/errors';
-import type { InstallProgress, PackageLease } from '../packages/installer';
-import type { LiveLease } from '../worker/scheduler';
-import { registerPackageWorker } from '../packages/register';
+import { PackageInstaller } from '../packages/installer';
 import { BrowserSpeakerInference } from '../inference/speaker';
 import { recomputeFailedSpeakerVectors, speakerAnalysisHooks } from '../inference/speaker-analysis';
 import { BrowserSpeakerHistory } from '../inference/speaker-history';
@@ -119,164 +115,27 @@ export async function openBrowserContext(
   if (!releaseLinks) throw new Error('The page has no place for the source and license links.');
   showReleaseLinks(releaseLinks, release);
   const packages = new PackageInstaller();
-  let engine: BrowserAnalysisRuntime | undefined;
-  // The runtime the acoustic worker loaded; live capture and speaker jobs load the same one.
-  let engineIdentity: { manifestUrl: string; expectedApplicationSha256: string } | undefined;
-  let registered: Promise<unknown> | undefined;
-  let pruned = false;
-  let disposed = false;
-  const downloadListeners = new Set<(progress: InstallProgress) => void>();
-  // The next acquire verifies the runtime again and reinstalls it if it is damaged.
-  const runtimeRejected = () => packages.changed(release.runtimeId);
-  const closed = () =>
-    new ApplicationError('APPLICATION_CLOSED', 'The browser application is closed.');
-  // The release names its runtime by manifest hash. An installed package with the same identity
-  // but other contents, or one that no longer verifies, is installed again.
-  async function acquireRuntime(): Promise<PackageLease> {
-    try {
-      const lease = await packages.acquire(release.runtimeId);
-      if (lease.manifestSha256 === release.runtimeManifestSha256) return lease;
-      lease.release();
-    } catch (error) {
-      if (!(error instanceof PackageNotInstalledError || error instanceof PackageDamagedError))
-        throw error;
-    }
-    await packages.install(release.runtimeManifestUrl, {
-      packageId: release.runtimeId,
-      expectedManifestSha256: release.runtimeManifestSha256,
-      transferBytes: release.runtimeTransferBytes,
-      onProgress: (update) => {
-        for (const listener of downloadListeners) listener(update);
-      },
-    });
-    const lease = await packages.acquire(release.runtimeId);
-    if (lease.manifestSha256 !== release.runtimeManifestSha256) {
-      lease.release();
-      throw new ApplicationError(
-        'RELEASE_INVALID',
-        "Another version of the analyzer replaced this release's."
-      );
-    }
-    return lease;
-  }
-  // The runtime package lease is held for one operation (or one live capture), so the package
-  // can be removed or replaced while the application is idle. The acoustic worker keeps the
-  // runtime it has already loaded and verified.
-  async function leaseRuntime(): Promise<{ lease: PackageLease; engine: BrowserAnalysisRuntime }> {
-    if (disposed) throw closed();
-    registered ??= registerPackageWorker().catch((error) => {
-      registered = undefined;
-      throw error;
-    });
-    await registered;
-    const lease = await acquireRuntime();
-    try {
-      if (!('application' in lease.manifest))
-        throw new ApplicationError('RELEASE_INVALID', 'The selected download is not the analyzer.');
-      if (disposed) throw closed();
-      if (!engine) {
-        engineIdentity = {
-          manifestUrl: lease.manifestUrl,
-          expectedApplicationSha256: lease.manifest.application.sha256,
-        };
-        engine = new BrowserAnalysisRuntime({
-          ...engineIdentity,
-          onPackageFailure: runtimeRejected,
-        });
-      }
-      if (!pruned) {
-        pruned = true;
-        void packages
-          .removeUnusedRuntimes(release.runtimeId)
-          .catch((error) => console.warn('Removing old analyzers failed:', error));
-      }
-      return { lease, engine };
-    } catch (error) {
-      lease.release();
-      throw error;
-    }
-  }
-  async function withRuntime<T>(
-    operation: (runtime: BrowserAnalysisRuntime) => Promise<T>
-  ): Promise<T> {
-    const { lease, engine: runtime } = await leaseRuntime();
-    try {
-      return await operation(runtime);
-    } finally {
-      lease.release();
-    }
-  }
-  async function reserveLive(signal?: AbortSignal): Promise<LiveLease> {
-    const { lease, engine: runtime } = await leaseRuntime();
-    try {
-      const live = await runtime.reserveLive(signal);
-      return {
-        ...live,
-        release: (reusable) => {
-          live.release(reusable);
-          lease.release();
-        },
-      };
-    } catch (error) {
-      lease.release();
-      throw error;
-    }
-  }
-  // Read only after reserveLive resolves, which creates the engine.
-  const runtimeIdentity = () => {
-    if (!engineIdentity)
-      throw new ApplicationError('RUNTIME_UNAVAILABLE', 'The analyzer is not loaded.');
-    return engineIdentity;
-  };
-  const speaker = new BrowserSpeakerInference({
-    packages,
-    runtime: { reserveLive },
-    get manifestUrl() {
-      return runtimeIdentity().manifestUrl;
-    },
-    get expectedApplicationSha256() {
-      return runtimeIdentity().expectedApplicationSha256;
-    },
-  });
-  const history = new BrowserSpeakerHistory(store, speaker);
-  // A visitor who installed an earlier release's runtime agreed to the analyzer, so this release's
-  // runtime, mostly copied from the stored one, is fetched now while the page is online. The
-  // earlier runtime then goes at once: left until the first analysis, it would let Settings'
-  // Remove of this runtime keep the agreement.
   void packages
-    .installed({
-      packageId: release.runtimeId,
-      expectedManifestSha256: release.runtimeManifestSha256,
-    })
-    .then(async (installed) => {
-      if (installed || !(await packages.storesOtherRuntime(release.runtimeId))) return;
-      (await acquireRuntime()).release();
-      await packages.removeUnusedRuntimes(release.runtimeId);
-    })
-    .catch((error) => console.warn('Updating the acoustic runtime failed:', error));
+    .removeUnusedRuntimes('')
+    .catch((error) => console.warn('Runtime cleanup failed', error));
+  const runtime = new BrowserAnalysisRuntime();
+  const speaker = new BrowserSpeakerInference({ packages, runtime });
+  const history = new BrowserSpeakerHistory(store, speaker);
   return {
     store,
-    identity: { id: release.runtimeId, version: release.runtimeManifestSha256 },
+    identity: { id: 'vocal-core-wasm', version: release.releaseId },
+    core: () => import('../worker/live-core').then((module) => module.liveCore()),
     runtime: {
-      analyze: (task, progress, signal) =>
-        withRuntime((runtime) => runtime.analyze(task, progress, signal)),
-      presentReport: (report, context) =>
-        withRuntime((runtime) => runtime.presentReport(report, context)),
-      cancel: (id) => engine?.cancel(id),
+      analyze: (task, progress, signal) => runtime.analyze(task, progress, signal),
+      prepare: (task) => runtime.prepare(task),
+      cancel: (id) => runtime.cancel(id),
       dispose: () => {
-        disposed = true;
         speaker.cancel();
-        engine?.dispose();
+        runtime.dispose();
       },
     },
     live: createBrowserLiveRuntime({
-      runtime: { reserveLive },
-      get manifestUrl() {
-        return runtimeIdentity().manifestUrl;
-      },
-      get expectedApplicationSha256() {
-        return runtimeIdentity().expectedApplicationSha256;
-      },
+      runtime,
       finalize,
       takes,
     }),
@@ -316,21 +175,13 @@ export async function openBrowserContext(
         return history.trajectory(await store.listSessionIds(), reference);
       },
     },
-    exercises: (reports, context) => withRuntime((runtime) => runtime.exercises(reports, context)),
-    editTranscript: (input) => withRuntime((runtime) => runtime.editTranscript(input)),
+    editTranscript: (input) => runtime.editTranscript(input),
     // Asked when a recording is saved, because the browser may otherwise delete stored recordings.
     requestPersistence: () => storageUsage(true),
     device: createDeviceOperations({
       store,
       packages,
       release,
-      watchRuntimeDownload: (listener) => {
-        downloadListeners.add(listener);
-        return () => downloadListeners.delete(listener);
-      },
-      downloadRuntime: async () => {
-        (await acquireRuntime()).release();
-      },
       speaker,
     }),
     dispose: () => {

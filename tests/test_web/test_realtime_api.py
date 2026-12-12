@@ -27,7 +27,7 @@ def test_realtime_websocket_streams_fixture_pcm_to_packets() -> None:
     fixture = sine_wave(
         frequency_hz=180.0,
         sample_rate_hz=16_000,
-        duration_s=0.100,
+        duration_s=0.200,
     )
     config = RealtimeConfig(
         sample_rate_hz=fixture.sample_rate_hz,
@@ -51,7 +51,7 @@ def test_realtime_websocket_streams_fixture_pcm_to_packets() -> None:
 
         websocket.send_bytes(fixture.samples.astype("<f4").tobytes())
         packets: list[RealtimePacket] = []
-        while len(packets) < 5:
+        while len(packets) < 10:
             message = websocket.receive_json()
             assert message["type"] == "packet_batch"
             packets.extend(RealtimePacket.from_dict(p) for p in message["packets"])

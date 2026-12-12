@@ -2,7 +2,7 @@ import { validate, type Contracts } from '../application/contracts';
 import { definitionDigest, effectiveGoalFingerprint } from '../application/targets';
 import type { SegmentSequenceView } from '../application/generated';
 import type { SegmentOptions } from './segments-logic';
-import { createSegmentMachine } from './segments-logic';
+import { createSegmentMachine, CUSTOM_PASSAGE_ID, STANDARD_PASSAGE_ID } from './segments-logic';
 import { chainFields } from './chain-position';
 import type { ModuleTakeFields } from './registry';
 
@@ -30,6 +30,8 @@ function omit(value: object, keys: readonly string[]): Record<string, unknown> {
 function digestedDefinition(exercise: Exercise): object {
   // The separation policy reaches comparisons through score_method only.
   const definition = omit(exercise, [...DIGEST_DISPLAY_FIELDS.exercise, 'separation_policy']);
+  // Keep earlier takes comparable when their exercise has no guardrail.
+  if (exercise.guardrail == null) delete definition.guardrail;
   if (exercise.sequences)
     definition.sequences = exercise.sequences.map((sequence) => ({
       ...omit(sequence, DIGEST_DISPLAY_FIELDS.sequence),
@@ -89,8 +91,13 @@ export async function createTakeContext(
     },
     supplied: {
       sequence_id: sequenceId,
+      ...(sequenceId === STANDARD_PASSAGE_ID && { passage_id: sequenceId }),
+      ...(sequenceId === CUSTOM_PASSAGE_ID &&
+        exercise?.kind === 'phrase_read' && {
+          passage_id: `custom-${await definitionDigest(exercise.sequences![0].segments.map((row) => row.text ?? ''))}`,
+        }),
       start_segment_id: machine?.current().id ?? null,
-      text_ids: machine?.current().shows_supplied_text ? [machine.current().id] : null,
+      text_ids: machine?.textIds() ?? null,
       ...chainFields(exercise, sequenceId, machine?.current().id ?? null),
     },
     feedback: { saved_mode: savedMode, intervals: machine?.intervals() ?? [], excluded_frames: 0 },
@@ -119,7 +126,11 @@ export function segmentMachine(
   const sequence =
     exercise?.sequences?.find((item) => item.id === sequenceId) ?? exercise?.sequences?.[0];
   const machine = sequence
-    ? createSegmentMachine(sequence, { ...options, duration_s: exercise!.duration_s })
+    ? createSegmentMachine(sequence, {
+        ...options,
+        duration_s: exercise!.duration_s,
+        trackInlineText: exercise!.kind === 'phrase_read',
+      })
     : null;
   return {
     sequence,
@@ -132,13 +143,7 @@ export function copyExposure(context: TakeContext, machine: SegmentMachine) {
   context.feedback.intervals = machine.intervals();
   context.feedback.excluded_frames = machine.excludedFrames();
   context.sequence_outcome = machine.outcome();
-  const segment = machine.current();
-  if (
-    segment.id === context.feedback.intervals.at(-1)?.segment_id &&
-    segment.shows_supplied_text &&
-    context.supplied.text_ids?.at(-1) !== segment.id
-  )
-    (context.supplied.text_ids ??= []).push(segment.id);
+  context.supplied.text_ids = machine.textIds();
 }
 
 export function comparableContexts(

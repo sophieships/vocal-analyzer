@@ -1,6 +1,7 @@
 import './error-handlers';
 import './shell';
 import './practice/pitch-target';
+import './practice/phrase-lines';
 import './practice/vowel-chains';
 import './practice/resonance-snapshot';
 import './practice';

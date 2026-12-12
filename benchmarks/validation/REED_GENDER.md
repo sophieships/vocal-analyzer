@@ -89,6 +89,8 @@ with more voiced frames weighs more.
 
 ### Task span (first to last matched anchor)
 
+**Run unknown** — `make bench-reed-gender` (Reed Gender and Language). Numbers last changed on 2026-11-22 in `a3643648`.
+
 | Group | Speakers | Tasks | Mutually voiced frames | V/UV agreement | Missing | Octave error | Gross error |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | Nonbinary | 7 | 14 | 43,221 | 94.06% | 12.28% | 0.55% | 0.79% |
@@ -96,6 +98,8 @@ with more voiced frames weighs more.
 | Men | 8 | 16 | 36,201 | 86.28% | 28.85% | 0.83% | 1.30% |
 
 ### Matched 4 s anchor windows
+
+**Run unknown** — `make bench-reed-gender` (Reed Gender and Language). Numbers last changed on 2026-11-22 in `a3643648`.
 
 | Group | Speakers | Tasks | Mutually voiced frames | V/UV agreement | Missing | Octave error | Gross error |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -113,6 +117,8 @@ speech; the windows are the stretches the alignment check could confirm.
 
 Each speaker's frames are pooled over their scored tasks; the table gives
 the median and the range of those per-speaker rates.
+
+**Run unknown** — `make bench-reed-gender` (Reed Gender and Language). Numbers last changed on 2026-11-22 in `a3643648`.
 
 | Group | Speakers | Missing median | Missing range | Octave error median | Octave error range |
 | --- | ---: | ---: | ---: | ---: | ---: |

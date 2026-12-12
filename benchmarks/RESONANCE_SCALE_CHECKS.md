@@ -42,49 +42,8 @@ group, which the target installs.
 - **Output**: `benchmarks/.artifacts/resonance-scale/checks/checks.json` (every reading and the
   summary tables) and `checks.md` beside it (the tables below).
 
-The checks:
-
-1. **Known formant change.** The envelope of every frame is resampled along frequency by
-   ratios 0.80, 0.90, 0.95, 1.00, 1.05, 1.10 and 1.20, linearly in log power, so a peak at f
-   moves to r·f; F0 and aperiodicity are unchanged. For r below 1 the frequencies that would
-   read the envelope above 8 kHz hold its value at 8 kHz: at 0.80 the top 1.6 kHz is flat, all
-   of it above the 5.5 kHz the fit uses. For r above 1 the source above 8/r kHz moves past
-   8 kHz and is dropped. Per ratio: the spread of the change, how often the ratio range the two intervals
-   allow (after's low over before's high, to after's high over before's low) holds the true
-   ratio, and per speaker the least-squares slope, with intercept, of the measured on the true
-   change through the ratios that have a reading. The range is wider than either 95 % interval
-   and has no nominal coverage of its own.
-2. **Pitch change, envelope fixed.** WORLD F0 multiplied by 0.5, 0.75, 1.5 and 2.0; envelope
-   and aperiodicity unchanged. The imposed median F0 of each file is recorded so the changes can
-   be read by absolute pitch, in bands below 150, 150–300, 300–450 and from 450 Hz.
-3. **Breathier source, envelope fixed.** The D4C aperiodicity (0 periodic, 1 noise) of every
-   frame and frequency is multiplied by 10^(g/20) and capped at 1, for g = 10 and 20 dB; F0 and
-   envelope unchanged. This is a vocoder manipulation of real speech, standing in for real
-   breathy speech with a known answer, which the suite lacks; the answer is no change.
-4. **Noise.** White Gaussian noise added to the original at 30, 20 and 10 dB below the whole
-   file's mean power, with a seed per speaker and level. Per level: the change, how often the
-   noisy interval excludes the clean scale, the median of the analysis's own SNR estimate, how
-   many files that estimate puts under the 30 dB warning, and the largest change among the
-   files it does not.
-5. **Channel.** An 8th-order Butterworth low-pass (causal, `scipy.signal.sosfilt`) at 4 kHz and
-   at 3.4 kHz, and the original resampled to 8 kHz and back to 16 kHz with Praat's resampler.
-   The statistic proposed to flag them uses only the harmonic frames the fit reads: per frame,
-   the mean level of the harmonics between 3.6 and 5.5 kHz minus the mean level of those
-   between 1 and 3.4 kHz, in dB; the median over frames with harmonics in both bands. Its
-   distribution is reported for the original, each noise level and each channel, with the
-   threshold that separates the filtered files from the original and noisy ones with the
-   fewest errors. The engine does not use it.
-6. **Narrow content.** All usable frames of the run (no frame cap) are read once; each frame's
-   best template at the full fit is taken from `frame_costs`. For m = 1, 2, 4, 8, 16 and 32, 12
-   times per speaker, m of the templates in use (all of them when fewer than m are in use) are drawn
-   and the fit is restricted to the frames assigned to them. A draw is kept when the engine would give that restricted fit an estimate
-   (300 frames or more, minimum inside the shift range, variety at least 6.5, margin at least
-   0.3). Each kept draw is
-   compared with two controls of the same frame count: m runs of consecutive usable voiced frames
-   of near-equal count placed at random, which matches the clustering of a few speech sounds into few
-   stretches of time, and frames drawn at random. The table gives the 95th percentile of the
-   absolute change from the speaker's full fit in each column. A speaker whose full fit the
-   engine withholds, for any reason, has no draws.
+See [the six check procedures](RESONANCE_SCALE_CHECKS_METHOD.md) for the input changes
+and how each check counts and compares readings.
 
 ### Competing minima of the cost curve
 
@@ -94,7 +53,7 @@ reports how often that happens and what a rule withholding such a reading would 
 engine withholds a scale whose curve has a margin under 0.3
 (`competing_scale_minimum`). The local minima, the competitor, the depth and the margin are
 defined in [docs/design/resonance-scale.md](../docs/design/resonance-scale.md)
-(`engine/resonance_scale_curve.py`); the competitor's scale is kept per condition in
+(`benchmarks/resonance_scale/curve.py`); the competitor's scale is kept per condition in
 `checks.json` under `curves`, with the margin and depth.
 
 - **Stored curve**: each cached reading keeps the cost summed over its frames in 32-bit floats,
@@ -135,15 +94,17 @@ first N files in name order.
 
 ## Result
 
-One run on 16 Nov 2026 with the engine withholding competing minima, packaged templates of
-this branch, macOS arm64. Two runs before that rule (15 and 16 Nov 2026) gave the two
-competing-minima tables below unchanged, here and for the local recordings; in the other
+One run on 16 Nov 2026 with the engine withholding competing minima and the
+packaged resonance-scale templates, macOS arm64. Two runs before that rule (15 and 16 Nov 2026) gave the two
+competing-minima tables below unchanged; in the other
 tables the rule's readings now count as withheld. The content check draws differ slightly
 from those runs because a withheld restricted fit draws no controls.
 
 40 speakers, the first 8-utterance run of each. Changes are 100 times the natural log of the ratio; Largest is the largest absolute value.
 
 **Known formant change, from the 1.00 resynthesis**
+
+**Run** — `make bench-resonance-scale-checks` (LibriSpeech test-clean) on 2026-11-16 (run commit unknown). Numbers last changed in `df501d3c` on 2026-11-15.
 
 | Ratio | True | n | Median | SD | Largest | Interval excludes the baseline | Withheld | Intervals cover the ratio |
 |---|---|---|---|---|---|---|---|---|
@@ -157,11 +118,15 @@ from those runs because a withheld restricted fit draws no controls.
 
 **Slope of measured on true change, per speaker**
 
+**Run** — `make bench-resonance-scale-checks` (LibriSpeech test-clean) on 2026-11-16 (run commit unknown). Numbers last changed in `df501d3c` on 2026-11-15.
+
 | n | Median | Min | Max |
 |---|---|---|---|
 | 40 | 0.97 | 0.64 | 1.11 |
 
 **Competing minima of the cost curve, formant check**
+
+**Runs** — `make bench-resonance-scale-checks` (LibriSpeech test-clean) on 2026-11-15 and 2026-11-16 (run commits unknown). Numbers last changed on 2026-11-15 in `08b509fc`.
 
 | Ratio | Curves | Competitor with margin under 0.5 | Median depth |
 |---|---|---|---|
@@ -176,6 +141,8 @@ from those runs because a withheld restricted fit draws no controls.
 
 **Withholding a formant reading when its margin is under a threshold; wrong is an absolute error over 5, good one of 2.5 or less**
 
+**Runs** — `make bench-resonance-scale-checks` (LibriSpeech test-clean) on 2026-11-15 and 2026-11-16 (run commits unknown). Numbers last changed on 2026-11-15 in `08b509fc`.
+
 | Threshold | Withheld | Wrong removed | Good lost | Wrong left | Originals withheld | Slopes, n | Slope, median | Slope, min | Slopes under 0.80 |
 |---|---|---|---|---|---|---|---|---|---|
 | none | 0 | 0 | 0 | 6 | 0 | 40 | 0.96 | 0.64 | 2 |
@@ -187,6 +154,8 @@ from those runs because a withheld restricted fit draws no controls.
 
 **F0 scaled, envelope fixed, from the 1.00 resynthesis**
 
+**Run** — `make bench-resonance-scale-checks` (LibriSpeech test-clean) on 2026-11-16 (run commit unknown). Numbers last changed in `df501d3c` on 2026-11-15.
+
 | Factor | Imposed median F0, lowest | Highest | n | Median | SD | Largest | Interval excludes the baseline | Withheld |
 |---|---|---|---|---|---|---|---|---|
 | 0.5 | 42.70 | 109.60 | 40 | -0.05 | 1.58 | 6.44 | 6 | 0 |
@@ -195,6 +164,8 @@ from those runs because a withheld restricted fit draws no controls.
 | 2.0 | 170.90 | 438.30 | 39 | 0.01 | 0.54 | 1.51 | 3 | 1 |
 
 **The same changes by imposed median F0, all factors**
+
+**Run** — `make bench-resonance-scale-checks` (LibriSpeech test-clean) on 2026-11-16 (run commit unknown). Numbers last changed in `df501d3c` on 2026-11-15.
 
 | Imposed median F0 (Hz) | n | Median | SD | Largest | 95th percentile of the absolute change |
 |---|---|---|---|---|---|
@@ -205,12 +176,16 @@ from those runs because a withheld restricted fit draws no controls.
 
 **Aperiodicity raised, envelope fixed, from the 1.00 resynthesis**
 
+**Run** — `make bench-resonance-scale-checks` (LibriSpeech test-clean) on 2026-11-16 (run commit unknown). Numbers last changed in `9f209eec` on 2026-11-15.
+
 | Gain (dB) | n | Median | SD | Largest | Interval excludes the baseline | Withheld |
 |---|---|---|---|---|---|---|
 | 10 | 40 | 0.07 | 0.35 | 1.52 | 1 | 0 |
 | 20 | 40 | 0.33 | 0.37 | 1.47 | 0 | 0 |
 
 **White noise, from the original**
+
+**Run** — `make bench-resonance-scale-checks` (LibriSpeech test-clean) on 2026-11-16 (run commit unknown). Numbers last changed in `df501d3c` on 2026-11-15.
 
 | SNR (dB) | n | Median | SD | Largest | Interval excludes the baseline | Withheld | Estimated SNR, median | Warned (estimate under 30 dB) | Largest change unwarned |
 |---|---|---|---|---|---|---|---|---|---|
@@ -221,6 +196,8 @@ from those runs because a withheld restricted fit draws no controls.
 
 **Channel, from the original**
 
+**Run** — `make bench-resonance-scale-checks` (LibriSpeech test-clean) on 2026-11-16 (run commit unknown). Numbers last changed in `9f209eec` on 2026-11-15.
+
 | Channel | n | Median | SD | Largest | Interval excludes the baseline | Withheld |
 |---|---|---|---|---|---|---|
 | lowpass:4000 | 39 | -2.07 | 3.82 | 9.03 | 33 | 1 |
@@ -228,6 +205,8 @@ from those runs because a withheld restricted fit draws no controls.
 | narrowband:8000 | 34 | -6.93 | 6.04 | 18.74 | 32 | 6 |
 
 **High-band level (dB): harmonics at 3.6 to 5.5 kHz minus those at 1 to 3.4 kHz**
+
+**Run** — `make bench-resonance-scale-checks` (LibriSpeech test-clean) on 2026-11-16 (run commit unknown). Numbers last changed in `9f209eec` on 2026-11-15.
 
 | Recording | n | Min | Median | Max |
 |---|---|---|---|---|
@@ -241,11 +220,15 @@ from those runs because a withheld restricted fit draws no controls.
 
 **Fewest-error threshold, filtered below it, against original and noise**
 
+**Run** — `make bench-resonance-scale-checks` (LibriSpeech test-clean) on 2026-11-16 (run commit unknown). Numbers last changed in `9f209eec` on 2026-11-15.
+
 | Threshold (dB) | Errors |
 |---|---|
 | -19.59 | 0 |
 
 **Narrow content: absolute change from the speaker's full fit**
+
+**Run** — `make bench-resonance-scale-checks` (LibriSpeech test-clean) on 2026-11-16 (run commit unknown). Numbers last changed in `df501d3c` on 2026-11-15.
 
 | m | Draws | Withheld, too few voiced frames | Withheld, scale out of range | Withheld, too little sound variety | Withheld, competing scale minimum | Kept | Median frames | Restricted, n | Restricted, 95th percentile | Contiguous, n | Contiguous, 95th percentile | Random, n | Random, 95th percentile |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
@@ -255,32 +238,6 @@ from those runs because a withheld restricted fit draws no controls.
 | 8 | 480 | 145 | 0 | 108 | 23 | 204 | 444 | 204 | 4.77 | 203 | 3.26 | 203 | 1.35 |
 | 16 | 480 | 7 | 0 | 4 | 9 | 460 | 758 | 460 | 3.67 | 458 | 2.57 | 459 | 1.10 |
 | 32 | 480 | 0 | 0 | 0 | 1 | 479 | 1586 | 479 | 2.03 | 477 | 1.51 | 479 | 0.63 |
-
-**Local recordings of one speaker (`--recordings`, 23 files, not distributed)**
-
-Twenty-one of the 23 have a curve; 17 have a scale without the rule (0.75 to 0.96; median F0
-120 to 183 Hz) and 15 with it. With the rule:
-
-| Ratio | True | n | Median | SD | Largest |
-|---|---|---|---|---|---|
-| 0.80 | -22.31 | 7 | -17.76 | 13.18 | 24.64 |
-| 0.90 | -10.54 | 12 | -10.12 | 9.92 | 20.94 |
-| 0.95 | -5.13 | 11 | -4.76 | 1.26 | 5.49 |
-| 1.05 | 4.88 | 13 | 4.55 | 0.84 | 5.53 |
-| 1.10 | 9.53 | 14 | 8.93 | 1.47 | 12.01 |
-| 1.20 | 18.23 | 12 | 18.01 | 1.80 | 19.73 |
-
-| Threshold | Withheld | Wrong removed | Good lost | Wrong left | Originals withheld | Slopes, n | Slope, median | Slope, min | Slopes under 0.80 |
-|---|---|---|---|---|---|---|---|---|---|
-| none | 0 | 0 | 0 | 14 | 0 | 17 | 0.79 | -0.06 | 9 |
-| 0.10 | 8 | 3 | 2 | 11 | 0 | 17 | 0.89 | 0.00 | 8 |
-| 0.20 | 15 | 6 | 4 | 8 | 1 | 16 | 0.97 | 0.00 | 6 |
-| 0.30 | 21 | 7 | 7 | 7 | 2 | 16 | 0.97 | 0.00 | 5 |
-| 0.40 | 28 | 7 | 11 | 7 | 2 | 16 | 0.97 | 0.00 | 5 |
-| 0.50 | 32 | 8 | 14 | 6 | 4 | 16 | 0.97 | -0.02 | 5 |
-
-A competitor with a margin under 0.5 is on 6 of the 21 unaltered curves, against 1 of 40 for
-the held-out speakers, and the median depth is 8.99 against 14.42.
 
 Reading:
 
@@ -292,20 +249,15 @@ Reading:
   and a fit restricted to 4 kHz gives 0.85 and 1.14 (one run each).
   The two intervals hold the true ratio in all 80 readings at ±5 %, 72 of 80 at ±10 % and 60 of
   75 at ±20 %.
-- A second minimum decides few readings of the held-out speakers and many of the local
-  speaker's. For the 40 speakers a margin threshold from 0.1 to 0.4 withholds one reading of
-  236, a wrong one (+12.2), and no original. For the local speaker a threshold of 0.3 withholds
-  21 of 94 readings: 7 of the 14 wrong ones and 7 of the 61 good ones, and 2 of 17 originals.
-  The 7 wrong readings it leaves have margins of 0.43 to 1.00: a lowered envelope read 24 to
-  32 high in three readings of two recordings, and four readings are off by 5 to 11. A raised
-  envelope reads within 5 in 49 of the 50 local readings. No margin threshold separates the
-  wrong readings of this speaker; thresholds up to 0.4 lose no good reading of the 40. The 40
-  speakers do not tell 0.1, 0.2, 0.3 and 0.4 apart (the one reading they withhold has a margin
-  of 0.004, and competitor distances of 6, 8 and 12 bins give the same table), so a threshold
-  in that range is shown to cost nothing on them and is not calibrated by them. The statistic
-  sees strict minima only: it keeps a curve whose second-best region is a shoulder, and one
-  very high cost elsewhere on the curve lowers the margin of every curve that has a competing
-  minimum (a curve without one keeps a margin of 1.0).
+- A second minimum decides few readings of the held-out speakers. For the 40 speakers a margin
+  threshold from 0.1 to 0.4 withholds one reading of 236, a wrong one (+12.2), and no original,
+  and loses no good reading of the 40. The 40 speakers do not tell 0.1, 0.2, 0.3 and 0.4 apart
+  (the one reading they withhold has a margin of 0.004, and competitor distances of 6, 8 and 12
+  bins give the same table), so a threshold in that range is shown to cost nothing on them and
+  is not calibrated by them. The statistic sees strict minima only: it keeps a curve whose
+  second-best region is a shoulder, and one very high cost elsewhere on the curve lowers the
+  margin of every curve that has a competing minimum (a curve without one keeps a margin of
+  1.0).
 - With the envelope fixed, a pitch change moves the scale by at most 1.5 % when the imposed
   median F0 is 150 to 438 Hz, the highest tested, and by 3.0 % at the 95th percentile below 150 Hz. A breathier
   source moves it by at most 1.5 %.

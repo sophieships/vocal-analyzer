@@ -37,7 +37,15 @@ pub(crate) fn one_of(value: Option<&Json>, allowed: &[&'static str]) -> Option<&
 
 /// `parsing.finite`.
 pub(crate) fn finite(name: &str, value: Option<&Json>) -> Result<f64> {
-    let numeric = match value {
+    let numeric = numeric(name, value)?;
+    if !numeric.is_finite() {
+        return fail(format!("{name} must be finite"));
+    }
+    Ok(numeric)
+}
+
+pub(crate) fn numeric(name: &str, value: Option<&Json>) -> Result<f64> {
+    Ok(match value {
         Some(Json::Int(value)) => *value as f64,
         Some(Json::Float(value)) => *value,
         Some(Json::BigInt(digits)) => {
@@ -48,11 +56,14 @@ pub(crate) fn finite(name: &str, value: Option<&Json>) -> Result<f64> {
             value
         }
         _ => return fail(format!("{name} must be numeric")),
-    };
-    if !numeric.is_finite() {
-        return fail(format!("{name} must be finite"));
+    })
+}
+
+pub(crate) fn optional_number(data: &Json, name: &str) -> Result<Option<f64>> {
+    match data.get(name) {
+        None | Some(Json::Null) => Ok(None),
+        value => numeric(name, value).map(Some),
     }
-    Ok(numeric)
 }
 
 /// `parsing.string`.
@@ -170,7 +181,7 @@ fn py_repr(value: &Json, out: &mut String) {
 }
 
 /// Python's `repr(str)`.
-fn repr_str(text: &str, out: &mut String) {
+pub(crate) fn repr_str(text: &str, out: &mut String) {
     let quote = if text.contains('\'') && !text.contains('"') {
         '"'
     } else {

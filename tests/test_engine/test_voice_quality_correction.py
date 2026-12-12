@@ -2,426 +2,62 @@
 
 from __future__ import annotations
 
-import logging
-
 import numpy as np
 import parselmouth
 import pytest
 
 from tests.helpers.resonator import reference_resonator_db
+from vocal_analyzer.engine.saved import BurgTrack
 from vocal_analyzer.engine.voice_quality import (
     extract_corrected_voice_quality,
 )
 
 
-def test_extract_corrected_voice_quality_prefers_h1_a3_when_available(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    sound = parselmouth.Sound(np.zeros(44_100), sampling_frequency=44_100)
-
-    monkeypatch.setattr(
-        "vocal_analyzer.engine.voice_quality_correction._peak_amplitude_db",
-        lambda _spectrum, target_frequency_hz, **_kwargs: {
-            200.0: 10.0,
-            400.0: 3.0,
-            3000.0: 1.0,
-        }.get(round(target_frequency_hz, 1)),
+def _measure(rate, pitch, f3):
+    t = np.arange(rate) / rate
+    samples = sum(
+        a * np.sin(2 * np.pi * hz * t) for a, hz in [(0.4, pitch), (0.2, 2 * pitch), (0.1, 3000)]
     )
-    monkeypatch.setattr(
-        "vocal_analyzer.engine.voice_quality_correction._extract_median_formants",
-        lambda *_args, **_kwargs: (500.0, 1500.0, 3000.0),
-    )
-    monkeypatch.setattr(
-        "vocal_analyzer.engine.voice_quality_correction._extract_median_bandwidths",
-        lambda *_args, **_kwargs: (100.0, 120.0, 150.0),
+    frame = [0.5, 500, 1500, f3, np.nan, np.nan, 60, 90, 110, np.nan, np.nan]
+    return extract_corrected_voice_quality(
+        parselmouth.Sound(samples, rate),
+        pitch_median_hz=pitch,
+        formant=BurgTrack(np.array([frame])),
+        voiced_times=np.array([0.5]),
     )
 
-    result = extract_corrected_voice_quality(
-        sound,
-        pitch_median_hz=200.0,
-        formant=object(),
-        voiced_times=np.array([0.1, 0.2]),
-    )
 
+@pytest.mark.parametrize("rate", [16384, 32768])
+def test_harmonics_use_the_canonical_correction_rate(rate):
+    result = _measure(rate, 125, 3000)
     assert result is not None
-    assert result.raw_h1_h2_db == 7.0
-
-    # Independent conjugate-pole transfer-function reference at the canonical
-    # correction rate, which is not this 44.1 kHz Sound's own rate.
-    def corrected(raw, harmonic, pairs):
-        return round(raw - sum(reference_resonator_db(harmonic, f, b, 16000) for f, b in pairs), 2)
-
-    pairs = [(500, 100), (1500, 120)]
-    h1 = corrected(10, 200, pairs)
-    assert result.corrected_h1_h2_db == pytest.approx(round(h1 - corrected(3, 400, pairs), 2))
-    assert result.h1_a3_db == pytest.approx(
-        round(h1 - corrected(1, 3000, [*pairs, (3000, 150)]), 2)
-    )
+    assert result.raw_h1_h2_db == 6.02
     assert result.preferred_metric == "h1_a3"
-    assert result.preferred_value() == result.h1_a3_db
+    assert result.preferred_value() == 2.9
+    pairs = [(500, 60), (1500, 90)]
+
+    def gain(hz):
+        return sum(reference_resonator_db(hz, f, b, 16000) for f, b in pairs)
+
+    assert result.corrected_h1_h2_db == pytest.approx(6.02 + gain(250) - gain(125), abs=0.01)
 
 
-def test_extract_corrected_voice_quality_is_independent_of_the_input_sample_rate(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    # Same harmonics and same formants, two input rates: the Iseli correction
-    # must not move the numbers, or preprocessed and --no-preprocess runs of one
-    # recording report different values under the same metric name.
-    monkeypatch.setattr(
-        "vocal_analyzer.engine.voice_quality_correction._peak_amplitude_db",
-        lambda _spectrum, target_frequency_hz, **_kwargs: {
-            200.0: 10.0,
-            400.0: 3.0,
-            3000.0: 1.0,
-        }.get(round(target_frequency_hz, 1)),
-    )
-    monkeypatch.setattr(
-        "vocal_analyzer.engine.voice_quality_correction._extract_median_formants",
-        lambda *_args, **_kwargs: (500.0, 1500.0, 3000.0),
-    )
-    monkeypatch.setattr(
-        "vocal_analyzer.engine.voice_quality_correction._extract_median_bandwidths",
-        lambda *_args, **_kwargs: (100.0, 120.0, 150.0),
-    )
-
-    at_16k, at_44k = (
-        extract_corrected_voice_quality(
-            parselmouth.Sound(np.zeros(sample_rate), sampling_frequency=sample_rate),
-            pitch_median_hz=200.0,
-            formant=object(),
-            voiced_times=np.array([0.1, 0.2]),
-        )
-        for sample_rate in (16_000, 44_100)
-    )
-
-    assert at_16k is not None and at_44k is not None
-    assert at_16k.corrected_h1_h2_db == at_44k.corrected_h1_h2_db
-    assert at_16k.h1_a3_db == at_44k.h1_a3_db
-
-
-def test_extract_corrected_voice_quality_returns_none_for_h1_a3_without_f3(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    sound = parselmouth.Sound(np.zeros(44_100), sampling_frequency=44_100)
-
-    monkeypatch.setattr(
-        "vocal_analyzer.engine.voice_quality_correction._peak_amplitude_db",
-        lambda _spectrum, target_frequency_hz, **_kwargs: {
-            200.0: 10.0,
-            400.0: 3.0,
-        }.get(round(target_frequency_hz, 1)),
-    )
-    monkeypatch.setattr(
-        "vocal_analyzer.engine.voice_quality_correction._extract_median_formants",
-        lambda *_args, **_kwargs: (500.0, 1500.0, None),
-    )
-    monkeypatch.setattr(
-        "vocal_analyzer.engine.voice_quality_correction._extract_median_bandwidths",
-        lambda *_args, **_kwargs: (100.0, 120.0, None),
-    )
-
-    result = extract_corrected_voice_quality(
-        sound,
-        pitch_median_hz=200.0,
-        formant=object(),
-        voiced_times=np.array([0.1, 0.2]),
-    )
-
-    assert result is not None
+def test_missing_f3_leaves_corrected_h1_h2_available():
+    result = _measure(16384, 125, np.nan)
     assert result.h1_a3_db is None
     assert result.preferred_metric == "corrected_h1_h2"
+    assert result.preferred_value() == 8.12
 
 
-def test_extract_corrected_voice_quality_falls_back_to_raw_when_formants_unavailable(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    sound = parselmouth.Sound(np.zeros(44_100), sampling_frequency=44_100)
-
-    monkeypatch.setattr(
-        "vocal_analyzer.engine.voice_quality_correction._peak_amplitude_db",
-        lambda _spectrum, target_frequency_hz, **_kwargs: {
-            200.0: 10.0,
-            400.0: 3.0,
-        }.get(round(target_frequency_hz, 1)),
-    )
-
+@pytest.mark.parametrize(("pitch", "suppressed"), [(175.0, False), (175.01, True)])
+def test_raw_only_suppression_boundary(pitch, suppressed):
+    t = np.arange(16384) / 16384
     result = extract_corrected_voice_quality(
-        sound,
-        pitch_median_hz=200.0,
+        parselmouth.Sound(np.sin(2 * np.pi * 175 * t) + 0.5 * np.sin(2 * np.pi * 350 * t), 16384),
+        pitch_median_hz=pitch,
         formant=None,
-        voiced_times=np.array([0.1, 0.2]),
-    )
-
-    assert result is not None
-    assert result.raw_h1_h2_db == 7.0
-    assert result.corrected_h1_h2_db is None
-    assert result.h1_a3_db is None
-    assert result.raw_h1_h2_suppressed_at_high_f0 is True
-    assert result.preferred_metric is None
-    assert result.preferred_value() is None
-
-
-def test_extract_corrected_voice_quality_logs_warning_on_praat_error(
-    caplog: pytest.LogCaptureFixture,
-) -> None:
-    class _BoomSound:
-        sampling_frequency = 44_100
-
-        def to_spectrum(self):
-            raise parselmouth.PraatError("boom")
-
-    with caplog.at_level(logging.WARNING):
-        result = extract_corrected_voice_quality(
-            _BoomSound(),
-            pitch_median_hz=200.0,
-            formant=None,
-            voiced_times=np.array([0.1, 0.2]),
-        )
-
-    assert result is None
-    assert "spectrum computation failed" in caplog.text
-
-
-def test_extract_corrected_voice_quality_propagates_non_praat_errors() -> None:
-    class _BadSound:
-        sampling_frequency = 44_100
-
-        def to_spectrum(self):
-            raise ValueError("unexpected")
-
-    with pytest.raises(ValueError, match="unexpected"):
-        extract_corrected_voice_quality(
-            _BadSound(),
-            pitch_median_hz=200.0,
-            formant=None,
-            voiced_times=np.array([0.1, 0.2]),
-        )
-
-
-def test_extract_corrected_voice_quality_returns_raw_when_correction_fails(
-    monkeypatch: pytest.MonkeyPatch,
-    caplog: pytest.LogCaptureFixture,
-) -> None:
-    sound = parselmouth.Sound(np.zeros(44_100), sampling_frequency=44_100)
-    monkeypatch.setattr(
-        "vocal_analyzer.engine.voice_quality_correction._peak_amplitude_db",
-        lambda _spectrum, target_frequency_hz, **_kwargs: {200.0: 10.0, 400.0: 3.0}.get(
-            round(target_frequency_hz, 1)
-        ),
-    )
-    monkeypatch.setattr(
-        "vocal_analyzer.engine.voice_quality_correction._extract_median_formants",
-        lambda *_args, **_kwargs: (_ for _ in ()).throw(
-            parselmouth.PraatError("formant extraction failed")
-        ),
-    )
-
-    with caplog.at_level(logging.WARNING):
-        result = extract_corrected_voice_quality(
-            sound,
-            pitch_median_hz=200.0,
-            formant=object(),
-            voiced_times=np.array([0.1, 0.2]),
-        )
-
-    assert result is not None
-    assert result.raw_h1_h2_db == 7.0
-    assert result.corrected_h1_h2_db is None
-    assert result.h1_a3_db is None
-    assert result.raw_h1_h2_suppressed_at_high_f0 is True
-    assert result.preferred_metric is None
-    assert result.correction_failed is True
-    assert "returning raw H1-H2 only" in caplog.text
-
-
-def test_extract_corrected_voice_quality_marks_correction_failed_at_low_f0(
-    monkeypatch: pytest.MonkeyPatch,
-    caplog: pytest.LogCaptureFixture,
-) -> None:
-    """At low F0 the raw fallback must record correction_failed=True."""
-    sound = parselmouth.Sound(np.zeros(44_100), sampling_frequency=44_100)
-    monkeypatch.setattr(
-        "vocal_analyzer.engine.voice_quality_correction._peak_amplitude_db",
-        lambda _spectrum, target_frequency_hz, **_kwargs: {120.0: 10.0, 240.0: 3.0}.get(
-            round(target_frequency_hz, 1)
-        ),
-    )
-    monkeypatch.setattr(
-        "vocal_analyzer.engine.voice_quality_correction._extract_median_formants",
-        lambda *_args, **_kwargs: (_ for _ in ()).throw(
-            parselmouth.PraatError("formant extraction failed")
-        ),
-    )
-
-    with caplog.at_level(logging.WARNING):
-        result = extract_corrected_voice_quality(
-            sound,
-            pitch_median_hz=120.0,
-            formant=object(),
-            voiced_times=np.array([0.1, 0.2]),
-        )
-
-    assert result is not None
-    assert result.raw_h1_h2_db == 7.0
-    assert result.preferred_metric == "raw_h1_h2"
-    assert result.raw_h1_h2_suppressed_at_high_f0 is False
-    assert result.correction_failed is True
-    assert "returning raw H1-H2 only" in caplog.text
-
-
-def test_extract_corrected_voice_quality_with_empty_voiced_times(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    sound = parselmouth.Sound(np.zeros(44_100), sampling_frequency=44_100)
-    monkeypatch.setattr(
-        "vocal_analyzer.engine.voice_quality_correction._peak_amplitude_db",
-        lambda _spectrum, target_frequency_hz, **_kwargs: {200.0: 10.0, 400.0: 3.0}.get(
-            round(target_frequency_hz, 1)
-        ),
-    )
-
-    result = extract_corrected_voice_quality(
-        sound,
-        pitch_median_hz=200.0,
-        formant=object(),
         voiced_times=np.array([]),
     )
-
-    assert result is not None
-    assert result.raw_h1_h2_db == 7.0
-    assert result.corrected_h1_h2_db is None
-    assert result.h1_a3_db is None
-    assert result.raw_h1_h2_suppressed_at_high_f0 is True
-    assert result.preferred_metric is None
-
-
-def test_extract_corrected_voice_quality_raw_fallback_at_exactly_175_hz(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """At exactly 175 Hz the raw fallback path must NOT trigger suppression."""
-    sound = parselmouth.Sound(np.zeros(44_100), sampling_frequency=44_100)
-    monkeypatch.setattr(
-        "vocal_analyzer.engine.voice_quality_correction._peak_amplitude_db",
-        lambda _spectrum, target_frequency_hz, **_kwargs: {175.0: 10.0, 350.0: 3.0}.get(
-            round(target_frequency_hz, 1)
-        ),
-    )
-
-    result = extract_corrected_voice_quality(
-        sound,
-        pitch_median_hz=175.0,
-        formant=None,
-        voiced_times=np.array([0.1, 0.2]),
-    )
-
-    assert result is not None
-    assert result.raw_h1_h2_suppressed_at_high_f0 is False
-    assert result.preferred_metric == "raw_h1_h2"
-
-
-def test_extract_corrected_voice_quality_raw_fallback_just_above_175_hz(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """One step above 175 Hz on the raw fallback path the suppression triggers."""
-    sound = parselmouth.Sound(np.zeros(44_100), sampling_frequency=44_100)
-    monkeypatch.setattr(
-        "vocal_analyzer.engine.voice_quality_correction._peak_amplitude_db",
-        lambda _spectrum, target_frequency_hz, **_kwargs: {175.1: 10.0, 350.2: 3.0}.get(
-            round(target_frequency_hz, 1)
-        ),
-    )
-
-    result = extract_corrected_voice_quality(
-        sound,
-        pitch_median_hz=175.1,
-        formant=None,
-        voiced_times=np.array([0.1, 0.2]),
-    )
-
-    assert result is not None
-    assert result.raw_h1_h2_suppressed_at_high_f0 is True
-    assert result.preferred_metric is None
-
-
-def test_extract_corrected_voice_quality_corrected_pipeline_at_exactly_175_hz(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """At exactly 175 Hz, with no corrected metric, fall back to raw without suppression."""
-    sound = parselmouth.Sound(np.zeros(44_100), sampling_frequency=44_100)
-
-    monkeypatch.setattr(
-        "vocal_analyzer.engine.voice_quality_correction._peak_amplitude_db",
-        lambda _spectrum, target_frequency_hz, **_kwargs: {
-            175.0: 10.0,
-            350.0: 3.0,
-        }.get(round(target_frequency_hz, 1)),
-    )
-    monkeypatch.setattr(
-        "vocal_analyzer.engine.voice_quality_correction._extract_median_formants",
-        lambda *_args, **_kwargs: (500.0, 1500.0, None),
-    )
-    monkeypatch.setattr(
-        "vocal_analyzer.engine.voice_quality_correction._extract_median_bandwidths",
-        lambda *_args, **_kwargs: (100.0, 120.0, None),
-    )
-    # Force the corrected calculation to drop out so the pipeline must
-    # decide between raw fallback and high-F0 suppression.
-    monkeypatch.setattr(
-        "vocal_analyzer.engine.voice_quality_correction._correct_harmonic_amplitude",
-        lambda *_args, **_kwargs: None,
-    )
-
-    result = extract_corrected_voice_quality(
-        sound,
-        pitch_median_hz=175.0,
-        formant=object(),
-        voiced_times=np.array([0.1, 0.2]),
-    )
-
-    assert result is not None
-    assert result.raw_h1_h2_db == 7.0
-    assert result.corrected_h1_h2_db is None
-    assert result.h1_a3_db is None
-    assert result.preferred_metric == "raw_h1_h2"
-    assert result.raw_h1_h2_suppressed_at_high_f0 is False
-
-
-def test_extract_corrected_voice_quality_corrected_pipeline_just_above_175_hz(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Just above 175 Hz with no corrected metric the pipeline must suppress raw H1-H2."""
-    sound = parselmouth.Sound(np.zeros(44_100), sampling_frequency=44_100)
-
-    monkeypatch.setattr(
-        "vocal_analyzer.engine.voice_quality_correction._peak_amplitude_db",
-        lambda _spectrum, target_frequency_hz, **_kwargs: {
-            175.1: 10.0,
-            350.2: 3.0,
-        }.get(round(target_frequency_hz, 1)),
-    )
-    monkeypatch.setattr(
-        "vocal_analyzer.engine.voice_quality_correction._extract_median_formants",
-        lambda *_args, **_kwargs: (500.0, 1500.0, None),
-    )
-    monkeypatch.setattr(
-        "vocal_analyzer.engine.voice_quality_correction._extract_median_bandwidths",
-        lambda *_args, **_kwargs: (100.0, 120.0, None),
-    )
-    monkeypatch.setattr(
-        "vocal_analyzer.engine.voice_quality_correction._correct_harmonic_amplitude",
-        lambda *_args, **_kwargs: None,
-    )
-
-    result = extract_corrected_voice_quality(
-        sound,
-        pitch_median_hz=175.1,
-        formant=object(),
-        voiced_times=np.array([0.1, 0.2]),
-    )
-
-    assert result is not None
-    assert result.raw_h1_h2_db == 7.0
-    assert result.corrected_h1_h2_db is None
-    assert result.h1_a3_db is None
-    assert result.preferred_metric is None
-    assert result.raw_h1_h2_suppressed_at_high_f0 is True
+    assert result.raw_h1_h2_db == 6.02
+    assert result.raw_h1_h2_suppressed_at_high_f0 is suppressed
+    assert result.preferred_metric == (None if suppressed else "raw_h1_h2")

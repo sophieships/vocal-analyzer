@@ -1,4 +1,8 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test } from 'node:test';
 import { runInNewContext } from 'node:vm';
 import { build } from 'esbuild';
@@ -10,6 +14,7 @@ import {
   compatibleSpeakerEmbedding,
   normalizeSpeakerEmbedding,
 } from '../../web/app/inference/speaker-identity';
+import { parseModelManifest, verifyAsset } from '../../web/app/packages/manifest';
 import { embedding, FakeWorker, manifest, withWorkerGlobal } from './speaker-fixture';
 
 function setup(stall = false) {
@@ -55,7 +60,6 @@ function setup(stall = false) {
     },
   };
   const inference = new BrowserSpeakerInference({
-    manifestUrl: 'https://test.invalid/runtime/manifest.json',
     runtime,
     packages,
     createWorker() {
@@ -80,6 +84,50 @@ test('artifact and preprocessing identities gate the shared inference boundary',
     { ...embedding, embedding: [NaN] },
   ])
     assert.throws(() => asPipelineEmbedding(changed), /incompatible/);
+});
+
+test('the browser accepts the ONNX Runtime shipped by the speaker package builder', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'speaker-package-'));
+  try {
+    const model = join(directory, 'voxceleb_resnet34_LM.onnx');
+    const output = join(directory, 'package');
+    await writeFile(model, 'fixture model');
+    execFileSync(
+      'python3',
+      [
+        '-c',
+        `import runpy, sys
+from unittest.mock import patch
+sys.argv = sys.argv[1:]
+with patch("vocal_analyzer.engine.neural.manifest.verify_sha256"):
+    runpy.run_path(sys.argv[0], run_name="__main__")`,
+        'web/app/inference/speaker-package.py',
+        model,
+        output,
+      ],
+      { env: { ...process.env, PYTHONPATH: 'src' } }
+    );
+    const built = parseModelManifest(
+      JSON.parse(await readFile(join(output, 'manifest.json'), 'utf8'))
+    );
+    // The model download is outside this test. Substitute its pinned hash for the stand-in's.
+    built.assets.find((asset) => asset.path === 'voxceleb_resnet34_LM.onnx')!.sha256 =
+      '7bb2f06e9df17cdf1ef14ee8a15ab08ed28e8d0ef5054ee135741560df2ec068';
+    for (const path of ['ort-wasm-simd-threaded.wasm', 'ort-wasm-simd-threaded.mjs']) {
+      const asset = built.assets.find((asset) => asset.path === path);
+      assert.ok(asset, `Missing shipped runtime asset: ${path}`);
+      await verifyAsset(await readFile(join(output, path)), asset);
+    }
+    const { inference, packages } = setup();
+    packages.status = async (id) =>
+      id === `${built.package_id}@${built.version}` ? { manifest: built } : null;
+    await withWorkerGlobal(async () => {
+      assert.deepEqual(await inference.capability(), { state: 'available' });
+    });
+    assert.equal(built.versions['onnxruntime-web'], '1.31.1');
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
 });
 
 test('inference frees acoustic heap before model allocation and releases both leases', async () => {
@@ -189,9 +237,6 @@ test('reference and session cohorts survive reload while imported legacy records
     async infer() {
       return embedding;
     },
-    async compare(_reference: unknown, embeddings: unknown[]) {
-      return embeddings.map(() => 1);
-    },
   } as unknown as BrowserSpeakerInference;
   const first = new BrowserSpeakerHistory(store, inference);
   await first.enroll(new File(['fixture'], 'test.wav'), 'Target');
@@ -215,6 +260,21 @@ test('reference and session cohorts survive reload while imported legacy records
   assert.equal(trajectory.unavailable_session_count, 2);
   assert.equal(trajectory.reference?.id, 'new');
   assert.equal(trajectory.points.length, 1);
+  assert.equal(trajectory.points[0].similarity, 1);
+  const vector = Array(256).fill(0);
+  vector[0] = 1;
+  vector[1] = 1;
+  await reloaded.saveSession({
+    session_id: 'other',
+    label: 'other',
+    timestamp: '2026-09-23',
+    speaker: normalizeSpeakerEmbedding(vector),
+  });
+  const scores = await reloaded.trajectory(['new', 'other']);
+  assert.deepEqual(
+    scores.points.map((point) => point.similarity),
+    [1, 0.000894]
+  );
   await reloaded.deleteSession('new');
   assert.equal((await reloaded.trajectory(['old'])).points.length, 0);
 });
@@ -225,7 +285,6 @@ test('speaker capabilities distinguish absent, incompatible, failed, available, 
   let installed: any = { manifest };
   let failed = false;
   const inference = new BrowserSpeakerInference({
-    manifestUrl: 'https://test.invalid/runtime/manifest.json',
     runtime: {
       reserveLive: async () => {
         throw new Error('Capability probe must not create workers');
@@ -262,7 +321,6 @@ test('cancellation during the scheduler reservation surfaces AbortError', async 
   const controller = new AbortController();
   let released = false;
   const inference = new BrowserSpeakerInference({
-    manifestUrl: 'https://test.invalid/runtime/manifest.json',
     runtime: {
       async reserveLive() {
         controller.abort();
@@ -356,3 +414,44 @@ test('inference without an installed model says to install it and leaves the mod
     packages.status = status;
     assert.equal((await inference.capability()).state, 'available');
   }));
+
+test('a cold acoustic worker extracts features from PCM without loading the analyzer', async () => {
+  const { bundledWorker } = await import('./browser-worker-fixture');
+  const { recordingFile } = await import('../../web/app/application/wav');
+  const replies: any[] = [];
+  const scope: Record<string, any> = {
+    Blob,
+    TextEncoder,
+    TextDecoder,
+    Uint8Array,
+    URL,
+    crypto,
+    get testPython() {
+      return assert.fail('Unexpected analyzer load');
+    },
+    self: { postMessage: (event: unknown) => replies.push(event) },
+  };
+  runInNewContext(await bundledWorker(), scope);
+  const samples = Int16Array.from({ length: 560 }, (_, i) => (i < 400 ? i * 50 : 0));
+  const send = async (pcm: Int16Array<ArrayBuffer>) => {
+    const audio = recordingFile([pcm.buffer], pcm.length, 16000, 'speaker.wav');
+    scope.onmessage({
+      data: {
+        kind: 'speaker-features',
+        id: 'test',
+        audio,
+        name: audio.name,
+        byteLength: audio.size,
+      },
+    });
+    await new Promise((resolve) => setImmediate(resolve));
+    return replies.shift();
+  };
+  const { features, frames } = await send(samples);
+  assert.equal(frames, 2);
+  assert.equal(features.length, 160);
+  assert.ok(features.every(Number.isFinite));
+  assert.ok(Math.abs(features[0]) > 0);
+  assert.equal(features[0], -features[80]);
+  assert.match((await send(samples.slice(0, 399))).message, /too short/);
+});

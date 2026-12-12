@@ -11,8 +11,7 @@
 // - `seedHistory(page, file)`: saves the recordings of a backup file as the learner's history.
 // - `exportAndImport(page)`: exports a backup after the step and imports it where the step
 //   context can be read back; returns the preferences read there.
-// - `startTake(page, press)`: presses Start once the take can begin, agreeing to any download the
-//   take needs first.
+// - `startTake(page, press)`: presses Start once the take can begin.
 import { createHash } from 'node:crypto';
 import { test } from '@playwright/test';
 import { expect } from './releases.mjs';
@@ -216,18 +215,23 @@ export async function adaptiveTargetRun(page, mode) {
   await chooseGoal(page);
 
   // First use: no history, so the anchor is the 180 Hz default and a usable take at 120 Hz offers
-  // 120 Hz as the starting target, once the rating is skipped. Keeping the default and discarding
-  // the take write nothing.
+  // a starting target near 120 Hz (the tenth of a hertz depends on the capture sample rate: 120.0
+  // at 16 kHz, 120.2 at 44.1 kHz, 120.3 at 48 kHz), once the rating is skipped. Keeping the default
+  // and discarding the take write nothing.
   await pickExercise(page, 'chant');
   await expect(aside(page)).toContainText('Default anchor (180 Hz)');
   const empty = await stored();
   expect(empty.records).toEqual([]);
   await take(page, mode, [[120, 1]]);
   await expectNeutral(page);
-  await expect(button(decision(page), 'Use 120 Hz as my starting target')).toHaveCount(0);
+  await expect(
+    decision(page).getByRole('button', { name: /^Use .+ as my starting target$/ })
+  ).toHaveCount(0);
   await skipRating(page);
-  await expect(decision(page)).toContainText('Your pitch sat near 120 Hz in this take.');
-  await expect(button(decision(page), 'Use 120 Hz as my starting target')).toBeVisible();
+  const offeredPitch = /Your pitch sat near (119\.[5-9]|120(?:\.[0-5])?) Hz in this take\./;
+  await expect(decision(page)).toContainText(offeredPitch);
+  const [, offeredHz] = (await decision(page).textContent()).match(offeredPitch);
+  await expect(button(decision(page), `Use ${offeredHz} Hz as my starting target`)).toBeVisible();
   await press(page, button(decision(page), 'Keep the default 180 Hz'));
   await expect(decision(page)).toContainText(
     'Next take: target stays at 180 Hz (you kept the default)'

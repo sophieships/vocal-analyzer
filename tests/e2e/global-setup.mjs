@@ -28,7 +28,7 @@ async function assembleRelease(directory, runtime) {
     output: resolve(directory, 'release'),
   };
   buildBrowserApp(paths.app);
-  for (const worker of ['pyodide-worker', 'speaker-worker']) {
+  for (const worker of ['acoustic-worker', 'speaker-worker']) {
     await copyFile(
       resolve(import.meta.dirname, 'pyodide-policy-probe.js'),
       resolve(paths.app, `assets/${worker}/pyodide-policy-probe.js`)

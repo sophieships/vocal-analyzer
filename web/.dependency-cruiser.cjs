@@ -1,5 +1,5 @@
 // TypeScript layering for web/app (ADR 0002). `make fitness` runs it from the repo root, and
-// any violation fails. docs/adr/0006-fitness-functions-in-ci.md explains the mechanism.
+// any violation fails. CONTRIBUTING.md ("Size limits") explains the metrics ratchet.
 //
 // Layers, bottom to top:
 //   application/ kernel (contracts, generated types, validators, targets, headlines, catalog)

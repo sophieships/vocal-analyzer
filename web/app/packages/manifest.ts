@@ -143,6 +143,7 @@ export function parseRuntimeManifest(value: unknown): RuntimeManifest {
     throw new Error('Unsupported application worker protocol');
   asset(data.source, true);
   asset(data.build_record);
+  // eslint-disable-next-line no-restricted-syntax -- fields validated above before narrowing
   const result = data as unknown as RuntimeManifest;
   unique(packageAssets(result));
   return result;
@@ -159,6 +160,7 @@ export function parseModelManifest(value: unknown): ModelManifest {
   data.assets.forEach((item) => asset(item));
   if (!Array.isArray(data.required_capabilities)) throw new Error('Missing model capabilities');
   if (data.source !== undefined) asset(data.source, true);
+  // eslint-disable-next-line no-restricted-syntax -- fields validated above before narrowing
   const result = data as unknown as ModelManifest;
   unique(result.assets);
   if (data.files !== undefined) {

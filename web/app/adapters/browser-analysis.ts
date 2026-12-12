@@ -1,10 +1,15 @@
+import { VOCAL_CORE_MODULE } from '../../vocal-core/module-pin';
+import { decodeSession } from '../storage/session-reports';
+import { analysisJournal, type AnalysisJournal } from '../storage/analysis-journal';
+import { carryReading } from '../application/analysis-report-payload';
+import { sha256Hex } from '../application/sha256';
 import { ApplicationError, validate } from '../application/contracts';
 import type { Contracts, ErrorInfo } from '../application/contracts';
 import { analysisTask } from '../application/job-provenance';
 import type { JobEvent } from '../application/operations';
 import { APP_CANCELED } from '../shared/cancellation';
 import type { BrowserStore } from '../storage/store';
-import type { AnalysisProvenance } from '../storage/types';
+import type { AnalysisProvenance, SessionRow, StoredSessionSummary } from '../storage/types';
 import type { BrowserAnalysisRuntime, AnalysisTask } from '../worker/scheduler';
 import { editConsumer, editToAnalyze } from '../application/browser-transcript';
 
@@ -12,10 +17,14 @@ export interface BrowserAnalysisContext {
   store: BrowserStore;
   runtime: Pick<BrowserAnalysisRuntime, 'analyze'>;
   identity: AnalysisProvenance['runtime'];
-  beforeAnalysis?: (task: AnalysisTask, signal: AbortSignal) => Promise<AnalysisTask>;
+  beforeAnalysis?: (
+    task: AnalysisTask,
+    signal: AbortSignal,
+    journal?: AnalysisJournal
+  ) => Promise<AnalysisTask>;
   /** Saves the session's speaker vector; resolves to the failure the completed job records, or null. */
   saveSpeakerVector?: (
-    session: Contracts['Session'],
+    session: Omit<Contracts['Session'], 'result'>,
     task: AnalysisTask
   ) => Promise<ErrorInfo | null>;
 }
@@ -60,34 +69,67 @@ export function createBrowserAnalysis(
       const edited = await editToAnalyze(store, claim.job, claim.provenance.rerun_of);
       const takenAt = new Date(store.now()).toISOString();
       if (edited) task.editedTranscript = edited;
-      if (ctx.beforeAnalysis) task = await ctx.beforeAnalysis(task, controller.signal);
-      const result = validate(
-        'AnalysisReport',
-        await runtime.analyze(
-          task,
-          (update) => {
-            progress.set(id, update);
-            emit(id, { type: 'progress', progress: update });
-          },
-          controller.signal
-        )
+      {
+        const { settings, config, preferences, provenance } = task;
+        const { input_sha256, stored_sha256 } = provenance;
+        // Older recordings with no input hash always run the stage afresh.
+        const journal = input_sha256
+          ? analysisJournal(store, id, generation, owner, {
+              runtimeVersion: `${ctx.identity.version}:${VOCAL_CORE_MODULE.sha256}`,
+              inputSha256: input_sha256,
+              settingsDigest: await sha256Hex(
+                new TextEncoder().encode(
+                  JSON.stringify({ settings, config, preferences, stored_sha256 })
+                )
+              ),
+            })
+          : undefined;
+        const checkpoint = await journal?.load('stage1').catch(() => undefined);
+        if (checkpoint?.payload instanceof Blob) task.checkpoint = checkpoint.payload;
+        if (ctx.beforeAnalysis)
+          task = await ctx.beforeAnalysis(
+            task,
+            controller.signal,
+            task.checkpoint ? undefined : journal
+          );
+        if (journal && !task.checkpoint) task.persist = (blob) => journal.save('stage1', blob);
+      }
+      const sourceId = claim.provenance.rerun_of;
+      if (sourceId) {
+        const summary = await store.read<StoredSessionSummary>('session_summaries', sourceId);
+        if (summary) task.previousReading = summary.reading;
+        else {
+          const source = await store.read<SessionRow>('sessions', sourceId);
+          if (source)
+            task.previousReading = (await decodeSession(source)).session.result?.reading_vowels;
+        }
+      }
+      controller.signal.throwIfAborted();
+      const output = await runtime.analyze(
+        task,
+        (update) => {
+          progress.set(id, update);
+          emit(id, { type: 'progress', progress: update });
+        },
+        controller.signal
       );
-      const session: Contracts['Session'] = {
+      const result = 'blob' in output ? output : carryReading(output, task.previousReading);
+      const index = validate('AnalysisReport', 'blob' in result ? result.index : result);
+      const session = {
         id,
         filename: claim.job.filename ?? null,
         label: claim.job.label ?? null,
         timestamp: claim.job.timestamp ?? claim.job.created_at ?? new Date().toISOString(),
         has_audio: true,
-        result,
       };
       const speakerVectorError = (await ctx.saveSpeakerVector?.(session, task)) ?? null;
-      const consumer = edited ? editConsumer(id, result, takenAt) : undefined;
+      const consumer = edited ? editConsumer(id, index, takenAt) : undefined;
       if (
         !(await store.completeJob(
           id,
           generation,
           owner,
-          session,
+          { ...session, result },
           task.modelProvenance,
           speakerVectorError,
           consumer
@@ -97,8 +139,11 @@ export function createBrowserAnalysis(
     } catch (error) {
       if (ctx && claim) {
         try {
-          if (!(await ctx.store.failJob(id, claim.generation, owner, failure(error))))
-            await publish(id);
+          // Explicit cancellation already fenced this claim and removed its checkpoint.
+          const reason = controller.signal.aborted
+            ? { code: 'INTERRUPTED', message: 'Analysis interrupted.' }
+            : failure(error);
+          if (!(await ctx.store.failJob(id, claim.generation, owner, reason))) await publish(id);
         } catch (saveError) {
           emit(id, { type: 'error', error: failure(saveError) });
         }

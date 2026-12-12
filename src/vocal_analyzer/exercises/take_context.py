@@ -149,6 +149,10 @@ class TakeSupplied(_ContextFields):
     chain_vowel: Annotated[str, MinLen(1), MaxLen(16)] | None
     chain_index: Annotated[int, Ge(1)] | None
     chain_step: Annotated[int, Ge(1), Le(5)] | None
+    passage_id: (
+        Annotated[str, StringConstraints(pattern=r"^(standard-passage|custom-[0-9a-f]{16})$")]
+        | None
+    ) = None
 
 
 @dataclass(frozen=True)

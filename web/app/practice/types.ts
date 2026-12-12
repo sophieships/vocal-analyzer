@@ -1,3 +1,4 @@
+import type { contrastPrompt, contrastTake } from './contrast';
 import type { Contracts } from '../application/contracts';
 import type * as L from '../practice-logic';
 import type * as SP from '../session-plan-logic';
@@ -85,6 +86,7 @@ export interface PracticeState {
   targetLoaded: boolean;
   take: TakeContext | null;
   takeDefinition: Exercise | null;
+  contrast?: ReturnType<typeof contrastTake>;
   takeResonanceTarget: L.Band | null;
   takeTargetLoadFailed: boolean;
   sequenceId?: string;
@@ -98,6 +100,8 @@ export interface PracticeState {
   exercisesLoading: boolean;
   exercisesStale: boolean;
   exercisesKeepPlan: boolean;
+  audibleSibilantS: number;
+  sibilants?: Contracts['RealtimePacket']['sibilants'];
   pitchSamples: number[];
   dispersionSamples: number[];
   trace: Array<number | null>;
@@ -106,8 +110,10 @@ export interface PracticeState {
   takeTrace: Array<number | null>;
   live: {
     pitchView: L.FeedbackView;
+    driftS: number;
     centerView: L.RollingView;
     dispView: L.RollingView;
+    resonanceScale: Contracts['RealtimePacket']['resonance_scale'] | null;
     level: number;
   } | null;
   startMs: number;
@@ -173,6 +179,7 @@ export interface PracticeUI {
   feedbackLock: HTMLElement;
   /** The top of the content column, where the take's interruption notices go. */
   noticeSlot: HTMLDivElement;
+  savedAnalysisSlot: HTMLDivElement;
   exercisePicker: HTMLDivElement;
   /** The sequence controls under the gauge. */
   takeRow: HTMLDivElement;
@@ -189,6 +196,8 @@ export interface PracticeUI {
   exerciseTag: HTMLElement;
   exerciseCopy: HTMLParagraphElement;
   gaugesRow: HTMLDivElement;
+  guardrail: HTMLParagraphElement;
+  contrast: ReturnType<typeof contrastPrompt>;
   feedbackControl: HTMLElement;
   contourLabel: HTMLSpanElement;
   contourPct: HTMLSpanElement;
@@ -203,6 +212,8 @@ export interface PracticeUI {
   gaugePanel: HTMLDivElement;
   /** Free practice's entry to today's session. */
   sessionEntryBtn: HTMLButtonElement;
+  exerciseStatus: HTMLParagraphElement;
+  exerciseRetryBtn: HTMLButtonElement;
   /** The guided session's block above the picker: the session header and the locked chip. */
   sessionBlock: HTMLDivElement;
   sessionHeader: ReturnType<typeof sessionHeader>;
@@ -217,6 +228,7 @@ export interface PracticeUI {
   extras: HTMLDivElement;
   /** The recap's first line on a phone: "Pitch glide take, 1:24". */
   summaryHeadline: HTMLParagraphElement;
+  closeComparison?: (event?: 'leave' | 'skip') => void;
   recapPlayer: ReturnType<typeof takePlayer>;
   ratingBlock: HTMLDivElement;
   recapScales: HTMLDivElement;

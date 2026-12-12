@@ -63,7 +63,7 @@
     position: absolute;
     inset: calc((var(--control-h-dense) - var(--target-min)) / 2) 0;
   }
-  .va-btn:disabled {
+  .va-btn:is(:disabled, [aria-disabled="true"]) {
     opacity: 0.45;
     cursor: not-allowed;
   }
@@ -122,6 +122,9 @@
     padding-right: var(--space-3-5);
     color: var(--text-2);
     font: var(--text-label);
+  }
+  .va-reading-passage-input {
+    padding-block: var(--space-2);
   }
   .va-field__box:has(.va-field__input[aria-invalid="true"]) {
     border-color: var(--error-ink);

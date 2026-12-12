@@ -18,5 +18,5 @@ from vocal_analyzer.storage.job_headlines import extract_headline_values
 )
 def test_session_headlines_tolerates_malformed_blob(blob):
     # A missing/corrupt/valueless metric yields all-None headline scalars
-    # (f0, formant_dispersion, pitch_expressiveness, duration_seconds).
-    assert extract_headline_values(blob) == (None, None, None, None)
+    # (f0, formant_dispersion, resonance_scale, pitch_expressiveness, duration_seconds).
+    assert extract_headline_values(blob) == (None, None, None, None, None)

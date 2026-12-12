@@ -38,8 +38,8 @@ web = [
     "websockets>=12",
     "python-multipart>=0.0.9",
 ]
-# Keep equal to onnxruntime-web in package.json, which the browser speaker package runs.
-neural = ["onnxruntime==1.32.0"]
+# Keep equal to onnxruntime-web in package.json and web/app/inference/speaker-runtime.json.
+neural = ["onnxruntime==1.31.1"]
 validation-comparators = [
     "librosa>=0.10",
     "opensmile>=2.6.0",
@@ -68,14 +68,14 @@ exclude = [
 ]
 
 [tool.hatch.build.targets.wheel.force-include]
-"src/vocal_analyzer/perception/artifacts/pvqd_voice_quality_v3.json" = "vocal_analyzer/perception/artifacts/pvqd_voice_quality_v3.json"
+"src/vocal_analyzer/perception/artifacts/pvqd_voice_quality_v4.json" = "vocal_analyzer/perception/artifacts/pvqd_voice_quality_v4.json"
 "src/vocal_analyzer/engine/artifacts/resonance_scale_templates_v1.json" = "vocal_analyzer/engine/artifacts/resonance_scale_templates_v1.json"
 # PEP 561 marker so downstream consumers type-check against our annotations.
 "src/vocal_analyzer/py.typed" = "vocal_analyzer/py.typed"
 
 # Wheel force-includes must survive a source-distribution build too.
 [tool.hatch.build.targets.sdist.force-include]
-"src/vocal_analyzer/perception/artifacts/pvqd_voice_quality_v3.json" = "src/vocal_analyzer/perception/artifacts/pvqd_voice_quality_v3.json"
+"src/vocal_analyzer/perception/artifacts/pvqd_voice_quality_v4.json" = "src/vocal_analyzer/perception/artifacts/pvqd_voice_quality_v4.json"
 "src/vocal_analyzer/engine/artifacts/resonance_scale_templates_v1.json" = "src/vocal_analyzer/engine/artifacts/resonance_scale_templates_v1.json"
 
 [tool.pytest.ini_options]
@@ -95,7 +95,7 @@ target-version = "py311"
 line-length = 100
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "N", "W", "UP", "B", "SIM", "RUF", "BLE", "PT011", "PT012"]
+select = ["E", "F", "I", "N", "W", "UP", "B", "SIM", "RUF", "BLE", "PT011", "PT012", "PGH003", "PGH004"]
 # Vulture codes (V1xx) in `# noqa` comments mark research API the metrics ratchet counts.
 external = ["V"]
 
@@ -165,8 +165,8 @@ dev = [
     "grimp==3.20",
     "import-linter==2.17",
     "vulture==2.16",
-    "schemathesis==4.34.1",
-    "hypothesis==6.170.17",
+    "schemathesis==4.34.4",
+    "hypothesis==6.170.27",
     # Benchmark signal helpers (EGG F0, sensitivity, klattwerk reference) import it; the
     # product never does, and it was only present through the optional extras.
     "scipy>=1.13",
@@ -185,7 +185,7 @@ pitch-bench = [
 # Stub mutants for scripts/test_audit/pseudo.py (`make test-audit-mutation`). CI does not
 # install it.
 test-audit = [
-    "mutmut==3.8.1",
+    "mutmut==3.9.0",
 ]
 
 [tool.uv]

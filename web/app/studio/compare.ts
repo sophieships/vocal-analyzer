@@ -1,4 +1,5 @@
 import * as C from './compare-logic';
+import { setControlLocked } from '../shared/control-lock';
 import { el } from '../shared/dom-helpers';
 import { AudioController } from './audio';
 import { seekTimeFromKey } from './scrub-logic';
@@ -213,7 +214,7 @@ function clear() {
 /** Disables "Re-analyze … the same way" while that re-analysis runs. */
 function setBusy(busy: boolean) {
   for (const node of host?.querySelectorAll<HTMLButtonElement>('.va-compare__method button') ?? [])
-    node.disabled = busy;
+    setControlLocked(node, busy);
 }
 
 /** The take's date, or its name when both takes fall on one day. */
@@ -338,9 +339,7 @@ function overlaySection(model: CompareModel) {
   };
 }
 
-// One headline metric: its label, the inline band-scale with the older take's dot, then the Delta
-// since the older take, or "Method changed" when the two takes were measured differently.
-function movedRow(model: CompareModel, key: string) {
+function movedRow(model: CompareModel, key: string, durationSeconds: number, mismatch: boolean) {
   const channel = CHANNEL_DISPLAY[key];
   const newer = C.headlineValue(model.b, key);
   const older = C.headlineValue(model.a, key);
@@ -354,7 +353,10 @@ function movedRow(model: CompareModel, key: string) {
     resonanceUnit()
   );
   const changed = C.methodChanged(model.a, model.b, key);
-  const words = changed ? null : HL.deltaWords(read, dateOf(model, 'a'));
+  const words =
+    mismatch || changed || older == null || newer == null
+      ? null
+      : HL.deltaWords(read, Math.abs(newer - older), durationSeconds, dateOf(model, 'a'));
   return el('div', {
     class: 'va-compare__row',
     attrs: { 'data-metric': read.metric },
@@ -368,27 +370,22 @@ function movedRow(model: CompareModel, key: string) {
         reading,
         unit: channel.unit,
         fallback: { min: channel.min, max: channel.max },
-        older: changed ? null : older,
+        older: changed && !mismatch ? null : older,
         format:
           read.unit === 'cm' ? (hz: number) => HL.valueText(SL.vtlCm(hz) ?? 0, 'cm') : undefined,
       }),
-      changed
-        ? el('div', {
-            class: 'va-compare__method',
-            children: [
-              chip({ text: 'Method changed' }),
-              el('p', {
-                class: 'va-caption',
-                text: 'The two recordings were measured with different versions of the analysis.',
-              }),
-              button({
-                label: 'Re-analyze ' + dateOf(model, 'a') + ' the same way',
-                kind: 'secondary',
-                dense: true,
-                onPress: () => model.onReanalyze?.(model.a.id),
-              }),
-            ],
+      mismatch && read.prior != null
+        ? el('p', {
+            class: 'va-caption',
+            text: dateOf(model, 'a') + ', ' + HL.valueText(read.prior, read.unit),
           })
+        : null,
+      changed
+        ? methodNote(
+            model,
+            olderMethodTake(model, key),
+            'The two recordings were measured with different analysis versions or settings.'
+          )
         : words
           ? delta(words)
           : null,
@@ -396,10 +393,101 @@ function movedRow(model: CompareModel, key: string) {
   });
 }
 
+function pitchRangeNote(model: CompareModel) {
+  const a = Number(model.a.method_versions?.pitch_range);
+  const b = Number(model.b.method_versions?.pitch_range);
+  if (!(a >= 1 && b >= 1) || a === b) return null;
+  return methodNote(
+    model,
+    a < b ? 'a' : 'b',
+    Math.min(a, b) === 1 && Math.max(a, b) >= 2
+      ? 'Pitch range now measures the gap between the 5th and 95th percentiles of voiced pitch. The earlier method used the lowest and highest frames.'
+      : 'The two recordings were measured with different pitch range methods.'
+  );
+}
+
+function olderMethodTake(model: CompareModel, key: string): TakeKey {
+  const a = Number(model.a.method_versions?.[key] ?? 0);
+  const b = Number(model.b.method_versions?.[key] ?? 0);
+  return Number.isFinite(a) && Number.isFinite(b) && b < a ? 'b' : 'a';
+}
+
+function methodNote(model: CompareModel, take: TakeKey, text: string) {
+  return el('div', {
+    class: 'va-compare__method',
+    children: [
+      chip({ text: 'Method changed' }),
+      el('p', { class: 'va-caption', text }),
+      button({
+        label: 'Re-analyze ' + dateOf(model, take) + ' the same way',
+        kind: 'secondary',
+        dense: true,
+        onPress: () => model.onReanalyze?.(model[take].id),
+      }),
+    ],
+  });
+}
+
+function resonanceScaleRow(model: CompareModel, mismatch: boolean) {
+  const cmp = C.compareResonanceScale(model.a, model.b);
+  if (!cmp) return null;
+  const labelA = dateOf(model, 'a');
+  const labelB = dateOf(model, 'b');
+  const fmt = (v: number | null) => (v == null ? '—' : v.toFixed(2) + '×');
+  const head = el('div', {
+    class: 'bs-head',
+    children: [
+      el('span', { class: 'bs-label', text: 'Resonance scale' }),
+      el('span', { class: 'bs-value', text: fmt(cmp.newer) }),
+    ],
+  });
+  let detail: HTMLElement | null = null;
+  if (cmp.changed) {
+    detail = methodNote(
+      model,
+      olderMethodTake(model, 'resonance_scale'),
+      'The two recordings were measured with different resonance scale methods.'
+    );
+  } else if (cmp.deltaPct != null) {
+    const rounded = Math.round(cmp.deltaPct * 10) / 10;
+    const text = cmp.steady
+      ? 'steady since ' + labelA + ' (' + fmt(cmp.older) + ' → ' + fmt(cmp.newer) + ')'
+      : (rounded > 0 ? '+' + rounded.toFixed(1) + '% brighter' : rounded.toFixed(1) + '% darker') +
+        ' than ' +
+        labelA +
+        ' (' +
+        fmt(cmp.older) +
+        ' → ' +
+        fmt(cmp.newer) +
+        ')';
+    detail = delta({ kind: cmp.steady ? 'steady' : 'plain', text });
+  } else if (!mismatch || cmp.newer == null || cmp.older == null) {
+    const notes: string[] = [];
+    if (cmp.older == null) notes.push(labelA + ': ' + (cmp.olderNote ?? 'not measured'));
+    if (cmp.newer == null) notes.push(labelB + ': ' + (cmp.newerNote ?? 'not measured'));
+    detail = el('p', { class: 'va-caption', text: 'Withheld — ' + notes.join('; ') + '.' });
+  }
+  return el('div', {
+    class: 'va-compare__row',
+    attrs: { 'data-metric': 'resonance_scale' },
+    children: [
+      head,
+      mismatch && cmp.older != null
+        ? el('p', { class: 'va-caption', text: labelA + ', ' + fmt(cmp.older) })
+        : null,
+      detail,
+    ],
+  });
+}
+
 function movedSection(model: CompareModel) {
-  const rows = KEYS.map((key) => movedRow(model, key)).filter(
+  const duration = Math.min(C.recordingDuration(model.a), C.recordingDuration(model.b));
+  const reason = C.setupReason(model.a.audio_info, model.b.audio_info);
+  const rows = KEYS.map((key) => movedRow(model, key, duration, !!reason)).filter(
     (row): row is HTMLDivElement => row !== null
   );
+  const scaleRow = resonanceScaleRow(model, !!reason);
+  if (scaleRow) rows.push(scaleRow);
   const legend = chartLegend('neutral', [
     { sample: 'dot', label: dateOf(model, 'b') },
     { sample: 'older-dot', label: dateOf(model, 'a') },
@@ -409,6 +497,18 @@ function movedSection(model: CompareModel) {
     attrs: { 'aria-label': 'What moved' },
     children: [
       sectionHeader({ title: 'What moved', controls: [legend] }),
+      reason
+        ? el('div', {
+            class: 'va-compare__method',
+            children: [
+              chip({ text: 'Recording setup changed' }),
+              el('p', {
+                class: 'va-caption',
+                text: reason + ' We can’t tell whether your voice changed.',
+              }),
+            ],
+          })
+        : null,
       ...(rows.length
         ? rows
         : [
@@ -417,6 +517,7 @@ function movedSection(model: CompareModel) {
               text: 'These recordings share no measurement to compare.',
             }),
           ]),
+      pitchRangeNote(model),
     ],
   });
 }

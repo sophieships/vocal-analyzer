@@ -13,6 +13,7 @@ import { el } from '../shared/dom-helpers';
 import { channelScale, metricExplain, syncHeader, type ReadingInput } from './reading';
 import * as L from './studio-logic';
 import type { Metric } from './types';
+import { passageSummary } from './passage-vowels';
 import * as vowels from './vowel-charts';
 
 export interface MeasurementsInput extends ReadingInput {
@@ -141,9 +142,9 @@ function vowelFamily(input: MeasurementsInput) {
     console.warn('vowel charts failed', e);
     input.notice("Couldn't draw the vowel charts", e instanceof Error ? e.message : String(e));
   }
-  return charts.length
-    ? family('Vowels', [el('div', { class: 'va-measures__charts', children: charts })], [])
-    : null;
+  const lead = passageSummary(input.result);
+  if (charts.length) lead.push(el('div', { class: 'va-measures__charts', children: charts }));
+  return lead.length ? family('Vowels', lead, []) : null;
 }
 
 function unmeasured(input: ReadingInput) {

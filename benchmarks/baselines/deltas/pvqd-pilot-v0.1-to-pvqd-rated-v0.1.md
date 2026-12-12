@@ -16,6 +16,8 @@ validation report.
 
 ## Metric shifts
 
+**Runs** — `benchmarks.baseline_delta` from `benchmarks.run` (`pvqd-pilot`), 2026-05-31 at `ae3ac28a8` → 2026-06-02 at `283c04f4f`.
+
 | Metric | Count | Mean Δ | Median Δ | Max \|Δ\| |
 |---|---|---|---|---|
 | `formants.f1_median` | 3 | +0.00 | +0.00 | 0.00 |

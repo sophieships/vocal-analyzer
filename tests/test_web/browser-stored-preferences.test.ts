@@ -4,6 +4,26 @@ import test from 'node:test';
 import { rewriteArchive, saved, setup, restoredRecordings } from './browser-store-fixture';
 import { request, transaction } from '../../web/app/storage/database';
 
+test('switching to Standard keeps the custom passage in browser preferences', async () => {
+  const { store } = await setup();
+  await store.patchPreferences(
+    { reading_passage: { mode: 'custom', text: 'Buses stop here.' } },
+    0
+  );
+  await store.patchPreferences(
+    { reading_passage: { mode: 'standard', text: 'Buses stop here.' } },
+    1
+  );
+  await assert.rejects(
+    store.patchPreferences({ reading_passage: { mode: 'custom', text: 'a'.repeat(501) } }, 2)
+  );
+  assert.deepEqual((await store.getPreferences()).value.reading_passage, {
+    mode: 'standard',
+    text: 'Buses stop here.',
+  });
+  store.close();
+});
+
 test('preferences saved with Home and Studio layouts read and save without them', async () => {
   const { store } = await setup();
   const value = {
