@@ -10,39 +10,46 @@ is a separate self-report.
 
 ## Findings
 
-- **Whole vowels.** At 220 to below 300 Hz the expected association of
-  lower H1–H2 with greater contact reverses after correction on /i/ and /u/.
-  The signed correlations change from 0.245 to −0.113 and from 0.206 to
-  −0.114. These are pooled correlations. They do not imply a reversal for
-  each speaker. The /a/ result stays positive.
-- **Tracking.** In speech, median within-speaker Spearman correlation for
-  negated corrected `H1*-H2*` falls from 0.475 below 160 Hz to 0.097 at
-  220 Hz and above. Only six speakers contribute to the high band.
-  In SVD the corresponding high-band correlations are 0.050 for negated
-  `H1*-H2*` and 0.118 for negated `H1*-A3*`. No high-band microphone cue
-  has a positive correlation above 0.20 in either table.
-- **Matched vowels.** The level-adjusted Balance+A3 composite orders CQ
-  across recordings with mean speaker concordance 0.587, 0.581 and 0.617
-  from low to high F0. The high-band result uses 281 pairs from 87 speakers.
-  Alpha alone scores 0.620 there. Within a recording the composite scores
-  0.525 at high F0, with an interval spanning chance. Across speech
-  recordings the same high-band comparison has only 46 pairs. Different
-  vowels and consonants remain possible explanations there.
-- **Synthetic control.** At high F0 the median signed normal minus breathy
-  difference remains positive for negated `H1*-A3*` (+4.89 dB) and nearly
-  vanishes for negated `H1*-H2*` (−0.28 dB). The first result does not
-  transfer to strong within-speaker tracking of contact. OPENGLOT I has
-  creaky and whispery settings but no pressed setting.
+An earlier single-microphone CQ benchmark reported within-speaker Spearman
+rho at ≥220 Hz of 0.194 for speech and 0.190 for sustained vowels, using a
+different estimator and excerpt selection.
+
+- **Whole vowels.** At 220 to below 300 Hz, lower H1–H2 is associated with
+  greater contact on /i/ and /u/. Formant correction removes the clear
+  positive association. Both corrected 95% intervals include zero, so the
+  data do not establish a reversal. The paired drop in pooled rho is 0.367
+  on /i/ and 0.297 on /u/, with both intervals above zero. The /a/
+  association remains positive.
+- **Tracking.** At ≥220 Hz the strongest SVD cue within speaker and vowel
+  is `-(H1-H2)` (median speaker rho 0.203). Corrected `-(H1*-H2*)` scores
+  −0.004 and `-(H1*-A3*)` scores −0.022. In speech, corrected
+  `-(H1*-H2*)` falls from 0.482 below 160 Hz to 0.029 at ≥220 Hz.
+  Balance+A3 leads high-band speech at 0.190. Of 438 high-band speech
+  excerpts, 436 from ten speakers qualify for tracking.
+- **Matched vowels.** With original RMS levels matched within 1 dB,
+  Balance+A3 orders CQ between recordings with mean speaker concordance
+  0.592, 0.582 and 0.608 from low to high F0. At ≥220 Hz, Alpha scores
+  0.611 (95% CI 0.540 to 0.684) and Balance+A3 scores 0.608 (0.536 to
+  0.680) on 337 pairs from 95 speakers. Within recordings, Balance+A3
+  scores 0.529. Contact differences are small. Median absolute CQ
+  difference is 0.008 (IQR 0.004–0.016) across the 2,247 high-band
+  within-recording pairs versus 0.031 (0.013–0.056) between recordings.
+  The 150 high-band speech pairs lack vowel matching.
+- **Synthetic control.** At ≥220 Hz, the median normal minus breathy
+  difference is +7.49 dB for `-(H1-H2)` and −0.28 dB for `-(H1*-H2*)`.
+  The contrast collapses at the formant correction step. The +4.89 dB
+  difference for `-(H1*-A3*)` does not transfer to strong contact tracking.
+  OPENGLOT I has creaky and whispery settings but no pressed setting.
 
 ## Reproduction and inputs
 
-**Run** — `make bench-vocal-weight` on 2026-12-11 at `e7ebed0da` with
+**Run** — `make bench-vocal-weight` on 2026-12-12 at `ff50d74fb` with
 Python 3.11. Run after [contributor setup](../../CONTRIBUTING.md#set-up).
 Set `VOCAL_ANALYZER_DATA_DIR` and `VOCAL_ANALYZER_CONFIG_DIR` to temporary
-directories. The command retrieves
-missing public inputs, checks the cache and writes `rows.json` and
-`tables.md` under `benchmarks/.artifacts/vocal-weight/`. Set
-`VOCAL_WEIGHT_ARGS="--workers 8"` to choose the process count. Keep
+directories. The command retrieves missing public inputs (about 3 GB
+with an empty cache), verifies them and writes `rows.json` and `tables.md`
+under `benchmarks/.artifacts/vocal-weight/`. Set
+`VOCAL_WEIGHT_ARGS="--workers 9"` to reproduce the process count. Keep
 recordings and per-unit data local. Only aggregates appear below.
 
 - [Saarbrücken Voice Database](SVD_EGG.md), Zenodo 16874898, CC BY 4.0.
@@ -50,8 +57,8 @@ recordings and per-unit data local. Only aggregates appear below.
   and glide tasks including short files. Verify the 6,432 member names,
   sizes and CRCs against one pinned SHA-256. Of 3,216 pairs, discard 32
   repeats of byte-identical microphone files within speaker, keeping the
-  first in that task order. 2,816 files from 264 speakers supply whole-file
-  CQ medians. Three of those have no eligible excerpt.
+  first in that task order. 3,126 files from 268 speakers supply whole-file
+  CQ medians. Sixteen of those have no eligible excerpt.
 - [PTDB-TUG](ptdb_tug.py), Pirker et al. (2011), ODbL 1.0, and
   [CMU ARCTIC](arctic_egg.py), Kominek and Black (2004), CMU ARCTIC
   license. The [selection](vocal_weight_prompts.csv) fixes 40 MIC/LAR
@@ -62,8 +69,10 @@ recordings and per-unit data local. Only aggregates appear below.
   These selections have no aligned vowel labels. Speech comparisons match
   pitch and level only. The [PVQD](pvqd.py) cache contains 296 rated
   recordings. Its ratings supply neither paired weight judgments nor CQ.
-- [OPENGLOT I](OPENGLOT.md), *Speech Communication* (2019),
-  DOI 10.1016/j.specom.2019.01.005, research use with citation. Use the
+- The public [AVID effort suite](AVID.md) varies vocal intensity, so its
+  effort labels cannot serve as level-matched weight judgments.
+- [OPENGLOT I](OPENGLOT.md), [Alku et al. (2019)](https://doi.org/10.1016/j.specom.2019.01.005),
+  *Speech Communication*, research use with citation. Use the
   pinned 336 pressure signals, zero human speakers. Match each of three
   non-normal conditions to normal on the same synthetic vowel and nominal
   F0. Six vowels and 14 F0 settings yield 84 pairs per contrast. No listener
@@ -72,21 +81,34 @@ recordings and per-unit data local. Only aggregates appear below.
 ## Measurement and scoring
 
 The [hybrid reader](egg_contact.py) operates on native EGG. Apply a
-zero-phase fourth-order 30–5,000 Hz Butterworth band-pass. Orient the
-steeper flank as closure only at a median derivative ratio of at least
-2:1 in voiced 20 ms blocks. Refine smoothed derivative peaks on the
-unsmoothed derivative. CQ is the fraction of a closure-to-closure period
+zero-phase fourth-order 30–5,000 Hz Butterworth band-pass.
+Fix closure polarity using the [dEGG convention](egg_f0.py). SVD and
+PTDB-TUG use positive peaks and ARCTIC uses negative peaks. All files
+with at least 2:1 median derivative asymmetry in voiced blocks agreed
+within each corpus. Requiring that asymmetry excluded 96 of 101 PTDB
+files with median EGG F0 ≥220 Hz. Fixed polarity retains near-symmetric
+waveforms without selecting on closure sharpness.
+
+Refine smoothed derivative peaks on the unsmoothed derivative.
+CQ is the fraction of a closure-to-closure period
 from the positive derivative peak to the first falling crossing after the
-maximum at 3/7 of the cycle range above its minimum. Its complement is
-the remaining fraction of the period. This threshold estimate depends on
-electrode contact and waveform shape.
+maximum at 3/7 of the cycle range above its minimum
+([Howard, 1995](https://doi.org/10.1016/S0892-1997%2805%2980250-4)).
+The estimate depends on electrode contact and waveform shape.
 
 Require cycle F0 of 50–1,200 Hz within 50 cents of EGG autocorrelation,
 amplitude above the file noise floor, and both hybrid and 35% crossing
-quotients strictly between zero and one. Average CQ and take median F0 over
-at least three valid cycle midpoints per 40 ms frame, every 10 ms.
+quotients strictly between zero and one. Set the floor to twice the 20th
+percentile of unvoiced 20 ms block ranges, capped at 10% of the median
+voiced range. Use zero if either group is absent. Average CQ and take
+median F0 over at least three valid cycle midpoints per 40 ms frame,
+every 10 ms.
 Whole-file SVD diagnostics use medians over eligible frames and the entire
-microphone waveform. The raw and corrected columns use the same files.
+microphone waveform. The raw and corrected columns correlate
+CQ with negated H1–H2 before and after correction on identical files.
+Resample speakers with all their files together for both correlations and
+their paired difference. All intervals use the 2.5th and 97.5th percentiles
+of 5,000 speaker bootstrap draws (seed 11403).
 
 For excerpts take 13 consecutive usable frame centers, their median CQ
 and F0, and the corresponding 160 ms of sound. Shift by the file's
@@ -121,17 +143,19 @@ exploratory cross-validation on public data, with no independent listener
 holdout.
 
 - **Tracking** cells give the median speaker correlation (excerpts/speakers).
-  Require five measured excerpts per speaker in the band and variation
-  on both axes. SVD tracking mixes vowels within speaker.
+  Rank within speaker and band, separately for each SVD vowel. Require
+  five measured excerpts and variation on both axes per group. Average
+  eligible vowel correlations equally within speaker before taking the
+  median across speakers.
 - **Concordance** cells give the mean of speaker-specific fractions ordered
   correctly (pairs/speakers). Match within speaker, band and, for SVD,
   vowel. Require ≤50 cents and ≤1 dB original RMS difference. Greedily
   take disjoint pairs in ascending sum of squared differences scaled by
   those tolerances, breaking ties in input order. Form between-recording
   and within-recording sets independently. Skip equal CQ and missing
-  readings. Count tied predictions as 0.5. Chance is 0.5. The composite
-  interval uses 5,000 percentile bootstrap draws of speakers with fixed
-  predictions, seed 11403. Small speaker counts make intervals unstable.
+  readings. Count tied predictions as 0.5. Chance is 0.5. Hold predictions fixed
+  when resampling speakers for the Alpha and Balance+A3 intervals.
+  Small speaker counts make intervals unstable.
 - **Synthetic differences** give the median signed normal minus alternative
   (pairs), in dB except slope in dB/octave. A dash denotes no estimate.
   Positive values mean a larger oriented cue for normal phonation.
@@ -140,17 +164,17 @@ holdout.
 
 | Corpus | Files | Speakers | Kept files | Kept speakers | <160 | 160 to <220 | ≥220 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| svd | 3184 | 268 | 2813 | 264 | 7338 | 5412 | 5609 |
-| ptdb | 800 | 20 | 491 | 18 | 1462 | 978 | 129 |
+| svd | 3184 | 268 | 3110 | 268 | 7921 | 5763 | 6532 |
+| ptdb | 800 | 20 | 770 | 20 | 1830 | 1722 | 419 |
 | arctic | 600 | 3 | 594 | 3 | 2138 | 1393 | 19 |
 
 ## SVD whole recordings · pooled 220 to <300 Hz
 
-| Vowel | Files | Speakers | Raw rho | Corrected rho |
-| --- | --- | --- | --- | --- |
-| a | 211 | 115 | 0.258 | 0.261 |
-| i | 262 | 123 | 0.245 | -0.113 |
-| u | 271 | 127 | 0.206 | -0.114 |
+| Vowel | Files | Speakers | Raw rho | 95% CI | Corrected rho | 95% CI | Raw minus corrected | 95% CI |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| a | 249 | 126 | 0.192 | 0.039 to 0.347 | 0.236 | 0.090 to 0.381 | -0.044 | -0.096 to 0.008 |
+| i | 304 | 135 | 0.252 | 0.112 to 0.385 | -0.114 | -0.253 to 0.033 | 0.367 | 0.102 to 0.616 |
+| u | 294 | 133 | 0.210 | 0.068 to 0.342 | -0.087 | -0.215 to 0.045 | 0.297 | 0.062 to 0.516 |
 
 ## SVD vowels
 
@@ -158,54 +182,56 @@ holdout.
 
 | Cue | <160 | 160 to <220 | ≥220 |
 | --- | --- | --- | --- |
-| EGG F0 | 0.164 (7321/149) | 0.229 (5325/192) | -0.038 (5594/141) |
-| RMS level | 0.050 (7321/149) | -0.161 (5325/192) | -0.175 (5594/141) |
-| `-(H1-H2)` | 0.434 (7320/149) | -0.015 (5325/192) | -0.062 (5594/141) |
-| `-(H1*-H2*)` | 0.185 (7320/149) | 0.055 (5325/192) | 0.050 (5594/141) |
-| `-(H1*-A3*)` | 0.184 (7320/149) | 0.104 (5325/192) | 0.118 (5594/141) |
-| Slope | 0.080 (7321/149) | 0.320 (5325/192) | 0.087 (5594/141) |
-| Alpha | -0.037 (7321/149) | -0.137 (5325/192) | -0.254 (5594/141) |
-| -Hammarberg | 0.021 (7321/149) | 0.154 (5325/192) | -0.031 (5594/141) |
-| CPPS | 0.099 (7321/149) | 0.007 (5325/192) | 0.000 (5141/141) |
-| HNR | 0.151 (7321/149) | 0.108 (5325/192) | 0.100 (5594/141) |
-| Balance | 0.041 (7321/149) | 0.160 (5325/192) | -0.066 (5594/141) |
-| Balance+A3 | 0.065 (7320/149) | 0.149 (5325/192) | -0.024 (5594/141) |
+| EGG F0 | 0.095 (7849/151) | 0.085 (5453/184) | -0.126 (6426/146) |
+| RMS level | 0.190 (7849/151) | 0.014 (5453/184) | -0.088 (6426/146) |
+| `-(H1-H2)` | 0.370 (7848/151) | 0.176 (5453/184) | 0.203 (6426/146) |
+| `-(H1*-H2*)` | 0.240 (7848/151) | 0.058 (5453/184) | -0.004 (6426/146) |
+| `-(H1*-A3*)` | 0.148 (7848/151) | 0.005 (5453/184) | -0.022 (6426/146) |
+| Slope | 0.049 (7849/151) | 0.116 (5453/184) | -0.016 (6426/146) |
+| Alpha | 0.100 (7849/151) | 0.114 (5453/184) | 0.042 (6426/146) |
+| -Hammarberg | 0.083 (7849/151) | 0.080 (5453/184) | 0.102 (6426/146) |
+| CPPS | 0.169 (7849/151) | 0.112 (5453/184) | 0.113 (5745/144) |
+| HNR | 0.071 (7849/151) | 0.043 (5453/184) | -0.028 (6426/146) |
+| Balance | 0.091 (7849/151) | 0.130 (5453/184) | 0.081 (6426/146) |
+| Balance+A3 | 0.116 (7848/151) | 0.128 (5453/184) | 0.090 (6426/146) |
 
 ### Between recordings · mean within-speaker concordance
 
 | Cue | <160 | 160 to <220 | ≥220 |
 | --- | --- | --- | --- |
-| EGG F0 | 0.566 (390/97) | 0.442 (276/92) | 0.496 (281/87) |
-| RMS level | 0.520 (390/97) | 0.494 (276/92) | 0.503 (281/87) |
-| `-(H1-H2)` | 0.634 (390/97) | 0.550 (276/92) | 0.558 (281/87) |
-| `-(H1*-H2*)` | 0.594 (390/97) | 0.504 (276/92) | 0.521 (281/87) |
-| `-(H1*-A3*)` | 0.595 (390/97) | 0.545 (276/92) | 0.560 (281/87) |
-| Slope | 0.518 (390/97) | 0.479 (276/92) | 0.543 (281/87) |
-| Alpha | 0.570 (390/97) | 0.537 (276/92) | 0.620 (281/87) |
-| -Hammarberg | 0.550 (390/97) | 0.550 (276/92) | 0.561 (281/87) |
-| CPPS | 0.506 (390/97) | 0.596 (276/92) | 0.589 (259/79) |
-| HNR | 0.479 (390/97) | 0.452 (276/92) | 0.531 (281/87) |
-| Balance | 0.559 (390/97) | 0.546 (276/92) | 0.587 (281/87) |
-| Balance+A3 | 0.587 (390/97) | 0.581 (276/92) | 0.617 (281/87) |
-| Balance+A3 95% CI | 0.519 to 0.658 | 0.503 to 0.659 | 0.540 to 0.694 |
+| EGG F0 | 0.552 (437/106) | 0.462 (302/97) | 0.496 (337/95) |
+| RMS level | 0.520 (437/106) | 0.473 (302/97) | 0.490 (337/95) |
+| `-(H1-H2)` | 0.641 (437/106) | 0.550 (302/97) | 0.545 (337/95) |
+| `-(H1*-H2*)` | 0.615 (437/106) | 0.532 (302/97) | 0.510 (337/95) |
+| `-(H1*-A3*)` | 0.591 (437/106) | 0.554 (302/97) | 0.542 (337/95) |
+| Slope | 0.509 (437/106) | 0.483 (302/97) | 0.522 (337/95) |
+| Alpha | 0.586 (437/106) | 0.541 (302/97) | 0.611 (337/95) |
+| -Hammarberg | 0.554 (437/106) | 0.536 (302/97) | 0.551 (337/95) |
+| CPPS | 0.497 (437/106) | 0.579 (302/97) | 0.566 (305/87) |
+| HNR | 0.462 (437/106) | 0.455 (302/97) | 0.527 (337/95) |
+| Balance | 0.560 (437/106) | 0.544 (302/97) | 0.572 (337/95) |
+| Balance+A3 | 0.592 (437/106) | 0.582 (302/97) | 0.608 (337/95) |
+| Alpha 95% CI | 0.525 to 0.649 | 0.462 to 0.618 | 0.540 to 0.684 |
+| Balance+A3 95% CI | 0.526 to 0.657 | 0.507 to 0.654 | 0.536 to 0.680 |
 
 ### Within recordings · mean within-speaker concordance
 
 | Cue | <160 | 160 to <220 | ≥220 |
 | --- | --- | --- | --- |
-| EGG F0 | 0.513 (2555/151) | 0.490 (1914/198) | 0.508 (1914/142) |
-| RMS level | 0.540 (2555/151) | 0.488 (1914/198) | 0.501 (1914/142) |
-| `-(H1-H2)` | 0.585 (2555/151) | 0.566 (1914/198) | 0.561 (1914/142) |
-| `-(H1*-H2*)` | 0.553 (2555/151) | 0.505 (1914/198) | 0.523 (1914/142) |
-| `-(H1*-A3*)` | 0.514 (2555/151) | 0.485 (1914/198) | 0.488 (1914/142) |
-| Slope | 0.536 (2555/151) | 0.495 (1914/198) | 0.517 (1914/142) |
-| Alpha | 0.531 (2555/151) | 0.523 (1914/198) | 0.524 (1914/142) |
-| -Hammarberg | 0.515 (2555/151) | 0.500 (1914/198) | 0.537 (1914/142) |
-| CPPS | 0.520 (2555/151) | 0.528 (1914/198) | 0.547 (1757/141) |
-| HNR | 0.507 (2555/151) | 0.499 (1914/198) | 0.524 (1914/142) |
-| Balance | 0.560 (2555/151) | 0.501 (1914/198) | 0.519 (1914/142) |
-| Balance+A3 | 0.554 (2555/151) | 0.490 (1914/198) | 0.525 (1914/142) |
-| Balance+A3 95% CI | 0.526 to 0.582 | 0.457 to 0.523 | 0.495 to 0.556 |
+| EGG F0 | 0.511 (2751/156) | 0.496 (2025/203) | 0.510 (2247/152) |
+| RMS level | 0.545 (2751/156) | 0.490 (2025/203) | 0.487 (2247/152) |
+| `-(H1-H2)` | 0.584 (2751/156) | 0.563 (2025/203) | 0.566 (2247/152) |
+| `-(H1*-H2*)` | 0.551 (2751/156) | 0.501 (2025/203) | 0.533 (2247/152) |
+| `-(H1*-A3*)` | 0.508 (2751/156) | 0.487 (2025/203) | 0.491 (2247/152) |
+| Slope | 0.530 (2751/156) | 0.492 (2025/203) | 0.517 (2247/152) |
+| Alpha | 0.521 (2751/156) | 0.516 (2025/203) | 0.521 (2247/152) |
+| -Hammarberg | 0.515 (2751/156) | 0.495 (2025/203) | 0.537 (2247/152) |
+| CPPS | 0.522 (2751/156) | 0.526 (2025/203) | 0.541 (2005/150) |
+| HNR | 0.520 (2751/156) | 0.504 (2025/203) | 0.512 (2247/152) |
+| Balance | 0.548 (2751/156) | 0.496 (2025/203) | 0.520 (2247/152) |
+| Balance+A3 | 0.544 (2751/156) | 0.480 (2025/203) | 0.529 (2247/152) |
+| Alpha 95% CI | 0.498 to 0.545 | 0.483 to 0.550 | 0.492 to 0.551 |
+| Balance+A3 95% CI | 0.519 to 0.570 | 0.447 to 0.511 | 0.500 to 0.559 |
 
 ## PTDB-TUG and ARCTIC speech
 
@@ -213,36 +239,37 @@ holdout.
 
 | Cue | <160 | 160 to <220 | ≥220 |
 | --- | --- | --- | --- |
-| EGG F0 | -0.093 (3599/16) | -0.182 (2363/12) | -0.099 (144/6) |
-| RMS level | 0.204 (3599/16) | 0.046 (2363/12) | -0.018 (144/6) |
-| `-(H1-H2)` | 0.364 (3599/16) | 0.160 (2363/12) | 0.181 (144/6) |
-| `-(H1*-H2*)` | 0.475 (3598/16) | 0.188 (2363/12) | 0.097 (144/6) |
-| `-(H1*-A3*)` | 0.025 (3598/16) | 0.016 (2363/12) | 0.039 (144/6) |
-| Slope | -0.082 (3599/16) | -0.102 (2363/12) | -0.089 (144/6) |
-| Alpha | 0.206 (3599/16) | 0.082 (2363/12) | 0.172 (144/6) |
-| -Hammarberg | 0.049 (3599/16) | 0.015 (2363/12) | 0.141 (144/6) |
-| CPPS | 0.227 (3599/16) | 0.149 (2363/12) | 0.040 (144/6) |
-| HNR | -0.163 (3599/16) | -0.121 (2363/12) | -0.103 (144/6) |
-| Balance | 0.070 (3599/16) | 0.004 (2363/12) | 0.097 (144/6) |
-| Balance+A3 | 0.076 (3598/16) | -0.007 (2363/12) | 0.047 (144/6) |
+| EGG F0 | -0.016 (3961/17) | -0.271 (3110/16) | -0.051 (436/10) |
+| RMS level | 0.276 (3961/17) | 0.037 (3110/16) | 0.088 (436/10) |
+| `-(H1-H2)` | 0.325 (3961/17) | 0.234 (3110/16) | 0.173 (436/10) |
+| `-(H1*-H2*)` | 0.482 (3960/17) | 0.233 (3110/16) | 0.029 (436/10) |
+| `-(H1*-A3*)` | 0.015 (3960/17) | 0.030 (3110/16) | 0.078 (436/10) |
+| Slope | -0.119 (3961/17) | -0.059 (3110/16) | 0.026 (436/10) |
+| Alpha | 0.178 (3961/17) | 0.033 (3110/16) | 0.188 (436/10) |
+| -Hammarberg | 0.004 (3961/17) | -0.020 (3110/16) | 0.136 (436/10) |
+| CPPS | 0.174 (3961/17) | 0.149 (3110/16) | -0.007 (436/10) |
+| HNR | -0.146 (3961/17) | -0.117 (3110/16) | -0.169 (436/10) |
+| Balance | 0.058 (3961/17) | -0.035 (3110/16) | 0.160 (436/10) |
+| Balance+A3 | 0.051 (3960/17) | -0.022 (3110/16) | 0.190 (436/10) |
 
 ### Between recordings · mean within-speaker concordance
 
 | Cue | <160 | 160 to <220 | ≥220 |
 | --- | --- | --- | --- |
-| EGG F0 | 0.491 (1583/15) | 0.527 (1074/12) | 0.255 (46/6) |
-| RMS level | 0.486 (1583/15) | 0.485 (1074/12) | 0.362 (46/6) |
-| `-(H1-H2)` | 0.566 (1583/15) | 0.598 (1074/12) | 0.655 (46/6) |
-| `-(H1*-H2*)` | 0.584 (1583/15) | 0.609 (1074/12) | 0.681 (46/6) |
-| `-(H1*-A3*)` | 0.540 (1583/15) | 0.476 (1074/12) | 0.566 (46/6) |
-| Slope | 0.532 (1583/15) | 0.432 (1074/12) | 0.351 (46/6) |
-| Alpha | 0.490 (1583/15) | 0.481 (1074/12) | 0.680 (46/6) |
-| -Hammarberg | 0.549 (1583/15) | 0.492 (1074/12) | 0.543 (46/6) |
-| CPPS | 0.521 (1583/15) | 0.546 (1074/12) | 0.622 (46/6) |
-| HNR | 0.468 (1583/15) | 0.510 (1074/12) | 0.408 (46/6) |
-| Balance | 0.531 (1583/15) | 0.461 (1074/12) | 0.573 (46/6) |
-| Balance+A3 | 0.538 (1583/15) | 0.456 (1074/12) | 0.560 (46/6) |
-| Balance+A3 95% CI | 0.476 to 0.616 | 0.360 to 0.518 | 0.388 to 0.763 |
+| EGG F0 | 0.491 (1736/16) | 0.409 (1397/16) | 0.368 (150/10) |
+| RMS level | 0.464 (1736/16) | 0.512 (1397/16) | 0.403 (150/10) |
+| `-(H1-H2)` | 0.566 (1736/16) | 0.616 (1397/16) | 0.586 (150/10) |
+| `-(H1*-H2*)` | 0.575 (1736/16) | 0.548 (1397/16) | 0.607 (150/10) |
+| `-(H1*-A3*)` | 0.494 (1736/16) | 0.568 (1397/16) | 0.453 (150/10) |
+| Slope | 0.483 (1736/16) | 0.560 (1397/16) | 0.483 (150/10) |
+| Alpha | 0.527 (1736/16) | 0.504 (1397/16) | 0.542 (150/10) |
+| -Hammarberg | 0.560 (1736/16) | 0.493 (1397/16) | 0.496 (150/10) |
+| CPPS | 0.517 (1736/16) | 0.518 (1397/16) | 0.501 (150/10) |
+| HNR | 0.489 (1736/16) | 0.463 (1397/16) | 0.407 (150/10) |
+| Balance | 0.545 (1736/16) | 0.481 (1397/16) | 0.514 (150/10) |
+| Balance+A3 | 0.556 (1736/16) | 0.506 (1397/16) | 0.482 (150/10) |
+| Alpha 95% CI | 0.471 to 0.603 | 0.437 to 0.564 | 0.383 to 0.671 |
+| Balance+A3 95% CI | 0.506 to 0.628 | 0.466 to 0.542 | 0.411 to 0.544 |
 
 ## OPENGLOT I · median paired difference
 
