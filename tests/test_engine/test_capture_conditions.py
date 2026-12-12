@@ -54,7 +54,8 @@ def test_speech_resampled_to_8khz_is_narrowband_even_at_nyquist() -> None:
     result = analyze_sound(speech)
     assert result.audio_info.effective_bandwidth_hz == 4000
     evidence = result.metric_evidence["resonance"]
-    assert "low_effective_bandwidth" in evidence.reasons
+    assert "sample_rate_below_16khz" in evidence.reasons
+    assert "low_effective_bandwidth" not in evidence.reasons
     assert evidence.confidence == "unavailable"
 
 

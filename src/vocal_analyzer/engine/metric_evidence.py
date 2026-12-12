@@ -32,6 +32,8 @@ _CONFIDENCE_ORDER: Final[tuple[ConfidenceLevel, ...]] = (
 
 def flag_low_bandwidth(result: AnalysisResult) -> bool:
     """A low-pass channel can bias both formant spacing and spectral scale."""
+    if result.audio_info.sample_rate < LOW_SAMPLE_RATE_SKIP_HZ:
+        return False
     bandwidth = result.audio_info.effective_bandwidth_hz
     if bandwidth is None or bandwidth > NARROWBAND_MAX_HZ:
         return False
