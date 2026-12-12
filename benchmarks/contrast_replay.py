@@ -157,7 +157,7 @@ def score(condition: str, forward: dict[str, Any], reverse: dict[str, Any]) -> s
     up, down = forward["shiftPct"], reverse["shiftPct"]
     if condition == "pitch":
         return "missed_pitch_change"
-    if condition == "repeat":
+    if condition == "repeat" or condition.startswith("repeat_"):
         return "repeat_stable" if max(abs(up), abs(down)) <= 3 else "repeat_drift"
     return "correct" if up > 0 > down else "incorrect"
 
