@@ -43,7 +43,7 @@ function step(state: Trial, event: Event): Trial {
 export function offerListening(
   ui: PracticeUI,
   records: PracticeState['practiceRecords'],
-  current: string,
+  current: AudioArtifact,
   reference: (id: string, signal: AbortSignal) => Promise<AudioArtifact>
 ) {
   const options = records
@@ -104,8 +104,8 @@ export function offerListening(
         .then(async (saved) => {
           if (signal.aborted) return saved.release();
           artifact = saved;
-          const urls = ref === 0 ? [saved.url, current] : [current, saved.url];
-          pair = await preparePair(urls, signal);
+          const clips = ref === 0 ? [saved, current] : [current, saved];
+          pair = await preparePair(clips, signal);
           if (signal.aborted) pair.stop();
           else dispatch({ ready: pair });
         })

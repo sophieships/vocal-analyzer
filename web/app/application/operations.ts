@@ -9,6 +9,8 @@ interface Subscription {
   close(): void;
 }
 export interface AudioArtifact {
+  /** Read local bytes directly. Browser releases only allow fetch from the site origin. */
+  blob?: Blob;
   url: string;
   release(): void;
 }
@@ -17,6 +19,7 @@ export function audioArtifact(blob: Blob): AudioArtifact {
   let released = false;
   return {
     url,
+    blob,
     release() {
       if (!released) {
         released = true;

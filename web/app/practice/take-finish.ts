@@ -194,7 +194,7 @@ function armRecapPlayer(surface: PracticeSurface, recap: Recap, heldJobId: strin
         !surface.decision.revealed() &&
         !state.practiceRecordsFailed
       )
-        ui.closeComparison = offerListening(ui, state.practiceRecords, artifact.url, (id, signal) =>
+        ui.closeComparison = offerListening(ui, state.practiceRecords, artifact, (id, signal) =>
           application.sessionAudio(id, signal)
         );
     })

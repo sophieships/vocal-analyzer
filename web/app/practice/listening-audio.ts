@@ -1,3 +1,5 @@
+import type { AudioArtifact } from '../application/operations';
+
 // Match down to the quieter clip, reducing both further for peak headroom.
 export function matchingGains(buffers: AudioBuffer[]) {
   const levels = buffers.map((buffer) => {
@@ -22,13 +24,14 @@ export interface Pair {
   stop(): void;
 }
 
-export async function preparePair(urls: string[], signal: AbortSignal): Promise<Pair> {
+export async function preparePair(clips: AudioArtifact[], signal: AbortSignal): Promise<Pair> {
   let context: AudioContext | undefined;
   try {
     const ctx = new AudioContext();
     context = ctx;
     const buffers = await Promise.all(
-      urls.map(async (url) => {
+      clips.map(async ({ url, blob }) => {
+        if (blob) return ctx.decodeAudioData(await blob.arrayBuffer());
         const response = await fetch(url, { signal });
         if (!response.ok) throw new Error('Audio unavailable');
         return ctx.decodeAudioData(await response.arrayBuffer());
@@ -64,7 +67,7 @@ export async function preparePair(urls: string[], signal: AbortSignal): Promise<
       play(index, ended, failed) {
         audio.onended = ended;
         audio.onerror = failed;
-        audio.src = urls[index];
+        audio.src = clips[index].url;
         void audio.play().catch(failed);
       },
       stop() {
