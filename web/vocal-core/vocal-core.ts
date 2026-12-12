@@ -23,6 +23,13 @@ interface CoreExports {
   last_error_len(): number;
   live_allocation_bytes(): number;
   live_allocation_count(): number;
+  recording_new(length: number): number;
+  recording_free(handle: number): void;
+  recording_input(handle: number): number;
+  recording_output(handle: number): number;
+  recording_hnr(handle: number, rate: number, minPitch: number): number;
+  recording_intensity(handle: number, rate: number, minPitch: number): number;
+  recording_ltas(handle: number, rate: number): number;
   decimator_new(sourceRateHz: number, targetRateHz: number, numTaps: number): number;
   decimator_free(handle: number): void;
   decimator_output_rate_hz(handle: number): number;
@@ -63,6 +70,13 @@ const EXPORTED_FUNCTIONS = [
   'last_error_len',
   'live_allocation_bytes',
   'live_allocation_count',
+  'recording_new',
+  'recording_free',
+  'recording_input',
+  'recording_output',
+  'recording_hnr',
+  'recording_intensity',
+  'recording_ltas',
   'decimator_new',
   'decimator_free',
   'decimator_output_rate_hz',
@@ -137,7 +151,30 @@ interface ProbPitchSmoother {
   free(): void;
 }
 
+type Mono = Float32Array | Float64Array;
+
 export interface VocalCore {
+  hnrDb(samples: Mono, rate: number, minPitch?: number): number | null;
+  intensity(
+    samples: Mono,
+    rate: number,
+    minPitch?: number
+  ): {
+    meanDb: number | null;
+    firstTimeS: number;
+    stepS: number;
+    valuesDb: Float64Array;
+  };
+  ltas(
+    samples: Mono,
+    rate: number
+  ): {
+    alphaRatioDb: number | null;
+    hammarbergIndexDb: number | null;
+    spectralSlopeDbPerOct: number | null;
+    /** Mean square in successive 100 Hz bands from DC. */
+    bandPower: Float64Array;
+  } | null;
   /** Throws a `RangeError` with the core's message for an invalid configuration. */
   createDecimator(sourceRateHz: number, targetRateHz: number, numTaps: number): Decimator;
   /** Throws an `Error` with the core's message for an invalid configuration. */
@@ -190,6 +227,33 @@ export async function loadVocalCore(
   // eslint-disable-next-line no-restricted-syntax -- WebAssembly exports validated above
   const core = exports as unknown as CoreExports;
   return {
+    hnrDb(samples, rate, minPitch = 75) {
+      return recording(core, samples, rate, (h) => optional(core.recording_hnr(h, rate, minPitch)));
+    },
+    intensity(samples, rate, minPitch = 75) {
+      return recording(core, samples, rate, (h) => {
+        const result = output(core, h, core.recording_intensity(h, rate, minPitch));
+        return {
+          meanDb: optional(result[0]),
+          firstTimeS: result[1],
+          stepS: result[2],
+          valuesDb: result.slice(3),
+        };
+      });
+    },
+    ltas(samples, rate) {
+      return recording(core, samples, rate, (h) => {
+        const length = core.recording_ltas(h, rate);
+        if (length === 0) return null;
+        const result = output(core, h, length);
+        return {
+          alphaRatioDb: optional(result[0]),
+          hammarbergIndexDb: optional(result[1]),
+          spectralSlopeDbPerOct: optional(result[2]),
+          bandPower: result.slice(3),
+        };
+      });
+    },
     createDecimator(sourceRateHz, targetRateHz, numTaps) {
       const handle = core.decimator_new(sourceRateHz, targetRateHz, numTaps) >>> 0;
       if (handle === 0) {
@@ -229,6 +293,33 @@ export async function loadVocalCore(
       };
     },
   };
+}
+
+function recording<T>(
+  core: CoreExports,
+  samples: Mono,
+  rate: number,
+  measure: (handle: number) => T
+): T {
+  if (!Number.isInteger(rate) || rate < 0 || rate > 0xffffffff) {
+    throw new RangeError('Sample rate must be an unsigned 32-bit integer.');
+  }
+  const handle = core.recording_new(samples.length);
+  try {
+    const pointer = core.recording_input(handle) >>> 0;
+    new Float64Array(core.memory.buffer, pointer, samples.length).set(samples);
+    return measure(handle);
+  } finally {
+    core.recording_free(handle);
+  }
+}
+
+function output(core: CoreExports, handle: number, length: number): Float64Array {
+  return new Float64Array(core.memory.buffer, core.recording_output(handle) >>> 0, length);
+}
+
+function optional(value: number): number | null {
+  return Number.isNaN(value) ? null : value;
 }
 
 const encoder = new TextEncoder();

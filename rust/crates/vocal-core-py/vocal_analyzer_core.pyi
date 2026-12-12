@@ -1,7 +1,7 @@
 """Type stubs for the compiled binding; rust/crates/vocal-core-py/src/ defines it."""
 
 from collections.abc import Callable, Sequence
-from typing import Protocol
+from typing import Protocol, TypedDict
 
 import numpy as np
 import numpy.typing as npt
@@ -473,3 +473,23 @@ class StreamingAnalyzer:
         self, samples: npt.ArrayLike, *, sample_rate_hz: float, timestamp_s: float
     ) -> str: ...
     def accept_pcm_json(self, pcm: bytes | bytearray | memoryview, meta_json: str) -> str: ...
+
+class Intensity(TypedDict):
+    mean_db: float | None
+    first_time_s: float
+    step_s: float
+    values_db: npt.NDArray[np.float64]
+
+class Ltas(TypedDict):
+    alpha_ratio_db: float | None
+    hammarberg_index_db: float | None
+    spectral_slope_db_per_oct: float | None
+    band_power: npt.NDArray[np.float64]
+
+def hnr_db(
+    samples: npt.ArrayLike, sample_rate_hz: int, *, min_pitch: float = 75.0
+) -> float | None: ...
+def intensity(
+    samples: npt.ArrayLike, sample_rate_hz: int, *, min_pitch: float = 75.0
+) -> Intensity: ...
+def ltas(samples: npt.ArrayLike, sample_rate_hz: int) -> Ltas | None: ...
