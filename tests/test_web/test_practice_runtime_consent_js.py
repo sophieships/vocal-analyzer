@@ -225,3 +225,17 @@ def test_save_with_the_runtime_installed_does_not_ask(flow) -> None:
         "records": 1,
         "analyses": 1,
     }
+
+
+def test_failed_exercise_list_offers_try_again_and_recovers_focus(flow) -> None:
+    assert flow["failed_exercises_can_retry"] == {
+        "failed": {
+            "retryHidden": False,
+            "retryLabel": "Try again",
+            "sessionHidden": True,
+        },
+        "attempts": 2,
+        "retryHiddenAfter": True,
+        "sessionHiddenAfter": False,
+        "focusedSessionEntry": True,
+    }

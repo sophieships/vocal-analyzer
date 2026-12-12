@@ -4,7 +4,7 @@
 // question shared with Recordings.
 // tests/test_web/test_practice_runtime_consent_js.py asserts on them.
 
-import { boot, drain, saved, text } from './practice_flow_fixture.mjs';
+import { boot, drain, GUIDED_EXERCISES, saved, text } from './practice_flow_fixture.mjs';
 import {
   absentRuntime,
   consentButton,
@@ -312,5 +312,35 @@ export const RUNTIME_CONSENT_CASES = {
     await ctx.takeToRecap();
     await ctx.click(ctx.ui.saveBtn);
     return { sheet: readConsent(ctx.window.document) !== null, ...saved(ctx) };
+  },
+
+  // A failed exercise load offers Try again; clicking it reloads the list and moves focus to the
+  // session entry button.
+  async failed_exercises_can_retry() {
+    let attempts = 0;
+    const ctx = await boot({
+      ops: {
+        getExercises: async () => {
+          attempts += 1;
+          if (attempts === 1) throw new Error('Exercises unavailable');
+          return GUIDED_EXERCISES;
+        },
+      },
+    });
+    const doc = ctx.window.document;
+    const failed = {
+      retryHidden: ctx.ui.exerciseRetryBtn.hidden,
+      retryLabel: text(ctx.ui.exerciseRetryBtn),
+      sessionHidden: ctx.ui.sessionEntryBtn.hidden,
+    };
+    ctx.ui.exerciseRetryBtn.focus();
+    await ctx.click(ctx.ui.exerciseRetryBtn);
+    return {
+      failed,
+      attempts,
+      retryHiddenAfter: ctx.ui.exerciseRetryBtn.hidden,
+      sessionHiddenAfter: ctx.ui.sessionEntryBtn.hidden,
+      focusedSessionEntry: doc.activeElement === ctx.ui.sessionEntryBtn,
+    };
   },
 };
