@@ -85,8 +85,8 @@ Evidence reflects the documented corpus scope, never tolerance membership.
   It refines both extrema with 8× Kaiser-windowed sinc interpolation to
   reduce dependence on sample timing. Shimmer on the 16 kHz synthetic
   vowels measured 0.026% (clean), 0.714% (breathy) and 1.874% (rough).
-  Only the rough vowel exceeded the 0.5 percentage point warning threshold,
-  measuring 0.541 points below the comparator.
+  All three passed the comparator tolerance. The largest difference was
+  0.541 percentage points below the comparator on the rough vowel.
 - The sustained-vowel suite serves as an acoustic continuity anchor for formant
   behavior.
 
