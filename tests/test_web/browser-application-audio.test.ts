@@ -1,6 +1,7 @@
 // The browser application and a recording's audio: the analysis length cap, and decoding a
 // compressed upload to the mono WAV that is stored and analyzed.
 import assert from 'node:assert/strict';
+import { resolveObjectURL } from 'node:buffer';
 import test from 'node:test';
 import { report, setup, terminal } from './browser-application-fixture';
 import { createBrowserApplication } from '../../web/app/application/browser';
@@ -166,6 +167,68 @@ test('declining an over-limit FLAC reads only its header, including the high bit
   } finally {
     app.dispose();
     context.store.close();
+  }
+});
+
+test('M4A and WebM ask before decoding only when the audio clearly exceeds the limit', async () => {
+  let duration = 3;
+  let videoWidth = 0;
+  let source = '';
+  class Media {
+    duration = duration;
+    videoWidth = videoWidth;
+    onloadedmetadata!: () => void;
+    set src(url: string) {
+      source = url;
+      this.onloadedmetadata();
+    }
+    removeAttribute() {}
+    load() {}
+  }
+  Object.assign(globalThis, {
+    document: { createElement: () => new Media() },
+    OfflineAudioContext: FakeOfflineAudioContext,
+  });
+  try {
+    const m4a = new File(['....ftypmemo'], 'memo.m4a');
+    const webm = new File([Uint8Array.of(0x1a, 0x45, 0xdf, 0xa3)], 'memo.webm');
+    for (const file of [m4a, webm]) {
+      let reads = 0;
+      file.arrayBuffer = async () => {
+        reads++;
+        return file.slice().arrayBuffer();
+      };
+      await assert.rejects(analyzableFile(file, 96044), { code: 'AUDIO_TOO_LONG' });
+      assert.equal(reads, 0);
+      assert.ok(source);
+      assert.equal(resolveObjectURL(source), undefined);
+      const result = await startAnalysisWithinCap(
+        {
+          async startAnalysis(input) {
+            const kept = await analyzableFile(input, 96044);
+            assert.equal(await audioDurationSeconds(kept), 1);
+            return { job_id: 'trimmed' };
+          },
+        },
+        file,
+        {},
+        async () => true
+      );
+      assert.equal(result?.job_id, 'trimmed');
+      assert.equal(reads, 1);
+    }
+    duration = 3.05;
+    assert.equal((await analyzableFile(m4a, 288044)).size, 288044);
+    duration = Infinity;
+    assert.equal((await analyzableFile(webm, 288044)).size, 288044);
+    duration = 0.2;
+    await assert.rejects(analyzableFile(webm, 96044), { code: 'AUDIO_TOO_LONG' });
+    duration = 60;
+    videoWidth = 640;
+    assert.equal((await analyzableFile(webm, 288044)).size, 288044);
+  } finally {
+    Reflect.deleteProperty(globalThis, 'document');
+    Reflect.deleteProperty(globalThis, 'OfflineAudioContext');
   }
 });
 

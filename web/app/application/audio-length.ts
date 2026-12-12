@@ -74,20 +74,29 @@ export async function analyzableFile(file: File, limit: number): Promise<File> {
   const checkWav = (
     frames: number,
     rate: number,
-    width: number,
-    prefix?: (seconds: number) => File
+    extension: DecodedAudio['extension'],
+    decoded?: DecodedAudio
   ) => {
+    const width = extension === '.flac' ? Float32Array.BYTES_PER_ELEMENT : BYTES_PER_SAMPLE;
     const bytes = limit - WAV_HEADER_BYTES;
-    checkLength(frames / rate, frames * width <= bytes, bytes / (rate * width), prefix);
-  };
-  const audio = await prepareAudio(file, (frames, rate) =>
-    checkWav(frames, rate, Float32Array.BYTES_PER_ELEMENT)
-  );
-  if ('samples' in audio) {
-    const width = audio.extension === '.flac' ? Float32Array.BYTES_PER_ELEMENT : BYTES_PER_SAMPLE;
-    checkWav(audio.samples.length, audio.sampleRate, width, (seconds) =>
-      monoWav(file, audio, seconds)
+    const capacity = bytes / (rate * width);
+    const seconds = frames / rate;
+    // Container timestamps can include encoder padding. Near either limit only
+    // decoded samples can tell us whether a cut is necessary.
+    if (!decoded && extension !== '.flac') {
+      const boundary = Math.min(capacity, ANALYSIS_MAX_SECONDS + CAP_TOLERANCE_SECONDS);
+      if (seconds <= boundary + CAP_TOLERANCE_SECONDS) return;
+    }
+    checkLength(
+      seconds,
+      frames * width <= bytes,
+      capacity,
+      decoded ? (max) => monoWav(file, decoded, max) : undefined
     );
+  };
+  const audio = await prepareAudio(file, checkWav);
+  if ('samples' in audio) {
+    checkWav(audio.samples.length, audio.sampleRate, audio.extension, audio);
     return monoWav(file, audio);
   }
   const reader = new ByteReader(file);

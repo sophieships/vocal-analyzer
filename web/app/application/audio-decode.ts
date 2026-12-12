@@ -45,15 +45,47 @@ async function encodedFormat(file: File, extension: string) {
   return { rate: 48000 };
 }
 
-type CheckFlac = (frames: number, rate: number) => void;
+// A video track can run longer than its audio. Use the container duration only
+// when the browser recognizes an audio-only file with a finite end.
+async function audioOnlyDuration(file: File) {
+  if (typeof document === 'undefined') return;
+  const media = document.createElement('video');
+  media.preload = 'metadata';
+  const url = URL.createObjectURL(file);
+  let timeout: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await new Promise<number | undefined>((resolve) => {
+      media.onloadedmetadata = () => {
+        const { videoWidth, videoHeight, duration } = media;
+        resolve(!videoWidth && !videoHeight && Number.isFinite(duration) ? duration : undefined);
+      };
+      media.onerror = () => resolve(undefined);
+      // Some browsers defer preloading. The decoder can still read the file.
+      timeout = setTimeout(() => resolve(undefined), 3000);
+      media.src = url;
+    });
+  } finally {
+    clearTimeout(timeout);
+    media.onloadedmetadata = media.onerror = null;
+    media.removeAttribute('src');
+    media.load();
+    URL.revokeObjectURL(url);
+  }
+}
 
-async function decodeCompressed(
-  file: File,
-  extension: '.flac' | '.m4a' | '.webm',
-  checkFlac?: CheckFlac
-) {
+type Compressed = '.flac' | '.m4a' | '.webm';
+type CheckDuration = (frames: number, rate: number, extension: Compressed) => void;
+
+async function decodeCompressed(file: File, extension: Compressed, checkDuration?: CheckDuration) {
   const { rate, bits, frames } = await encodedFormat(file, extension);
-  if (frames && rate) checkFlac?.(frames, rate);
+  if (checkDuration && rate) {
+    if (extension === '.flac') {
+      if (frames) checkDuration(frames, rate, extension);
+    } else {
+      const seconds = await audioOnlyDuration(file);
+      if (seconds && seconds > 0) checkDuration(seconds * rate, rate, extension);
+    }
+  }
   let audio: AudioBuffer;
   try {
     audio = await new OfflineAudioContext(1, 1, rate).decodeAudioData(await file.arrayBuffer());
@@ -87,10 +119,10 @@ async function decodeCompressed(
 }
 
 /** Workers lack Web Audio. PCM and MPEG files can cross as blobs without a full read. */
-export async function prepareAudio(file: File, checkFlac?: CheckFlac) {
+export async function prepareAudio(file: File, checkDuration?: CheckDuration) {
   const format = await audioFormat(file);
   if (format === '.flac' || format === '.m4a' || format === '.webm')
-    return decodeCompressed(file, format, checkFlac);
+    return decodeCompressed(file, format, checkDuration);
   if (format === '.wav' || format === '.aiff' || format === '.mp3') return file;
   const dot = file.name.lastIndexOf('.');
   if (dot < 0) throw invalid('Unsupported audio format. The file has no extension.');
