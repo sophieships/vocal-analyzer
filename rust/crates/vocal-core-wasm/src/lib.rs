@@ -20,6 +20,7 @@ mod analyzer;
 mod batch;
 mod prob_pitch;
 mod profiles;
+mod saved;
 mod snapshot;
 
 use std::sync::{Mutex, PoisonError};

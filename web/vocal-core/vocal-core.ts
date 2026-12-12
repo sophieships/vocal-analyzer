@@ -61,6 +61,15 @@ interface ProbPitchSmoother {
 
 type Mono = Float32Array | Float64Array;
 
+interface SavedScale {
+  scale: number;
+  interval_low: number;
+  interval_high: number;
+  voiced_s: number;
+  fit_rms_db: number;
+  template_variety: number;
+}
+
 interface SibilantBand {
   center_of_gravity_hz: number;
   spread_hz: number;
@@ -73,6 +82,20 @@ interface SibilantBand {
 }
 
 export interface VocalCore {
+  /** Packed rows of time_s, F1–F5 and BW1–BW5 in Hz. Missing pairs are zero. */
+  burgFormants(
+    samples: Mono,
+    sampleRate: number,
+    maxFormantHz?: number,
+    maxNumFormants?: number
+  ): Float64Array;
+  /** Use a 10 ms pitch track including unvoiced frames. A string is a withholding reason. */
+  resonanceScaleBatch(
+    samples: Mono,
+    sampleRate: number,
+    pitchTimesS: Float64Array,
+    pitchF0Hz: Float64Array
+  ): SavedScale | string;
   // Run whole-recording batches in a disposable WASM instance separate from the
   // live Practice worker. Linear memory retains its peak size after batch_free.
   /** Regular F0 contour in Hz with zeros for unvoiced frames. */
@@ -191,6 +214,31 @@ export async function loadVocalCore(
     }
   }
   return {
+    burgFormants(samples, sampleRate, maxFormantHz = 5500, maxNumFormants = 5) {
+      const h = core.saved_new();
+      try {
+        const ok = core.burg_begin(h, samples.length, sampleRate, maxFormantHz, maxNumFormants);
+        return runSaved(core, h, samples, ok);
+      } finally {
+        core.saved_free(h);
+      }
+    },
+    resonanceScaleBatch(samples, sampleRate, pitchTimesS, pitchF0Hz) {
+      const n = pitchTimesS.length;
+      if (pitchF0Hz.length !== n) throw new RangeError('Pitch arrays must have equal length');
+      const h = core.saved_new();
+      try {
+        const input = savedInput(core, h, 2 * n);
+        input.set(pitchTimesS);
+        input.set(pitchF0Hz, n);
+        const values = runSaved(core, h, samples, core.scale_begin(h, samples.length, sampleRate));
+        if (!values.length) return savedMessage(core, h);
+        const [scale, interval_low, interval_high, voiced_s, fit_rms_db, template_variety] = values;
+        return { scale, interval_low, interval_high, voiced_s, fit_rms_db, template_variety };
+      } finally {
+        core.saved_free(h);
+      }
+    },
     perturbation(pcm, rate, f0, firstS, hopS) {
       const [jitter, shimmer] = batch(core, [pcm, f0], 2, (handle) =>
         core.batch_perturbation(handle, rate, firstS, hopS)
@@ -357,4 +405,29 @@ function batch(
   } finally {
     core.batch_free(handle);
   }
+}
+
+function savedMessage(core: CoreExports, h: number): string {
+  return read(core, core.saved_message(h), core.saved_message_len(h));
+}
+
+function savedInput(core: CoreExports, h: number, length: number): Float64Array {
+  const ptr = core.saved_input(h, length) >>> 0;
+  if (!ptr) throw new RangeError('Insufficient memory for saved analysis');
+  return new Float64Array(core.memory.buffer, ptr, length);
+}
+
+function runSaved(core: CoreExports, h: number, samples: Mono, ok: number): Float64Array {
+  while (ok) {
+    const length = core.saved_range(h, 1);
+    if (!length) {
+      const size = core.saved_finish(h);
+      if (size < 0) break;
+      return new Float64Array(core.memory.buffer, core.saved_output(h) >>> 0, size).slice();
+    }
+    const start = core.saved_range(h, 0) >>> 0;
+    savedInput(core, h, length).set(samples.subarray(start, start + length));
+    ok = core.saved_append(h);
+  }
+  throw new RangeError(savedMessage(core, h));
 }

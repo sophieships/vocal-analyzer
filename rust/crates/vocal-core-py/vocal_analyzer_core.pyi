@@ -521,3 +521,9 @@ class _SibilantBand(TypedDict):
 def sibilant_batch(
     pcm_16khz: npt.ArrayLike, voiced_times: npt.ArrayLike, source: npt.ArrayLike, source_rate: float
 ) -> dict[str, _SibilantBand | None]: ...
+def burg_formants(
+    samples: npt.ArrayLike, sample_rate: int, max_formant_hz: int = 5500, max_num_formants: int = 5
+) -> npt.NDArray[np.float64]: ...
+def resonance_scale_batch(
+    samples: npt.ArrayLike, sample_rate: int, pitch_times_s: npt.ArrayLike, pitch_f0_hz: npt.ArrayLike
+) -> dict[str, float] | str: ...

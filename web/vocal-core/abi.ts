@@ -6,6 +6,17 @@
 
 export interface CoreExports {
   readonly memory: WebAssembly.Memory;
+  saved_new(): number;
+  saved_input(handle: number, len: number): number;
+  saved_output(handle: number): number;
+  saved_message(handle: number): number;
+  saved_message_len(handle: number): number;
+  saved_free(handle: number): void;
+  burg_begin(handle: number, total: number, rate: number, ceiling: number, count: number): number;
+  scale_begin(handle: number, total: number, rate: number): number;
+  saved_range(handle: number, length: number): number;
+  saved_append(handle: number): number;
+  saved_finish(handle: number): number;
   batch_new(): number;
   batch_input(handle: number, slot: number, length: number): number;
   batch_free(handle: number): void;
@@ -67,6 +78,17 @@ export interface CoreExports {
 }
 
 export const EXPORTED_FUNCTIONS = [
+  'saved_new',
+  'saved_input',
+  'saved_output',
+  'saved_message',
+  'saved_message_len',
+  'saved_free',
+  'burg_begin',
+  'scale_begin',
+  'saved_range',
+  'saved_append',
+  'saved_finish',
   'batch_new',
   'batch_input',
   'batch_free',
