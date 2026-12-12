@@ -521,7 +521,7 @@ class _SibilantBand(TypedDict):
     total_duration_s: float
 
 def sibilant_batch(
-    pcm_16khz: npt.ArrayLike, voiced_times: npt.ArrayLike, source: npt.ArrayLike, source_rate: float
+    pcm_16khz: npt.ArrayLike, voiced_times: npt.ArrayLike, source: npt.ArrayLike, source_rate: float, windows: npt.ArrayLike | None = None
 ) -> dict[str, _SibilantBand | None]: ...
 
 class ProbPitchFrame(TypedDict):

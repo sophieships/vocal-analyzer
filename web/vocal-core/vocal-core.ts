@@ -137,7 +137,8 @@ export interface VocalCore {
     pcm16kHz: Float64Array,
     voiced: Float64Array,
     source: Float64Array,
-    sourceRate: number
+    sourceRate: number,
+    windows?: Float64Array
   ): {
     standard: SibilantBand | null;
     wide: SibilantBand | null;
@@ -290,8 +291,8 @@ export async function loadVocalCore(
         raw_h1_h2_suppressed_at_high_f0: suppressed === 1,
       };
     },
-    sibilantBatch(pcm, voiced, source, rate) {
-      const out = batch(core, [pcm, voiced, source], 16, (handle) =>
+    sibilantBatch(pcm, voiced, source, rate, windows = new Float64Array()) {
+      const out = batch(core, [pcm, voiced, source, windows], 16, (handle) =>
         core.batch_sibilants(handle, rate)
       );
       const band = (i: number) =>

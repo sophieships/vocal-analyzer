@@ -6,7 +6,7 @@ use vocal_core::{harmonics, perturbation, prob_pitch, sibilant_batch};
 
 #[derive(Debug, Default)]
 pub struct Batch {
-    inputs: [Vec<f64>; 3],
+    inputs: [Vec<f64>; 4],
     output: [f64; 16],
 }
 
@@ -55,7 +55,7 @@ pub unsafe extern "C" fn batch_perturbation(
     hop_s: f64,
 ) -> *const f64 {
     let b = unsafe { &mut *handle };
-    let [pcm, f0, _] = &b.inputs;
+    let [pcm, f0, ..] = &b.inputs;
     let p = perturbation::perturbation(pcm, rate, f0, first_s, hop_s);
     b.output[0] = p.jitter_local_percent.unwrap_or(f64::NAN);
     b.output[1] = p.shimmer_local_percent.unwrap_or(f64::NAN);
@@ -67,7 +67,7 @@ pub unsafe extern "C" fn batch_perturbation(
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn batch_harmonics(handle: *mut Batch, rate: f64, f0: f64) -> *const f64 {
     let b = unsafe { &mut *handle };
-    let [pcm, formants, bandwidths] = &b.inputs;
+    let [pcm, formants, bandwidths, _] = &b.inputs;
     let h = harmonics::harmonics(pcm, rate, f0, formants, bandwidths);
     b.output[0] = h.raw_h1_h2_db.unwrap_or(f64::NAN);
     b.output[1] = h.corrected_h1_h2_db.unwrap_or(f64::NAN);
@@ -81,8 +81,8 @@ pub unsafe extern "C" fn batch_harmonics(handle: *mut Batch, rate: f64, f0: f64)
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn batch_sibilants(handle: *mut Batch, rate: f64) -> *const f64 {
     let b = unsafe { &mut *handle };
-    let [pcm, voiced, source] = &b.inputs;
-    let bands = sibilant_batch::sibilant_batch(pcm, voiced, source, rate);
+    let [pcm, voiced, source, windows] = &b.inputs;
+    let bands = sibilant_batch::sibilant_batch(pcm, voiced, source, rate, windows);
     for (out, band) in b.output.as_chunks_mut::<8>().0.iter_mut().zip(bands) {
         *out = band.map_or([f64::NAN; 8], |band| {
             let m = band.moments;

@@ -2,6 +2,6 @@
 // module from rust/ and fails unless the committed module and this pin match the build.
 export const VOCAL_CORE_MODULE = {
   path: 'vocal_core_wasm.wasm',
-  sha256: 'cdccec44c0602e6f0ba6c142d5fb5f693ffbb46453ee50b029e2095c329a3ee9',
-  size_bytes: 680332,
+  sha256: '927b399f09bd0fdc261655f1f59ece515beab70a8a1ef3b3d7984ed2bf40fc4a',
+  size_bytes: 680545,
 };
