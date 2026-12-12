@@ -69,23 +69,33 @@ def _svd() -> Iterator[Recording]:
 def _ptdb(speaker: str, prompts: list[str], digest: str) -> Iterator[Recording]:
     root = CORPUS_DIR / "ptdb-egg-weight"
     pin = hashlib.sha256()
+    missing = {}
+    pairs = []
     for prompt in prompts:
         channels = []
         for url in (ptdb_tug.audio_url, ptdb_tug.egg_url):
             source = url(speaker, prompt)
             path = root / source.rsplit("/", 1)[1]
-            if not path.is_file():
-                payload, _, _ = ptdb_tug._fetch_bytes(source)
-                ptdb_tug._write_bytes_atomic(path, payload)
-            data = path.read_bytes()
+            if path.is_file():
+                data = path.read_bytes()
+            else:
+                data, _, _ = ptdb_tug._fetch_bytes(source)
+                missing[path] = data
             pin.update(hashlib.sha256(data).digest())
-            samples, rate = read_wav(data)
-            if rate != 48000 or len(samples) != 1:
-                raise ValueError(f"Unexpected PTDB layout for {path.name}")
-            channels.append(samples[0])
-        yield Recording(f"ptdb:{speaker}", prompt, "", channels[0], channels[1], 48000)
+            channels.append(data)
+        pairs.append((prompt, channels))
     if pin.hexdigest() != digest:
         raise ValueError(f"PTDB WAV digest mismatch for {speaker}")
+    for path, data in missing.items():
+        ptdb_tug._write_bytes_atomic(path, data)
+    for prompt, channels in pairs:
+        signals = []
+        for data in channels:
+            samples, rate = read_wav(data)
+            if rate != 48000 or len(samples) != 1:
+                raise ValueError(f"Unexpected PTDB layout for {speaker}/{prompt}")
+            signals.append(samples[0])
+        yield Recording(f"ptdb:{speaker}", prompt, "", signals[0], signals[1], 48000)
 
 
 def recordings() -> Iterator[Recording]:

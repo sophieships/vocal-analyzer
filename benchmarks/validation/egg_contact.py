@@ -20,7 +20,6 @@ from benchmarks.validation.reference_tracks import agreement_labels
 
 HYBRID_THRESHOLD = 3 / 7
 SECONDARY_THRESHOLD = 0.35
-POLARITY_FLANK_RATIO = 2.0
 _BLOCK_S = 0.020
 # Very accurate Praat autocorrelation uses a six-period window at the pitch floor.
 _PITCH_MARGIN_S = 3 / EGG_FLOOR_HZ + PRAAT_TIME_STEP_S
@@ -70,20 +69,6 @@ def validity_mask(
         & (cq_35 > 0)
         & (cq_35 < 1)
     )
-
-
-def _polarity(blocks: np.ndarray) -> int:
-    """Only orient files with at least a twofold derivative asymmetry."""
-    if not len(blocks):
-        return 0
-    degg = np.diff(blocks, axis=1)
-    positive = np.median(np.maximum(np.max(degg, axis=1), 0))
-    negative = np.median(np.maximum(-np.min(degg, axis=1), 0))
-    if positive > 0 and positive >= POLARITY_FLANK_RATIO * negative:
-        return 1
-    if negative > 0 and negative >= POLARITY_FLANK_RATIO * positive:
-        return -1
-    return 0
 
 
 _CLOSURE_SMOOTHING_S = 0.00012
@@ -179,7 +164,7 @@ class ContactTrack:
     closures: np.ndarray
 
 
-def contact_track(egg: np.ndarray, rate: int) -> ContactTrack | None:
+def contact_track(egg: np.ndarray, rate: int, *, polarity: int) -> ContactTrack | None:
     """Return usable 40 ms frames at 10 ms steps on the EGG clock."""
     if rate <= 6000 or egg.ndim != 1 or not np.isfinite(egg).all():
         raise ValueError("Expected finite mono EGG above 6 kHz")
@@ -189,11 +174,7 @@ def contact_track(egg: np.ndarray, rate: int) -> ContactTrack | None:
     filtered = sosfiltfilt(sos, egg)
     blocks, centers = analysis_blocks(filtered, rate)
     voiced = praat_egg_f0(filtered, rate, centers) > 0
-    sign = _polarity(blocks[voiced])
-    if sign == 0:
-        return None
-
-    signal = filtered * sign
+    signal = filtered * polarity
     marks = _closures(signal, np.diff(signal) * rate, rate)
     if marks.size < 2:
         return None

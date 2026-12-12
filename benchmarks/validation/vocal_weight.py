@@ -17,6 +17,8 @@ from benchmarks.validation.openglot_tables import _table
 from benchmarks.validation.vocal_weight_measure import Unit, measure
 from vocal_analyzer.benchmark_reader.paths import ARTIFACTS_DIR
 
+BOOTSTRAP_DRAWS = 5000
+BOOTSTRAP_SEED = 11403
 BANDS = ("<160", "160 to <220", "≥220")
 RAW = "raw_h1_h2_db"
 CORRECTED = "corrected_h1_h2_db"
@@ -105,16 +107,16 @@ def _tracking(rows: list[Unit], key: str, sign: int) -> str:
     groups = defaultdict(list)
     for row in rows:
         if key in row.values:
-            groups[row.speaker].append((row.cq, sign * row.values[key]))
-    scores = []
+            groups[row.speaker, row.vowel].append((row.cq, sign * row.values[key]))
+    scores = defaultdict(list)
     n = 0
-    for group in groups.values():
+    for (speaker, _), group in groups.items():
         if len(group) >= 5:
             rho = spearman(*zip(*group, strict=True))
             if rho is not None:
-                scores.append(rho)
+                scores[speaker].append(rho)
                 n += len(group)
-    return _cell(median(scores) if scores else None, n, len(scores))
+    return _cell(median(map(mean, scores.values())) if scores else None, n, len(scores))
 
 
 def pair_scores(pairs: list[Pair], key: str, sign: int) -> dict[str, list[float]]:
@@ -133,14 +135,18 @@ def concordance(pairs: list[Pair], key: str, sign: int) -> str:
     return _cell(mean(scores) if scores else None, sum(map(len, groups.values())), len(groups))
 
 
-def _interval(pairs: list[Pair]) -> str:
-    groups = pair_scores(pairs, "Balance+A3", 1)
+def _interval(draws: np.ndarray) -> str:
+    lo, hi = np.percentile(draws, [2.5, 97.5])
+    return f"{lo:.3f} to {hi:.3f}"
+
+
+def _concordance_interval(pairs: list[Pair], key: str) -> str:
+    groups = pair_scores(pairs, key, 1)
     if len(groups) < 2:
         return "—"
     scores = [mean(g) for g in groups.values()]
-    draws = np.random.default_rng(11403).choice(scores, (5000, len(scores)))
-    lo, hi = np.percentile(draws.mean(axis=1), [2.5, 97.5])
-    return f"{lo:.3f} to {hi:.3f}"
+    draws = np.random.default_rng(BOOTSTRAP_SEED).choice(scores, (BOOTSTRAP_DRAWS, len(scores)))
+    return _interval(draws.mean(axis=1))
 
 
 def _real_tables(rows: list[Unit], vowels: bool) -> str:
@@ -176,11 +182,45 @@ def _real_tables(rows: list[Unit], vowels: bool) -> str:
                         (name, *(concordance(pairs, key, sign) for pairs in matches))
                         for key, (name, sign) in features.items()
                     ]
-                    + [("Balance+A3 95% CI", *map(_interval, matches))],
+                    + [
+                        (f"{name} 95% CI", *(_concordance_interval(p, key) for p in matches))
+                        for name, key in (("Alpha", "alpha_ratio_db"), ("Balance+A3", "Balance+A3"))
+                    ],
                 ),
             ]
         )
     return "\n".join(tables)
+
+
+def _vowel_correlations(cell: list[Unit]) -> tuple[str, ...]:
+    groups = defaultdict(list)
+    for i, row in enumerate(cell):
+        groups[row.speaker].append(i)
+    cq = np.array([r.cq for r in cell])
+    raw, corrected = (np.array([-r.values[k] for r in cell]) for k in (RAW, CORRECTED))
+
+    def correlations(indices: np.ndarray) -> tuple[float, float, float] | None:
+        a = spearman(cq[indices], raw[indices])
+        b = spearman(cq[indices], corrected[indices])
+        return None if a is None or b is None else (a, b, a - b)
+
+    point = correlations(np.arange(len(cell)))
+    if point is None:
+        return ("—",) * 6
+    # Resample the same files for both correlations to preserve their covariance.
+    speakers = list(groups.values())
+    draws = []
+    if len(speakers) >= 2:
+        rng = np.random.default_rng(BOOTSTRAP_SEED)
+        for picked in rng.integers(len(speakers), size=(BOOTSTRAP_DRAWS, len(speakers))):
+            indices = np.array([i for j in picked for i in speakers[j]])
+            if (sample := correlations(indices)) is not None:
+                draws.append(sample)
+    samples = np.asarray(draws)
+    result = []
+    for i, rho in enumerate(point):
+        result.extend((f"{rho:.3f}", _interval(samples[:, i]) if draws else "—"))
+    return tuple(result)
 
 
 def _vowel_table(rows: list[Unit]) -> str:
@@ -191,19 +231,23 @@ def _vowel_table(rows: list[Unit]) -> str:
             for r in rows
             if r.vowel == vowel and 220 <= r.f0 < 300 and RAW in r.values and CORRECTED in r.values
         ]
-        correlations = [
-            spearman([r.cq for r in cell], [-r.values[key] for r in cell])
-            for key in (RAW, CORRECTED)
-        ]
         results.append(
-            (
-                vowel,
-                len(cell),
-                len({r.speaker for r in cell}),
-                *("—" if x is None else f"{x:.3f}" for x in correlations),
-            )
+            (vowel, len(cell), len({r.speaker for r in cell}), *_vowel_correlations(cell))
         )
-    return _table(("Vowel", "Files", "Speakers", "Raw rho", "Corrected rho"), results)
+    return _table(
+        (
+            "Vowel",
+            "Files",
+            "Speakers",
+            "Raw rho",
+            "95% CI",
+            "Corrected rho",
+            "95% CI",
+            "Raw minus corrected",
+            "95% CI",
+        ),
+        results,
+    )
 
 
 def _synthetic_table(rows: list[Unit]) -> str:

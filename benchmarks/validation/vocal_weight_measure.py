@@ -23,6 +23,9 @@ from benchmarks.validation.vocal_weight_inputs import Recording, recordings
 from vocal_analyzer.engine.audio import preprocess_audio
 from vocal_analyzer.engine.voice_quality import _CPPS_PITCH_CEILING_HZ, _CPPS_PITCH_FLOOR_HZ
 
+# Sign of the closure peak in dEGG, as in egg_f0.closure_instants.
+CLOSURE_POLARITY = {"svd": 1, "ptdb": 1, "arctic": -1}
+
 
 @dataclass(frozen=True)
 class Unit:
@@ -58,7 +61,8 @@ def _unit(
 
 
 def _recording_rows(record: Recording) -> list[Unit]:
-    track = contact_track(record.egg, record.rate)
+    corpus = record.speaker.partition(":")[0]
+    track = contact_track(record.egg, record.rate, polarity=CLOSURE_POLARITY[corpus])
     if track is None:
         return []
     sound = preprocess_audio(parselmouth.Sound(record.mic, record.rate))
