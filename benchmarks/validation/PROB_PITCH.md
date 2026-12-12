@@ -78,8 +78,9 @@ On WORLD, offline missed voicing rises from 9.57% to 10.78% while false voicing
 falls from 6.47% to 2.27%. Of the reference-voiced frames previously detected,
 212 lose voicing. Their median share of spectral power below 50 Hz is 52%, versus
 0.018% for the 18,485 frames that retain voicing (mean-removed 50 ms Hann windows,
-one-sided FFT, 20 Hz bins). Wave 3 cutover requires an input high-pass filter
-near 55 Hz and a repeat of this comparison. These measurements use unfiltered input.
+one-sided FFT, 20 Hz bins). Replacing the live or saved pitch estimator requires
+an input high-pass filter near 55 Hz and a repeat of this comparison. These
+measurements use unfiltered input.
 
 ## Scoring and samples
 
@@ -117,7 +118,7 @@ packet cadence. A 50 ms window and ten hops of lookahead require 150 ms of input
 Starting with the eighth packet, every full packet delivers two frames 10 ms
 apart. Frame-center latency is **125 or 135 ms** before compute time. The 100 ms lookahead alone
 exceeds the contract wording “may lag by the estimator window” (50 ms here),
-which Wave 3 cutover must address.
+which must be reconciled before this tracker replaces the live pitch estimator.
 
 Replay of the bundled sample on an Apple M2 Max used 515 complete packets per
 rate. Timing includes packet accumulation, queueing and measured PyO3 calls
