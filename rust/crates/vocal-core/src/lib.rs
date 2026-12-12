@@ -22,6 +22,8 @@ pub mod memo;
 pub mod numeric;
 pub mod packet;
 pub mod pitch;
+pub mod prob_pitch;
+pub mod prob_pitch_stream;
 pub mod quality;
 pub mod resampling;
 pub mod resonance;

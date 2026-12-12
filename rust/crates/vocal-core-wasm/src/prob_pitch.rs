@@ -1,0 +1,107 @@
+//! WebAssembly C ABI for `vocal_core::prob_pitch_stream::FixedLagPitchSmoother`.
+
+use vocal_core::prob_pitch::ProbPitchConfig;
+use vocal_core::prob_pitch_stream::{FixedLagPitchSmoother, frames_to_json};
+
+use crate::fail;
+
+/// A streaming fixed-lag probabilistic pitch smoother with PCM input and JSON output buffers.
+#[derive(Debug)]
+pub struct ProbPitch {
+    inner: FixedLagPitchSmoother,
+    pcm: Vec<f64>,
+    output: String,
+}
+
+/// Create a fixed-lag probabilistic pitch smoother for `sample_rate_hz` and `lag_frames`,
+/// or null with the error in [`crate::last_error_ptr`].
+#[unsafe(no_mangle)]
+pub extern "C" fn prob_pitch_new(sample_rate_hz: u32, lag_frames: usize) -> *mut ProbPitch {
+    match FixedLagPitchSmoother::new(sample_rate_hz, ProbPitchConfig::default(), lag_frames) {
+        Ok(inner) => Box::into_raw(Box::new(ProbPitch {
+            inner,
+            pcm: Vec::new(),
+            output: String::new(),
+        })),
+        Err(error) => fail(error.0),
+    }
+}
+
+/// Free a probabilistic pitch smoother.
+///
+/// # Safety
+/// `smoother` came from [`prob_pitch_new`] and is not used again.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn prob_pitch_free(smoother: *mut ProbPitch) {
+    drop(unsafe { Box::from_raw(smoother) });
+}
+
+/// Reserve `len` float64 samples for the next [`prob_pitch_push`] call.
+///
+/// # Safety
+/// `smoother` is a live pointer from [`prob_pitch_new`].
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn prob_pitch_pcm_input(smoother: *mut ProbPitch, len: usize) -> *mut f64 {
+    let instance = unsafe { &mut *smoother };
+    instance.pcm.clear();
+    instance.pcm.resize(len, 0.0);
+    instance.pcm.as_mut_ptr()
+}
+
+/// Process samples in [`prob_pitch_pcm_input`]. Returns 0 with JSON array in output, or 1 on error.
+///
+/// # Safety
+/// `smoother` is a live pointer from [`prob_pitch_new`].
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn prob_pitch_push(smoother: *mut ProbPitch) -> u32 {
+    let instance = unsafe { &mut *smoother };
+    let result = instance
+        .inner
+        .push_samples(&instance.pcm)
+        .and_then(|frames| frames_to_json(&frames))
+        .map_err(|err| err.0.to_owned());
+    let status = u32::from(result.is_err());
+    instance.output = result.unwrap_or_else(|msg| msg);
+    status
+}
+
+/// Flush remaining buffered frames at end-of-stream. Returns 0 with JSON array, or 1 on error.
+///
+/// # Safety
+/// `smoother` is a live pointer from [`prob_pitch_new`].
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn prob_pitch_flush(smoother: *mut ProbPitch) -> u32 {
+    let instance = unsafe { &mut *smoother };
+    let frames = instance.inner.flush();
+    let result = frames_to_json(&frames).map_err(|err| err.0.to_owned());
+    let status = u32::from(result.is_err());
+    instance.output = result.unwrap_or_else(|msg| msg);
+    status
+}
+
+/// Reset streaming state while retaining the precomputed grid.
+///
+/// # Safety
+/// `smoother` is a live pointer from [`prob_pitch_new`].
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn prob_pitch_reset(smoother: *mut ProbPitch) {
+    unsafe { &mut *smoother }.inner.reset();
+}
+
+/// UTF-8 bytes of the last [`prob_pitch_push`] or [`prob_pitch_flush`] output.
+///
+/// # Safety
+/// `smoother` is a live pointer from [`prob_pitch_new`].
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn prob_pitch_output_ptr(smoother: *const ProbPitch) -> *const u8 {
+    unsafe { &*smoother }.output.as_ptr()
+}
+
+/// Byte length of [`prob_pitch_output_ptr`].
+///
+/// # Safety
+/// `smoother` is a live pointer from [`prob_pitch_new`].
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn prob_pitch_output_len(smoother: *const ProbPitch) -> usize {
+    unsafe { &*smoother }.output.len()
+}
