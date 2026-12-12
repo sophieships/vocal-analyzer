@@ -8,11 +8,11 @@ import { parseWorkerEvent } from '../../web/app/application/worker-protocol';
 import { request, transaction } from '../../web/app/storage/database';
 import { restoreArchive } from '../../web/app/storage/restore';
 import { openBrowserStore } from '../../web/app/storage/store';
-import type { SessionRow } from '../../web/app/storage/types';
+import { summaryOf, type SessionRow, type StoredSessionSummary } from '../../web/app/storage/types';
 import { reportTransport } from '../../web/app/worker/report-transport';
 import { BrowserAnalysisRuntime } from '../../web/app/worker/scheduler';
 import { setup as application, terminal } from './browser-application-fixture';
-import { MemoryBlobs, report, session, setup } from './browser-store-fixture';
+import { MemoryBlobs, provenance, report, session, setup } from './browser-store-fixture';
 import { FakeWorker } from './browser-worker-fixture';
 
 test('a three-minute report crosses the worker boundary and commits without reading or cloning its tracks', async (t) => {
@@ -153,4 +153,90 @@ test('upgrading version 6 preserves legacy objects and restoring the same backup
     await assert.rejects(store.getSession(original.id), { code: 'CONTRACT_INVALID' });
     await assert.rejects(store.exportArchive(), { code: 'CONTRACT_INVALID' });
   }
+});
+
+test('v7 compacts completed jobs and summaries while keeping passage comparisons through a Blob rerun', async (t) => {
+  const reading = validate('AnalysisReport', {
+    ...report,
+    reading_vowels: {
+      goal_profile: 'feminine_reference',
+      vowels: { AE1: [500, 1500, 2500], IY1: [400, 1700, 2700], OW1: [480, 1450, 2400] },
+      passage_id: 'standard',
+      token_count: 6,
+      formant_mode: 'both',
+      max_formant_hz: 4500,
+      optimize_formant_ceiling: false,
+      method_versions: { formants: '4', reading_vowels: '2', ctc_wav2vec2: '2' },
+    },
+  }).reading_vowels!;
+  const result = { ...report, reading_vowels: reading };
+  const indexedDB = new IDBFactory();
+  const opening = indexedDB.open('vocal-analyzer', 6);
+  opening.onupgradeneeded = () => {
+    const sessions = opening.result.createObjectStore('sessions');
+    sessions.createIndex('record_id', 'recordId');
+    const summaries = opening.result.createObjectStore('session_summaries');
+    const jobs = opening.result.createObjectStore('jobs');
+    jobs.createIndex('record_id', 'job.input.record_id');
+    for (const [day, id] of ['a', 'b', 'c', 'd'].entries()) {
+      const take = { ...session(id), timestamp: `2026-09-0${day + 1}T00:00:00Z`, result };
+      sessions.add({ session: take, audioId: id, audioType: 'audio/wav', models: [] }, id);
+      summaries.add({ ...summaryOf(take), analysis: result.analysis, reading }, id);
+    }
+    for (const sessionId of ['d', 'missing']) {
+      const id = 'job-' + sessionId;
+      jobs.add({ job: { id, status: 'done', result }, sessionId, provenance }, id);
+    }
+  };
+  (await request(opening)).close();
+  const { context, options, files } = await application();
+  context.store.close();
+  files.set('d', new Blob(['source']));
+  const store = await openBrowserStore({ ...options, indexedDB });
+  t.after(() => store.close());
+  assert.equal(store.database.version, 7);
+  assert.ok(!('result' in (await store.getJobRecord('job-d')).job));
+  assert.deepEqual((await store.getJob('job-d')).result, result);
+  assert.deepEqual((await store.getJob('job-missing')).result, result);
+  const compact = await store.read<StoredSessionSummary>('session_summaries', 'a');
+  assert.ok(compact?.analysis);
+  assert.ok(!('spectral_tilt' in compact.analysis));
+  assert.deepEqual(compact.reading, reading);
+  await store.putSetting('app-config', {
+    goal_profile: reading.goal_profile,
+    goal_profile_chosen: true,
+    goal_set_at: 1,
+  });
+  class RerunWorker extends FakeWorker {
+    override postMessage(message: unknown) {
+      super.postMessage(message);
+      const { request, previousReading } = this.messages[0];
+      this.event({
+        type: 'result',
+        heapBytes: 1,
+        ...reportTransport(request.jobId, report, previousReading),
+      });
+    }
+  }
+  const app = createBrowserApplication({
+    ...context,
+    store,
+    identity: { ...context.identity, version: 'a'.repeat(64) },
+    runtime: new BrowserAnalysisRuntime({
+      manifestUrl: 'https://example.test/runtime.json',
+      createWorker: () => new RerunWorker(),
+    }),
+  });
+  t.after(() => app.dispose());
+  const baseline = (await app.getSession('d')).result?.vowel_baseline;
+  assert.equal(baseline?.status, 'comparison');
+  assert.equal(baseline.matched.length, 3);
+  const { job_id } = await app.rerunSession('d', {});
+  assert.equal(await terminal(app, job_id), 'done');
+  assert.deepEqual((await store.getSession(job_id)).result?.reading_vowels, reading);
+  assert.deepEqual((await app.getSession(job_id)).result?.vowel_baseline, baseline);
+  assert.deepEqual(
+    (await store.read<StoredSessionSummary>('session_summaries', job_id))?.reading,
+    reading
+  );
 });

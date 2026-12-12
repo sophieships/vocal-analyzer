@@ -175,6 +175,7 @@ for (const interruption of ['dispose', 'failed renewal']) {
       assert.ok(await journal?.save('features', { complete: true }));
       return task;
     };
+    context.identity.version = 'a'.repeat(64);
     const worker = new FakeWorker();
     const started = new Promise<void>((resolve) => {
       worker.postMessage = () => resolve();
