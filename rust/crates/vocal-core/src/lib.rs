@@ -10,6 +10,7 @@
 #![forbid(unsafe_code)]
 
 pub mod analyzer;
+pub mod burg;
 pub mod config;
 pub mod cpps;
 pub mod exercise_config;
@@ -37,6 +38,7 @@ pub mod quality;
 pub mod resampling;
 pub mod resonance;
 pub mod resonance_scale;
+pub mod resonance_scale_batch;
 pub mod resonance_scale_stream;
 pub mod resonance_snapshot;
 pub mod resonance_snapshot_stream;

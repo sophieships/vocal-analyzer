@@ -21,6 +21,7 @@ mod batch;
 mod mp3;
 mod prob_pitch;
 mod profiles;
+mod saved;
 mod snapshot;
 
 use std::sync::{Mutex, PoisonError};
