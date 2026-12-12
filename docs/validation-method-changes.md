@@ -3,6 +3,11 @@
 Measurement-method changes that move stored numbers or a model's evidence tier.
 The evidence tiers themselves are in [validation.md](validation.md).
 
+- Saved audio above 16 kHz now uses a clean-room Rust resampler. Small
+  differences in the rolloff near 8 kHz can shift the sibilant center of
+  gravity. The Rust least-squares fit for formant dispersion can round a
+  tie differently by 0.1 Hz. Both shifts stay within benchmark tolerances,
+  so method versions are unchanged.
 - The [saved Rust estimators](design/measurement-methods.md) replace Praat
   acoustic extraction. Burg uses a Kaiser-windowed FIR resampler and a 10 ms
   frame grid. Pole assignments can move the corridor winner, corrected

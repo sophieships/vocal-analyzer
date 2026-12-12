@@ -14,10 +14,8 @@ from vocal_analyzer.engine.saved import BurgTrack, burg, measure
 
 __all__ = [
     "CORRIDOR_CEILINGS_HZ",
-    "CORRIDOR_COARSE_STRIDE",
     "PreparedFormantAnalysis",
     "is_formant_within_ceiling",
-    "is_out_of_band_formant",
     "prepare_formant_analysis",
     "select_formant_ceiling",
 ]
@@ -26,13 +24,7 @@ LOW_FORMANT_CEILING_HZ = 5000.0
 MID_FORMANT_CEILING_HZ = 5250.0
 HIGH_FORMANT_CEILING_HZ = 5500.0
 
-CORRIDOR_CEILINGS_HZ = (4500, 4750, 5000, 5250, 5500, 5750, 6000, 6250, 6500)
-# Coarse-to-fine stride over ``CORRIDOR_CEILINGS_HZ``: the coarse pass samples
-# every ``CORRIDOR_COARSE_STRIDE``-th grid point (2 -> 4500/5000/5500/6000/6500,
-# five Burg evaluations), then a refine pass evaluates the un-sampled 250 Hz
-# neighbors bracketing the coarse winner. The winner is always one of the
-# original nine grid ceilings.
-CORRIDOR_COARSE_STRIDE = 2
+CORRIDOR_CEILINGS_HZ = tuple(map(int, measure("ceilings")))
 logger = logging.getLogger(__name__)
 
 
@@ -52,17 +44,6 @@ def is_formant_within_ceiling(value: float, ceiling_hz: float) -> bool:
     ``not isnan``), and a non-positive frequency is never a real formant.
     """
     return math.isfinite(value) and 0.0 < value <= ceiling_hz
-
-
-def is_out_of_band_formant(value: float, ceiling_hz: float) -> bool:
-    """True if a reading is a real frequency above the ceiling (impossible).
-
-    Distinguishes the out-of-band case from an ordinary undefined (NaN)
-    reading so callers can count and warn on only the anomalous drops — an
-    undefined formant is routine, an above-ceiling one signals a defective
-    engine build.
-    """
-    return math.isfinite(value) and value > ceiling_hz
 
 
 @dataclass(frozen=True)

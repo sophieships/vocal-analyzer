@@ -153,5 +153,5 @@ macro_rules! measurements {
     )*}
 }
 measurements!(pitch_summary, clipping, levels);
-measurements!(score, corridor, medians, dispersion, vtl);
+measurements!(score, ceilings, corridor, medians, dispersion, vtl);
 measurements!(nuclei, stable, merge, classify, aggregate);

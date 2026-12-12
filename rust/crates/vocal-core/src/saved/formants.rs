@@ -3,6 +3,29 @@ use super::*;
 use crate::burg::{Frame, Plan};
 use std::array::from_fn;
 
+pub(super) const CEILINGS_HZ: [f64; 9] = [
+    4500., 4750., 5000., 5250., 5500., 5750., 6000., 6250., 6500.,
+];
+
+// Wide ranges retain high voices. Minimum gaps reject tracks that lost a resonance.
+const PLAUSIBLE_F1_HZ: std::ops::RangeInclusive<f64> = 150.0..=1200.;
+const PLAUSIBLE_F2_HZ: std::ops::RangeInclusive<f64> = 400.0..=4500.;
+const PLAUSIBLE_F3_HZ: std::ops::RangeInclusive<f64> = 1400.0..=5500.;
+const MIN_F2_F1_GAP_HZ: f64 = 150.;
+const MIN_F3_F2_GAP_HZ: f64 = 300.;
+// Ordinary ceiling changes can move a steady vowel's formants by up to 25%.
+const IDENTITY_TOLERANCE_RATIO: f64 = 1.25;
+// A lost resonance can give a smoother track. Weight both log costs against roughness.
+const IDENTITY_WEIGHT: f64 = 12.;
+const BANDWIDTH_WEIGHT: f64 = 12.;
+// Broad surplus poles can occupy real formant slots even on a smooth track.
+const BANDWIDTH_LIMIT_HZ: f64 = 600.;
+// On Hillenbrand vowels a broad F4 beside a narrow F5 often marks a surplus pole.
+// Require either a small F3–F4 gap or an exceptionally broad F4 before refitting.
+const F4_RETRY_BANDWIDTH_HZ: f64 = 900.;
+const F4_RETRY_MAX_GAP_HZ: f64 = 850.;
+const F4_RETRY_WIDE_BANDWIDTH_HZ: f64 = 1100.;
+
 type Sample = [f64; 10];
 
 #[derive(Debug)]
@@ -110,20 +133,23 @@ fn square(x: f64) -> f64 {
 type Fit = [f64; 12];
 fn plausible(r: &Fit) -> bool {
     let [a, b, c] = [r[3], r[4], r[5]];
-    (150.0..=1200.).contains(&a)
-        && (400.0..=4500.).contains(&b)
-        && (1400.0..=5500.).contains(&c)
+    PLAUSIBLE_F1_HZ.contains(&a)
+        && PLAUSIBLE_F2_HZ.contains(&b)
+        && PLAUSIBLE_F3_HZ.contains(&c)
         && c <= r[1]
-        && b - a >= 150.
-        && c - b >= 300.
+        && b - a >= MIN_F2_F1_GAP_HZ
+        && c - b >= MIN_F3_F2_GAP_HZ
 }
 
 fn identity(r: &Fit, center: &[f64]) -> f64 {
-    12. * r[3..6]
-        .iter()
-        .zip(center)
-        .map(|(a, b)| square((libm::log(a / b).abs() - libm::log(1.25)).max(0.)))
-        .sum::<f64>()
+    IDENTITY_WEIGHT
+        * r[3..6]
+            .iter()
+            .zip(center)
+            .map(|(a, b)| {
+                square((libm::log(a / b).abs() - libm::log(IDENTITY_TOLERANCE_RATIO)).max(0.))
+            })
+            .sum::<f64>()
 }
 
 #[derive(Clone, Copy)]
@@ -150,7 +176,7 @@ pub fn corridor(rows: &[Fit], order: f64) -> Vec<f64> {
             break;
         }
         let mut coarse = Vec::new();
-        for c in (4500..=6500).step_by(500).map(f64::from) {
+        for &c in CEILINGS_HZ.iter().step_by(2) {
             let Some(r) = find(o, c) else {
                 return vec![o, c];
             };
@@ -170,17 +196,17 @@ pub fn corridor(rows: &[Fit], order: f64) -> Vec<f64> {
             let bw = r[6..9]
                 .iter()
                 .filter(|w| w.is_finite())
-                .map(|w| square(libm::log(w / 600.).max(0.)))
+                .map(|w| square(libm::log(w / BANDWIDTH_LIMIT_HZ).max(0.)))
                 .sum::<f64>();
-            Rank(r, identity(r, &centers), 12. * bw)
+            Rank(r, identity(r, &centers), BANDWIDTH_WEIGHT * bw)
         };
         let best = coarse.iter().copied().map(rank).min_by(Rank::compare);
         if o == order {
-            retry = best.is_some_and(|s| s.0[6..9].iter().any(|&w| w > 600.));
+            retry = best.is_some_and(|s| s.0[6..9].iter().any(|&w| w > BANDWIDTH_LIMIT_HZ));
         }
         ranked.extend(coarse.into_iter().map(rank));
-        for c in (4750..=6250).step_by(500).map(f64::from) {
-            if best.is_some_and(|s| (s.0[1] - c).abs() > 250.) {
+        for &[left, c, right] in CEILINGS_HZ.array_windows::<3>().step_by(2) {
+            if best.is_some_and(|s| s.0[1] != left && s.0[1] != right) {
                 continue;
             }
             let Some(r) = find(o, c) else {
@@ -197,9 +223,9 @@ pub fn corridor(rows: &[Fit], order: f64) -> Vec<f64> {
     let mut refit = false;
     if r[0] == 5.
         && plausible(r)
-        && r[10] > 900.
-        && r[11] <= 600.
-        && (r[9] - r[5] <= 850. || r[10] >= 1100.)
+        && r[10] > F4_RETRY_BANDWIDTH_HZ
+        && r[11] <= BANDWIDTH_LIMIT_HZ
+        && (r[9] - r[5] <= F4_RETRY_MAX_GAP_HZ || r[10] >= F4_RETRY_WIDE_BANDWIDTH_HZ)
     {
         let Some(f) = find(4., r[1]) else {
             return vec![4., r[1]];

@@ -109,11 +109,11 @@ impl Block<'_> {
         use crate::fft::{irfft, rfft};
         let n = (self.pcm.len() + 4096).next_power_of_two();
         let edge = n as f64 * 8000. / self.source as f64;
-        let guard = usize::from(len <= (2. * edge) as usize);
-        let last = edge as usize - guard;
+        let last = edge as usize - 1;
         let mut spectrum = rfft(self.pcm, n)?;
         spectrum.truncate(last + 1);
-        // A partial terminal band has room for the cosine component only.
+        // Match the reference impulse response near 8 kHz. The rolloff drops
+        // the last sine term when the cutoff is in the lower half of a bin.
         if edge.fract() < 0.5 {
             spectrum[last].im = 0.;
         }

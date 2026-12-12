@@ -262,7 +262,7 @@ def summarize_by_vowel_class(
 
     summaries = []
     for cls_name, segs in sorted(groups.items()):
-        values = _aggregate(segs)
+        values = _aggregate(segs).tolist()
         summaries.append(
             VowelClassSummary(
                 cls_name, len(segs), values[3], values[6], optional(values[9]), values[4], values[7]

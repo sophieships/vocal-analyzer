@@ -274,9 +274,9 @@ def preprocess_audio(sound: parselmouth.Sound) -> parselmouth.Sound:
 
     Audio already at or below 16 kHz passes through unchanged — no upsampling.
     """
-    if sound.sampling_frequency > PREPROCESS_TARGET_HZ:
+    rate = round(sound.sampling_frequency)
+    if rate > PREPROCESS_TARGET_HZ:
         # Subsecond clips also use this resampler outside recording validation.
-        rate = round(sound.sampling_frequency)
         channels = [core.preprocess_saved_audio(x, rate, True, 0.0) for x in sound.values]
         samples = channels[0] if len(channels) == 1 else np.stack(channels)
         return parselmouth.Sound(samples, PREPROCESS_TARGET_HZ, sound.xmin)

@@ -5,11 +5,7 @@ from typing import NamedTuple
 import numpy as np
 import pytest
 
-from vocal_analyzer.engine.formant_analysis import (
-    CORRIDOR_CEILINGS_HZ,
-    CORRIDOR_COARSE_STRIDE,
-    _select_formant_analysis_corridor,
-)
+from vocal_analyzer.engine.formant_analysis import _select_formant_analysis_corridor
 from vocal_analyzer.engine.saved import measure
 
 
@@ -28,7 +24,7 @@ def _score_formant_track(formant, times):
     return _TrackScore(score[0], tuple(score[1:4]), tuple(score[4:7]))
 
 
-_COARSE_CANDIDATE_COUNT = len(range(0, len(CORRIDOR_CEILINGS_HZ), CORRIDOR_COARSE_STRIDE))
+_COARSE_CANDIDATE_COUNT = 5
 
 
 def _plausible_score(roughness: float) -> _TrackScore:

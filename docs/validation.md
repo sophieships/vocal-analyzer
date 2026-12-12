@@ -342,16 +342,19 @@ unavailable (`null`), not 0 dB.
 
 ### Uncited-but-tested thresholds
 
-Some detector thresholds are tuned operating points with no literature source. They
-are documented where they are defined and covered by tests: the sibilant detector's
-high-band ratio, relative-dB, zero-crossing, segment-duration, segment-gap and
-center-of-gravity floors (`benchmarks/sibilants.py`); the realtime analysis windows
-(`rust/crates/vocal-core/src/analyzer.rs`) and adaptive noise-floor gate
-(`rust/crates/vocal-core/src/voicing_gate.rs`); the formant-ceiling search's
-plausibility bands and identity-continuity weight and tolerance
-(`engine/formant_scoring.py`: `PLAUSIBLE_*`, `FORMANT_IDENTITY_WEIGHT`,
-`FORMANT_IDENTITY_TOLERANCE_RATIO`); and the clipping-warning fraction and minimum
-clipping run (`engine/quality.py`: `CLIPPING_WARNING_FRACTION`, `_MIN_CLIP_RUN_US`).
+The following thresholds are tuned operating points without a literature source.
+Tests cover each one.
+
+- Sibilant detection uses high-band ratio, relative level, zero-crossing,
+  segment-duration, segment-gap and center-of-gravity thresholds
+  (`benchmarks/sibilants.py`).
+- Realtime analysis uses the windows in `rust/crates/vocal-core/src/analyzer.rs`
+  and the adaptive noise-floor gate in `rust/crates/vocal-core/src/voicing_gate.rs`.
+- The formant-ceiling search uses plausibility bands (`PLAUSIBLE_*`), minimum
+  gaps, `IDENTITY_WEIGHT`, `IDENTITY_TOLERANCE_RATIO`, bandwidth penalties and
+  F4 refit thresholds in [saved/formants.rs](../rust/crates/vocal-core/src/saved/formants.rs).
+- Clipping uses `CLIPPING_WARNING_FRACTION` in `engine/quality.py` and the
+  minimum run in `rust/crates/vocal-core/src/saved/quality.rs`.
 
 ### Deferred
 

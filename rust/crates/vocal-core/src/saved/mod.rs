@@ -98,6 +98,7 @@ pub fn measure(name: &str, x: &[f64], y: &[f64], args: &[f64]) -> Output {
         ("pitch_summary", []) => return pitch::summarize_pitch_frame_track(x, y),
         ("clipping", [rate]) => vec![quality::estimate_clipping_fraction(x, *rate)],
         ("levels", [rate]) => return quality::estimate_snr_and_levels(x, y, *rate),
+        ("ceilings", []) => formants::CEILINGS_HZ.to_vec(),
         ("corridor", [order]) => formants::corridor(rows(x)?, *order),
         ("medians", [ceiling]) => formants::medians(rows(x)?, *ceiling),
         ("dispersion", []) => vec![formants::dispersion(x)?],

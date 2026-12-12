@@ -281,6 +281,7 @@ def test_summarize_by_vowel_class():
     open_summary = next(s for s in summaries if s.vowel_class == "open")
     assert open_summary.count == 2
     assert open_summary.f1_median == 410.0
+    assert type(open_summary.f1_median) is float
 
     front_summary = next(s for s in summaries if s.vowel_class == "close-front")
     assert front_summary.count == 1

@@ -14,7 +14,6 @@ from tests.test_engine.formant_helpers import (
 )
 from vocal_analyzer.engine.formant_analysis import (
     CORRIDOR_CEILINGS_HZ,
-    CORRIDOR_COARSE_STRIDE,
     PreparedFormantAnalysis,
     _select_formant_analysis_corridor,
     prepare_formant_analysis,
@@ -157,11 +156,7 @@ def test_select_formant_analysis_corridor_recovers_after_value_error(
     )
 
     assert selection is not None
-    # With ascending cost the first surviving coarse candidate — the second
-    # coarse point (5000 Hz, grid index 2; the first coarse point at 4500 Hz
-    # raised) — is the lowest-cost survivor; refine neighbors score higher and
-    # do not displace it.
-    assert selection.formant_ceiling_hz == float(CORRIDOR_CEILINGS_HZ[CORRIDOR_COARSE_STRIDE])
+    assert selection.formant_ceiling_hz == 5000.0
 
 
 @pytest.mark.usefixtures("fake_burg")

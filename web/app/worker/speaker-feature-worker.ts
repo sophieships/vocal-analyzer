@@ -19,12 +19,13 @@ export async function handleSpeakerFeatures(data: SpeakerFeatureRequest): Promis
       liveCore,
       discardLiveCore
     );
-    const { frames, features } = speakerFeatures(samples, sampleRate);
+    const { frames, features } = speakerFeatures(await liveCore(), samples, sampleRate);
     self.postMessage(
       { kind: 'speaker-features', id: data.id, frames, features },
       { transfer: [features.buffer] }
     );
   } catch (error) {
+    if (error instanceof WebAssembly.RuntimeError) discardLiveCore();
     self.postMessage({
       kind: 'speaker-features-error',
       id: data.id,

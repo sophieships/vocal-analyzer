@@ -8,6 +8,7 @@ const measurements = [
   'pitch_summary',
   'clipping',
   'levels',
+  'ceilings',
   'corridor',
   'medians',
   'dispersion',

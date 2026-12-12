@@ -39,6 +39,14 @@ def test_preprocess_preserves_midpoint_phase_and_rejects_aliases_across_blocks()
     np.testing.assert_allclose(filtered[512:-512], low[1::3][512:-512], atol=0.0002)
 
 
+def test_long_take_preserves_the_short_take_impulse_response_near_nyquist():
+    raw = np.zeros(52 * 48000)
+    raw[480001] = 1.0
+    filtered = core.preprocess_saved_audio(raw, 48000, True)
+    # A plain cutoff below 8 kHz raises this peak by over 1e-6.
+    assert filtered[160000] == pytest.approx(0.333331981204, abs=1e-10)
+
+
 def test_score_only_matches_materialized_fit_across_block_edges():
     samples = np.random.default_rng(11).normal(size=16 * 16000 + 703)
     times = np.arange(0.005, 16.04, 0.0075)
@@ -89,6 +97,7 @@ def test_saved_stage1_bit_identity_and_memory(tmp_path: Path):
         record("savedMeasure", [name, *arrays], out)
         return out
 
+    compare("ceilings")
     raw = np.resize(sample.values[0], 1_588_807)
     record(
         "preprocessSavedAudio", [raw, 48000, True], core.preprocess_saved_audio(raw, 48000, True)

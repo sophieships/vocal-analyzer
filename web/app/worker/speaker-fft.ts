@@ -1,6 +1,5 @@
-// Radix-2 FFT of interleaved complex pairs. The large anti-alias transform
-// and the small per-frame filterbank transforms both reuse their input.
-function transform(data: Float64Array, inverse: boolean) {
+// Radix-2 FFT of interleaved complex pairs.
+function transform(data: Float64Array) {
   const n = data.length;
   for (let i = 2, j = 0; i < n; i += 2) {
     let bit = n >> 1;
@@ -19,7 +18,7 @@ function transform(data: Float64Array, inverse: boolean) {
     }
   }
   for (let size = 4; size <= n; size *= 2) {
-    const step = ((inverse ? 4 : -4) * Math.PI) / size;
+    const step = (-4 * Math.PI) / size;
     const cos = Math.cos(step),
       sin = Math.sin(step);
     for (let base = 0; base < n; base += size) {
@@ -45,7 +44,8 @@ function transform(data: Float64Array, inverse: boolean) {
 // A real transform fits in one buffer. The even and odd samples are
 // transformed as a complex pair, then separated via conjugate symmetry.
 // DC and Nyquist occupy the first pair, followed by real/imaginary bins.
-function separate(data: Float64Array, inverse: boolean) {
+export function spectrum(data: Float64Array) {
+  transform(data);
   const dc = data[0] + data[1],
     nyquist = data[0] - data[1];
   data[0] = dc;
@@ -55,28 +55,16 @@ function separate(data: Float64Array, inverse: boolean) {
     const j = n - i;
     const angle = (Math.PI * i) / n;
     const wr = -Math.sin(angle),
-      wi = (inverse ? 1 : -1) * Math.cos(angle);
+      wi = -Math.cos(angle);
     const er = data[i] + data[j],
       ei = data[i + 1] - data[j + 1];
     const dr = data[i] - data[j],
       di = data[i + 1] + data[j + 1];
     const or = wr * dr - wi * di,
       oi = wr * di + wi * dr;
-    const scale = inverse ? 1 : 0.5;
-    data[i] = (er + or) * scale;
-    data[i + 1] = (ei + oi) * scale;
-    data[j] = (er - or) * scale;
-    data[j + 1] = (oi - ei) * scale;
+    data[i] = (er + or) / 2;
+    data[i + 1] = (ei + oi) / 2;
+    data[j] = (er - or) / 2;
+    data[j + 1] = (oi - ei) / 2;
   }
-}
-
-export function spectrum(data: Float64Array) {
-  transform(data, false);
-  separate(data, false);
-}
-
-export function inverseSpectrum(data: Float64Array) {
-  separate(data, true);
-  transform(data, true);
-  for (let i = 0; i < data.length; i++) data[i] /= data.length;
 }
