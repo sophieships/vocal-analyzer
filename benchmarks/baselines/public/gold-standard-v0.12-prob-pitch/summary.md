@@ -1,10 +1,10 @@
 # Benchmark Run
 
-- Timestamp: 2026-12-12T09:24:35.710759+00:00
+- Timestamp: 2026-12-12T10:00:13.175642+00:00
 - Suite: gold-standard
 - Lane: gold-standard
 - Corridor ceiling search: off
-- Git SHA: f74ca0a18370508343c4e8be8c8f8f6c4d4acd7b
+- Git SHA: e6704c61e7f63b2e8eb34d7f034593a960fd076d
 - Branch: feat/prob-pitch-cutover
 - Dirty worktree: False
 - Machine: <machine>
