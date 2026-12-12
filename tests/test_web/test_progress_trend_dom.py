@@ -254,3 +254,16 @@ def test_changed_channel_breaks_the_scale_line_and_keeps_both_readings(
     )
     assert "under about 3.9%" in _text(trend)
     assert "Hear " not in trend
+
+
+def test_untagged_upload_does_not_hide_a_microphone_change(
+    rendered_scenarios: dict[str, str],
+) -> None:
+    trend = _trend(scenario_dom(rendered_scenarios, "progress_mic_change.json"))
+    assert "Pitch over time" in _text(trend)
+    assert trend.count('class="va-trend-chart__setup"') == 1
+    assert re.search(r'line--recordings" d="M[\d.,]+ L[\d.,]+ M[\d.,]+ L[\d.,]+"', trend)
+    assert (
+        "Recording setup changed on Jan 3. The microphone, browser or saved site data differed."
+        in _text(trend)
+    )

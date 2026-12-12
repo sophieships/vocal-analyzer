@@ -21,12 +21,13 @@ Specification for the Progress trend page (`#progress`).
   - Legend appears beneath the chart only when both lines are drawn: `"Recordings"`, `"Practice"`, and `"Your band"` (when a band exists).
 - **Compare shortcut:** Beside the legend, a Quiet link `"Hear Sep 1 against Oct 14"` opens Compare (`#recordings/<a>/vs/<b>`) for the farthest-apart eligible pair at least 14 days apart with no known setup mismatch (two reading takes also require matching saved passages). Dates are **month first** (`"Sep 1"`, adding the year when outside the current year, per Design system §7).
 - **Single point:** One recording renders a single dot on the lane with `"Your trend starts with your next recording."`
-- **Recording conditions.** Compare adjacent readings of the selected metric inside the
-  selected range using [Compare’s capture checks](COMPARE.md#recording-conditions).
-  Keep both dots, break the recordings line and mark the newer point with a dashed
-  vertical line. Use a neutral title such as “Pitch over time”. Name the most recent
-  transition date and explain the reasons below the chart. Practice days lack capture
-  metadata and remain a separate series.
+- **Recording conditions.** Within the selected range, compare each reading of the
+  selected metric with every earlier reading since the last setup change using
+  [Compare’s capture checks](COMPARE.md#recording-conditions). At the first mismatch,
+  keep all dots and start a new line segment at the current reading. Mark that
+  reading with a dashed vertical line. Use a neutral title such as “Pitch over time”.
+  Name the most recent transition date and explain the reasons below the chart.
+  Practice days lack capture metadata and remain a separate series.
 - **Measurement variation.** Show the approximate same-setup difference that can arise
   from measurement variation for the latest two visible recordings, or one if alone.
   Use Compare’s interim MDC95 for the shorter duration in pitch or D4 (Hz, including

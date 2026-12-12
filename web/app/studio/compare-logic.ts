@@ -101,7 +101,7 @@ function valuesFromGrid(grid: OverlayGrid | null | undefined) {
 }
 
 const reasons = {
-  setup_fingerprint_mismatch: 'The microphone or its settings differed.',
+  setup_fingerprint_mismatch: 'The microphone, browser or saved site data differed.',
   sample_rate_mismatch: 'The recording sample rates differed.',
   effective_bandwidth_mismatch: 'One recording captured fewer high frequencies.',
   noise_floor_mismatch: 'Background noise differed.',

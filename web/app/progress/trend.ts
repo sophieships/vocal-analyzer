@@ -100,17 +100,23 @@ export function trendSection(input: TrendInput): HTMLElement | null {
         })
         .sort((a, b) => Date.parse(a.t) - Date.parse(b.t));
   const sessions = new Map(input.sessions.map((s) => [s.id, s]));
-  const visible = inRange(everyRecording);
-  const recordings = visible.map((point, i) => ({
-    ...point,
-    setupChange:
-      i > 0
-        ? setupReason(
-            sessions.get(visible[i - 1].id)?.audio_info,
-            sessions.get(point.id)?.audio_info
-          )
-        : '',
-  }));
+  const segment: NonNullable<Session['audio_info']>[] = [];
+  const recordings = inRange(everyRecording).map((point) => {
+    const capture = sessions.get(point.id)?.audio_info;
+    let setupChange = '';
+    if (capture) {
+      // An untagged upload can match two microphones that differ from each other.
+      for (const earlier of segment) {
+        setupChange = setupReason(earlier, capture);
+        if (setupChange) {
+          segment.length = 0;
+          break;
+        }
+      }
+      segment.push(capture);
+    }
+    return { ...point, setupChange };
+  });
   const transitions = recordings.filter((p) => p.setupChange);
   const selected = recordings.flatMap((p) => sessions.get(p.id) ?? []);
   const practice = inRange(M.practiceSeries(M.clusterPractice(input.practiceRecords), channel.key));
