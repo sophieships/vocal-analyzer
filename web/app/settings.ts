@@ -279,7 +279,7 @@ function refreshSummaries() {
     ui.readingPassage.isCustom() ? `${analysis} Reading passage Custom.` : analysis
   );
   rows.storage.setSummary(S.storageSummary(shown.usage, shown.unindexed));
-  rows.runtime.setSummary(S.runtimeSummary(shown.runtime, online));
+  rows.runtime.setSummary('Included with the app. Works offline.');
   rows.remote.setSummary(S.remoteSummary(!!ui.authKeyInput.value.trim(), state.authRequired));
   rows.layout.setSummary(layoutResetSummary());
   ui.layout.showOnline(online);

@@ -17,7 +17,7 @@ pub struct Ltas {
 
 // Welch averaging with 50% overlap. Sine and cosine tapers sum to one
 // in power. Leave the outer edges untapered, including a single window.
-fn spectrum(samples: &[f64], n: usize) -> Vec<f64> {
+pub(crate) fn spectrum(samples: &[f64], n: usize) -> Vec<f64> {
     let hop = n / 2;
     let mut power = vec![0.0; hop + 1];
     let overlap = if samples.len() > n { hop } else { 0 };

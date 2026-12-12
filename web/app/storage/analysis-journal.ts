@@ -52,7 +52,8 @@ export function analysisJournal(
       });
     },
     async save(stage: string, payload: Checkpoint['payload']): Promise<boolean> {
-      if (byteLength(payload) > MAX_BYTES) return false;
+      // At 100 frames/s, 13 binary64 track columns plus summaries fit in 24 MiB.
+      if (byteLength(payload) > (stage === 'stage1' ? 3 : 1) * MAX_BYTES) return false;
       // IndexedDB clones a view's entire backing buffer, including bytes outside the view.
       if (payload instanceof Uint8Array && payload.buffer.byteLength !== payload.byteLength)
         payload = new Uint8Array(payload);

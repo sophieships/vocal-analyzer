@@ -1,6 +1,6 @@
 // The phone fold checks for layout.spec.mjs: how a reading is opened for them, and what of
 // the first screen ends under the bar it must clear.
-import { agreeToRuntimeDownload, chooseFeminineReference, expect } from './releases.mjs';
+import { expectBundledAnalysis, chooseFeminineReference, expect } from './releases.mjs';
 import { restoreBackup, reportBackup, skipWithoutFileSystem } from './seed.mjs';
 
 const HERO_SCALES = '.va-reading .va-band-scale[data-size="hero"]';
@@ -21,7 +21,7 @@ export async function openFoldReading(page, url, viewport, result = undefined) {
     location.hash = '#recordings/take-3';
   });
   const loaded = page.locator('#studio-top .va-reading__title').filter({ hasText: 'take-3' });
-  await agreeToRuntimeDownload(page, loaded);
+  await expectBundledAnalysis(page, loaded);
   await expect(loaded).toBeVisible();
   await expect(page.locator(HERO_SCALES)).toHaveCount(3);
 }

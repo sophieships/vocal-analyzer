@@ -9,7 +9,6 @@ import {
   chooseTakeSetting,
   openTakeSettings,
   site,
-  agreeToRuntimeDownload,
   takeLogged,
 } from './releases.mjs';
 import { backupFile, confirmRestore } from './seed.mjs';
@@ -130,9 +129,7 @@ async function changeSelectionAndSave(page) {
   await expect(page.getByText('ee, chain 1, step 2 of 5', { exact: true })).toBeVisible();
   const offer = page.getByRole('region', { name: 'Unsaved recordings' });
   await offer.getByRole('button', { name: 'Save and analyze' }).click();
-  // Saving analyzes the take, so on this device without the analyzer it asks first.
   const saved = offer.getByText('The take was saved', { exact: true });
-  expect(await agreeToRuntimeDownload(page, saved)).toBe(true);
   await expect(saved).toBeVisible();
 }
 

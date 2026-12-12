@@ -3,7 +3,7 @@ import test from 'node:test';
 import { ApplicationError } from '../../web/app/application/contracts';
 import { BrowserAnalysisRuntime } from '../../web/app/worker/scheduler';
 import type { AnalysisTask } from '../../web/app/worker/scheduler';
-import { bundledWorker, FakeWorker, flush, report, setup, task } from './browser-worker-fixture';
+import { FakeWorker, flush, report, setup, task } from './browser-worker-fixture';
 
 /** WebAssembly memory after an analysis of a 10 s take. */
 const heapBytes = 286e6;
@@ -157,7 +157,6 @@ test('an analysis that fails to load the runtime package reports the package fai
   let failures = 0;
   const workers: FakeWorker[] = [];
   const runtime = new BrowserAnalysisRuntime({
-    manifestUrl: 'https://example.test/runtime/manifest.json',
     onPackageFailure: () => {
       failures += 1;
     },
@@ -251,196 +250,6 @@ test('live reservations made while the worker is leased wait their turn; an abor
   assert.equal(lease.worker, workers[1]);
   lease.release();
   runtime.dispose();
-});
-
-test('incompatible runtime fails before fetching or executing application assets', async () => {
-  const { getRuntime } = await import('../../web/app/worker/runtime');
-  const originalFetch = globalThis.fetch;
-  const calls: string[] = [];
-  const asset = (path: string) => ({ path, sha256: 'a'.repeat(64), size_bytes: 1 });
-  globalThis.fetch = async (url) => {
-    calls.push(String(url));
-    return Response.json({
-      schema_version: 1,
-      runtime_id: 'incompatible',
-      versions: {
-        pyodide: '0.1',
-        python: '3.13.2',
-        numpy: '2.2.5',
-        parselmouth: '0.4.7',
-        praat: '6.1.38',
-      },
-      pyodide: { index_url: 'pyodide/', files: [asset('pyodide/pyodide.mjs')] },
-      parselmouth: asset('parselmouth.whl'),
-      application: {
-        ...asset('application.zip'),
-        source_revision: 'test',
-        worker_protocol_version: 1,
-      },
-      source: asset('source.tar.gz'),
-      build_record: asset('build.json'),
-    });
-  };
-  try {
-    await assert.rejects(
-      getRuntime('https://example.test/manifest.json'),
-      (error) => error instanceof ApplicationError && error.code === 'PACKAGE_FAILURE'
-    );
-    assert.deepEqual(calls, ['https://example.test/manifest.json']);
-  } finally {
-    globalThis.fetch = originalFetch;
-  }
-});
-
-test('a runtime file that fails its integrity check is reported as a package failure', async () => {
-  // A distinct URL gives this test a runtime module that has not pinned a runtime yet.
-  const url = new URL('../../web/app/worker/runtime.ts?instance=integrity', import.meta.url);
-  const { getRuntime }: typeof import('../../web/app/worker/runtime') = await import(url.href);
-  const originalFetch = globalThis.fetch;
-  const asset = (path: string) => ({ path, sha256: 'a'.repeat(64), size_bytes: 1 });
-  const files = [
-    'pyodide.mjs',
-    'pyodide.asm.js',
-    'pyodide.asm.wasm',
-    'python_stdlib.zip',
-    'pyodide-lock.json',
-    'numpy-2.2.5-cp313-cp313-pyodide_2025_0_wasm32.whl',
-  ];
-  globalThis.fetch = async (url) =>
-    String(url).endsWith('/manifest.json')
-      ? Response.json({
-          schema_version: 1,
-          runtime_id: 'damaged',
-          versions: {
-            pyodide: '0.29.5',
-            python: '3.13.2',
-            numpy: '2.2.5',
-            parselmouth: '0.4.7',
-            praat: '6.1.38',
-          },
-          pyodide: { index_url: 'pyodide/', files: files.map((name) => asset(`pyodide/${name}`)) },
-          parselmouth: asset('parselmouth.whl'),
-          application: {
-            ...asset('application.zip'),
-            source_revision: 'test',
-            worker_protocol_version: 1,
-          },
-          source: asset('source.tar.gz'),
-          build_record: asset('build.json'),
-        })
-      : new Response(new Uint8Array([1]));
-  try {
-    await assert.rejects(
-      getRuntime('https://example.test/manifest.json'),
-      (error) =>
-        error instanceof ApplicationError &&
-        error.code === 'PACKAGE_FAILURE' &&
-        /integrity check failed/.test(error.message)
-    );
-  } finally {
-    globalThis.fetch = originalFetch;
-  }
-});
-
-test('worker publishes terminal result only after async Python cleanup permits the next job', async () => {
-  const { runInNewContext } = await import('node:vm');
-  const events: any[] = [];
-  const channels: Float32Array[] = [];
-  const globals = new Map<string, unknown>();
-  const inputs: any[] = [];
-  const trackers: unknown[] = [];
-  let finishCleanup: (() => void) | undefined;
-  const context: Record<string, any> = {
-    Blob,
-    Float32Array,
-    ArrayBuffer,
-    Uint8Array,
-    URL,
-    crypto,
-    TextEncoder,
-    TextDecoder,
-    testPython: {
-      globals,
-      _module: { HEAP8: { length: heapBytes } },
-      runPythonAsync: async (code: string) =>
-        code.includes('gc.collect')
-          ? new Promise<void>((resolve) => {
-              finishCleanup = resolve;
-            })
-          : (trackers.push((globals.get('_saved_core') as { pitchTrack: unknown }).pitchTrack),
-            channels.push(globals.get('_browser_pcm') as Float32Array),
-            inputs.push(JSON.parse(globals.get('_browser_input') as string)),
-            JSON.stringify({ report })),
-    },
-    postMessage: (event: unknown) => events.push(event),
-  };
-  runInNewContext(await bundledWorker(), context);
-  const send = (id: string) => {
-    const { file, ...input } = task(id);
-    context.onmessage({
-      data: {
-        request: {
-          ...input,
-          version: 2,
-          type: 'analyze',
-          filename: file.name,
-          audio: { id, kind: 'audio', byteLength: 12 },
-        },
-        audio: { samples: Float32Array.of(-1, 0, 0.5), sampleRate: 16000 },
-        manifestUrl: 'https://example.test/runtime.json',
-      },
-    });
-  };
-  send('first');
-  await flush();
-  assert.ok(finishCleanup);
-  assert.equal(events.filter((event) => event.type === 'result').length, 0);
-  assert.deepEqual([...channels[0]], [-1, 0, 0.5]);
-  assert.equal(globals.size, 0);
-  finishCleanup();
-  await flush();
-  assert.equal(events.filter((event) => event.type === 'result').length, 1);
-  send('second');
-  await flush();
-  finishCleanup!();
-  await flush();
-  assert.equal(events.filter((event) => event.type === 'error').length, 0);
-  assert.equal(events.filter((event) => event.type === 'result').length, 2);
-  assert.equal(typeof trackers[0], 'function');
-  assert.equal(typeof trackers[1], 'function');
-  assert.notEqual(trackers[0], trackers[1]);
-  // The pipeline receives the job's hashes and runtime identity with the loaded application package's hash.
-  assert.deepEqual(inputs[0].provenance, {
-    input_sha256: 'e'.repeat(64),
-    stored_sha256: null,
-    rerun_of: null,
-    runtime: {
-      kind: 'browser',
-      runtime_id: 'test-runtime',
-      runtime_manifest_sha256: 'f'.repeat(64),
-      application_sha256: 'a'.repeat(64),
-    },
-  });
-  // Browser reports name the application package that produced them.
-  assert.ok(
-    events
-      .filter((event) => event.type === 'result')
-      .every((event) => event.result.runtime_sha256 === 'a'.repeat(64))
-  );
-  for (const event of events.filter((event) => event.type === 'result')) {
-    assert.ok(event.reportBlob instanceof Blob);
-    assert.equal(event.reportBlob.type, 'application/json');
-    assert.deepEqual(JSON.parse(await event.reportBlob.text()), {
-      ...report,
-      runtime_sha256: 'a'.repeat(64),
-    });
-  }
-  // Each result reports the worker's WebAssembly memory, which the scheduler uses to retire it.
-  assert.ok(
-    events
-      .filter((event) => event.type === 'result')
-      .every((event) => event.heapBytes === heapBytes)
-  );
 });
 
 test('speaker inputs cross the validated request boundary and malformed vectors fail before dispatch', async () => {

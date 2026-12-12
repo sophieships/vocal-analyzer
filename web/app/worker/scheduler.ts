@@ -26,13 +26,18 @@ export interface WorkerPort {
   onmessageerror: ((event: MessageEvent<unknown>) => void) | null;
 }
 export interface RuntimeOptions {
-  manifestUrl: string;
-  expectedApplicationSha256?: string;
   createWorker?: () => WorkerPort;
   /** Called when the worker rejects the runtime package it was asked to load. */
   onPackageFailure?: () => void;
 }
+export const captured = new WeakMap<
+  File,
+  { samples: Float32Array<ArrayBuffer>; sampleRate: number }
+>();
 export interface AnalysisTask {
+  pcm?: ReturnType<typeof captured.get>;
+  checkpoint?: Blob;
+  persist?: (blob: Blob) => Promise<boolean>;
   jobId: string;
   requestId: string;
   generation: number;
@@ -84,10 +89,7 @@ const HEAP_RECYCLE_BYTES = 384 * 2 ** 20;
 /**
  * An operation whose worker sends no event for this long fails, and its worker is terminated, so a
  * hung worker does not hold back queued analyses and live capture. The worker reports progress once
- * per analysis stage. On an iPhone 13 Pro a 180 s take of continuous speech took 253 s to analyze
- * whole, so a continuous 300 s take is estimated at about 420 s whole, and each of its
- * stages takes less; the longest stage of a 120 s take is estimated at about 76 s in headless
- * Chromium, about 190 s for a 300 s take if it grows with duration.
+ * per analysis stage and per candidate ceiling.
  */
 const WORKER_INACTIVITY_MS = 600_000;
 
@@ -102,7 +104,15 @@ export class BrowserAnalysisRuntime {
   private liveActive = false;
   private inactivity?: ReturnType<typeof setTimeout>;
 
-  constructor(private readonly options: RuntimeOptions) {}
+  constructor(private readonly options: RuntimeOptions = {}) {}
+
+  private prepared?: { id: string; result: Promise<AnalysisResult> };
+  prepare(task: AnalysisTask) {
+    const result = this.analyze(task);
+    // A discarded take may never get a subscriber.
+    void result.catch(() => {});
+    this.prepared = { id: task.jobId, result };
+  }
 
   /** Time `input.words` after pending analyses and live capture. */
   editTranscript(input: TranscriptEditInput): Promise<Contracts['EditedTranscript']> {
@@ -125,6 +135,11 @@ export class BrowserAnalysisRuntime {
       return Promise.reject(new ApplicationError('WORKER_CLOSED', 'Runtime is closed.'));
     if (signal?.aborted) return Promise.reject(cancelled());
     validateSettings(task.settings);
+    if (this.prepared?.id === task.jobId) {
+      const { result } = this.prepared;
+      this.prepared = undefined;
+      return result;
+    }
     if (
       this.active?.task.jobId === task.jobId ||
       this.queue.some((item) => item.task.jobId === task.jobId)
@@ -152,6 +167,7 @@ export class BrowserAnalysisRuntime {
   }
 
   cancel(jobId: string): void {
+    if (this.prepared?.id === jobId) this.prepared = undefined;
     const index = this.queue.findIndex((item) => item.task.jobId === jobId);
     if (index !== -1) {
       const [pending] = this.queue.splice(index, 1);
@@ -159,7 +175,7 @@ export class BrowserAnalysisRuntime {
       pending.reject(cancelled());
     }
     if (this.active?.task.jobId === jobId) {
-      // Termination interrupts non-yielding native Praat calls and frees their WASM heap.
+      // Termination interrupts synchronous WebAssembly calls and frees their WASM heap.
       this.resetWorker();
       this.finish(undefined, cancelled());
     }
@@ -293,10 +309,19 @@ export class BrowserAnalysisRuntime {
     restartLimit();
     try {
       const worker = this.getWorker();
-      worker.onmessage = ({ data }) => {
+      worker.onmessage = ({ data, ports }) => {
         if (!current()) return;
         restartLimit();
         try {
+          const persist = 'file' in pending.task && pending.task.persist;
+          if (data instanceof Blob && ports?.length && persist) {
+            const port = ports[0];
+            void persist(data).then(
+              () => port.postMessage(true),
+              () => port.postMessage(false)
+            );
+            return;
+          }
           const event = parseWorkerEvent(data);
           if (!isCurrentEvent(event, pending.task)) return;
           if (event.type === 'progress') pending.progress?.(event.progress);
@@ -347,7 +372,10 @@ export class BrowserAnalysisRuntime {
           new ApplicationError('CONTRACT_INVALID', 'Worker response could not be decoded.')
         );
       };
-      const audio = 'file' in pending.task ? await prepareAudio(pending.task.file) : undefined;
+      const audio =
+        'file' in pending.task
+          ? (pending.task.pcm ?? (await prepareAudio(pending.task.file)))
+          : undefined;
       if (!current()) return;
       const { jobId, requestId, generation } = pending.task;
       const identity = { version: WORKER_PROTOCOL_VERSION, jobId, requestId, generation } as const;
@@ -394,9 +422,9 @@ export class BrowserAnalysisRuntime {
           ...('words' in pending.task
             ? {}
             : {
-                manifestUrl: this.options.manifestUrl,
+                checkpoint: pending.task.checkpoint,
+                persist: !!pending.task.persist,
                 previousReading: pending.task.previousReading,
-                expectedApplicationSha256: this.options.expectedApplicationSha256,
               }),
         },
         audio && !(audio instanceof Blob) ? [audio.samples.buffer] : []

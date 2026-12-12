@@ -4,7 +4,7 @@ import { application } from '../application/bootstrap';
 import { startAnalysisWithinCap } from '../application/audio-length';
 import { lengthCapAsk } from '../length-cap-notice';
 import { hasOpenSheet, onSheetOpen } from '../components/sheet';
-import { confirmRuntimeDownload, RuntimeDownloadSizeError } from '../runtime-consent';
+import { confirmRuntimeDownload } from '../runtime-consent';
 import { uploadQueue } from '../upload-queue';
 import type { FailedJob } from '../job-rows';
 import { displayName } from '../recordings-format';
@@ -75,17 +75,7 @@ export function studioIntake(host: IntakeHost) {
   const { notices } = host;
   const askAboutLength = lengthCapAsk(notices.place);
 
-  // The first analysis on a device downloads the analysis runtime, so an upload,
-  // a re-run or a retry asks first. False when the user declined or the check failed.
-  async function runtimeAgreed() {
-    try {
-      return await confirmRuntimeDownload(notices.place);
-    } catch (err) {
-      if (err instanceof RuntimeDownloadSizeError) notices.problem(err.message, '');
-      else notices.problem("Couldn't check the analyzer", errorMessage(err));
-      return false;
-    }
-  }
+  const runtimeAgreed = () => confirmRuntimeDownload(notices.place);
 
   // One audio file opens its report when it finishes. Two or more go through the upload
   // queue: each is a row in the library, and the library shows the

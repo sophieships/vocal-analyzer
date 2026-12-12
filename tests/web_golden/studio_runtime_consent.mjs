@@ -1,7 +1,3 @@
-// The browser asks before uploads and reruns. Reading, Compare and editing work without a download.
-//
-// Usage: node studio_runtime_consent.mjs <case>   (prints "OK" on success)
-
 import { createRequire } from 'node:module';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -9,12 +5,7 @@ import assert from 'node:assert';
 
 import { exitOnUnhandledRejection } from './app-shell.mjs';
 import { jsonResponse } from './boot-fetch.mjs';
-import {
-  absentRuntime,
-  consentButton,
-  downloadNotices,
-  readConsent,
-} from './runtime_consent_fixture.mjs';
+import { absentRuntime, downloadNotices, readConsent } from './runtime_consent_fixture.mjs';
 import { RESULT, sessionPayload } from './studio_app_fixture.mjs';
 import {
   FakeServer,
@@ -36,11 +27,7 @@ const require = createRequire(import.meta.url);
 const HERE = dirname(fileURLToPath(import.meta.url));
 const compareLogic = require(resolve(HERE, '..', '..', 'web/app/studio/compare-logic.ts'));
 
-// With the runtime not installed, an upload and a re-run open the consent sheet before they
-// download it. Not now changes nothing: the open report stays open and no job starts. After
-// Download and continue the download's notice stands at the top, and once it finishes the
-// upload replaces the open report.
-async function runtimeDownloadAsksFirst() {
+async function uploadOffline() {
   const server = new FakeServer(TWO);
   server.handlers.push(async (method, path) => {
     if (method === 'POST' && path === '/api/v1/jobs') return jsonResponse({ job_id: 'up1' });
@@ -55,63 +42,11 @@ async function runtimeDownloadAsksFirst() {
   await setHash(window, 'recordings/s1');
   const runtime = absentRuntime();
   window.vaTestModules.installDevice(runtime.device);
-  const slot = doc.getElementById('studio-notices');
-  const answer = async (label) => {
-    consentButton(doc, label).click();
-    await drain();
-  };
-
-  doc.getElementById('reanalyze-btn').click();
-  await drain();
-  assert.strictEqual(
-    readConsent(doc).title,
-    'Download the analyzer to this browser?',
-    'a re-run asks first'
-  );
-  await answer('Not now');
-  assert.strictEqual(
-    server.count('POST', '/api/v1/sessions/s1/jobs'),
-    0,
-    'a declined re-run starts no job'
-  );
-
   chooseFile(window, doc.getElementById('file-input'), 'take.wav');
   await drain();
-  assert.deepStrictEqual(
-    readConsent(doc).buttons,
-    ['Download and continue', 'Not now'],
-    'an upload asks first'
-  );
-  assert.strictEqual(
-    window.location.hash,
-    '#recordings/s1',
-    'the open report stays open while Studio asks'
-  );
-  assert.deepStrictEqual(openSessions(doc), ['s1']);
-  await answer('Not now');
   assert.strictEqual(readConsent(doc), null);
-  assert.strictEqual(
-    window.location.hash,
-    '#recordings/s1',
-    'a declined upload keeps the open report'
-  );
-  assert.deepStrictEqual(openSessions(doc), ['s1']);
-  assert.strictEqual(server.count('POST', '/api/v1/jobs'), 0, 'a declined upload saves nothing');
-
-  chooseFile(window, doc.getElementById('file-input'), 'take.wav');
-  await drain();
-  await answer('Download and continue');
-  assert.deepStrictEqual(
-    downloadNotices(slot),
-    [['progress', 'Downloading the analyzer', '0 of 22 MB', []]],
-    "the sheet becomes the download's notice at the top"
-  );
-  assert.strictEqual(server.count('POST', '/api/v1/jobs'), 0, 'the upload waits for the download');
-  runtime.downloads[0].finish();
-  await drain();
-  assert.deepStrictEqual(downloadNotices(slot), []);
-  assert.strictEqual(server.count('POST', '/api/v1/jobs'), 1, 'the agreed upload is saved');
-  assert.strictEqual(window.location.hash, '#recordings', 'the upload replaces the open report');
+  assert.strictEqual(runtime.downloads.length, 0);
+  assert.strictEqual(server.count('POST', '/api/v1/jobs'), 1);
 }
 
 async function readingAndCompareOffline() {
@@ -187,9 +122,7 @@ async function wordsEditWithoutRuntimeDownload() {
   );
 }
 
-// Re-analyze settles the reading's words before it asks for the download. Not now runs nothing,
-// so the words are editable again.
-async function reanalyzeDeclinedLeavesWordsEditable() {
+async function rerunOffline() {
   const words = [
     { text: 'Hi', start: 0.5, end: 0.9 },
     { text: 'there', start: 1.0, end: 1.4 },
@@ -215,77 +148,16 @@ async function reanalyzeDeclinedLeavesWordsEditable() {
   assert.strictEqual(rowWords().getAttribute('tabindex'), '0', 'the words take the caret');
   doc.getElementById('reanalyze-btn').click();
   await drain();
-  assert.strictEqual(
-    readConsent(doc).title,
-    'Download the analyzer to this browser?',
-    'a re-run asks first'
-  );
-  consentButton(doc, 'Not now').click();
-  await drain();
-  assert.strictEqual(
-    server.count('POST', '/api/v1/sessions/s1/jobs'),
-    0,
-    'a declined re-run starts no job'
-  );
-  assert.strictEqual(rowWords().getAttribute('tabindex'), '0', 'the words are editable again');
-  assert.notEqual(
-    doc.getElementById('reanalyze-btn').getAttribute('aria-disabled'),
-    'true',
-    'Re-analyze can be pressed again'
-  );
-}
-
-// Removing the runtime in Settings takes the agreement with it: the next upload asks again.
-async function asksAgainAfterRuntimeRemoved() {
-  let uploads = 0;
-  const server = new FakeServer(TWO);
-  server.handlers.push(async (method, path) => {
-    if (method === 'POST' && path === '/api/v1/jobs')
-      return jsonResponse({ job_id: `up${++uploads}` });
-    return undefined;
-  });
-  const { window, doc } = await boot(server);
-  const runtime = absentRuntime();
-  window.vaTestModules.installDevice(runtime.device);
-
-  chooseFile(window, doc.getElementById('file-input'), 'first.wav');
-  await drain();
-  consentButton(doc, 'Download and continue').click();
-  await drain();
-  runtime.downloads[0].finish();
-  await drain();
-  assert.strictEqual(server.count('POST', '/api/v1/jobs'), 1, 'the agreed upload is saved');
-
-  chooseFile(window, doc.getElementById('file-input'), 'second.wav');
-  await drain();
-  assert.strictEqual(
-    readConsent(doc),
-    null,
-    'with the runtime installed the next upload asks nothing'
-  );
-  assert.strictEqual(server.count('POST', '/api/v1/jobs'), 2);
-
-  runtime.remove();
-  chooseFile(window, doc.getElementById('file-input'), 'third.wav');
-  await drain();
-  assert.strictEqual(
-    readConsent(doc)?.title,
-    'Download the analyzer to this browser?',
-    'after a removal the upload asks again'
-  );
-  assert.strictEqual(server.count('POST', '/api/v1/jobs'), 2, 'the upload waits for the answer');
-  consentButton(doc, 'Not now').click();
-  await drain();
-  assert.strictEqual(server.count('POST', '/api/v1/jobs'), 2, 'a declined upload saves nothing');
-  assert.strictEqual(runtime.downloads.length, 1, 'nothing downloads without an answer');
+  assert.strictEqual(readConsent(doc), null);
+  assert.strictEqual(runtime.downloads.length, 0);
+  assert.strictEqual(server.count('POST', '/api/v1/sessions/s1/jobs'), 1);
 }
 
 const CASES = {
-  'runtime-download-asks-first': runtimeDownloadAsksFirst,
+  'upload-offline': uploadOffline,
+  'rerun-offline': rerunOffline,
   'reading-and-compare-offline': readingAndCompareOffline,
   'words-edit-without-runtime-download': wordsEditWithoutRuntimeDownload,
-  'reanalyze-declined-leaves-words-editable': reanalyzeDeclinedLeavesWordsEditable,
-  'asks-again-after-runtime-removed': asksAgainAfterRuntimeRemoved,
 };
 
 runCase(CASES, process.argv[2]);

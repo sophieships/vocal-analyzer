@@ -3,7 +3,7 @@ import { reportTransport } from './report-transport';
 import { ApplicationError, validate } from '../application/contracts';
 import { parseWorkerRequest } from '../application/worker-protocol';
 import type { WorkerEvent, WorkerRequest } from '../application/worker-protocol';
-import { getRuntime, loadedApplicationSha256 } from './runtime';
+import { savedAnalysis } from './saved-analysis';
 import { applyTranscriptEdit } from './transcript-edit';
 import { decodeAudio, type AudioInput } from '../application/audio-decode';
 import { mappedError } from './errors';
@@ -15,7 +15,7 @@ import type { SpeakerFeatureRequest } from './speaker-feature-worker';
 // eslint-disable-next-line no-restricted-syntax -- dedicated worker global scope boundary
 const scope = globalThis as unknown as {
   onmessage: (event: MessageEvent<unknown>) => void;
-  postMessage(message: unknown): void;
+  postMessage(message: unknown, transfer?: Transferable[]): void;
 };
 let busy = false;
 let active: WorkerRequest | undefined;
@@ -64,12 +64,7 @@ async function handle(data: unknown): Promise<void> {
       };
       return;
     }
-    if (
-      request.audio.kind !== 'audio' ||
-      typeof envelope.manifestUrl !== 'string' ||
-      (envelope.expectedApplicationSha256 != null &&
-        typeof envelope.expectedApplicationSha256 !== 'string')
-    ) {
+    if (request.audio.kind !== 'audio') {
       throw new ApplicationError('CONTRACT_INVALID', 'Invalid audio transfer envelope.');
     }
     busy = true;
@@ -90,7 +85,7 @@ async function handle(data: unknown): Promise<void> {
     const progress = (message: string) =>
       notifyProgress(message, 'analyzing', Math.min(0.95, 0.25 + stage++ * 0.25));
     notifyProgress('Decoding source recording', 'loading', 0);
-    let pcm: Awaited<ReturnType<typeof decodeAudio>> | undefined = await decodeAudio(
+    const pcm = await decodeAudio(
       envelope.audio as AudioInput,
       request.filename,
       request.audio.byteLength ?? -1,
@@ -98,78 +93,35 @@ async function handle(data: unknown): Promise<void> {
       discardLiveCore
     );
     envelope.audio = undefined;
-    const py = await getRuntime(
-      new URL(envelope.manifestUrl, import.meta.url).href,
-      envelope.expectedApplicationSha256 as string | undefined,
-      (message) => notifyProgress(message, 'loading', 0)
-    );
     emit({ ...identity, type: 'ready', capabilities: ['analysis', 'wav', 'mp3', 'aiff'] });
-    try {
-      const core = await newCore();
-      py.globals.set('_saved_core', core);
-      py.globals.set('_goal_profile_json', core.goalProfileJson);
-      py.globals.set('_presentation_json', core.presentationJson);
-      py.globals.set('_browser_pcm', pcm.samples);
-      py.globals.set('_browser_rate', pcm.sampleRate);
-      pcm = undefined;
-      py.globals.set(
-        '_browser_input',
-        JSON.stringify({
-          settings: request.settings,
-          config: request.config,
-          preferences: request.preferences,
-          speakerEmbedding: request.speakerEmbedding,
-          referenceEmbedding: request.referenceEmbedding,
-          speakerUnavailableReason: request.speakerUnavailableReason,
-          editedTranscript: request.editedTranscript,
-          provenance: {
-            ...request.provenance,
-            runtime: {
-              ...request.provenance.runtime,
-              application_sha256: loadedApplicationSha256(),
-            },
-          },
-        })
-      );
-      py.globals.set('_browser_progress', progress);
-      py.globals.set('_browser_cancelled', () => cancelled);
-      const encoded = await py.runPythonAsync(`
-from browser_entry import analyze_json
-analyze_json(_browser_input, _browser_pcm.to_py(), _browser_rate, _browser_progress, _browser_cancelled)
-`);
-      if (typeof encoded !== 'string')
-        throw new ApplicationError('CONTRACT_INVALID', 'Python report must be JSON.');
-      const outcome: unknown = JSON.parse(encoded);
-      if (!outcome || typeof outcome !== 'object')
-        throw new ApplicationError('CONTRACT_INVALID', 'Invalid Python outcome.');
-      if ('error' in outcome) {
-        const error = validate('OperationError', outcome.error);
-        throw new ApplicationError(error.code, error.message);
-      }
-      if (!('report' in outcome))
-        throw new ApplicationError('CONTRACT_INVALID', 'Missing Python report.');
-      const report = { ...(outcome.report as object), runtime_sha256: loadedApplicationSha256() };
-      terminal = {
-        ...identity,
-        type: 'result',
-        ...reportTransport(
-          request.jobId,
-          report,
-          envelope.previousReading as AnalysisReport['reading_vowels']
-        ),
-        heapBytes: py._module.HEAP8.length,
-      };
-    } finally {
-      py.globals.delete('_browser_input');
-      py.globals.delete('_goal_profile_json');
-      py.globals.delete('_presentation_json');
-      py.globals.delete('_saved_core');
-      py.globals.delete('_browser_progress');
-      py.globals.delete('_browser_cancelled');
-      py.globals.delete('_browser_pcm');
-      py.globals.delete('_browser_rate');
-      await py.runPythonAsync('import gc; gc.collect(); None');
-    }
+    const persist = (blob: Blob) =>
+      new Promise<void>((resolve) => {
+        const { port1, port2 } = new MessageChannel();
+        port1.onmessage = () => {
+          port1.close();
+          resolve();
+        };
+        scope.postMessage(blob, [port2]);
+      });
+    const { report, heapBytes } = await savedAnalysis(
+      request,
+      pcm,
+      newCore,
+      progress,
+      envelope.checkpoint as Blob | undefined,
+      envelope.persist ? persist : undefined
+    );
+    if (cancelled) throw new ApplicationError('CANCELLED', 'Analysis canceled.');
+    terminal = {
+      ...identity,
+      type: 'result',
+      ...reportTransport(
+        request.jobId,
+        report,
+        envelope.previousReading as AnalysisReport['reading_vowels']
+      ),
+      heapBytes,
+    };
   } catch (error) {
     if (request)
       terminal = {

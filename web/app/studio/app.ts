@@ -12,7 +12,7 @@ import { BenchmarkDashboard } from '../benchmarks';
 import { uploadQueue } from '../upload-queue';
 import { registerPackageWorker } from '../packages/register';
 import { errorMessage } from '../shared/dom-helpers';
-import { application, device } from '../application/bootstrap';
+import { application } from '../application/bootstrap';
 import { applicationMode } from '../application/mode';
 import { collectSettingsObject, getRealtimeConfig } from './realtime-config';
 import { jobProgressText, readingSkeleton, studioNotices } from './studio-notices';
@@ -68,15 +68,6 @@ const notices = studioNotices(noticeSlot, {
 });
 // The browser build runs the analysis in this page, so it can stop one; the server build cannot.
 const cancellable = applicationMode === 'browser';
-if (device) {
-  void device().then(
-    (operations) => {
-      notices.followRuntimeDownload(operations);
-    },
-    // Surfaces that use the application report a storage or release failure themselves.
-    (error) => console.warn('Runtime download status unavailable', error)
-  );
-}
 const mainContent = element<HTMLElement>('main-content');
 const dashboardMain = element<HTMLElement>('dashboard-main');
 const dashboard = element<HTMLElement>('dashboard');

@@ -11,7 +11,7 @@ Specification for Settings (`#settings`) and first-run onboarding. Uses Design s
 ## Destructive actions: undo first, confirm only when undo can't exist
 - Act at once with the 8 s undo bar: reset to profile (the link becomes "Undo reset"; the reset is saved when the bar ends, or when you leave Settings or the page), Restore defaults in Analysis (names what you had), delete a speaker reference, delete stray files, remove an earlier analyzer, **Reset to the standard gauges** (Practice layout).
 - Confirm sheet, then undo: restoring a backup (the sheet says what is added and what is replaced; the undo bar after it removes what was added and puts your settings back).
-- Confirm sheet only: removing the current analyzer (re-downloadable; size shown from the installed package manifest).
+
 - No global "Reset to defaults".
 
 ## First run (4 screens, skippable, re-enterable)
@@ -62,7 +62,7 @@ On a phone, Settings is the right-hand tab of the tab bar (Practice · Recording
 - The names the sheet uses, in the page's words: display choices, Practice layout, Practice feedback, bands, profile, pitch range, formant mode, sibilant analysis. Whether classifications show is restored without being named, because this version has no control for it and shows nothing it changes (the maintainer, 1 Nov 2026).
 
 ## Analyzer (browser version)
-- The status above Install reads "Ready to install" until the analyzer is downloaded; the help under it says what the analyzer is and that it "downloads the first time you analyze a recording", without repeating the status.
+- The analyzer is included and works offline. Only the optional speaker similarity package offers Install. Previous analyzer packages can be removed without affecting Save.
 - A failed install says "The download failed. Press Retry to try again.", or "This browser has no room for the download. Free some space, then press Retry." when the browser's storage is full, and Install becomes Retry. The installer's own message goes to the browser console.
 
 ## Copy rules applied

@@ -4,23 +4,14 @@
 import { expect, test } from './fixtures.mjs';
 import { fakeMicrophone, playTone } from './browsers.mjs';
 import { startInstalledApp } from './installed-app.mjs';
-import {
-  agreeToRuntimeDownload,
-  assembleRelease,
-  site,
-  startPracticeTake,
-  takeLogged,
-} from './releases.mjs';
-import { skipWithoutFileSystem, SPEECH_REPORT } from './seed.mjs';
+import { assembleRelease, site, startPracticeTake, takeLogged } from './releases.mjs';
+import { skipWithoutFileSystem } from './seed.mjs';
 
 test.use({ launchOptions: fakeMicrophone() });
 
 let server;
-const analysisGate = 'practice-recap-analysis';
 test.beforeAll(async () => {
-  server = await site(
-    await assembleRelease({ pyodide: true, analysis: SPEECH_REPORT, analysisGate })
-  );
+  server = await site(await assembleRelease());
 });
 test.afterAll(async () => {
   await server?.close();
@@ -89,21 +80,37 @@ for (const width of [390, 1280]) {
   }) => {
     await skipWithoutFileSystem(page, server.url);
     await page.setViewportSize({ width, height: 844 });
-    await page.evaluate((channel) => {
-      const gate = new BroadcastChannel(channel);
+    await page.evaluate(() => {
+      const send = Worker.prototype.postMessage;
       window.analysisRuns = 0;
-      gate.onmessage = () => {
+      Worker.prototype.postMessage = function (message, transfer) {
+        if (message.request?.type !== 'analyze') return send.call(this, message, transfer);
         window.analysisRuns += 1;
+        window.finishAnalysis = (outcome) => {
+          if (outcome === 'done') return send.call(this, message, transfer);
+          const { version, jobId, requestId, generation } = message.request;
+          this.dispatchEvent(
+            new MessageEvent('message', {
+              data: {
+                version,
+                jobId,
+                requestId,
+                generation,
+                type: 'error',
+                error: { code: 'ENGINE_ERROR', message: 'Analysis interrupted.' },
+              },
+            })
+          );
+        };
       };
-      window.finishAnalysis = (outcome) => gate.postMessage(outcome);
-    }, analysisGate);
+    });
     await recordAndStop(page);
+    await expect.poll(() => page.evaluate(() => window.analysisRuns)).toBe(1);
     await transport(page).getByRole('button', { name: 'Save and analyze' }).click();
 
     const start = transport(page).getByRole('button', { name: 'Start', exact: true });
     const gaugeArea = page.locator('#practice-view .va-practice__panel');
     const analyzing = gaugeArea.getByRole('status').filter({ hasText: 'Analyzing your take' });
-    await agreeToRuntimeDownload(page, analyzing);
     await expect(analyzing).toBeVisible();
     await expect(pitch(page)).toBeHidden();
     await expect(start).toBeDisabled();
@@ -124,7 +131,7 @@ for (const width of [390, 1280]) {
     }
     await page.evaluate(() => window.finishAnalysis('done'));
     await expect(gaugeArea.getByText('The full reading is ready')).toBeVisible();
-    await expect(gaugeArea.getByText('1150 Hz', { exact: true })).toBeVisible();
+    await expect(gaugeArea.getByText('Resonance (F1–F3)', { exact: true })).toBeVisible();
     await expect(start).toBeEnabled();
     await start.click();
     await expect(pitch(page).locator('.lg-value')).toHaveText('200');

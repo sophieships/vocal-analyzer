@@ -10,7 +10,7 @@ test('navigation closes stacked sheets once, cancels decisions and focuses the l
   await openProbe(page);
   await page.setViewportSize({ width: 800, height: 900 });
   await page.evaluate(() => {
-    const { openSheet, confirmSheet, installDevice, confirmRuntimeDownload } = window.sheetProbe;
+    const { openSheet, confirmSheet, confirmRuntimeDownload } = window.sheetProbe;
     const opener = document.querySelector('#studio-top .va-explain');
     window.closeCounts = [0, 0];
     for (const [index, label] of ['First sheet', 'Second sheet'].entries()) {
@@ -29,21 +29,13 @@ test('navigation closes stacked sheets once, cancels decisions and focuses the l
       { title: 'Confirm the change?', body: 'Apply the change.', confirmLabel: 'Apply' },
       opener
     );
-    installDevice({
-      runtimeDownloadSize: async () => 16000000,
-      runtimeInstalled: async () => false,
-      earlierRuntimeStored: async () => false,
-    });
     window.consentAnswer = confirmRuntimeDownload(() => {});
     window.openerFocuses = 0;
     opener.addEventListener('focus', () => {
       window.openerFocuses += 1;
     });
   });
-  await expect(
-    page.getByRole('dialog', { name: 'Download the analyzer to this browser?' })
-  ).toBeVisible();
-  await expect(page.locator('dialog[open]')).toHaveCount(4);
+  await expect(page.locator('dialog[open]')).toHaveCount(3);
   await page.goBack();
   await expect(page).toHaveURL(/#recordings$/);
   await expect(page.locator('dialog[open]')).toHaveCount(0);
@@ -55,7 +47,7 @@ test('navigation closes stacked sheets once, cancels decisions and focuses the l
       consented: await window.consentAnswer,
       openerFocuses: window.openerFocuses,
     }))
-  ).toEqual({ counts: [1, 1], confirmed: false, consented: false, openerFocuses: 0 });
+  ).toEqual({ counts: [1, 1], confirmed: false, consented: true, openerFocuses: 0 });
 });
 
 test('browser Back from Practice focuses an already-rendered reading', async ({ page }) => {

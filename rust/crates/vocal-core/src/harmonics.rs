@@ -38,19 +38,32 @@ pub fn harmonics(
     if samples.len() < 2 || !rate.is_finite() || !(f0 > 0.0 && 2.0 * f0 < rate / 2.0) {
         return Harmonics::default();
     }
-    let n = samples.len().next_power_of_two();
-    let spectrum = fft::rfft(samples, n).expect("nonempty spectrum");
+    // Preserve the original FFT grid and hypot rounding for ordinary recordings.
+    // For long imports the LTAS tapers conserve power across overlapping blocks.
+    let long = samples.len() > 1 << 22;
+    let n = if long {
+        1 << 18
+    } else {
+        samples.len().next_power_of_two()
+    };
+    let spectrum = (!long).then(|| fft::rfft(samples, n).expect("nonempty spectrum"));
+    let power = long.then(|| crate::ltas::spectrum(samples, n));
     let radius = (0.25 * f0).max(20.0);
     // Spectrum bin numbers are one-based when ties round to even.
     let bin = |hz: f64| {
         (1.0 + hz.clamp(0.0, rate / 2.0) / (rate / n as f64)).round_ties_even() as usize - 1
     };
     let peak = |hz: f64| {
-        let amplitude = spectrum[bin(hz - radius)..=bin(hz + radius)]
-            .iter()
-            .map(|z| libm::hypot(z.re, z.im))
-            .fold(0.0, f64::max)
-            / rate;
+        let bins = bin(hz - radius)..=bin(hz + radius);
+        let amplitude = if let Some(power) = &power {
+            let max = power[bins].iter().copied().fold(0.0, f64::max);
+            libm::sqrt(max * n as f64 / samples.len() as f64)
+        } else {
+            spectrum.as_ref().expect("short spectrum")[bins]
+                .iter()
+                .map(|z| libm::hypot(z.re, z.im))
+                .fold(0.0, f64::max)
+        } / rate;
         (amplitude > 1e-12 && amplitude.is_finite()).then(|| 20.0 * libm::log10(amplitude))
     };
     let corrected = |raw: Option<f64>, hz, count| {

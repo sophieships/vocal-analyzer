@@ -52,7 +52,6 @@ test('a three-minute report crosses the worker boundary and commits without read
     }
   }
   context.runtime = new BrowserAnalysisRuntime({
-    manifestUrl: 'https://example.test/runtime.json',
     createWorker: () => new ReportWorker(),
   });
   const app = createBrowserApplication(context);
@@ -223,7 +222,6 @@ test('v7 compacts completed jobs and summaries while keeping passage comparisons
     store,
     identity: { ...context.identity, version: 'a'.repeat(64) },
     runtime: new BrowserAnalysisRuntime({
-      manifestUrl: 'https://example.test/runtime.json',
       createWorker: () => new RerunWorker(),
     }),
   });

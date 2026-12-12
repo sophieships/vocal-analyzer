@@ -104,9 +104,7 @@ export async function freezeTake(surface: PracticeSurface) {
   renderGoalBand(state, ui);
 }
 
-// Start goes straight to the microphone: the live gauges run on the live core the page ships
-// with, so a take needs no analyzer download, and Save asks for it (recap-decision.ts). The first
-// use of the microphone explains it before the browser asks. The press of Start takes the saved
+// The first use explains microphone access before the browser asks. Start removes the saved
 // take's notice off the page for good, so no result of its analysis shows during that question or
 // the take. A newer press replaces one still waiting on the microphone, so a take run and saved
 // meanwhile is not followed by a second take nobody asked for, with the newer Save's notice still up.

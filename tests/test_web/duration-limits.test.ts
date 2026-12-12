@@ -31,13 +31,13 @@ test('the installed app reports no analysis limit and a 10-minute live limit', a
   );
 });
 
-test('the browser reports 5 minutes for both analysis and live takes', async () => {
+test('the browser reports 30 minutes for imports and 5 for live takes', async () => {
   const { context } = await setup();
   const { analysisMaxSeconds, liveMaxSeconds } =
     await createBrowserApplication(context).getCapabilities();
   assert.deepEqual(
     { analysisMaxSeconds, liveMaxSeconds },
-    { analysisMaxSeconds: 300, liveMaxSeconds: 300 }
+    { analysisMaxSeconds: 1800, liveMaxSeconds: 300 }
   );
 });
 

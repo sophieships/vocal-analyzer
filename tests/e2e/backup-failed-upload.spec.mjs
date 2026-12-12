@@ -2,7 +2,6 @@
 // keeps it with its audio, so it comes back as a "Couldn't finish" row after the browser's site
 // data is cleared and the backup is restored.
 import { expect, test } from './fixtures.mjs';
-import { agreeToRuntimeDownload } from './releases.mjs';
 import { confirmRestore, silentWav, skipWithoutFileSystem } from './seed.mjs';
 
 const recordingSizes = (page) =>
@@ -22,14 +21,9 @@ test('a failed upload and its recording survive export, clearing site data and r
   await skipWithoutFileSystem(page, process.env.E2E_ORIGIN);
   await page.goto(`${process.env.E2E_ORIGIN}/#recordings`);
   await page.locator('#file-input').setInputFiles({ ...silentWav(), name: 'failed-take.wav' });
-  // The fixture runtime has no Pyodide, so the analysis fails once the runtime is downloaded.
-  await agreeToRuntimeDownload(
-    page,
-    page.locator('#studio-notices').locator('.va-notice--progress, .va-notice--error')
-  );
   const library = page.getByRole('region', { name: 'Recordings' });
   await expect(library.getByText("Couldn't finish")).toBeVisible({ timeout: 60_000 });
-  await expect(library.getByRole('button', { name: 'Try again failed-take' })).toBeVisible();
+  await expect(library.getByRole('button', { name: 'Delete failed-take' })).toBeVisible();
 
   await page.evaluate(() => {
     location.hash = '#settings';
@@ -68,5 +62,5 @@ test('a failed upload and its recording survive export, clearing site data and r
     location.hash = '#recordings';
   });
   await expect(library.getByText("Couldn't finish")).toBeVisible();
-  await expect(library.getByRole('button', { name: 'Try again failed-take' })).toBeVisible();
+  await expect(library.getByRole('button', { name: 'Delete failed-take' })).toBeVisible();
 });

@@ -50,7 +50,7 @@ test('a WAV and a FLAC upload each save a report whose provenance names the uplo
     expect(block.runtime.application_sha256).toMatch(/^[0-9a-f]{64}$/);
     expect(block.runtime.runtime_manifest_sha256).toMatch(/^[0-9a-f]{64}$/);
     // Every versioned field has an explicit entry, including those at method 1.
-    expect(block.method_versions.spread_hz).toBe('4');
+    expect(block.method_versions.spread_hz).toBe('5');
     expect(block.profile.key).toBe('feminine_reference');
   }
   expect(wav.input_sha256).toBe(sha256(SPEECH_WAV));

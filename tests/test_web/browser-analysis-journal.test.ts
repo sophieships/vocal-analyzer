@@ -181,7 +181,6 @@ for (const interruption of ['dispose', 'failed renewal']) {
       worker.postMessage = () => resolve();
     });
     context.runtime = new BrowserAnalysisRuntime({
-      manifestUrl: 'https://example.test/runtime.json',
       createWorker: () => worker,
     });
     const app = createBrowserApplication(context);
@@ -211,3 +210,63 @@ for (const interruption of ['dispose', 'failed renewal']) {
     assert.deepEqual(await store.read('analysis_journal', id), checkpoint);
   });
 }
+
+import { savedAnalysis } from '../../web/app/worker/saved-analysis';
+import { instantiate, request as savedRequest, speech } from './browser-saved-fixture';
+
+test('a reopened job skips pitch and formants and produces the uninterrupted report', async (t) => {
+  const { store, options, advance } = await setup();
+  const { claim, journal } = await start(store);
+  const pcm = { samples: await speech(), sampleRate: 16000 };
+  const req = savedRequest('job');
+  await assert.rejects(
+    savedAnalysis(
+      req,
+      pcm,
+      instantiate,
+      () => {},
+      undefined,
+      async (blob) => {
+        assert.ok(await journal.save('stage1', blob));
+        throw new Error('interrupted');
+      }
+    ),
+    /interrupted/
+  );
+  await claim.release();
+  store.close();
+  advance(101);
+  const reopened = await openBrowserStore(options);
+  t.after(() => reopened.close());
+  await reopened.retryJob('job');
+  const next = await reopened.claimJob('job', 'other');
+  assert.ok(next);
+  const checkpoint = await analysisJournal(
+    reopened,
+    'job',
+    next.generation,
+    'other',
+    identity
+  ).load('stage1');
+  assert.ok(checkpoint?.payload instanceof Blob);
+  const resume = await savedAnalysis(
+    req,
+    pcm,
+    async () => {
+      const core = await instantiate();
+      core.pitchTrack = core.burgFormants = () => assert.fail('repeated stage one');
+      return core;
+    },
+    () => {},
+    checkpoint.payload
+  );
+  const fresh = await savedAnalysis(req, pcm, instantiate, () => {});
+  resume.report.analysis.timestamp = fresh.report.analysis.timestamp;
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(resume.report)),
+    JSON.parse(JSON.stringify(fresh.report))
+  );
+  assert.ok(await reopened.completeJob('job', next.generation, 'other', session('job')));
+  await next.release();
+  assert.deepEqual(await reopened.all('analysis_journal'), []);
+});

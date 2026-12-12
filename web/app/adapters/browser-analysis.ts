@@ -68,7 +68,7 @@ export function createBrowserAnalysis(
       const edited = await editToAnalyze(store, claim.job, claim.provenance.rerun_of);
       const takenAt = new Date(store.now()).toISOString();
       if (edited) task.editedTranscript = edited;
-      if (ctx.beforeAnalysis) {
+      {
         const { settings, config, preferences, provenance } = task;
         const { input_sha256, stored_sha256 } = provenance;
         // Older recordings with no input hash always run the stage afresh.
@@ -83,7 +83,15 @@ export function createBrowserAnalysis(
               ),
             })
           : undefined;
-        task = await ctx.beforeAnalysis(task, controller.signal, journal);
+        const checkpoint = await journal?.load('stage1').catch(() => undefined);
+        if (checkpoint?.payload instanceof Blob) task.checkpoint = checkpoint.payload;
+        if (ctx.beforeAnalysis)
+          task = await ctx.beforeAnalysis(
+            task,
+            controller.signal,
+            task.checkpoint ? undefined : journal
+          );
+        if (journal && !task.checkpoint) task.persist = (blob) => journal.save('stage1', blob);
       }
       const sourceId = claim.provenance.rerun_of;
       if (sourceId) {
@@ -95,6 +103,7 @@ export function createBrowserAnalysis(
             task.previousReading = (await decodeSession(source)).session.result?.reading_vowels;
         }
       }
+      controller.signal.throwIfAborted();
       const output = await runtime.analyze(
         task,
         (update) => {

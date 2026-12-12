@@ -318,7 +318,6 @@ const appConfig = {
 function practice() {
   const workers: ProtocolWorker[] = [];
   const scheduler = new BrowserAnalysisRuntime({
-    manifestUrl: '/manifest.json',
     createWorker: () => {
       const worker = new ProtocolWorker();
       workers.push(worker);

@@ -63,7 +63,6 @@ export function withSpeaker(
   saveFails: { error: Error | null } = { error: null }
 ) {
   const acoustic = new BrowserAnalysisRuntime({
-    manifestUrl: 'https://test.invalid/runtime/manifest.json',
     createWorker: () =>
       new FakeWorker((worker) =>
         setImmediate(() =>
