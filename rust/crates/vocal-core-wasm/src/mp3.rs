@@ -8,12 +8,17 @@ pub struct Mp3 {
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn mp3_new(length: usize) -> Box<Mp3> {
-    Box::new(Mp3 {
-        bytes: vec![0; length],
+pub extern "C" fn mp3_new(length: usize) -> *mut Mp3 {
+    let mut bytes = Vec::new();
+    if bytes.try_reserve_exact(length).is_err() {
+        return core::ptr::null_mut();
+    }
+    bytes.resize(length, 0);
+    Box::into_raw(Box::new(Mp3 {
+        bytes,
         samples: Vec::new(),
         rate: 0,
-    })
+    }))
 }
 
 #[unsafe(no_mangle)]
@@ -43,6 +48,9 @@ pub extern "C" fn mp3_rate(mp3: &Mp3) -> u32 {
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn mp3_free(mp3: Box<Mp3>) {
-    drop(mp3);
+pub unsafe extern "C" fn mp3_free(mp3: *mut Mp3) {
+    if !mp3.is_null() {
+        // SAFETY: `mp3` was allocated by `mp3_new` and is freed once.
+        drop(unsafe { Box::from_raw(mp3) });
+    }
 }

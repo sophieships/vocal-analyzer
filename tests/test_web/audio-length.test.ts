@@ -303,3 +303,27 @@ test('12-bit WAV and 20-bit AIFF use left-aligned whole-byte containers', async 
     assert.deepEqual([...samples], [-1, 0.5]);
   }
 });
+
+test('a damaged MP3 that traps WASM reports INVALID_AUDIO and discards the trapped core', async () => {
+  const damaged = Buffer.from(
+    '/+MoxA8gU67MyY9oAFZ+QYv3ALuKShMVUnj+Gwq7cwBsBDksgWDUJFOdACGOwM0zEnADYIpqyeeRicZMP50nqWNR' +
+      '/K0y70Eqi4PJLJ/OMRl57nM2dNMu1Iov6uPht9I9pjyVUrat/8/2/3S79Xv/WX3fW3/nVa0um3RbMes0WirIgghP' +
+      '5NuAAbSx0R/pAhAB/+MoxBAdEgrSX7soAIyUPR9aS7ZHWle7/a1xKYP5V3/LWtHYQiLzGf6B8eSb8oTAOOUVMZ1y' +
+      'CYOJh6Y1c7xMeRfVTjyh91/OgfOQcSanD5yuD4OJ4g+CAIBhnKFx3xcBJ7gmY/qULFwwGxCs+J3hCzuqEFLhA0Ab' +
+      '/VOCMACwQ2+s4mFTDuPJGj9aBPwqi5Oc/w==',
+    'base64'
+  );
+  let discarded = 0;
+  const freshCore = async () => loadCore();
+  await assert.rejects(
+    decodeAudio(new Blob([damaged]), 'damaged.mp3', damaged.byteLength, freshCore, () => {
+      discarded += 1;
+    }),
+    { code: 'INVALID_AUDIO', message: /Failed to load 'damaged\.mp3'/ }
+  );
+  assert.equal(discarded, 1);
+  const valid = await readFile('spikes/fixtures/cmu-slt-a0001-mono.mp3');
+  const mono = await decodeAudio(new Blob([valid]), 'mono.mp3', valid.byteLength, freshCore);
+  assert.equal(mono.sampleRate, 16000);
+  assert.equal(mono.samples.length, 54095);
+});

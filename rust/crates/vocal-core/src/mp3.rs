@@ -58,6 +58,8 @@ pub fn decode(mut bytes: &[u8], max_samples: usize) -> Result<(Vec<f32>, u32), I
         if mono.len() + info.samples_produced - start > max_samples {
             return Err(InvalidArgument("Decoded MP3 exceeds the sample budget."));
         }
+        mono.try_reserve(info.samples_produced - start)
+            .map_err(|_| InvalidArgument("Out of memory decoding MP3."))?;
         for sample in
             frame[start * channels..info.samples_produced * channels].chunks_exact(channels)
         {

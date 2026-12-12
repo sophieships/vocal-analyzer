@@ -1,5 +1,5 @@
 import { decodeAudio, type AudioInput } from '../application/audio-decode';
-import { liveCore } from './live-core';
+import { discardLiveCore, liveCore } from './live-core';
 import { speakerFeatures } from './speaker-features';
 
 export interface SpeakerFeatureRequest {
@@ -16,7 +16,8 @@ export async function handleSpeakerFeatures(data: SpeakerFeatureRequest): Promis
       data.audio,
       data.name,
       data.byteLength,
-      liveCore
+      liveCore,
+      discardLiveCore
     );
     const { frames, features } = speakerFeatures(samples, sampleRate);
     self.postMessage(

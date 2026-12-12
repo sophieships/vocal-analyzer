@@ -115,8 +115,13 @@ fn decode_mp3<'py>(
     data: &[u8],
     max_samples: usize,
 ) -> PyResult<(Bound<'py, PyArray1<f32>>, u32)> {
-    let (samples, rate) = py
-        .detach(|| vocal_core::mp3::decode(data, max_samples))
+    let result = py.detach(|| {
+        std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            vocal_core::mp3::decode(data, max_samples)
+        }))
+    });
+    let (samples, rate) = result
+        .unwrap_or(Err(InvalidArgument("Invalid MPEG audio data.")))
         .map_err(value_error)?;
     Ok((samples.into_pyarray(py), rate))
 }

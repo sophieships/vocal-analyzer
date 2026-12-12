@@ -108,12 +108,28 @@ function expandLaw(byte: number, law: 'a' | 'mu'): number {
 
 type LoadCore = () => Promise<Pick<VocalCore, 'decodeMp3'>>;
 
-async function decodeBlob(file: Blob, name: string, loadCore: LoadCore): Promise<Mono> {
+async function decodeBlob(
+  file: Blob,
+  name: string,
+  loadCore: LoadCore,
+  onTrap?: () => void
+): Promise<Mono> {
   const reader = new ByteReader(file);
   const failed = () => invalid(`Failed to load '${name}': invalid or unsupported audio data.`);
   const header = await reader.bytes(0, 4);
   if (header && storedFileExtension(header) === '.mp3') {
-    const mono = (await loadCore()).decodeMp3(new Uint8Array(await file.arrayBuffer()));
+    let mono: Mono | null;
+    try {
+      mono = (await loadCore()).decodeMp3(new Uint8Array(await file.arrayBuffer()));
+    } catch (error) {
+      if (error instanceof WebAssembly.RuntimeError) {
+        onTrap?.();
+        throw failed();
+      }
+      if (error instanceof RangeError)
+        throw new ApplicationError('RESOURCE_EXHAUSTED', 'Recording exceeds browser memory.');
+      throw error;
+    }
     if (!mono) throw failed();
     return mono;
   }
@@ -175,7 +191,8 @@ export async function decodeAudio(
   input: AudioInput,
   name: string,
   byteLength: number,
-  loadCore: LoadCore
+  loadCore: LoadCore,
+  onTrap?: () => void
 ): Promise<Mono> {
   if (
     !input ||
@@ -187,7 +204,7 @@ export async function decodeAudio(
         input.sampleRate <= 0)
   )
     throw new ApplicationError('CONTRACT_INVALID', 'Invalid audio transfer envelope.');
-  const mono = input instanceof Blob ? await decodeBlob(input, name, loadCore) : input;
+  const mono = input instanceof Blob ? await decodeBlob(input, name, loadCore, onTrap) : input;
   if (!mono.samples.length) throw invalid('Recording is empty and cannot be analyzed.');
   if (!mono.samples.every(Number.isFinite))
     throw invalid('Recording contains non-finite sample values and cannot be analyzed.');

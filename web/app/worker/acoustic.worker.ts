@@ -5,7 +5,7 @@ import { getRuntime, loadedApplicationSha256 } from './runtime';
 import { applyTranscriptEdit } from './transcript-edit';
 import { decodeAudio, type AudioInput } from '../application/audio-decode';
 import { mappedError } from './errors';
-import { liveCore } from './live-core';
+import { discardLiveCore, liveCore } from './live-core';
 import { handleLiveRequest } from './live-worker';
 import { handleSpeakerFeatures } from './speaker-feature-worker';
 import type { SpeakerFeatureRequest } from './speaker-feature-worker';
@@ -94,7 +94,8 @@ async function handle(data: unknown): Promise<void> {
         envelope.audio as AudioInput,
         request.filename,
         request.audio.byteLength ?? -1,
-        liveCore
+        liveCore,
+        discardLiveCore
       );
       envelope.audio = undefined;
     }

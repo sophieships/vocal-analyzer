@@ -241,7 +241,8 @@ export async function loadVocalCore(
       }
     },
     decodeMp3(bytes) {
-      const handle = core.mp3_new(bytes.length);
+      const handle = core.mp3_new(bytes.length) >>> 0;
+      if (!handle) throw new RangeError('Cannot allocate MP3 input.');
       try {
         const input = core.mp3_input(handle) >>> 0;
         new Uint8Array(core.memory.buffer, input, bytes.length).set(bytes);
