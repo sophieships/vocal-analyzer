@@ -68,6 +68,37 @@ test('a higher rating tracks pitch more often recently, regardless of input orde
   assert.equal(earCalibration(takes, Date.parse(takes[4].timestamp)), null);
 });
 
+test('interleaved exercises rank comparisons by the day the newer take completed them', () => {
+  const carryover = [1, 20].map((day, i) => ({
+    ...takes[i],
+    exercise_id: 'carryover-prompt',
+    timestamp: new Date(Date.UTC(2026, 0, day)).toISOString(),
+    self_rating: i + 1,
+  }));
+  const chant = takes.map((row, i) => ({
+    ...row,
+    exercise_id: 'chant',
+    timestamp: new Date(Date.UTC(2026, 0, i + 2)).toISOString(),
+    self_rating: [1, 2, 3, 4, 3, 2, 1][i],
+  }));
+  assert.match(earCalibration([...chant.slice(3), ...carryover])!, /In 1 of your last 3/);
+  assert.match(
+    earCalibration([...chant, ...carryover])!,
+    /In 1 of your last 3 .*in 2 of the previous 3/
+  );
+});
+
+test('pitch shares within one percentage point count as ties', () => {
+  const rows = takes
+    .slice(0, 4)
+    .map((row, i) => ({ ...row, percent_in_target: [0, 15, 70, 69.99][i] }));
+  assert.equal(earCalibration(rows), null);
+  rows[3].percent_in_target = 71;
+  assert.equal(earCalibration(rows), null);
+  rows[3].percent_in_target = 68.99;
+  assert.match(earCalibration(rows)!, /In 1 of your last 3/);
+});
+
 test('a mixed result uses adherence to the contour, even with constant time in the wider range', () => {
   const rows = takes.slice(0, 4).map((row, i) => ({
     ...row,

@@ -1,4 +1,5 @@
 import type { Contracts } from '../application/contracts';
+import { percentDelta } from '../practice-logic';
 import { contextKey } from './take-context';
 
 type RecordView = Partial<Contracts['PracticeRecord']>;
@@ -45,17 +46,24 @@ export function earCalibration(records: readonly RecordView[], since = -Infinity
     .filter((row): row is Observation => row !== null && row.at >= since)
     .sort((a, b) => b.at - a.at);
   const newer = new Map<string, Observation>();
-  const matches: boolean[] = [];
+  const comparisons: { at: number; match: boolean }[] = [];
   for (const row of observations) {
     const next = newer.get(row.key);
     newer.set(row.key, row);
-    if (!next || row.at === next.at || row.rating === next.rating || row.share === next.share)
-      continue;
-    const higherRating = row.rating > next.rating;
-    const moreTimeOnPitch = row.share > next.share;
-    matches.push(higherRating === moreTimeOnPitch);
-    if (matches.length === 6) break;
+    if (!next || row.at === next.at || row.rating === next.rating) continue;
+    const change = percentDelta(next.share, row.share);
+    if (!change || change.direction === 'flat') continue;
+    const higherRating = next.rating > row.rating;
+    comparisons.push({
+      at: next.at,
+      match: higherRating === (change.direction === 'up'),
+    });
   }
+  // A comparison is complete on the newer take, even after a long break from that exercise.
+  const matches = comparisons
+    .sort((a, b) => b.at - a.at)
+    .slice(0, 6)
+    .map((row) => row.match);
   if (matches.length < 3) return null;
   const recent = matches.slice(0, 3).filter(Boolean).length;
   const earlier = matches.slice(3).filter(Boolean).length;

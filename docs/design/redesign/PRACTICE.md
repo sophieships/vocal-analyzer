@@ -42,8 +42,10 @@ band and outcome type. Older records without a context compare only with other
 such records by exercise and band.
 
 Count a match when the higher rating goes with a greater share of time on pitch.
-Omit ties. Show the count for the latest three comparisons across tasks, then
-the preceding three when available. Fewer than three comparisons show nothing.
+Omit equal ratings and pitch shares within one percentage point of each other
+(“About the same”). Order comparisons across tasks by the newer take in each
+pair. Show the latest three, then the preceding three when available. Fewer
+than three comparisons show nothing.
 The rating concerns the whole voice, so the count describes association only.
 
 ## Same pitch, darker then brighter
