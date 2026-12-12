@@ -1,4 +1,4 @@
-import { roundLikePython } from '../shared/round';
+import { roundLikePython } from '../application/round';
 import { spectrum, inverseSpectrum } from './speaker-fft';
 
 const RATE = 16000;

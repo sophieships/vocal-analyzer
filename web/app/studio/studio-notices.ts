@@ -7,9 +7,8 @@ import { focusBeforeNoticeRemoval, placeSheetNotice } from '../components/sheet'
 import { skeleton } from '../components/skeleton';
 import { failedState, jobFailure, stateLabel, TRY_AGAIN } from '../job-rows';
 import { showRuntimeDownload } from '../runtime-download';
-import { button } from '../components/button';
 import { setControlLocked } from '../shared/control-lock';
-import { el, errorMessage, triggerDownload } from '../shared/dom-helpers';
+import { el, errorMessage } from '../shared/dom-helpers';
 
 /**
  * The Studio's notices and reading states (SYSTEM-STATES.md §2, READING-STATES.md): one notice per
@@ -324,51 +323,4 @@ export function readingSkeleton(name: string) {
     shapes: ['standing', 'standing', 'standing', 'chart'],
     label: 'Loading ' + name,
   });
-}
-
-/**
- * The reading after "Not now": it opens once the analyzer is downloaded. With the recording's
- * audio, Play and Download still work in the notice's body.
- */
-export function readingDeclined(
-  askAgain: () => void,
-  recording?: { url: string; filename: string }
-) {
-  const node = notice({
-    kind: 'warning',
-    title: 'This reading opens with the analyzer',
-    caption: 'The analyzer downloads into this browser and stays there for later visits.',
-    actions: [{ label: 'Download and open', onPress: askAgain }],
-    body: recording ? recordingControls(recording) : null,
-  });
-  // It answers the user's Not now, so focus moves to it even from the library row that asked.
-  queueMicrotask(() => focusTarget(node)?.focus());
-  return node;
-}
-
-function recordingControls(recording: { url: string; filename: string }) {
-  const audio = el('audio', { attrs: { src: recording.url, preload: 'none' } });
-  const play = button({
-    label: 'Play',
-    kind: 'secondary',
-    dense: true,
-    onPress: () => {
-      if (audio.paused)
-        void audio.play().catch((error) => console.warn('The recording could not play', error));
-      else audio.pause();
-    },
-  });
-  audio.addEventListener('play', () => {
-    play.textContent = 'Pause';
-  });
-  audio.addEventListener('pause', () => {
-    play.textContent = 'Play';
-  });
-  const download = button({
-    label: 'Download',
-    kind: 'secondary',
-    dense: true,
-    onPress: () => triggerDownload(recording.url, recording.filename),
-  });
-  return el('div', { class: 'va-notice__controls', children: [play, download, audio] });
 }

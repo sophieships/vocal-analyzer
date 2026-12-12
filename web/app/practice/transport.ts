@@ -107,7 +107,11 @@ export function clearSessionPanel(surface: PracticeSurface) {
   surface.figures.release();
   run.recapAudioArtifact?.release();
   run.recapAudioArtifact = null;
+  ui.closeComparison?.();
+  ui.closeComparison = undefined;
   ui.recapPlayer?.clear();
+  state.sibilants = null;
+  state.audibleSibilantS = 0;
   state.pitchSamples = [];
   state.dispersionSamples = [];
   state.trace = [];

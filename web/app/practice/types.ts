@@ -100,6 +100,8 @@ export interface PracticeState {
   exercisesLoading: boolean;
   exercisesStale: boolean;
   exercisesKeepPlan: boolean;
+  audibleSibilantS: number;
+  sibilants?: Contracts['RealtimePacket']['sibilants'];
   pitchSamples: number[];
   dispersionSamples: number[];
   trace: Array<number | null>;
@@ -226,6 +228,7 @@ export interface PracticeUI {
   extras: HTMLDivElement;
   /** The recap's first line on a phone: "Pitch glide take, 1:24". */
   summaryHeadline: HTMLParagraphElement;
+  closeComparison?: (event?: 'leave' | 'skip') => void;
   recapPlayer: ReturnType<typeof takePlayer>;
   ratingBlock: HTMLDivElement;
   recapScales: HTMLDivElement;

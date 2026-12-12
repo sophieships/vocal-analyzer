@@ -18,20 +18,9 @@ test.use({ launchOptions: fakeMicrophone() });
 let server;
 const analysisGate = 'practice-recap-analysis';
 test.beforeAll(async () => {
-  const analysis = {
-    ...SPEECH_REPORT,
-    resonance_f1_f3: {
-      row_estimator: 'timeline_burg_f1_f3_v1',
-      series: [],
-      summary: {
-        estimator: 'timeline_burg_f1_f3_median_v1',
-        value_hz: 1234,
-        support_s: 2,
-        unavailable_reason: null,
-      },
-    },
-  };
-  server = await site(await assembleRelease({ pyodide: true, analysis, analysisGate }));
+  server = await site(
+    await assembleRelease({ pyodide: true, analysis: SPEECH_REPORT, analysisGate })
+  );
 });
 test.afterAll(async () => {
   await server?.close();
@@ -135,7 +124,7 @@ for (const width of [390, 1280]) {
     }
     await page.evaluate(() => window.finishAnalysis('done'));
     await expect(gaugeArea.getByText('The full reading is ready')).toBeVisible();
-    await expect(gaugeArea.getByText('1230 Hz', { exact: true })).toBeVisible();
+    await expect(gaugeArea.getByText('1150 Hz', { exact: true })).toBeVisible();
     await expect(start).toBeEnabled();
     await start.click();
     await expect(pitch(page).locator('.lg-value')).toHaveText('200');

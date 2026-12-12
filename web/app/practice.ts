@@ -87,6 +87,7 @@ const state: PracticeState = {
   exercisesStale: false,
   exercisesKeepPlan: false,
   pitchSamples: [],
+  audibleSibilantS: 0,
   dispersionSamples: [],
   trace: [],
   resonanceTrace: [],
@@ -378,6 +379,9 @@ window.addEventListener('hashchange', function () {
     activate();
     return;
   }
+  const audio = ui.recapPlayer?.audio;
+  if (audio && !audio.paused) audio.pause();
+  ui.closeComparison?.('leave');
   consentRoute.abort();
   consentRoute = new AbortController();
   // Navigating away mid-take used to leave the microphone hot with no

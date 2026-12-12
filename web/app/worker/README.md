@@ -1,6 +1,6 @@
 # Acoustic worker ownership
 
-`BrowserAnalysisRuntime` serializes `analyze`, `presentReport`, and `editTranscript` requests. Each
+`BrowserAnalysisRuntime` serializes `analyze` and `editTranscript` requests. Each
 request carries the store's job generation plus a unique request ID. The scheduler
 also maintains an internal worker epoch; termination invalidates every callback
 from that worker even when a retry reuses a store generation.
@@ -31,6 +31,13 @@ queued until the lease is released. The lease supplies the raw
 worker port to the typed live/inference protocol adapter. `release(true)` returns an
 idle worker to the scheduler for the next operation; `release()` terminates it. Either
 resumes queued work. Callers must release a lease in `finally`.
+
+Reading and Compare present stored measurements directly in the browser application.
+The shell's pinned WebAssembly core resolves the current profile and computes metric
+rows, summary text and Resonance (F1–F3) from the stored formant tracks. The generated
+catalog supplies labels, tooltips and evidence tiers. Opening a recording or editing
+bands requires no worker lease, analyzer download or consent. During a new analysis
+the Python pipeline calls the same core through the worker's bindings.
 
 The browser application builds the Practice picker and guided plan directly through
 `liveCore()` from the selected goal, band overrides, saved pitch summaries, and saved
@@ -93,7 +100,7 @@ build that keeps them (`rust/Cargo.toml`).
 On 2026-09-22, Chromium 153.0.8010.53 on macOS executed this worker against the
 source-built `parselmouth-0.4.7-pyodide-0.29.5-r1` distribution and the shared Python
 application bundle. Three consecutive analyses of `cmu-slt-a0001.wav` completed
-in one worker, followed by saved-report presentation. All four results passed the
+in one worker. All three analyses passed the
 public report validator, included 31 display metrics, and reported median pitch
 188.8 Hz, matching the native adapter run. Invalid WAV bytes returned
 `INVALID_AUDIO`. The repeated-job check caught a terminal-publication race; the

@@ -54,7 +54,7 @@ def extract_headline_values(result: dict[str, Any] | None) -> tuple[float | None
 
 
 def capture_summary(result: dict[str, Any] | None) -> dict[str, Any]:
-    """Recording conditions and usable scale duration for Progress."""
+    """Recording conditions and saved measurement details for Progress."""
     analysis = (result or {}).get("analysis")
     if not isinstance(analysis, dict):
         return {}
@@ -65,4 +65,12 @@ def capture_summary(result: dict[str, Any] | None) -> dict[str, Any]:
         summary["audio_info"] = {key: audio[key] for key in CAPTURE_FIELDS if key in audio}
     if isinstance(scale, dict) and "voiced_s" in scale:
         summary["resonance_scale_voiced_s"] = scale["voiced_s"]
+    for block, field, name in (
+        ("pitch", "iqr_hz", "pitch_iqr_hz"),
+        ("sibilants", "center_of_gravity_hz", "sibilant_cog_hz"),
+        ("sibilants", "total_duration_s", "sibilant_duration_s"),
+    ):
+        source = analysis.get(block)
+        if isinstance(source, dict) and type(source.get(field)) in (float, int):
+            summary[name] = source[field]
     return summary

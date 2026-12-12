@@ -25,7 +25,11 @@ const view = document.getElementById('progress-view')!;
 const main = el('main', { class: 'va-progress' });
 const title = el('h1', { class: 'va-progress__title', text: 'Progress' });
 let loadError: HTMLElement | null = null;
-view.append(main);
+const summaries = el('aside', {
+  class: 'va-progress',
+  attrs: { 'aria-label': 'Practice and speech details', hidden: '' },
+});
+view.append(main, summaries);
 
 const state = {
   // The first load settled (well or not); until then the page is a skeleton.
@@ -67,6 +71,7 @@ function render() {
   loadError?.remove();
   loadError = null;
   const body: Element[] = [];
+  summaries.replaceChildren();
   if (!state.ready) {
     body.push(skeleton({ shapes: ['chart'], label: 'Loading your progress' }));
   } else {
@@ -106,8 +111,10 @@ function render() {
         render();
       },
     });
-    if (trend) body.push(trend);
-    else if (!state.failed) {
+    if (trend) {
+      body.push(trend.chart);
+      summaries.append(...trend.summaries.map((text) => el('p', { class: 'va-caption', text })));
+    } else if (!state.failed) {
       body.push(
         emptyState({
           title: 'Your trend starts with your first recording',
@@ -123,6 +130,7 @@ function render() {
     }
   }
   main.replaceChildren(title, ...body);
+  summaries.hidden = !summaries.childElementCount;
   if (loadError) placeSheetNotice(loadError);
 }
 

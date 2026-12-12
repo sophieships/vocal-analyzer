@@ -44,6 +44,7 @@ self.onmessage = async ({ data: inputs }) => {
     await unpack(manifest.application);
     const { loadVocalCore } = await import('./vocal-core.js');
     const core = await loadVocalCore(await WebAssembly.compile(await get('vocal_core_wasm.wasm')));
+    pyodide.globals.set('_presentation_json', core.presentationJson);
     pyodide.globals.set('_saved_core', core);
     pyodide.globals.set('_goal_profile_json', core.goalProfileJson);
     const versions = JSON.parse(
@@ -113,5 +114,9 @@ json.dumps(run_operations('/home/pyodide/cmu-slt-a0001.wav'), allow_nan=False)
     });
   } catch (error) {
     postMessage({ status: 'failed', error: String(error), stack: error.stack, observations });
+  } finally {
+    pyodide?.globals.delete('_saved_core');
+    pyodide?.globals.delete('_goal_profile_json');
+    pyodide?.globals.delete('_presentation_json');
   }
 };

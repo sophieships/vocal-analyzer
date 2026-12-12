@@ -10,6 +10,7 @@ import type { AnalysisSource } from './job-provenance';
 import { createRequestCache } from './request-cache';
 import { settleUnchosenGoalProfile } from './goal-settlement';
 import { saveConfigUpdate } from './stored-config';
+import { presentReport } from './presentation';
 import { resolveTargets } from './targets';
 import type { VocalCore } from '../../vocal-core/vocal-core';
 import { audioArtifact } from './operations';
@@ -28,7 +29,7 @@ import {
 } from '../adapters/browser-analysis';
 
 export interface BrowserContext extends BrowserAnalysisContext {
-  runtime: Pick<BrowserAnalysisRuntime, 'analyze' | 'presentReport' | 'cancel' | 'dispose'>;
+  runtime: Pick<BrowserAnalysisRuntime, 'analyze' | 'cancel' | 'dispose'>;
   core: () => Promise<VocalCore>;
   models?: AnalysisProvenance['models'];
   live?: Pick<ApplicationOperations, 'startLive'>;
@@ -313,10 +314,12 @@ export function createBrowserApplication(
         edited_transcript: editedTranscript ?? null,
         result:
           session.result &&
-          (await ctx.runtime.presentReport(session.result, {
-            config: await operations.getConfig(),
-            preferences: (await readPreferences()).value,
-          })),
+          presentReport(
+            session.result,
+            await operations.getConfig(),
+            (await readPreferences()).value,
+            await ctx.core()
+          ),
       };
     },
     async deleteSession(id) {

@@ -2,7 +2,7 @@
 // recovered from an assembled release. The runtime fixture has the shape
 // and checksums that assembly and the package installer verify but no Pyodide, so a release
 // assembles in seconds and its runtime installs, but analysis cannot start. Its `pyodide`
-// option adds a loader that is enough for opening saved reports. Live capture needs no loader:
+// option adds a loader that answers the version check. Live capture needs no loader:
 // its analyzer is the application's WebAssembly core.
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
@@ -22,12 +22,6 @@ async function write(path, contents) {
   await writeFile(path, contents);
 }
 
-// A stand-in for the Pyodide loader that answers the Python the acoustic worker runs for opening
-// a saved report: the version check and presenting a report, which returns it unchanged. With
-// `analysis` (a report), it returns the supplied report, with the edited words as its transcript
-// when it has them, and the provenance block the worker's request names (transcript_edit "1" for
-// edited words). Any other Python fails. Its WebAssembly memory is one 64 KiB page, well under the
-// size at which the scheduler retires a worker.
 const editingAnswers = (report, analysisGate) => `
       if (code.includes('analyze_json(')) {
         ${
@@ -61,7 +55,6 @@ const fakePyodide = (analysis, analysisGate) => `export async function loadPyodi
     unpackArchive() {},
     async runPythonAsync(code) {
       if (code.includes('platform.python_version()')) return JSON.stringify(['3.13.2', '2.2.5', '0.4.7', '6.1.38']);
-      if (code.includes('present_json(')) return JSON.stringify({ report: JSON.parse(globals.get('_browser_input')).report });
       ${analysis ? editingAnswers(analysis, analysisGate) : ''}
       if (code.includes('gc.collect()')) return undefined;
       throw new Error('The fixture runtime cannot run this Python');
@@ -76,9 +69,8 @@ const EMPTY_WASM = Buffer.from([0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00])
 // `runtimeId` and `fill` (the byte every file repeats) let tests build successive releases.
 // `assetBytes` is the size of each file of the package that Settings installs (the Pyodide
 // WebAssembly, the wheel and the application archive).
-// With `pyodide`, the runtime loads in the acoustic worker (see fakePyodide) and opens saved
-// reports. With `analysis`
-// (a report) it saves transcript edits and analyses (editingAnswers). `analysisGate` names a
+// With `pyodide`, the runtime loads in the acoustic worker. With `analysis` it returns the
+// supplied report with any edited words and their provenance. `analysisGate` names a
 // channel that can hold each analysis until the test tells it to fail or finish.
 export async function writeRuntimeFixture(
   runtime,

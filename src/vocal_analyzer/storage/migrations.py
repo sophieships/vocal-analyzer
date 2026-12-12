@@ -202,6 +202,11 @@ def _migration_5(conn: sqlite3.Connection) -> None:
 def _migration_6(conn: sqlite3.Connection) -> None:
     """Backfill capture conditions without reanalyzing audio or changing saved reports."""
     conn.execute("ALTER TABLE jobs ADD COLUMN capture TEXT")
+    _backfill_capture(conn)
+
+
+def _backfill_capture(conn: sqlite3.Connection) -> None:
+    """Refresh the derived list fields from saved reports, including pitch and sibilants."""
     database = Path(conn.execute("PRAGMA database_list").fetchone()[2])
     for (job_id,) in conn.execute("SELECT id FROM jobs WHERE status = 'done'").fetchall():
         blob = database.parent / "jobs" / job_id / "result.json"
@@ -223,6 +228,7 @@ MIGRATIONS: tuple[Callable[[sqlite3.Connection], None], ...] = (
     _migration_4,
     _migration_5,
     _migration_6,
+    _backfill_capture,  # Version 7 adds pitch spread and sibilants to existing summaries.
 )
 
 

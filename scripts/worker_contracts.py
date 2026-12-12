@@ -73,14 +73,6 @@ def worker_definitions(
                     "editedTranscript",
                 ),
             ),
-            message(
-                "present",
-                {
-                    "report": report_ref,
-                    "config": {"$ref": "#/$defs/AppConfig"},
-                    "preferences": {"$ref": "#/$defs/Preferences"},
-                },
-            ),
             # Saving the person's words: the recording's stored edit and report, and the words
             # as the PUT /sessions/{id}/transcript body carries them.
             message(

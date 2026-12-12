@@ -35,6 +35,7 @@ pub mod numeric;
 pub mod packet;
 pub mod perturbation;
 pub mod pitch;
+pub mod presentation;
 pub mod prob_pitch;
 pub mod prob_pitch_stream;
 pub mod quality;

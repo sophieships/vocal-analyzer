@@ -38,5 +38,5 @@ export async function newCore(): Promise<VocalCore> {
     );
   const bytes = new Uint8Array(await response.arrayBuffer());
   await verifyAsset(bytes, VOCAL_CORE_MODULE);
-  return loadVocalCore(await WebAssembly.compile(bytes));
+  return loadVocalCore(await WebAssembly.compile(bytes), { onProfileTrap: discardLiveCore });
 }

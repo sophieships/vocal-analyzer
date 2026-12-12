@@ -1,32 +1,16 @@
 // ADR 0007's two application-boundary parity cases in the browser build: the browser application on
 // its real store, with the inputs and the expected values of tests/fixtures/web/runtime-parity-cases.json,
 // which test_runtime_parity_cases.py holds the installed server to. The current-band case runs from
-// that pytest file, which hands it the installed server's stored and presented report and a Python
-// that runs the worker's present_json.
+// that pytest file, which passes the installed server's stored and presented report.
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import cases from '../fixtures/web/runtime-parity-cases.json';
 import { createBrowserApplication } from '../../web/app/application/browser';
-import { validate, type AnalysisReport } from '../../web/app/application/contracts';
+import { validate } from '../../web/app/application/contracts';
 import { recomputeFailedSpeakerVectors } from '../../web/app/inference/speaker-analysis';
 import { setup, terminal } from './browser-application-fixture';
 import { withSpeaker, withWorkerGlobal } from './speaker-fixture';
-
-/** What the acoustic worker does for a `present` request: browser_entry.present_json on the same input. */
-function presentJson(python: string) {
-  const script =
-    'import sys; sys.path.insert(0, "web/browser-runtime")\n' +
-    'from browser_entry import present_json\nsys.stdout.write(present_json(sys.stdin.read()))';
-  return async (report: AnalysisReport, context: { config: unknown; preferences: unknown }) => {
-    const encoded = execFileSync(python, ['-c', script], {
-      input: JSON.stringify({ report, ...context }),
-      encoding: 'utf8',
-    });
-    return validate('AnalysisReport', JSON.parse(encoded).report);
-  };
-}
 
 const fixture = process.env.VA_PARITY_FIXTURE;
 test('browser: a saved report re-presents under the current band', {
@@ -36,7 +20,6 @@ test('browser: a saved report re-presents under the current band', {
   const { goal_profile, target_overrides, expected } = cases.current_band_represent;
   const { context } = await setup();
   context.runtime.analyze = async () => validate('AnalysisReport', report);
-  context.runtime.presentReport = presentJson(process.env.VA_PYTHON!);
   const app = createBrowserApplication(context);
   try {
     await app.updateConfig({ goal_profile: goal_profile as 'feminine_reference' });

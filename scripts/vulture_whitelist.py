@@ -7,7 +7,9 @@ from vocal_analyzer.engine.capture_conditions import CaptureComparison, compare_
 from vocal_analyzer.engine.ctc_alignment import CtcWav2Vec2AlignmentBackend
 from vocal_analyzer.engine.pitch import VoicedFrameInfo, extract_pitch
 from vocal_analyzer.exercises.segments import Segment
+from vocal_analyzer.models.profiles import goal_profile_target_state
 from vocal_analyzer.perception.features import FEATURE_METHOD_FIELDS
+from vocal_analyzer.summaries.metric_registry import MetricCategory
 from vocal_analyzer.summaries.presentation import present_report
 from vocal_analyzer.web.realtime_sessions import RealtimeSession, RealtimeSessionStats
 
@@ -22,6 +24,11 @@ VoicedFrameInfo.total_frames  # benchmarks/repeatability.py records the pitch fr
 extract_pitch  # benchmarks/validation/hillenbrand_analysis.py extracts the pitch track.
 Segment.instruction  # Segment.to_dict serializes it through asdict for the exercise library.
 FEATURE_METHOD_FIELDS  # benchmarks/perception/pvqd_voice_quality.py reads the method stamps.
-present_report  # web/browser-runtime/browser_entry.py presents a saved report.
+goal_profile_target_state  # scripts/migrate_exercise_callers.py targets this public function.
+present_report  # Python reference for tests/test_web/test_browser_presentation.py.
+# MetricCategory(value) decodes these names from the shared presenter.
+MetricCategory.SECONDARY
+MetricCategory.DETAIL
+MetricCategory.WARNING
 RealtimeSessionStats.received_samples  # WebSocket tests need the input count while analysis is blocked.
 RealtimeSession.stats  # Discard tests need the final drop counts after the output queue is cleared.

@@ -408,7 +408,6 @@ const CASES = {
           identity: { id: 'praat', version: '1' },
           runtime: {
             analyze: async () => window.JSON.parse(JSON.stringify(SAVED_REPORT)),
-            presentReport: async (report) => report,
             cancel() {},
             dispose() {},
           },
