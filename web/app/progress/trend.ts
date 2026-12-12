@@ -171,17 +171,18 @@ export function trendSection(input: TrendInput): HTMLElement | null {
     const calibration = earCalibration(records);
     if (calibration) notes.push(calibration);
     notes.push(...transferNotes(records));
-    const latest = input.sessions.find(
-      (s) =>
-        Date.parse(s.timestamp) >= since && (s.pitch_iqr_hz != null || s.sibilant_cog_hz != null)
-    );
-    if (latest) {
+    const visible = input.sessions.filter((s) => Date.parse(s.timestamp) >= since);
+    const pitch = visible.find((s) => s.pitch_iqr_hz != null);
+    const sibilants = visible.find((s) => s.sibilant_cog_hz != null);
+    for (const reading of new Set([pitch, sibilants])) {
+      if (!reading) continue;
       const details = speechDetails(
-        latest.pitch_iqr_hz,
-        latest.sibilant_cog_hz,
-        latest.sibilant_duration_s
+        reading === pitch ? reading.pitch_iqr_hz : null,
+        reading === sibilants ? reading.sibilant_cog_hz : null,
+        reading.sibilant_duration_s
       );
-      if (details) notes.push('Saved reading · ' + F.dateLabel(latest.timestamp) + ' · ' + details);
+      if (details)
+        notes.push('Saved reading · ' + F.dateLabel(reading.timestamp) + ' · ' + details);
     }
   }
   let body: Element;

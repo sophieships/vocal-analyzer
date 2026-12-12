@@ -59,8 +59,8 @@ observations and do not establish lasting learning.
 
 ## Saved speech details
 
-Under Pitch, show dated whole-recording details from the most recent reading
-in range with a pitch interquartile range or a sibilant centroid. Show each
+Under Pitch, show dated whole-recording details for pitch interquartile range
+and sibilant centroid. Use the most recent reading in range for each. Show each
 available measurement in Hz and include detected duration for sibilants.
 Use the same setup and method cutoff as the Blind summaries. Keep the details
 neutral and separate from the headline, band and live Practice series.

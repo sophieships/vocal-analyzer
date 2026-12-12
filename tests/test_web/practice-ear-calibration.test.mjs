@@ -59,15 +59,21 @@ test('the latest setup or pitch method break restarts retention and carryover tr
     audio_info: { sample_rate: 48000, setup_fingerprint: (day === 1 ? 'a' : 'b').repeat(32) },
     method_versions: { f0: day === 5 ? '2' : '1' },
   }));
-  c.M.application.listSessions = async () => ({ items: sessions });
+  sessions[1].sibilant_cog_hz = 6260;
+  sessions[2].pitch_iqr_hz = 25;
+  c.M.application.listSessions = async () => ({ items: sessions.slice().reverse() });
   await setHash(c.window, 'progress');
   const view = c.window.document.querySelector('#progress-view');
   assert.doesNotMatch(view.textContent, /Next-day Blind/);
   assert.match(view.textContent, /spontaneous speech · 2 takes.*Too few/);
+  assert.doesNotMatch(view.textContent, /6260 Hz/);
+  assert.match(view.textContent, /25.0 Hz/);
   sessions[2].method_versions.f0 = '1';
   await c.M.progress.reload();
   assert.match(view.textContent, /spontaneous speech · 4 takes.*40%, 50%, 60%/);
   assert.doesNotMatch(view.textContent, /Next-day Blind/);
+  assert.match(view.textContent, /6260 Hz/);
+  assert.match(view.textContent, /25.0 Hz/);
   sessions[0].audio_info.setup_fingerprint = 'b'.repeat(32);
   await c.M.progress.reload();
   assert.match(view.textContent, /Next-day Blind retention · 5 takes/);
