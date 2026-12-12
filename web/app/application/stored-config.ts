@@ -24,6 +24,8 @@ export async function saveConfigUpdate(
   await store.updateSetting<Partial<Contracts['AppConfig']>>('app-config', (stored) => {
     const { capabilities: _, ...config } = stored ?? structuredClone(catalogDefaults.config);
     if (update.goal_profile != null) {
+      if (!config.goal_set_at || config.goal_profile !== update.goal_profile)
+        config.goal_set_at = Date.now() / 1000;
       config.goal_profile = update.goal_profile;
       config.goal_profile_chosen = true;
       config.goal_profile_origin = null;

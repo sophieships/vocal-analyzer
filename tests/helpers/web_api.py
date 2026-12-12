@@ -307,6 +307,7 @@ def _analysis_patches(
 ):
     transcript = SimpleNamespace(
         full_text="hello world",
+        language="en",
         segments=[
             SimpleNamespace(text="hello", start=0.0, end=0.5),
             SimpleNamespace(text="world", start=0.6, end=1.0),

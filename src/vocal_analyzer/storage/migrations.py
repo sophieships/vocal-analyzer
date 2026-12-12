@@ -221,6 +221,12 @@ def _backfill_capture(conn: sqlite3.Connection) -> None:
             conn.execute("UPDATE jobs SET capture = ? WHERE id = ?", (json.dumps(capture), job_id))
 
 
+def _migration_8(conn: sqlite3.Connection) -> None:
+    """Older reports have no verified reading vowels to index."""
+    if not any(row[1] == "reading_vowels" for row in conn.execute("PRAGMA table_info(jobs)")):
+        conn.execute("ALTER TABLE jobs ADD COLUMN reading_vowels TEXT")
+
+
 MIGRATIONS: tuple[Callable[[sqlite3.Connection], None], ...] = (
     _migration_1,
     _migration_2,
@@ -229,6 +235,7 @@ MIGRATIONS: tuple[Callable[[sqlite3.Connection], None], ...] = (
     _migration_5,
     _migration_6,
     _backfill_capture,  # Version 7 adds pitch spread and sibilants to existing summaries.
+    _migration_8,
 )
 
 

@@ -1,3 +1,4 @@
+import { vowelBaseline, type ReadingContext } from './vowel-baseline';
 import type { VocalCore } from '../../vocal-core/vocal-core';
 import { MAX_CREDIBLE_VTL_CM, VTL_CONSISTENCY_TOLERANCE_CM } from './acoustics.generated';
 import { tractLengthCm } from './tract-length';
@@ -132,9 +133,10 @@ function decorate(rows: MetricDisplay[]) {
 /** A saved reading needs only the shell's core and current preferences (ADR 0010). */
 export function presentReport(
   report: AnalysisReport,
-  config: Pick<Contracts['AppConfig'], 'goal_profile'>,
+  config: Pick<Contracts['AppConfig'], 'goal_profile' | 'goal_set_at'>,
   preferences: Pick<Contracts['Preferences'], 'target_overrides'>,
-  core: VocalCore
+  core: VocalCore,
+  context?: ReadingContext
 ): AnalysisReport {
   const profile = resolveProfile(config, preferences, core);
   const request = {
@@ -154,6 +156,15 @@ export function presentReport(
   return {
     ...report,
     ...result,
+    ...(context &&
+      report.reading_vowels && {
+        vowel_baseline: vowelBaseline(
+          report.reading_vowels,
+          context,
+          config.goal_profile,
+          config.goal_set_at
+        ),
+      }),
     evidence_status: decorate(result.metrics),
     ...profileTargets(profile),
     band_edge_tolerances: { ...catalog.band_edge_tolerances },

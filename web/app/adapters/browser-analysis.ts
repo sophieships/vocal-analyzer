@@ -4,7 +4,7 @@ import { analysisTask } from '../application/job-provenance';
 import type { JobEvent } from '../application/operations';
 import { APP_CANCELED } from '../shared/cancellation';
 import type { BrowserStore } from '../storage/store';
-import type { AnalysisProvenance } from '../storage/types';
+import type { AnalysisProvenance, StoredSession } from '../storage/types';
 import type { BrowserAnalysisRuntime, AnalysisTask } from '../worker/scheduler';
 import { editConsumer, editToAnalyze } from '../application/browser-transcript';
 
@@ -72,6 +72,13 @@ export function createBrowserAnalysis(
           controller.signal
         )
       );
+      const sourceId = claim.provenance.rerun_of;
+      if (sourceId && result.alignment?.backend_name !== 'ctc_wav2vec2') {
+        const source = await store.read<StoredSession>('sessions', sourceId);
+        const previous = source?.session.result?.reading_vowels;
+        if (previous?.method_versions?.ctc_wav2vec2 && Object.keys(previous.vowels).length)
+          result.reading_vowels = previous;
+      }
       const session: Contracts['Session'] = {
         id,
         filename: claim.job.filename ?? null,

@@ -129,6 +129,9 @@ CONDITIONAL_METHOD_FIELDS: tuple[str, ...] = tuple(_CEILING_SEARCH_METHOD_VERSIO
 # provenance under "transcript_edit", and the edited transcript in its consumed_by.
 TRANSCRIPT_EDIT_METHOD_VERSION: str = "1"
 
+# Transcript-first passage alignment and stress-specific formant medians.
+READING_VOWELS_METHOD_VERSION = "2"
+
 # How each phone-level alignment backend places dictionary phones, by ``AlignmentBackendName``;
 # an alignment records its backend's entry in ``AlignmentResult.metadata["method_version"]``.
 # ctc_wav2vec2: CTC Viterbi over CMUdict phones, wildcard for words outside the dictionary,

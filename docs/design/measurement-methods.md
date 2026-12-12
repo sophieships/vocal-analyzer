@@ -68,6 +68,34 @@ overlapping windows on long signals. The intensity contour uses a Kaiser
 window of 6.4 periods, stepped by 0.8 periods. Vowel detection samples it
 at a 75 Hz floor.
 
+### Passage vowels
+
+The installed adapter requests CTC alignment for English `passage_text` with the pinned int8
+model and CMUdict in the model cache. It makes no downloads. `ctc_wav2vec2` alone aligns the
+transcript and supplies no passage baseline. The alignment layer identifies the actual
+backend. The original transcript remains separate.
+
+`reading_vowels` version 2 aligns only the Whisper transcript. Keep ordered matches to the
+supplied passage after case and edge punctuation normalization. A phone midpoint must fall
+inside the matched Whisper word. Edited transcripts, missing alignments and heuristic nuclei
+supply no new evidence. Re-analysis without the aligner preserves verified medians and their
+original settings and versions. Ordinary vowel charts can still use heuristic nuclei.
+
+Take medians of complete ordered Burg F1–F3 triples by ARPAbet vowel and lexical stress.
+Choose the first three saved readings with at least five verified tokens across three labels,
+matching passage ID, formant ceiling, ceiling search, mode and formant, alignment and reading
+method versions. Sort by recording time and session ID from the current goal's selection time
+(Unix seconds). Startup dates an existing undated choice once. Recompute on read so deletion
+or restoration can change the first three.
+
+For each label common to all four readings, compute the component medians of the three
+baseline triples. A label's shift is the mean of the three natural log ratios to those medians.
+Average the shifts with equal weight per label. For each baseline take compute its own shifts
+and mean on the same labels. The threshold for one label is its largest absolute baseline
+shift. The headline threshold is three times the largest absolute baseline mean to account
+for correlated changes. Floor both thresholds at 0.015. Display `100 × expm1(shift)` only
+when the absolute shift exceeds its threshold. Whole-recording methods keep their versions.
+
 ### Additive fields (`sibilants.wide_band` and `resonance_scale`)
 
 - **`sibilants.wide_band`:** Measures the same four spectral moments over 1–11 kHz
