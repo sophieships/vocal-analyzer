@@ -19,7 +19,7 @@ export function pitchDrift(
 }
 
 export function contrastPrompt() {
-  const prompt = el('p', { attrs: { 'aria-live': 'polite' } });
+  const prompt = el('p', { attrs: { 'aria-live': 'polite', tabindex: '-1' } });
   const next = el('button', {
     class: 'va-btn va-btn--secondary va-btn--dense',
     text: 'Switch to B',
@@ -37,6 +37,8 @@ export function contrastPrompt() {
       root.hidden = false;
       next.hidden = !first;
       prompt.textContent = [segment.title, segment.instruction].join(' · ');
+      // A held Enter must not activate Stop when the switch disappears.
+      if (!first) prompt.focus({ preventScroll: true });
     },
   };
 }

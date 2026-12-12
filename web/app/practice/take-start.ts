@@ -209,7 +209,6 @@ function enter(
           () => {
             segmentAction(surface, 'next');
             ui.contrast.show(machine.current(), false);
-            ui.transportBtn.focus();
           },
           { signal, once: true }
         );

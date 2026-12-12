@@ -100,6 +100,20 @@
     .va-practice[data-take] .lg-plot {
       height: max(8rem, calc(100dvh - 7.5rem));
     }
+    /* Reserve the prompt and its gap after the switch button disappears. The warning
+       and peek control take their own rows, leaving the rest for the gauge. */
+    .va-practice[data-take] .va-contrast:not([hidden]) {
+      min-height: var(--control-h-dense);
+    }
+    .va-practice[data-take] .va-contrast:not([hidden]) ~ .gauge-zone {
+      display: grid;
+      grid-template-rows: auto minmax(0, 1fr) auto;
+      height: calc(100dvh - var(--control-h-dense) - 3 * var(--space-2));
+    }
+    .va-practice[data-take] .va-contrast:not([hidden]) ~ .gauge-zone .lg-plot {
+      height: auto;
+      min-height: 6rem;
+    }
     .va-practice[data-fb="glance"][data-take] .va-practice__peek {
       margin-top: var(--space-1);
     }

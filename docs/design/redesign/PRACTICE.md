@@ -53,19 +53,24 @@ The rating concerns the whole voice, so the count describes association only.
 Each take starts at **A · Darker**. Say “ah”, press **Switch to B**, then repeat
 the vowel on the same note with a brighter sound. Both parts use the same
 feedback choice. The switch records a segment boundary on the capture clock.
+Focus moves to the B instruction so holding Enter cannot stop the take.
 Stop ends the take from either part.
 
 A drill can pair one primary cue with one optional guardrail. This drill uses
 only **Resonance (F1–F3)**, with no score, band or snapshot, at every width.
 It leaves the saved free practice layout unchanged. In Guide and Glance,
 **Pitch outside your band** appears after 150 ms of clear pitch outside the
-band frozen at Start. The flag clears on reentry, silence or ambiguous pitch.
+band frozen at Start. The flag stays at full opacity in Glance. It clears on
+reentry, silence or ambiguous pitch. On a landscape phone, the plot fills
+the space left by the A/B instruction, flag, readout and peek control.
 There is no pitch gauge, direction or running time in the band. Tracking only
 omits the flag. Blind hides both the flag and gauge, keeping the A/B instructions.
 
 After rating or Skip, the recap shows median live resonance and pitch for each
 part alongside the whole take's pitch standing and trace. Frames crossing a
-segment boundary count toward neither part. Missing readings stay empty.
+segment boundary count toward neither part. Exclude the first 300 ms of B
+from its resonance median because the trailing window can still contain A.
+Pitch counts immediately. Missing readings stay empty.
 The A/B medians last only for this recap.
 
 ## Contour exercises

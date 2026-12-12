@@ -164,11 +164,15 @@ export function handlePacket(surface: PracticeSurface, packet: Contracts['Realti
         (sequence) => sequence.id === interval.sequence_id
       )!;
       segmentIndex = sequence.segments.findIndex((segment) => segment.id === interval.segment_id);
+      // Wait out the trailing resonance window after switching to B. Changing feedback
+      // starts another exposure interval, but leaves the segment boundary intact.
+      const overlapsA =
+        segmentIndex === 1 && frame.timestamp_s < run.takeSegmentMachine.visitStart() + 0.3 - 1e-9;
+      state.contrast?.add(segmentIndex, scoredPitchF0, overlapsA ? null : disp);
     }
     if (state.take) copyExposure(state.take, run.takeSegmentMachine);
     if (before !== JSON.stringify(run.takeSegmentMachine.intervals())) persistExposure(surface);
   }
-  state.contrast?.add(segmentIndex, scoredPitchF0, disp);
   registry.call(
     'onPacket',
     packet.exercise,

@@ -35,7 +35,8 @@ The **Focus** card under the exercise gives a cue for how to do it. For **Pitch 
 
 Start with a darker “ah”. Press **Switch to B**, then try a brighter “ah” on the same note.
 Watch **Resonance (F1–F3)** if you want a visual cue. **Pitch outside your band** appears
-only if your pitch drifts out of your band. **Blind** hides both cues.
+only if your pitch drifts out of your band. With **Tracking only** or no pitch band
+set, this warning stays hidden. **Blind** hides both cues.
 
 After you rate or skip, compare the pitch and live resonance of A and B.
 Did the sound change while your pitch stayed about the same? A dash means the app

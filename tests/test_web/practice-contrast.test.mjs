@@ -81,7 +81,9 @@ test('Blind keeps both parts behind the rating write and starts the next take at
   assert.equal(ui.guardrail.hidden, true);
   await c.click(ui.contrast.next);
   assert.match(ui.contrast.root.textContent, /B · Brighter/);
-  await c.sound(146, 1150, 20);
+  // The first 300 ms of B still include A in the trailing resonance window.
+  await c.sound(146, 920, 15);
+  await c.sound(150, 1150, 1);
   await c.stop('blind');
   assert.ok(ui.recapPanel.querySelector('[aria-label="Play the take"]'));
   assert.equal(ui.numbersBlock.isConnected, false);
