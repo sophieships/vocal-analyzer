@@ -33,4 +33,4 @@ Specification for editing a reading's transcript in place. The user's correction
 ## Browser version
 
 - The browser version has no built-in transcription; editable transcripts arrive via recordings restored from an installed-app backup.
-- The browser times and saves edits locally, even if the analyzer was removed after opening the reading. Opening a saved reading and re-analyzing it still require the analyzer.
+- The browser times and saves edits locally, even if the analyzer was removed after opening the reading. Re-analysis requires the analyzer.

@@ -44,6 +44,7 @@ self.onmessage = async ({ data: inputs }) => {
     await unpack(manifest.application);
     const { loadVocalCore } = await import('./vocal-core.js');
     const core = await loadVocalCore(await WebAssembly.compile(await get('vocal_core_wasm.wasm')));
+    pyodide.globals.set('_presentation_json', core.presentationJson);
     pyodide.globals.set('_pitch_track', core.pitchTrack);
     pyodide.globals.set('_goal_profile_json', core.goalProfileJson);
     const versions = JSON.parse(

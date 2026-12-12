@@ -77,7 +77,6 @@ async function browser(t: TestContext, locks: LockManager | null) {
     runtime: {
       // An analysis that runs until the application stops it.
       analyze: analyzeUntilStopped,
-      presentReport: unused,
       cancel() {},
       dispose() {},
     },

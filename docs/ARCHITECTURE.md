@@ -11,7 +11,7 @@ The same Python engine runs in two hosts:
 - **Installed app:** CLI and local FastAPI server on the user's machine (optionally reachable from another device on the user's tailnet). Uses SQLite (`jobs.db`), JSON/audio sidecars, `config.toml`, and `preferences.json`.
 - **Browser version:** Static site on Cloudflare Pages running the same TypeScript UI (`web/app/`) against a Pyodide Web Worker bundling Parselmouth/Praat WebAssembly (`web/browser-runtime/`). Keeps all recordings and settings in IndexedDB and OPFS on the user's device; works offline after one hash-verified analyzer download.
 
-Live feedback, Practice exercises, and guided plans in both hosts use one Rust core (`rust/crates/vocal-core`), compiled as a PyO3 binding for the server and bare WebAssembly for the browser ([ADR 0012](adr/0012-rust-estimator-core.md)).
+Saved reading presentation, live feedback, Practice exercises and guided plans in both hosts use one Rust core (`rust/crates/vocal-core`), compiled as a PyO3 binding for the server and bare WebAssembly for the browser ([ADR 0012](adr/0012-rust-estimator-core.md)).
 
 ```mermaid
 flowchart LR
@@ -55,7 +55,7 @@ Layering is enforced in CI by `.importlinter` (Python) and `web/.dependency-crui
 | `src/vocal_analyzer/web/` | FastAPI app factory, routers, DTOs, error envelope, SSE job events, preferences, UI catalog, practice-record store, user-guide router, and static mount ([`design/web-application.md`](design/web-application.md)) |
 | `src/vocal_analyzer/pipeline.py` | `run_analysis_pipeline`: builds a complete report (analysis, timeline, alignment, metric presentation, provenance, charts) shared by server and browser worker |
 | `src/vocal_analyzer/storage/` | `JobStore` (SQLite index + `jobs/<id>/{job,result}.json` and audio), speaker `enrollments`, edited transcripts, and path resolution honoring `VOCAL_ANALYZER_DATA_DIR` / `VOCAL_ANALYZER_CONFIG_DIR` |
-| `src/vocal_analyzer/summaries/` | `metric_registry.build_metric_displays` (single profile-aware display contract for reports), `timeline_resonance.py` (single `Resonance (F1–F3)` track rule), `evidence_tiers.py`, `tooltips.py`, and `interpreter.py` |
+| `src/vocal_analyzer/summaries/` | `metric_registry.build_metric_displays` (single profile-aware display contract for reports), `timeline_resonance.py` (binding for the shared `Resonance (F1–F3)` track rule), `evidence_tiers.py`, `tooltips.py`, and `interpreter.py` |
 | `src/vocal_analyzer/realtime/` | Live-preview packet models (`realtime-packet-v2`), PCM transport, `PcmRecorder`, and `core_analyzer.py` (server adapter to Rust core) |
 | `src/vocal_analyzer/exercises/` | Practice payload readers, scoring, and the installed adapter to the Rust exercise library ([ADR 0012](adr/0012-rust-estimator-core.md)) |
 | `src/vocal_analyzer/visualizations/` | Vowel-space SVG builders for HTML reports and web UI |
@@ -132,7 +132,7 @@ erDiagram
 | Whole-recording formants are the continuity baseline; per-vowel formants are additive | Preserves comparability across history, flat payload fields, and benchmark baselines |
 | Benchmark comparisons strip raw `vowel_segments` and `vowel_summaries` | Stability checks evaluate aggregates rather than noisy segment lists |
 | Realtime preview packets are never persisted as `AnalysisResult` | Keeps stored readings anchored on the canonical batch analysis |
-| `build_metric_displays` owns report metric presentation | Label, family, category, and profile behavior change in one place |
+| `vocal-core` and the generated display catalog own report metric presentation | Label, family, category, and profile behavior change in one place |
 | Scalars live in `config.toml`; structured web state lives in `preferences.json` | Separates CLI defaults from catalog-validated web layouts |
 | Product data is local only | No accounts, sync, or hosted user storage |
 | Wheel ships `benchmark_reader` and public baselines, never the harness | Installed dashboard reads baselines without pulling downloaders or manifests into product imports |

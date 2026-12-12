@@ -197,7 +197,7 @@ pub fn resolve_effective_profile(
     base
 }
 
-fn text(s: &str) -> Json {
+pub(crate) fn text(s: &str) -> Json {
     Json::Str(s.to_owned())
 }
 

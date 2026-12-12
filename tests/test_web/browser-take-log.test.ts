@@ -47,9 +47,6 @@ async function browserApplication(factory: IDBFactory, locks: LockManager) {
       async analyze(task) {
         return wavReport(await task.file.arrayBuffer());
       },
-      async presentReport(value) {
-        return value;
-      },
       cancel() {},
       dispose() {},
     },

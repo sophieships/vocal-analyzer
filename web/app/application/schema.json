@@ -8779,7 +8779,7 @@
               "const": "ready"
             },
             "version": {
-              "const": 1
+              "const": 2
             }
           },
           "required": [
@@ -8814,7 +8814,7 @@
               "const": "progress"
             },
             "version": {
-              "const": 1
+              "const": 2
             }
           },
           "required": [
@@ -8882,7 +8882,7 @@
               "const": "result"
             },
             "version": {
-              "const": 1
+              "const": 2
             }
           },
           "required": [
@@ -8923,7 +8923,7 @@
               "const": "edit-transcript-result"
             },
             "version": {
-              "const": 1
+              "const": 2
             }
           },
           "required": [
@@ -8956,7 +8956,7 @@
               "const": "cancelled"
             },
             "version": {
-              "const": 1
+              "const": 2
             }
           },
           "required": [
@@ -8990,7 +8990,7 @@
               "const": "error"
             },
             "version": {
-              "const": 1
+              "const": 2
             }
           },
           "required": [
@@ -9175,7 +9175,7 @@
               "const": "analyze"
             },
             "version": {
-              "const": 1
+              "const": 2
             }
           },
           "required": [
@@ -9188,49 +9188,6 @@
             "filename",
             "provenance",
             "settings",
-            "config",
-            "preferences"
-          ],
-          "type": "object"
-        },
-        {
-          "additionalProperties": false,
-          "properties": {
-            "config": {
-              "$ref": "#/$defs/AppConfig"
-            },
-            "generation": {
-              "minimum": 0,
-              "type": "integer"
-            },
-            "jobId": {
-              "minLength": 1,
-              "type": "string"
-            },
-            "preferences": {
-              "$ref": "#/$defs/Preferences"
-            },
-            "report": {
-              "$ref": "#/$defs/AnalysisReport"
-            },
-            "requestId": {
-              "minLength": 1,
-              "type": "string"
-            },
-            "type": {
-              "const": "present"
-            },
-            "version": {
-              "const": 1
-            }
-          },
-          "required": [
-            "version",
-            "requestId",
-            "jobId",
-            "generation",
-            "type",
-            "report",
             "config",
             "preferences"
           ],
@@ -9275,7 +9232,7 @@
               "const": "edit-transcript"
             },
             "version": {
-              "const": 1
+              "const": 2
             },
             "words": {
               "items": {
@@ -9317,7 +9274,7 @@
               "const": "cancel"
             },
             "version": {
-              "const": 1
+              "const": 2
             }
           },
           "required": [
@@ -9377,7 +9334,7 @@
               "const": "release"
             },
             "version": {
-              "const": 1
+              "const": 2
             }
           },
           "required": [

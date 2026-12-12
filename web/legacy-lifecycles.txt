@@ -27,7 +27,6 @@ web/app/benchmarks.ts Benchmarks run detail
 web/app/progress.ts Progress page load
 web/app/studio/audio.ts Reading audio player
 web/app/studio/studio-library.ts Library list load, refresh, and local removal
-web/app/studio/report-stand-in.ts Report stand-in and per-load runtime consent
 web/app/studio/studio-select.ts Library Select mode
 web/app/studio/library-scroll.ts Library scroll restore
 web/app/studio/phrase-loop.ts Phrase loop

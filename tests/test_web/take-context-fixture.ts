@@ -40,7 +40,7 @@ export async function storage(t: TestContext, factory = new IDBFactory()) {
     store,
     identity: { id: 'test', version: '1' },
     editTranscript: unused,
-    runtime: { analyze: analyzeUntilStopped, presentReport: unused, cancel() {}, dispose() {} },
+    runtime: { analyze: analyzeUntilStopped, cancel() {}, dispose() {} },
   });
   t.after(() => {
     app.dispose();

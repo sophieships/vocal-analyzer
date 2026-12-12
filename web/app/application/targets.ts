@@ -20,11 +20,11 @@ export function effectiveBand(
 }
 
 /** The browser resolves bands from the pinned core without loading the analyzer. */
-export function resolveTargets(
+export function resolveProfile(
   config: Pick<Contracts['AppConfig'], 'goal_profile'>,
   preferences: Pick<Contracts['Preferences'], 'target_overrides'>,
   core: VocalCore
-): Contracts['Targets'] {
+) {
   const request = {
     action: 'resolve',
     key: config.goal_profile,
@@ -38,6 +38,18 @@ export function resolveTargets(
       throw new ApplicationError('PROFILE_INVALID', 'Unknown goal profile.');
     throw error;
   }
+  return profile;
+}
+
+export function resolveTargets(
+  config: Pick<Contracts['AppConfig'], 'goal_profile'>,
+  preferences: Pick<Contracts['Preferences'], 'target_overrides'>,
+  core: VocalCore
+): Contracts['Targets'] {
+  return profileTargets(resolveProfile(config, preferences, core));
+}
+
+export function profileTargets(profile: ReturnType<typeof resolveProfile>): Contracts['Targets'] {
   const band = (metric: string): Band | null => {
     const range = profile.target_bands[metric];
     return range ? { low: range.low, high: range.high } : null;

@@ -1,4 +1,4 @@
-"""The browser worker presents a saved report under the current goal profile (ADR 0010)."""
+"""The browser adapter presents a saved report under the current goal profile (ADR 0010)."""
 
 from __future__ import annotations
 
@@ -9,6 +9,9 @@ from pathlib import Path
 import pytest
 
 from tests.helpers.web_api import _seed_job
+from tests.test_web.test_browser_presentation import browser_present
+
+pytestmark = [pytest.mark.requires_node, pytest.mark.live_python]
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 RUNTIME = {
@@ -71,19 +74,16 @@ def feminine_report(browser_entry, sine_200hz) -> dict:
     return json.loads(response)["report"]
 
 
-def _present(browser_entry, report: dict, goal_profile: str, preferences: dict) -> dict:
-    request = {"report": report, "config": _config(goal_profile), "preferences": preferences}
-    return json.loads(browser_entry.present_json(json.dumps(request)))["report"]
+def _present(report: dict, goal_profile: str, preferences: dict) -> dict:
+    return browser_present([[report, goal_profile, preferences["target_overrides"]]])[0]
 
 
 def _f0_state(report: dict) -> str:
     return next(m for m in report["metrics"] if m["key"] == "f0")["extras"]["target_state"]
 
 
-def test_a_saved_report_presents_the_current_profile_and_bands(browser_entry, feminine_report):
-    report = _present(
-        browser_entry, feminine_report, "androgynous_reference", PITCH_OVERRIDE_150_170
-    )
+def test_a_saved_report_presents_the_current_profile_and_bands(feminine_report):
+    report = _present(feminine_report, "androgynous_reference", PITCH_OVERRIDE_150_170)
 
     # The 200 Hz sine is inside the feminine pitch band (165-255 Hz) it was
     # analyzed under and above the current 150-170 Hz override.
@@ -105,18 +105,16 @@ def test_a_saved_report_presents_the_current_profile_and_bands(browser_entry, fe
     }
 
 
-def test_the_report_keeps_its_analysis_time_profile_snapshot(browser_entry, feminine_report):
-    report = _present(
-        browser_entry, feminine_report, "androgynous_reference", PITCH_OVERRIDE_150_170
-    )
+def test_the_report_keeps_its_analysis_time_profile_snapshot(feminine_report):
+    report = _present(feminine_report, "androgynous_reference", PITCH_OVERRIDE_150_170)
 
     assert report["provenance"]["profile"] == FEMININE_SNAPSHOT
 
 
-def test_a_report_without_a_block_presents_the_current_profile(browser_entry, feminine_report):
+def test_a_report_without_a_block_presents_the_current_profile(feminine_report):
     stored = {key: value for key, value in feminine_report.items() if key != "provenance"}
 
-    report = _present(browser_entry, stored, "androgynous_reference", NO_OVERRIDES)
+    report = _present(stored, "androgynous_reference", NO_OVERRIDES)
 
     assert report["targets"]["pitch"] == {"low": 145.0, "high": 175.0}
     assert report["presented_profile"]["key"] == "androgynous_reference"
@@ -147,34 +145,34 @@ def _pre_p4(report: dict, tracks: object) -> dict:
     return {**stored, "timeline": {**report["timeline"], "formant_tracks": tracks}}
 
 
-def test_an_old_report_gains_the_f1_f3_summary_on_read(browser_entry, feminine_report):
+def test_an_old_report_gains_the_f1_f3_summary_on_read(feminine_report):
     stored = _pre_p4(feminine_report, PRE_P4_TRACKS)
     formants = {**stored["analysis"]["formants"], "formant_dispersion_hz": 1187.5}
     stored = {**stored, "analysis": {**stored["analysis"], "formants": formants}}
 
-    report = _present(browser_entry, stored, "feminine_reference", NO_OVERRIDES)
+    report = _present(stored, "feminine_reference", NO_OVERRIDES)
 
     assert report["resonance_f1_f3"] == PRESENTED_RESONANCE
     assert report["analysis"]["formants"]["formant_dispersion_hz"] == 1187.5
 
 
-def test_a_report_with_malformed_tracks_reads_unavailable(browser_entry, feminine_report):
+def test_a_report_with_malformed_tracks_reads_unavailable(feminine_report):
     stored = _pre_p4(feminine_report, [[0.0, 500.0, 1500.0]])
 
-    report = _present(browser_entry, stored, "feminine_reference", NO_OVERRIDES)
+    report = _present(stored, "feminine_reference", NO_OVERRIDES)
 
     assert report["resonance_f1_f3"]["series"] == []
     assert report["resonance_f1_f3"]["summary"]["unavailable_reason"] == "malformed_tracks"
 
 
-def test_both_adapters_present_the_same_f1_f3_summary(browser_entry, feminine_report, client):
-    """The installed server's session read and the browser worker give one stored report the
+def test_both_adapters_present_the_same_f1_f3_summary(feminine_report, client):
+    """The installed server's session read and the browser adapter give one stored report the
     same field."""
     stored = _pre_p4(feminine_report, PRE_P4_TRACKS)
     _seed_job("pre-p4", status="done", result=stored)
 
     installed = client.get("/api/v1/sessions/pre-p4").json()["result"]
-    browser = _present(browser_entry, stored, "feminine_reference", NO_OVERRIDES)
+    browser = _present(stored, "feminine_reference", NO_OVERRIDES)
 
     assert installed["resonance_f1_f3"] == PRESENTED_RESONANCE
     assert browser["resonance_f1_f3"] == installed["resonance_f1_f3"]

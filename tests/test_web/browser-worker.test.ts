@@ -381,7 +381,7 @@ test('worker publishes terminal result only after async Python cleanup permits t
       data: {
         request: {
           ...input,
-          version: 1,
+          version: 2,
           type: 'analyze',
           filename: file.name,
           audio: { id, kind: 'audio', byteLength: 12 },
