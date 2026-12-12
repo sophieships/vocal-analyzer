@@ -7,13 +7,13 @@ The evidence tiers themselves are in [validation.md](validation.md).
   acoustic extraction. Burg uses a Kaiser-windowed FIR resampler and a 10 ms
   frame grid. Pole assignments can move the corridor winner, corrected
   harmonics, coherence and whole-recording or per-vowel medians. Dispersion
-  still fits the whole-recording medians. Cycle amplitudes for shimmer now
-  use peak-to-peak samples, so older shimmer values need reanalysis for
-  comparisons. Jitter uses the decoded pitch contour. CPPS, HNR, intensity,
-  LTAS and its bandwidth estimate, batch sibilants and the bulk harmonic
-  resonance scale also receive new stamps. Existing reports keep theirs.
+  still fits the whole-recording medians. Shimmer now uses interpolated
+  peak-to-peak amplitudes in pulse-centered windows. Jitter uses the decoded
+  pitch contour. CPPS, HNR, intensity, LTAS and its bandwidth estimate
+  also receive new stamps. Sibilants, raw H1–H2, spectral tilt and resonance
+  scale retain their versions. Existing reports keep their original stamps.
 - [PVQD v4](validation-perceptual-models.md) restores predictions for the
-  default saved methods. Its held-out macro MAE rose from 11.06 to 11.36.
+  default saved methods. Its held-out macro MAE rose from 11.06 to 11.27.
   Only breathiness had lower held-out error. The training cohort includes
   two recordings without voiced frames and six reduced-order retries.
 - Saved pitch uses the [probabilistic tracker](../benchmarks/validation/PROB_PITCH.md).
