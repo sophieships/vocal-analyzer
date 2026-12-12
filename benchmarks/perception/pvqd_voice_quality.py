@@ -376,7 +376,9 @@ def write_pvqd_voice_quality_artifacts(
     runtime_artifact_path.write_text(
         json.dumps(report.to_artifact_dict(), indent=2, sort_keys=True) + "\n"
     )
-    report_path.write_text(json.dumps(report.to_dict(), indent=2, sort_keys=True) + "\n")
+    report_path.write_text(
+        json.dumps(report.to_dict(), separators=(",", ":"), sort_keys=True) + "\n"
+    )
     return runtime_artifact_path, report_path
 
 
