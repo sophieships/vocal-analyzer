@@ -1,12 +1,13 @@
 import type { Contracts } from '../application/contracts';
 import { jobRows, request, type StoreTransaction } from './database';
-import type { Staging, StoredJob, StoredSession } from './types';
+import type { Staging, StoredJob, SessionRow } from './types';
 
 /** The object stores a transaction that deletes a session must hold. */
 export const SESSION_DELETE_STORES = [
   'sessions',
   'session_summaries',
   'jobs',
+  'analysis_journal',
   'tombstones',
   'staging',
   'settings',
@@ -22,7 +23,7 @@ export async function deleteSessionRows(
   tx: StoreTransaction,
   id: string,
   deletedAt: number | null
-): Promise<StoredSession | undefined> {
+): Promise<SessionRow | undefined> {
   const sessions = tx.objectStore('sessions');
   const row = await request(sessions.get(id));
   if (deletedAt !== null) await request(tx.objectStore('tombstones').put({ deletedAt }, id));
@@ -41,7 +42,10 @@ export async function deleteSessionRows(
     );
   const jobs = tx.objectStore('jobs');
   const related = (await jobRows(jobs)).filter((job) => job.sessionId === id);
-  for (const job of related) await request(jobs.delete(job.job.id));
+  for (const job of related) {
+    await request(tx.objectStore('analysis_journal').delete(job.job.id));
+    await request(jobs.delete(job.job.id));
+  }
   const ids = new Set(
     [row?.audioId, ...related.map((job) => job.audioId)].filter((value): value is string => !!value)
   );
@@ -55,7 +59,7 @@ export async function deleteSessionRows(
 /** What completing a rerun did to its recording's sessions: the ids it deleted, and the newest session it replaced. */
 interface RerunCompletion {
   discarded: boolean;
-  heir?: StoredSession;
+  heir?: SessionRow;
   deleted: string[];
 }
 
@@ -94,7 +98,7 @@ export async function replaceRerunSource(
     await deleteSessionRows(tx, row.sessionId, deletedAt);
     return { discarded: true, deleted: [row.sessionId] };
   }
-  let heir: StoredSession | undefined;
+  let heir: SessionRow | undefined;
   for (const id of replaced) heir = await deleteSessionRows(tx, id, deletedAt);
   return { discarded: false, heir, deleted: replaced };
 }
@@ -110,9 +114,9 @@ export type EditConsumer = NonNullable<Contracts['EditedTranscript']['consumed_b
  */
 export function carriedFields(
   recordId: unknown,
-  replaced: StoredSession | undefined,
+  replaced: SessionRow | undefined,
   consumer?: EditConsumer
-): Pick<StoredSession, 'recordId' | 'editedTranscript'> {
+): Pick<SessionRow, 'recordId' | 'editedTranscript'> {
   const record = recordId ?? replaced?.recordId;
   const edited = replaced?.editedTranscript;
   return {

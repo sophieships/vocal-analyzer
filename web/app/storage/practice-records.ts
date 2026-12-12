@@ -58,7 +58,9 @@ async function analysesByRecord(tx: StoreTransaction): Promise<Map<string, strin
         row.recordId,
         row.session.id,
         row.session.timestamp,
-        row.session.result?.analysis.timestamp ?? ''
+        (row.session.result instanceof Blob
+          ? row.analyzedAt
+          : row.session.result?.analysis.timestamp) ?? ''
       );
   return new Map([...newest].map(([recordId, { id }]) => [recordId, id]));
 }

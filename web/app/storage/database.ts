@@ -5,18 +5,20 @@ import { RECORD_KEY_PREFIX, readableSummaryOf, STORE_NAMES } from './types';
 import { currentSessionRow } from './session-provenance';
 import type { LegacySessionRow } from './session-provenance';
 import type {
+  Checkpoint,
   ModelArtifact,
   PreferencesSnapshot,
   Staging,
   StoreName,
   StoredJob,
-  StoredSession,
+  SessionRow,
   StoredSessionSummary,
 } from './types';
 
 interface StoreRows {
   jobs: StoredJob | null;
-  sessions: StoredSession | null;
+  analysis_journal: Checkpoint;
+  sessions: SessionRow | null;
   session_summaries: StoredSessionSummary;
   models: ModelArtifact;
   staging: Staging;
@@ -98,10 +100,14 @@ async function indexAnalysesByRecord(tx: StoreTransaction): Promise<void> {
   }
 }
 export async function openDatabase(factory: IDBFactory, name: string): Promise<IDBDatabase> {
-  const opening = factory.open(name, 6);
+  const opening = factory.open(name, 7);
   opening.onupgradeneeded = (event) => {
     for (const store of STORE_NAMES) {
       if (!opening.result.objectStoreNames.contains(store)) opening.result.createObjectStore(store);
+    }
+    if (event.oldVersion < 7) {
+      opening.transaction!.objectStore('analysis_journal').createIndex('updatedAt', 'updatedAt');
+      opening.transaction!.objectStore('jobs').createIndex('status', 'job.status');
     }
     if (event.oldVersion < 4) {
       const cursor = opening.transaction!.objectStore('tombstones').openCursor();

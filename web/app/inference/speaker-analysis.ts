@@ -6,7 +6,11 @@ import type { BrowserStore } from '../storage/store';
 import type { AnalysisTask } from '../worker/scheduler';
 import type { BrowserSpeakerInference } from './speaker';
 import type { BrowserSpeakerHistory } from './speaker-history';
-import { asPipelineEmbedding, SPEAKER_IDENTITY } from './speaker-identity';
+import {
+  asPipelineEmbedding,
+  compatibleSpeakerEmbedding,
+  SPEAKER_IDENTITY,
+} from './speaker-identity';
 import type { SpeakerEmbedding } from './speaker-identity';
 
 /**
@@ -28,7 +32,7 @@ export function speakerAnalysisHooks(
 ): Required<Pick<BrowserContext, 'beforeAnalysis' | 'saveSpeakerVector'>> {
   const embeddings = new WeakMap<AnalysisTask, SpeakerEmbedding>();
   return {
-    beforeAnalysis: async (task, signal) => {
+    beforeAnalysis: async (task, signal, journal) => {
       task.modelProvenance = [];
       const capability = await speaker.capability();
       task.speakerUnavailableReason =
@@ -39,7 +43,15 @@ export function speakerAnalysisHooks(
             : 'model_not_installed';
       if (capability.state !== 'available') return task;
       try {
-        const embedding = await speaker.infer(task.file, signal);
+        // A checkpoint is optional. A failed cache write must not discard a usable vector.
+        const saved = await journal?.load('speaker').catch(() => undefined);
+        let embedding: SpeakerEmbedding;
+        if (compatibleSpeakerEmbedding(saved?.payload)) embedding = saved.payload;
+        else {
+          embedding = await speaker.infer(task.file, signal);
+          await journal?.save('speaker', { ...embedding }).catch(() => false);
+        }
+        signal.throwIfAborted();
         embeddings.set(task, embedding);
         task.speakerEmbedding = asPipelineEmbedding(embedding);
         task.modelProvenance = [

@@ -9,7 +9,7 @@ import type { AnalysisReport, Contracts } from './contracts';
 import type { TypedWord } from './operations';
 import type { BrowserStore } from '../storage/store';
 import type { EditConsumer } from '../storage/session-delete';
-import type { StoredSession } from '../storage/types';
+import type { SessionRow } from '../storage/types';
 import type { TranscriptEditInput } from '../worker/scheduler';
 
 type EditedTranscript = Contracts['EditedTranscript'];
@@ -63,7 +63,7 @@ export async function editToAnalyze(
   rerunOf: string | null | undefined
 ): Promise<EditedTranscript | undefined> {
   if (job.input?.transcript_source !== 'edited') return undefined;
-  const source = rerunOf ? await store.read<StoredSession>('sessions', rerunOf) : undefined;
+  const source = rerunOf ? await store.read<SessionRow>('sessions', rerunOf) : undefined;
   if (!source?.editedTranscript) throw noEditedTranscript();
   return source.editedTranscript;
 }

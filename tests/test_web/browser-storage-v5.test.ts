@@ -256,7 +256,7 @@ test('the version 5 upgrade keeps a provenance object it cannot turn into a bloc
   assert.deepEqual(rows.unreadable.models, []);
 });
 
-test('a version 1 or version 2 database upgrades to version 6 with its provenance in the report', async () => {
+test('a version 1 or version 2 database upgrades to version 7 with its provenance in the report', async () => {
   for (const version of [1, 2]) {
     const indexedDB = new IDBFactory();
     const { audioType, ...v1 } = row('old', stamped, legacyProvenance);
@@ -271,7 +271,7 @@ test('a version 1 or version 2 database upgrades to version 6 with its provenanc
     );
     store.close();
     const { version: upgraded, rows } = await stored(indexedDB);
-    assert.equal(upgraded, 6);
+    assert.equal(upgraded, 7);
     assert.deepEqual(Object.keys(rows.old).sort(), ['audioId', 'audioType', 'models', 'session']);
     assert.equal(rows.old.audioType, null);
     assert.deepEqual(rows.old.models, MODELS);
@@ -299,17 +299,17 @@ test('an interrupted version 5 upgrade leaves version 4 and its rows, and the ne
   store.close();
 });
 
-test('a database a newer build upgraded past version 6 is refused and keeps its version and rows', async () => {
+test('a database a newer build upgraded past version 7 is refused and keeps its version and rows', async () => {
   const indexedDB = new IDBFactory();
-  await seed(indexedDB, 7, ['sessions'], { kept: { newer: true } });
+  await seed(indexedDB, 8, ['sessions'], { kept: { newer: true } });
   await assert.rejects(open(indexedDB), {
     code: 'STORAGE_NEWER',
     message: 'This page is older than your saved data. Reload to get the current version.',
   });
-  assert.deepEqual(await stored(indexedDB), { version: 7, rows: { kept: { newer: true } } });
+  assert.deepEqual(await stored(indexedDB), { version: 8, rows: { kept: { newer: true } } });
 });
 
-test('a version 4 database upgrades to version 6 with provenance moved and every analysis indexed by record', async () => {
+test('a version 4 database upgrades to version 7 with provenance moved and every analysis indexed by record', async () => {
   const indexedDB = new IDBFactory();
   const opening = indexedDB.open('vocal-analyzer', 4);
   opening.onupgradeneeded = () => {
@@ -348,7 +348,7 @@ test('a version 4 database upgrades to version 6 with provenance moved and every
   });
   (await open(indexedDB)).close();
   const upgraded = await stored(indexedDB);
-  assert.equal(upgraded.version, 6);
+  assert.equal(upgraded.version, 7);
   for (const [id, recordId] of [
     ['tagged', 'take-a'],
     ['named', 'take-b'],
@@ -378,7 +378,7 @@ test('a version 4 database upgrades to version 6 with provenance moved and every
   );
   assert.deepEqual(indexed, [['tagged'], ['tagged'], ['named']]);
   store.close();
-  // Opening a version 6 database again changes nothing.
+  // Opening a version 7 database again changes nothing.
   assert.deepEqual(await stored(indexedDB), upgraded);
 });
 

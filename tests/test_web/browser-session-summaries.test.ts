@@ -386,7 +386,9 @@ test('listing sessions reads summaries, so a corrupt full report still lists', a
   await transaction(store.database, ['sessions'], 'readwrite', async (tx: IDBTransaction) => {
     const sessions = tx.objectStore('sessions');
     const row = await request(sessions.get('one'));
-    row.session.result.timeline = 'corrupt';
+    row.session.result = new Blob([JSON.stringify({ ...report, timeline: 'corrupt' })], {
+      type: 'application/json',
+    });
     await request(sessions.put(row, 'one'));
   });
   await assert.rejects(store.getSession('one'), { code: 'CONTRACT_INVALID' });

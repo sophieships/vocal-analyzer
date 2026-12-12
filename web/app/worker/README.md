@@ -14,6 +14,14 @@ samples for compressed sources that require a page decoder. The worker and
 installed loader use the same scalar MPEG decoder in `vocal-core`, with Praat's
 frame boundaries. Callers retain their original source for retries.
 
+The worker validates the complete report and attaches a UTF-8 JSON Blob to the
+version-2 result. The event carries a report artifact descriptor and a small index
+for listing and committing the recording. The scheduler checks the descriptor
+against the attachment and still accepts inline results from earlier workers.
+The page commits the Blob directly, leaving timelines and transcripts encoded.
+A retry can reuse a compatible speaker embedding from the analysis journal.
+The acoustic pipeline still runs as one Python call.
+
 `cancel` terminates active native computation. Queued work is removed before audio
 bytes are read. The next request recreates the worker lazily. Pipeline checkpoints
 also handle cancellation received during asynchronous initialization. Worker

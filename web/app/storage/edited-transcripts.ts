@@ -7,7 +7,7 @@ import type { Contracts } from '../application/contracts';
 import { request, transaction } from './database';
 import { validateJson } from './archive-format';
 import { missing } from './types';
-import type { BrowserStore, StoredSession } from './types';
+import type { BrowserStore, SessionRow } from './types';
 
 /** Replaces session `id`'s edited transcript with `edited`; NOT_FOUND when the session is gone. */
 export async function putEditedTranscript(
@@ -20,7 +20,7 @@ export async function putEditedTranscript(
   await transaction(store.database, ['sessions'], 'readwrite', async (tx) => {
     const sessions = tx.objectStore('sessions');
     const row = (await request(sessions.get(id))) ?? missing('Session', id);
-    await request(sessions.put({ ...row, editedTranscript: edited } satisfies StoredSession, id));
+    await request(sessions.put({ ...row, editedTranscript: edited } satisfies SessionRow, id));
   });
   store.changed({ kind: 'sessions', id });
 }

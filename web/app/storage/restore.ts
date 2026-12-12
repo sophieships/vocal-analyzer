@@ -19,6 +19,7 @@ import type { Contracts } from '../application/contracts';
 import { request, transaction, type StoreTransaction } from './database';
 import { EMBEDDINGS_KEY, REFERENCES_KEY } from './import-merge';
 import { validatePreferences } from './preferences';
+import { prepareSession } from './session-reports';
 import { currentSessionRow } from './session-provenance';
 import { SESSION_DELETE_STORES, deleteSessionRows } from './session-delete';
 import { RECORD_KEY_PREFIX, summaryOf, tombstoneKey } from './types';
@@ -89,10 +90,12 @@ async function apply(
     [...used].map((id) => staged.get(id)!)
   );
   for (const row of accepted) {
+    const current = currentSessionRow(row, 'reject');
     await request(
       tx.objectStore('sessions').add(
         {
-          ...currentSessionRow(row, 'reject'),
+          ...current,
+          ...prepareSession(current.session).stored,
           audioId: row.audioId ? staged.get(row.audioId)! : null,
         },
         row.session.id

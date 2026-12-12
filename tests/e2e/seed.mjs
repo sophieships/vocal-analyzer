@@ -149,3 +149,23 @@ export async function skipWithoutFileSystem(page, origin = '/') {
   );
   test.skip(!works, 'navigator.storage.getDirectory() fails in this browser build');
 }
+
+// The sessions in the application store (web/app/storage/README.md).
+export const storedSessions = (page) =>
+  page.evaluate(async () => {
+    const done = (request) =>
+      new Promise((resolve, reject) => {
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+    const db = await done(indexedDB.open('vocal-analyzer'));
+    try {
+      const rows = await done(db.transaction('sessions').objectStore('sessions').getAll());
+      for (const { session } of rows)
+        if (session.result instanceof Blob)
+          session.result = JSON.parse(await session.result.text());
+      return rows;
+    } finally {
+      db.close();
+    }
+  });

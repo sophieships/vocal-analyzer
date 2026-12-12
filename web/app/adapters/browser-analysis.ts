@@ -1,3 +1,5 @@
+import { analysisJournal, type AnalysisJournal } from '../storage/analysis-journal';
+import { sha256Hex } from '../application/sha256';
 import { ApplicationError, validate } from '../application/contracts';
 import type { Contracts, ErrorInfo } from '../application/contracts';
 import { analysisTask } from '../application/job-provenance';
@@ -12,10 +14,14 @@ export interface BrowserAnalysisContext {
   store: BrowserStore;
   runtime: Pick<BrowserAnalysisRuntime, 'analyze'>;
   identity: AnalysisProvenance['runtime'];
-  beforeAnalysis?: (task: AnalysisTask, signal: AbortSignal) => Promise<AnalysisTask>;
+  beforeAnalysis?: (
+    task: AnalysisTask,
+    signal: AbortSignal,
+    journal?: AnalysisJournal
+  ) => Promise<AnalysisTask>;
   /** Saves the session's speaker vector; resolves to the failure the completed job records, or null. */
   saveSpeakerVector?: (
-    session: Contracts['Session'],
+    session: Omit<Contracts['Session'], 'result'>,
     task: AnalysisTask
   ) => Promise<ErrorInfo | null>;
 }
@@ -60,34 +66,47 @@ export function createBrowserAnalysis(
       const edited = await editToAnalyze(store, claim.job, claim.provenance.rerun_of);
       const takenAt = new Date(store.now()).toISOString();
       if (edited) task.editedTranscript = edited;
-      if (ctx.beforeAnalysis) task = await ctx.beforeAnalysis(task, controller.signal);
-      const result = validate(
-        'AnalysisReport',
-        await runtime.analyze(
-          task,
-          (update) => {
-            progress.set(id, update);
-            emit(id, { type: 'progress', progress: update });
-          },
-          controller.signal
-        )
+      if (ctx.beforeAnalysis) {
+        const { settings, config, preferences, provenance } = task;
+        const { input_sha256, stored_sha256 } = provenance;
+        // Older recordings with no input hash always run the stage afresh.
+        const journal = input_sha256
+          ? analysisJournal(store, id, generation, owner, {
+              runtimeVersion: ctx.identity.version,
+              inputSha256: input_sha256,
+              settingsDigest: await sha256Hex(
+                new TextEncoder().encode(
+                  JSON.stringify({ settings, config, preferences, stored_sha256 })
+                )
+              ),
+            })
+          : undefined;
+        task = await ctx.beforeAnalysis(task, controller.signal, journal);
+      }
+      const result = await runtime.analyze(
+        task,
+        (update) => {
+          progress.set(id, update);
+          emit(id, { type: 'progress', progress: update });
+        },
+        controller.signal
       );
-      const session: Contracts['Session'] = {
+      const index = validate('AnalysisReport', 'blob' in result ? result.index : result);
+      const session = {
         id,
         filename: claim.job.filename ?? null,
         label: claim.job.label ?? null,
         timestamp: claim.job.timestamp ?? claim.job.created_at ?? new Date().toISOString(),
         has_audio: true,
-        result,
       };
       const speakerVectorError = (await ctx.saveSpeakerVector?.(session, task)) ?? null;
-      const consumer = edited ? editConsumer(id, result, takenAt) : undefined;
+      const consumer = edited ? editConsumer(id, index, takenAt) : undefined;
       if (
         !(await store.completeJob(
           id,
           generation,
           owner,
-          session,
+          { ...session, result },
           task.modelProvenance,
           speakerVectorError,
           consumer
