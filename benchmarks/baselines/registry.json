@@ -1,11 +1,11 @@
 {
-  "gold-standard": "gold-standard-v0.11-percentile-range",
+  "gold-standard": "gold-standard-v0.12-prob-pitch",
   "munson-dolquist": "munson-dolquist-v2-percentile-range",
-  "public-seed": "public-seed-v24-percentile-range",
+  "public-seed": "public-seed-v26-noisy-voicing",
   "pvqd-pilot": "pvqd-pilot-v0.6-percentile-range",
   "pvqd-pilot:corridor-on": "pvqd-pilot-corridor-on-v3-percentile-range",
-  "sustained-vowel": "sustained-vowel-v21-percentile-range",
-  "sustained-vowel:corridor-on": "sustained-vowel-corridor-on-v6-percentile-range",
+  "sustained-vowel": "sustained-vowel-v22-prob-pitch",
+  "sustained-vowel:corridor-on": "sustained-vowel-corridor-on-v7-prob-pitch",
   "vocadito": "vocadito-v2-percentile-range",
   "world-resynth": "world-resynth-v2-percentile-range"
 }

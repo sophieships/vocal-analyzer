@@ -98,6 +98,15 @@ export interface VocalCore {
   ): SavedScale | string;
   // Run whole-recording batches in a disposable WASM instance separate from the
   // live Practice worker. Linear memory retains its peak size after batch_free.
+  pitchTrack(
+    this: void,
+    pcm: Float64Array,
+    rate: number,
+    floor: number,
+    ceiling: number,
+    hop: number,
+    window: number
+  ): Float64Array;
   decodeMp3(bytes: Uint8Array): { samples: Float32Array; sampleRate: number } | null;
   /** Regular F0 contour in Hz with zeros for unvoiced frames. */
   perturbation(
@@ -240,6 +249,11 @@ export async function loadVocalCore(
       } finally {
         core.saved_free(h);
       }
+    },
+    pitchTrack(pcm, rate, floor, ceiling, hop, window) {
+      return batch(core, [pcm], core.batch_pitch_len, (handle) =>
+        core.batch_pitch(handle, rate, floor, ceiling, hop, window)
+      );
     },
     decodeMp3(bytes) {
       const handle = core.mp3_new(bytes.length) >>> 0;
@@ -407,7 +421,7 @@ function output(core: CoreExports, handle: number, length: number): Float64Array
 function batch(
   core: CoreExports,
   inputs: Float64Array[],
-  size: number,
+  size: number | ((handle: number) => number),
   run: (handle: number) => number
 ): Float64Array {
   const handle = core.batch_new() >>> 0;
@@ -419,7 +433,9 @@ function batch(
       new Float64Array(core.memory.buffer, ptr, input.length).set(input);
     });
     const ptr = run(handle) >>> 0;
-    return new Float64Array(core.memory.buffer, ptr, size).slice();
+    if (!ptr) throw new RangeError('Invalid batch input.');
+    const length = typeof size === 'number' ? size : size(handle);
+    return new Float64Array(core.memory.buffer, ptr, length).slice();
   } finally {
     core.batch_free(handle);
   }

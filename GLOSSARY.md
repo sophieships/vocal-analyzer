@@ -12,7 +12,7 @@ _Avoid_: base frequency, tone
 Pitch variability across voiced speech, measured as the standard deviation of voiced F0 in semitones relative to the recording's median F0 (`pitch_expressiveness`).
 
 **Pitch range**:
-The span between the 5th and 95th percentiles of voiced F0 in Hz (`pitch_range`, method version 2). `pitch.min` and `pitch.max` record the lowest and highest voiced frames.
+The span between the 5th and 95th percentiles of voiced F0 in Hz (`pitch_range`, method version 3). `pitch.min` and `pitch.max` record the lowest and highest voiced frames.
 
 **Formants (F1–F4)**:
 Resonant frequencies of the vocal tract, ordered from lowest to highest frequency in Hz. Extracted by Burg LPC via Parselmouth (Praat).

@@ -431,26 +431,30 @@ impl ResonanceScaleRunner {
         })
     }
 
+    pub fn metrics(&self) -> RealtimeResonanceScaleEstimate {
+        match self {
+            Self::Below16k => {
+                RealtimeResonanceScaleEstimate::unavailable("sample_rate_below_16khz", 0.0)
+            }
+            Self::Active { accumulator, .. } => accumulator.metrics(),
+        }
+    }
+
     pub fn step(
         &mut self,
         hop_samples: &[f64],
         f0_hz: Option<f64>,
         packet_duration_s: f64,
-    ) -> Result<RealtimeResonanceScaleEstimate, InvalidArgument> {
-        match self {
-            Self::Below16k => Ok(RealtimeResonanceScaleEstimate::unavailable(
-                "sample_rate_below_16khz",
-                0.0,
-            )),
-            Self::Active {
-                decimator,
-                accumulator,
-            } => {
-                let decimated = decimator.process(hop_samples);
-                accumulator.add_samples(&decimated, f0_hz, packet_duration_s)?;
-                Ok(accumulator.metrics())
-            }
+    ) -> Result<(), InvalidArgument> {
+        if let Self::Active {
+            decimator,
+            accumulator,
+        } = self
+        {
+            let decimated = decimator.process(hop_samples);
+            accumulator.add_samples(&decimated, f0_hz, packet_duration_s)?;
         }
+        Ok(())
     }
 }
 

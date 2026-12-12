@@ -25,6 +25,15 @@ export interface CoreExports {
   mp3_free(handle: number): void;
   batch_new(): number;
   batch_input(handle: number, slot: number, length: number): number;
+  batch_pitch(
+    handle: number,
+    rate: number,
+    floor: number,
+    ceiling: number,
+    hop: number,
+    window: number
+  ): number;
+  batch_pitch_len(this: void, handle: number): number;
   batch_free(handle: number): void;
   batch_perturbation(handle: number, rate: number, firstS: number, hopS: number): number;
   batch_harmonics(handle: number, rate: number, f0: number): number;
@@ -105,6 +114,8 @@ export const EXPORTED_FUNCTIONS = [
   'batch_new',
   'batch_input',
   'batch_free',
+  'batch_pitch',
+  'batch_pitch_len',
   'batch_perturbation',
   'batch_harmonics',
   'batch_sibilants',

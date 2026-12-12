@@ -25,8 +25,8 @@ from vocal_analyzer.perception.pvqd_voice_quality import (
 
 FIXTURE = Path("tests/fixtures/perception_analysis_result.json")
 METHOD_2_HARMONICS = {"corrected_h1_h2_db": "2", "h1_a3_db": "2"}
-# What a production analysis (formant ceiling search on) records (ADR 0013).
-CURRENT_PIPELINE_METHODS = {
+# The saved methods used to train PVQD v3, before the pitch change.
+PVQD_V3_METHODS = {
     "formants.formant_dispersion_hz": "5",
     "formants.vtl_cm": "5",
     "formants.f1_median": "7",
@@ -338,14 +338,14 @@ def test_artifact_without_declared_methods_does_not_load():
     ],
     ids=["search", "surplus-pole-retry"],
 )
-def test_shipped_artifact_predicts_for_current_pipeline_result(retried, evidence_status, tier):
+def test_shipped_artifact_predicts_for_compatible_saved_result(retried, evidence_status, tier):
     from vocal_analyzer.models.profiles import profile_for
     from vocal_analyzer.summaries.presentation import present_metrics
 
     _load_default_pvqd_voice_quality_artifact.cache_clear()
     artifact = load_pvqd_voice_quality_artifact()
     result = _result()
-    result.analysis_method_version = dict(CURRENT_PIPELINE_METHODS)
+    result.analysis_method_version = dict(PVQD_V3_METHODS)
     result.formants.ceiling_search_ran = True
     result.formants.reduced_order_search_ran = retried
 
@@ -421,7 +421,7 @@ def test_shipped_artifact_refuses_other_measurement_method(field):
     _load_default_pvqd_voice_quality_artifact.cache_clear()
     artifact = load_pvqd_voice_quality_artifact()
     result = _result()
-    result.analysis_method_version = {**CURRENT_PIPELINE_METHODS, field: "1"}
+    result.analysis_method_version = {**PVQD_V3_METHODS, field: "1"}
 
     assert artifact is not None
     assert predict_pvqd_voice_quality(result, artifact) is None
@@ -446,7 +446,7 @@ def test_shipped_artifact_refuses_bumped_baseline_feature_method(field):
     _load_default_pvqd_voice_quality_artifact.cache_clear()
     artifact = load_pvqd_voice_quality_artifact()
     result = _result()
-    result.analysis_method_version = {**CURRENT_PIPELINE_METHODS, field: "2"}
+    result.analysis_method_version = {**PVQD_V3_METHODS, field: "2"}
 
     assert artifact is not None
     assert predict_pvqd_voice_quality(result, artifact) is None
@@ -456,11 +456,8 @@ def test_shipped_artifact_refuses_bumped_baseline_feature_method(field):
 SPEECH_WAV = Path(__file__).resolve().parents[2] / "spikes" / "fixtures" / "cmu-slt-a0001.wav"
 
 
-@pytest.mark.parametrize(
-    ("max_formant", "rated"),
-    [(None, True), (5500.0, False)],
-)
-def test_shipped_artifact_rates_only_searched_ceiling_analyses(max_formant, rated):
+@pytest.mark.parametrize("max_formant", [None, 5500.0])
+def test_shipped_artifact_refuses_new_pitch_with_either_ceiling_setting(max_formant):
     from vocal_analyzer.engine.analyzer import AnalysisConfig, analyze_sound
     from vocal_analyzer.engine.audio import load_audio
 
@@ -474,12 +471,8 @@ def test_shipped_artifact_rates_only_searched_ceiling_analyses(max_formant, rate
 
     prediction = predict_pvqd_voice_quality(result, artifact)
 
-    if rated:
-        assert prediction is not None
-        assert prediction.model_version == "pvqd-perception-v3"
-    else:
-        assert prediction is None
-        assert result.metric_evidence["voice_quality_perception"].reasons == ("incompatible_model",)
+    assert prediction is None
+    assert result.metric_evidence["voice_quality_perception"].reasons == ("incompatible_model",)
 
 
 def test_artifact_declaring_method_2_refuses_method_1_result():

@@ -20,7 +20,16 @@ units, serialization shape, or implementation refactors preserving the estimator
 Document the scientific change and version bump in the same PR. Never relabel old
 results with today's map. Unchanged methods in the initial map remain implicitly 1.
 
-`pitch.range` is version `"2"`. It subtracts the 5th percentile of the voiced F0
+All saved `pitch.*` fields except range are version `"2"`, including effective
+bounds, voicing, percentiles and semitone spread. Version 1 used Praat
+autocorrelation. Version 2 uses the Rust probabilistic tracker with a 55 Hz
+high-pass, selective noise suppression for autocorrelation, 50 ms windows (extended at the lowest floors for two periods
+and four samples), 10 ms hops and exact Viterbi decoding. The adaptive
+60–700 Hz pass still narrows to 0.75 × Q1 and 1.5 × Q3, clamped to that
+range. Fewer than four voiced frames use 75–600 Hz. Explicit bounds and
+disabled adaptation use one pass. These branches share the same stamps.
+
+`pitch.range` is version `"3"`. Like version 2 it subtracts the 5th percentile of the voiced F0
 frames from the 95th, using NumPy's linear interpolation and rounding the span to
 0.1 Hz. Version 1 subtracted the lowest voiced frame from the highest.
 
@@ -33,36 +42,30 @@ ceiling, the fields keep the corridor-off versions this section lists. In the `p
 formant mode the flat `formants.f1_median`–`f3_median` aliases hold the per-vowel
 aggregate and carry its stamp.
 
-Corridor-off per-vowel aggregates `formants.per_vowel.aggregate.f1_median`–`f3_median`
-are version `"4"`. Merging a vowel segment nested inside another one subtracted
-more than the nested segment's length from the merged duration, which could go negative,
-and the stability-times-duration weighted mean then left the range of the segment values.
-Merged durations are the length of the union of merged intervals, and the
-weighted mean excludes segments with non-positive weight. Older results whose
-flat F1–F3 carry version `"2"` hold earlier per-vowel medians substituted
-before that fix.
+Voiced-frame selection changes both the formant samples and the sibilant
+veto. The raw H1–H2 measurement uses median pitch, and the effective bounds
+feed perturbation, harmonicity and intensity. The following stamps apply
+with either ceiling setting.
 
-Corridor-off, the per-vowel evidence fields `formants.per_vowel.evidence.segment_count`,
-`vowel_class_count` and `mean_stability` are version `"3"`: they are computed through
-the voicing gate, whose tie decision changed. The sibilant spectral moments
-`center_of_gravity_hz`, `spread_hz`, `skewness` and `kurtosis` are version `"4"`: a
-candidate frame must also have a 1–8 kHz spectral flatness of at most 0.45, so
-broadband noise no longer counts as frication. They were version `"3"` after
-the same voicing-gate change and version `"2"` from fixed 1–8 kHz moments on
-canonical 16 kHz resampling. Corridor-off, the harmonic voice-quality fields
-`corrected_h1_h2_db` and `h1_a3_db` are version `"2"`: the resonator response correction
-changed.
+| Measurement | Version |
+| --- | --- |
+| Voiced frame count, including the flat alias | 2 |
+| Canonical sibilant moments | 5 |
+| Wide-band moments, sibilant segment count and duration | 2 |
+| Raw H1–H2 and its `spectral_tilt` alias | 2 |
+| Local jitter and shimmer, mean HNR, mean intensity | 2 |
+| Estimated SNR, noise floor and voiced level stability | 2 |
 
 ### Additive fields (`sibilants.wide_band` and `resonance_scale`)
 
 - **`sibilants.wide_band`:** Measures the same four spectral moments over 1–11 kHz
   (`band_low_hz`, `band_high_hz`) on the same accepted frames at the recording's native sample
   rate when the source rate is at least 22,050 Hz (detection and canonical 1–8 kHz moments
-  still run on the 16 kHz sound). Stamped `"1"` under exact paths
+  still run on the 16 kHz sound). Stamped `"2"` under exact paths
   (`sibilants.wide_band.center_of_gravity_hz`, etc.) so leaf keys do not match them. Additive;
   `schema_version` stays `"2"`.
 - **`resonance_scale`:** Secondary harmonic-envelope template estimate alongside canonical
-  formant dispersion. Its six fields are stamped `"2"` under exact paths
+  formant dispersion. Its six fields use the new F0 track and are stamped `"3"` under exact paths
   (`resonance_scale.scale`, etc.); see [`resonance-scale.md`](resonance-scale.md). Additive;
   `schema_version` stays `"2"`.
 
@@ -94,31 +97,23 @@ they never change a stamp (ADR 0013). The formant result records them as
 `formants.reduced_order_search_ran`, `formants.ceiling_search_ran` and
 `formants.f4_refit_adopted`; results stored before 22 Nov 2026 have none of them.
 
-| Stored measurement with corridor search on | Current method version | Earlier stamps |
-|---|---:|---|
-| Flat `formants.f1_median`–`f3_median` aliases of the whole-recording F1–F3 | 7 | 3; 5 when the retry ran |
-| Whole-recording F1–F3 under `formants.whole_recording` | 7 | 1; 5 when the retry ran |
-| Flat F1–F3 aliases in the `per_vowel` formant mode | 8 | 4; 6 when the retry ran |
-| Whole-recording F4, including its flat alias | 4 | 1; 2 when the retry ran; 3 before the F4 refit |
-| Whole-recording selected ceiling, including its flat alias | 3 | 1; 2 when the retry ran |
-| Flat `formants.formant_dispersion_hz` and `formants.vtl_cm` aliases of the whole-recording values | 5 | 2; 3 when the retry ran; 4 before the F4 refit |
-| Whole-recording dispersion and apparent tract length under `formants.whole_recording` | 5 | 1; 3 when the retry ran; 4 before the F4 refit |
-| Per-vowel aggregate F1–F3 | 8 | 4; 6 when the retry ran |
-| Per-vowel selected ceiling | 3 | 1; 2 when the retry ran |
-| Per-vowel segment counts, vowel-class counts and mean stability | 5 | 3; 4 when the retry ran |
-| Per-vowel segment F1–F3, stability, class, interval boundaries and duration | 3 | 1; 2 when the retry ran |
-| Per-vowel class-summary medians, F1/F2 spread, class and count | 3 | 1; 2 when the retry ran |
-| Corrected H1–H2 and H1–A3 | 4 | 2; 3 when the retry ran |
-| F0/tilt coherence score and classification | 3 | 1; 2 when the retry ran |
+The two columns cover fixed or disabled ceiling search and automatic search.
+Whole-recording measurements include their flat aliases. In per-vowel mode
+the flat F1–F3 aliases take the aggregate version. Versions through 8 were
+previously used for F1–F3 across the two modes, including branch-specific
+stamps, so the four current combinations use distinct higher numbers.
 
-Each number is one no build wrote for that field before, so every report analyzed
-with the search before 22 Nov 2026 compares as a different method with one analyzed
-after it. Stored reports keep their stamps; Re-analyze measures a recording again
-with the current methods.
-
-Before the plausibility floor and identity-continuity cost, search analyses
-carried the corridor-off stamps. F1–F3 skipped `"2"` because it marked per-vowel
-medians substituted for unavailable whole-recording formants before the vowel-segment merge fix.
+| Stored measurement | Search off | Search on |
+| --- | ---: | ---: |
+| Whole-recording F1–F3 | 9 | 10 |
+| Per-vowel aggregate F1–F3 | 11 | 12 |
+| Whole-recording F4 | 5 | 6 |
+| Dispersion and apparent tract length | 6 | 7 |
+| Whole-recording and per-vowel ceilings | 4 | 5 |
+| Per-vowel segment count, vowel-class count and mean stability | 6 | 7 |
+| Per-vowel segments and class summaries, including timing and labels | 4 | 5 |
+| Corrected H1–H2 and H1–A3 | 5 | 6 |
+| F0/tilt coherence score and classification | 4 | 5 |
 
 The segment gate, stability weights, class assignment and merging all depend
 on the selected formant tracks, so the per-vowel changes include their coverage
@@ -126,11 +121,14 @@ and interval summaries. Corrected harmonic differences use the winning fit's
 frequencies and bandwidths; F0/tilt coherence uses corrected H1–H2. The stored
 timeline and transcript-segment formants also reuse that fit and carry its
 analysis provenance. Raw H1–H2, CPPS, HNR, LTAS measures, jitter, shimmer and
-pitch use independent extraction paths and retain their methods. CPPS on recordings
+pitch use extraction paths independent of the ceiling search. CPPS on recordings
 longer than 10 s is computed in chunks under the same version
 ([chunked-cpps.md](chunked-cpps.md)).
 
-The packaged PVQD perception model pins the methods of the search. A recording
+F0/tilt coherence uses the new pitch median and is version 4 without the
+search and 5 with it. The packaged PVQD v3 perception model pins the older
+pitch methods as well as the search methods. New results receive
+`incompatible_model` and no prediction. For compatible older inputs, a recording
 whose formant result records that the retry ran gets experimental CAPE-V
 predictions (severity, roughness, breathiness and strain), because only 5 rated
 recordings took the retry (`docs/validation.md`). Training lists those

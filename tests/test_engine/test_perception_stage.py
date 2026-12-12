@@ -133,3 +133,13 @@ def test_analyze_workspace_omits_perception_evidence_on_success(
 
     assert result.voice_quality_perception is expected
     assert "voice_quality_perception" not in result.metric_evidence
+
+
+def test_packaged_model_refuses_the_new_pitch_method(sine_200hz: parselmouth.Sound) -> None:
+    config = AnalysisConfig()
+    workspace = prepare_analysis_workspace(sine_200hz, config=config, file_path="test.wav")
+    result = analyze_workspace(workspace, config=config)
+
+    assert result.voice_quality_perception is None
+    assert result.metric_evidence["voice_quality_perception"].reasons == ("incompatible_model",)
+    assert VOICE_QUALITY_PERCEPTION_FAILED_WARNING not in result.measurement_warnings
