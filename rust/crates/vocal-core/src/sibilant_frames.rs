@@ -1,4 +1,4 @@
-//! The sibilant frame and segment decisions the live accumulator reuses.
+//! Shared live and batch sibilant frame and segment decisions.
 //!
 //! Port of the parts of `src/vocal_analyzer/engine/sibilants.py` that
 //! the live accumulator uses: `MIN_SAMPLE_RATE_HZ`, `SibilantCandidateFrame`,
@@ -9,10 +9,7 @@
 //! `_segment_median`). Saved analysis keeps calling the Python; this copy is held to it by
 //! `tests/test_rust_core/test_sibilant_frames_parity.py` (ADR 0012, Risks).
 //!
-//! The live path always passes `voiced_times=np.array([])`, for which
-//! `is_near_voiced_time` returns `False` before it reads anything, so the voiced-time
-//! veto is not ported and `decide_sibilant_candidate_frame` takes no `voiced_times`; the
-//! binding accepts the keyword and raises on a non-empty array.
+//! Callers apply the voicing veto before classifying a frame.
 //!
 //! Band sums are NumPy's pairwise sums over the masked bins, in bin order; `np.power`,
 //! `np.log`, `np.exp` and `np.log10` call the platform's `pow`, `log`, `exp` and `log10`,
@@ -248,8 +245,12 @@ pub fn build_sibilant_frame_view(
     })
 }
 
-/// Apply the heuristic candidate decision to one frame spectral view, with the live
-/// path's empty `voiced_times`.
+pub(crate) fn relative_db(power: f64, peak: f64) -> Option<f64> {
+    let db = 10.0 * libm::log10(power / peak);
+    (db >= MIN_RELATIVE_HIGH_BAND_DB).then_some(db)
+}
+
+/// Apply the heuristic candidate decision to one frame spectral view.
 pub fn decide_sibilant_candidate_frame(
     view: &SibilantFrameSpectralView,
     peak_high_power: f64,
@@ -258,7 +259,7 @@ pub fn decide_sibilant_candidate_frame(
         return None;
     }
     let high_ratio = view.high_power / view.total_power;
-    let high_db_relative = 10.0 * libm::log10(view.high_power / peak_high_power);
+    let high_db_relative = relative_db(view.high_power, peak_high_power)?;
     let (cog, spread, skewness, kurtosis) = sibilant_spectral_moments(
         &view.freqs,
         &view.power,
@@ -267,7 +268,6 @@ pub fn decide_sibilant_candidate_frame(
     )?;
     if high_ratio < MIN_HIGH_BAND_RATIO
         || band_flatness(&view.freqs, &view.power) > MAX_MOMENT_BAND_FLATNESS
-        || high_db_relative < MIN_RELATIVE_HIGH_BAND_DB
         || view.zero_crossing_rate < MIN_ZERO_CROSSING_RATE
     {
         return None;
@@ -335,13 +335,13 @@ pub fn form_sibilant_segments(frames: &[SibilantCandidateFrame]) -> Vec<Sibilant
 }
 
 /// `np.median` over the segments of each segment's median of `field`.
-fn median_of_medians(
+pub(crate) fn median_of_medians(
     segments: &[SibilantSegment],
-    field: fn(&SibilantCandidateFrame) -> f64,
+    field: impl Fn(&SibilantCandidateFrame) -> f64,
 ) -> f64 {
     let medians: Vec<f64> = segments
         .iter()
-        .map(|segment| median(&segment.frames.iter().map(field).collect::<Vec<f64>>()))
+        .map(|segment| median(&segment.frames.iter().map(&field).collect::<Vec<f64>>()))
         .collect();
     median(&medians)
 }

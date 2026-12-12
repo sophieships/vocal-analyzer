@@ -244,8 +244,7 @@ def test_segment_rules_at_their_limits_match_the_engine(
 
 
 def test_the_decision_takes_the_engine_keywords() -> None:
-    """The live path passes ``voiced_times=np.array([])``; a non-empty array needs the
-    voiced-time veto, which is not ported, and raises."""
+    """The live helper accepts empty voiced times. Only sibilant_batch applies the veto."""
     frame = _fricative_frame(1.0)
     trace = trace_view(frame, float(EXACT_RATE), 0.25)
     assert trace.view is not None

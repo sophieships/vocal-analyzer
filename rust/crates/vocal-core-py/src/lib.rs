@@ -9,6 +9,7 @@ use vocal_core::InvalidArgument;
 use vocal_core::resampling::{self, DEFAULT_NUM_TAPS, RESONANCE_ANALYSIS_RATE_HZ};
 
 mod analyzer;
+mod batch;
 mod config;
 mod exercise_scoring;
 mod formant_peaks;
@@ -96,6 +97,7 @@ impl StreamingDecimator {
 fn vocal_analyzer_core(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<StreamingDecimator>()?;
     levels::register(module)?;
+    batch::register(module)?;
     ring_buffer::register(module)?;
     pitch::register(module)?;
     prob_pitch::register(module)?;

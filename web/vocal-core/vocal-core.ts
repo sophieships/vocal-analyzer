@@ -1,24 +1,23 @@
 /**
- * The live estimators compiled to WebAssembly (`rust/crates/vocal-core-wasm`), wrapped
- * for TypeScript. `make rust-wasm` builds the module; the caller compiles it and passes
- * the `WebAssembly.Module` here.
+ * TypeScript bindings for the module built by `make rust-wasm`. Allocations can grow
+ * linear memory and detach typed arrays. Create views after allocating and copy
+ * results before the next allocation.
  *
- * The module exports a C ABI over its linear memory. A call that allocates can grow that
- * memory, which detaches every view of it, so each view is made after the last call that
- * can allocate and is copied out before the next one.
- *
- * It imports one function, `vocal_core.now_ms()`: a monotonic clock in milliseconds that
- * the live analyzer reads for each packet's `analysis_latency_ms`. An exception thrown
- * across WebAssembly frames skips Rust's cleanup and corrupts the module, so the loader
- * catches the clock's exception, hands Rust 0 ms for that reading, lets the call finish and
- * then rethrows the call's first such exception, as the native binding does with a failing
- * `clock`. A failed end reading thus gives its packet a negative latency, which ends the
- * call there on both hosts. The clock runs inside a session's
- * call, so the session refuses `free` and another `acceptPcmJson` until that call returns.
+ * The only import, `vocal_core.now_ms()`, supplies monotonic milliseconds for live
+ * latency. Throwing through WASM skips Rust cleanup, so the loader substitutes 0
+ * and rethrows the first clock error after the call. As in Python, a failed end
+ * reading produces negative latency and stops the call. During a clock callback,
+ * the active session rejects `free` and recursive `acceptPcmJson`.
  */
 
 interface CoreExports {
   readonly memory: WebAssembly.Memory;
+  batch_new(): number;
+  batch_input(handle: number, slot: number, length: number): number;
+  batch_free(handle: number): void;
+  batch_perturbation(handle: number, rate: number, firstS: number, hopS: number): number;
+  batch_harmonics(handle: number, rate: number, f0: number): number;
+  batch_sibilants(handle: number, sourceRate: number): number;
   profile_input(length: number): number;
   goal_profile_run(): number;
   exercise_target_profile_run(): number;
@@ -64,6 +63,12 @@ interface CoreExports {
 }
 
 const EXPORTED_FUNCTIONS = [
+  'batch_new',
+  'batch_input',
+  'batch_free',
+  'batch_perturbation',
+  'batch_harmonics',
+  'batch_sibilants',
   'profile_input',
   'goal_profile_run',
   'exercise_target_profile_run',
@@ -147,7 +152,54 @@ interface ProbPitchSmoother {
   free(): void;
 }
 
+interface SibilantBand {
+  center_of_gravity_hz: number;
+  spread_hz: number;
+  skewness: number;
+  kurtosis: number;
+  peak_freq_hz: number;
+  frame_count: number;
+  segment_count: number;
+  total_duration_s: number;
+}
+
 export interface VocalCore {
+  // Run whole-recording batches in a disposable WASM instance separate from the
+  // live Practice worker. Linear memory retains its peak size after batch_free.
+  /** Regular F0 contour in Hz with zeros for unvoiced frames. */
+  perturbation(
+    pcm: Float64Array,
+    rate: number,
+    f0: Float64Array,
+    firstS: number,
+    hopS: number
+  ): {
+    jitter_local_percent: number | null;
+    shimmer_local_percent: number | null;
+  };
+  /** Preprocessed 16 kHz PCM with F0, F1–F3 and B1–B3 in Hz. */
+  harmonics(
+    pcm: Float64Array,
+    rate: number,
+    f0: number,
+    formants: Float64Array,
+    bandwidths: Float64Array
+  ): {
+    raw_h1_h2_db: number | null;
+    corrected_h1_h2_db: number | null;
+    h1_a3_db: number | null;
+    raw_h1_h2_suppressed_at_high_f0: boolean;
+  };
+  /** Aligned mono inputs and sorted voiced times in seconds. */
+  sibilantBatch(
+    pcm16kHz: Float64Array,
+    voiced: Float64Array,
+    source: Float64Array,
+    sourceRate: number
+  ): {
+    standard: SibilantBand | null;
+    wide: SibilantBand | null;
+  };
   exerciseTargetProfileJson(this: void, request: string): string;
   goalProfileJson(this: void, request: string): string;
   /** Throws a `RangeError` with the core's message for an invalid configuration. */
@@ -212,6 +264,45 @@ export async function loadVocalCore(
     }
   }
   return {
+    perturbation(pcm, rate, f0, firstS, hopS) {
+      const [jitter, shimmer] = batch(core, [pcm, f0], 2, (handle) =>
+        core.batch_perturbation(handle, rate, firstS, hopS)
+      );
+      return { jitter_local_percent: optional(jitter), shimmer_local_percent: optional(shimmer) };
+    },
+    harmonics(pcm, rate, f0, formants, bandwidths) {
+      const [raw, corrected, a3, suppressed] = batch(
+        core,
+        [pcm, formants, bandwidths],
+        4,
+        (handle) => core.batch_harmonics(handle, rate, f0)
+      );
+      return {
+        raw_h1_h2_db: optional(raw),
+        corrected_h1_h2_db: optional(corrected),
+        h1_a3_db: optional(a3),
+        raw_h1_h2_suppressed_at_high_f0: suppressed === 1,
+      };
+    },
+    sibilantBatch(pcm, voiced, source, rate) {
+      const out = batch(core, [pcm, voiced, source], 16, (handle) =>
+        core.batch_sibilants(handle, rate)
+      );
+      const band = (i: number) =>
+        Number.isNaN(out[i])
+          ? null
+          : {
+              center_of_gravity_hz: out[i],
+              spread_hz: out[i + 1],
+              skewness: out[i + 2],
+              kurtosis: out[i + 3],
+              peak_freq_hz: out[i + 4],
+              frame_count: out[i + 5],
+              segment_count: out[i + 6],
+              total_duration_s: out[i + 7],
+            };
+      return { standard: band(0), wide: band(8) };
+    },
     goalProfileJson: (request) => profileJson(request, () => core.goal_profile_run()),
     exerciseTargetProfileJson: (request) =>
       profileJson(request, () => core.exercise_target_profile_run()),
@@ -254,6 +345,31 @@ export async function loadVocalCore(
       };
     },
   };
+}
+
+function optional(value: number): number | null {
+  return Number.isNaN(value) ? null : value;
+}
+
+function batch(
+  core: CoreExports,
+  inputs: Float64Array[],
+  size: number,
+  run: (handle: number) => number
+): Float64Array {
+  const handle = core.batch_new() >>> 0;
+  if (!handle) throw new RangeError('Cannot allocate batch handle.');
+  try {
+    inputs.forEach((input, slot) => {
+      const ptr = core.batch_input(handle, slot, input.length) >>> 0;
+      if (!ptr) throw new RangeError('Cannot allocate batch input.');
+      new Float64Array(core.memory.buffer, ptr, input.length).set(input);
+    });
+    const ptr = run(handle) >>> 0;
+    return new Float64Array(core.memory.buffer, ptr, size).slice();
+  } finally {
+    core.batch_free(handle);
+  }
 }
 
 const encoder = new TextEncoder();

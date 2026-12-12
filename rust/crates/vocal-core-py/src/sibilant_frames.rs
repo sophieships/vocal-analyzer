@@ -180,8 +180,8 @@ fn build_sibilant_frame_view(
 
 /// Apply the heuristic candidate decision to one frame spectral view.
 ///
-/// `voiced_times` must be empty, as the live path passes it: the voiced-time veto
-/// (`is_near_voiced_time`) serves only saved analysis and is not ported.
+/// This live frame helper requires empty `voiced_times`. For saved analysis,
+/// `sibilant_batch` applies the voiced-time veto.
 #[pyfunction]
 #[pyo3(signature = (view, *, peak_high_power, voiced_times))]
 fn decide_sibilant_candidate_frame(
@@ -191,7 +191,7 @@ fn decide_sibilant_candidate_frame(
 ) -> PyResult<Option<SibilantCandidateFrame>> {
     if voiced_times.len() != 0 {
         return Err(PyValueError::new_err(
-            "voiced_times must be empty: the voiced-time veto is not ported",
+            "voiced_times must be empty here. Use sibilant_batch for the voiced-time veto.",
         ));
     }
     Ok(
