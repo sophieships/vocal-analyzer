@@ -34,6 +34,18 @@ For **Pitch**, **Resonance** and **Resonance scale**, a note estimates how much 
 
 When an app update changes how a number is measured, the line is not joined across the change and the trend reads **Pitch measurement corrected** or **Resonance measurement corrected**. A step across that break is a change of method, not of your voice.
 
+## Listening in Blind
+
+After you rate a **Blind** take, Practice can show how often the take you rated
+higher also stayed on pitch more often. Look under **Pitch** in **Progress** to see
+this for the dates you selected.
+
+The app compares each rated take with the previous one under the same conditions.
+It counts time on the exercise’s pitch target or in your band. Ties and takes with
+visible feedback don’t count. You’ll see the latest three comparisons and, when
+available, the previous three. Your ear can pick up other changes too, such as
+how bright your voice sounds.
+
 ## Compare
 
 In **Recordings**, press **Select**, choose two recordings and press **Compare**. Two **Phrase, read a line** takes must have used the same passage. If their passages differ, **Reading passages differ** appears and returns you to the list. Earlier reading takes count as standard. The page is titled with the two dates, older first, such as **Compare Oct 9 and Oct 15** (with their names when both are from one day). **Close**, or **Recordings** on a phone, returns to the list.

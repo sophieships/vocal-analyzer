@@ -28,6 +28,29 @@ fn sequence(id: &str, title: &str, segments: Vec<Segment>) -> SegmentSequence {
     }
 }
 
+pub fn darker_brighter() -> SegmentSequence {
+    let parts = [
+        ("darker", "A · Darker", "Hold a darker 'ah'."),
+        (
+            "brighter",
+            "B · Brighter",
+            "Try a brighter 'ah' on the same note.",
+        ),
+    ];
+    let segments = parts
+        .into_iter()
+        .map(|(id, title, instruction)| Segment {
+            title: Some(title.into()),
+            instruction: Some(instruction.into()),
+            ..segment(id)
+        })
+        .collect();
+    SegmentSequence {
+        end: "stop",
+        ..sequence("darker-brighter", "Same note", segments)
+    }
+}
+
 pub fn standard_passage() -> SegmentSequence {
     let lines = [
         (

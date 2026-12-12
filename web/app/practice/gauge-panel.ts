@@ -6,7 +6,7 @@
 import { prefs as P, type Preferences } from '../prefs';
 import { el, svgEl } from '../shared/dom-helpers';
 import { glancePeek } from './glance-peek';
-import { LISTEN_FOR } from './session-ladder';
+import { contrastPrompt } from './contrast';
 import { CONTOUR_H, CONTOUR_W } from './exercise-contour';
 import { GAUGE_CHOICES, practiceLayoutBlocks } from './layout-choices';
 import { renderBandLine } from './goal-bands';
@@ -16,10 +16,21 @@ import { buildTakeSettings, syncTakeSettings } from './take-settings';
 import type { PracticeState, PracticeUI } from './types';
 import { takeLive } from './take-machine';
 
+export const LISTEN_FOR = 'Where the sound sits, and whether it feels easy';
+
 export function rebuildGauges(surface: PracticeSurface) {
   const { state, ui, gaugeDefs } = surface;
   if (!ui.gaugesRow) return;
-  state.gauges = state.gaugeFields
+  // A guarded exercise owns the gauge without changing the saved free-practice layout.
+  const fields = state.exercisesById[state.exercise]?.guardrail
+    ? ['formant_dispersion']
+    : state.gaugeFields;
+  if (state.gauges.map((g) => g.def.key).join() === fields.join()) {
+    syncGaugePicker(state, ui);
+    syncTakeSettings(surface);
+    return;
+  }
+  state.gauges = fields
     .filter(function (f) {
       return gaugeDefs[f];
     })
@@ -130,9 +141,20 @@ export function buildGaugePanel(surface: PracticeSurface) {
   // running in every mode.
   const peek = glancePeek(ui.main);
   ui.peekButton = peek.button;
+  ui.contrast = contrastPrompt();
+  ui.guardrail = el('p', {
+    class: 'va-caption va-guardrail',
+    text: 'Pitch outside your band',
+    attrs: { hidden: '' },
+  });
   ui.gaugeZone = el('div', {
     class: 'gauge-zone',
-    children: [ui.gaugesRow, ui.peekButton, ui.contourStrip],
+    children: [
+      el('div', { class: 'va-guardrail-space', children: [ui.guardrail] }),
+      ui.gaugesRow,
+      ui.peekButton,
+      ui.contourStrip,
+    ],
   });
   peek.hold(ui.gaugeZone);
   // Blind gives the ear something to attend to in place of the gauge (PRACTICE.md decision 13).
@@ -159,6 +181,6 @@ export function buildGaugePanel(surface: PracticeSurface) {
   ui.savedAnalysisSlot = el('div', { class: 'va-practice__saved-analysis' });
   ui.gaugePanel = el('div', {
     class: 'va-practice__panel',
-    children: [ui.gaugeZone, ui.savedAnalysisSlot, ui.blindCard, ui.cueCard],
+    children: [ui.contrast.root, ui.gaugeZone, ui.savedAnalysisSlot, ui.blindCard, ui.cueCard],
   });
 }
