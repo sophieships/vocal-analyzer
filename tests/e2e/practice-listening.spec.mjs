@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { expect, test } from './fixtures.mjs';
 import { fakeMicrophone } from './browsers.mjs';
+import { startInstalledApp } from './installed-app.mjs';
 import { chooseTakeSetting, startPracticeTake, takeLogged } from './releases.mjs';
 import { backupFile, restoreBackup, SPEECH_REPORT } from './seed.mjs';
 
@@ -111,3 +112,37 @@ for (const width of [390, 1280]) {
     }
   );
 }
+
+test('installed Practice plays a previously saved take without opening a reading', async ({
+  page,
+  browserName,
+}) => {
+  test.skip(browserName !== 'chromium', 'Uses file-backed microphone capture');
+  test.setTimeout(90000);
+  const app = await startInstalledApp();
+  try {
+    await page.goto(app.origin + '#practice');
+    const press = (name) => page.getByRole('button', { name, exact: true }).click();
+    await startPracticeTake(page);
+    await takeLogged(page, 3.5);
+    await press('Stop');
+    await press('Save and analyze');
+    await expect(page.getByText('The full reading is ready')).toBeVisible({ timeout: 30000 });
+    await chooseTakeSetting(page, 'Feedback', 'Blind');
+    await press('Start');
+    await takeLogged(page);
+    await press('Stop');
+    await press('Compare by ear');
+    const recap = page.getByRole('region', { name: 'Take recap' });
+    await expect(recap).toContainText('Levels matched');
+    await press('Play Clip B');
+    await press('Play Clip A');
+    await press('Clip B');
+    await expect(recap).toContainText('You chose “Clip B”');
+    await expect(recap.locator('.va-recap__numbers')).toHaveCount(0);
+    await press('Skip to the numbers');
+    await expect(recap).toContainText('Middle half of pitch');
+  } finally {
+    await app.close();
+  }
+});
