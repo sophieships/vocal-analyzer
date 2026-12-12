@@ -55,10 +55,10 @@ function observation(record: RecordView): Observation | null {
 
 // The rating is ordinal and describes the whole voice. Compare directions of change
 // within the same task, without converting a 1–5 rating to a pitch percentage.
-export function earCalibration(records: readonly RecordView[], since = -Infinity): string | null {
+export function earCalibration(records: readonly RecordView[]): string | null {
   const observations = records
     .map(observation)
-    .filter((row): row is Observation => row !== null && row.at >= since)
+    .filter((row): row is Observation => row !== null)
     .sort((a, b) => b.at - a.at);
   const newer = new Map<string, Observation>();
   const comparisons: { at: number; match: boolean }[] = [];

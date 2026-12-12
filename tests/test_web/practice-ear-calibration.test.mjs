@@ -80,3 +80,38 @@ test('the latest setup or pitch method break restarts retention and carryover tr
   await c.click([...view.querySelectorAll('button')].find((b) => b.textContent === '30 days'));
   assert.doesNotMatch(view.textContent, /Next-day Blind|spontaneous speech/);
 });
+
+test('the 30-day range respects a change from an older setup or method', async (t) => {
+  const c = await boot(t);
+  c.clock.now = new Date(2026, 0, 1, 12).getTime();
+  const timestamp = (day) => new Date(c.clock.now + day * 86400000).toISOString();
+  c.M.application.listPracticeRecords = async () => ({
+    items: Array.from({ length: 8 }, (_, i) => ({
+      id: String(i),
+      timestamp: timestamp(i - 25),
+      feedback_mode: i ? 'blind' : 'guide',
+      exercise_id: 'carryover-prompt',
+      exercise_adherence: i * 10,
+    })),
+  });
+  const sessions = [-20, -40].map((day) => ({
+    id: String(day),
+    timestamp: timestamp(day),
+    headlines: { f0: 180 },
+    audio_info: { sample_rate: 48000, setup_fingerprint: (day === -40 ? 'a' : 'b').repeat(32) },
+    method_versions: { f0: '1' },
+  }));
+  c.M.application.listSessions = async () => ({ items: sessions });
+  await setHash(c.window, 'progress');
+  const view = c.window.document.querySelector('#progress-view');
+  await c.click([...view.querySelectorAll('button')].find((b) => b.textContent === '30 days'));
+  const check = () => {
+    assert.doesNotMatch(view.textContent, /Next-day Blind/);
+    assert.match(view.textContent, /spontaneous speech · 3 takes.*50%, 60%, 70%/);
+  };
+  check();
+  sessions[0].audio_info = sessions[1].audio_info;
+  sessions[0].method_versions.f0 = '2';
+  await c.M.progress.reload();
+  check();
+});

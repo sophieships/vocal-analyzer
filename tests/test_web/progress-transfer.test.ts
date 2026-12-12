@@ -56,3 +56,26 @@ test('daily medians stay within the latest comparable band, task and outcome', (
   assert.match(transferNotes([...rows, take(8, { exercise_id: 'chant' })])[0], /Too few/);
   assert.deepEqual(transferNotes(rows.slice(0, -1)), []);
 });
+
+test('a same-day Guide or Glance before Blind resets retention each morning', () => {
+  const records = [1, 2, 3, 4].flatMap((day) => [
+    take(day, {
+      feedback_mode: day === 3 ? 'glance' : 'guide',
+      timestamp: new Date(2026, 2, day, 9).toISOString(),
+    }),
+    take(day, { timestamp: new Date(2026, 2, day, 9, 5).toISOString() }),
+  ]);
+  assert.deepEqual(transferNotes(records.reverse()), []);
+  const earlier = take(4, { timestamp: new Date(2026, 2, 4, 8).toISOString() });
+  assert.match(transferNotes([...records, earlier])[0], /retention · 1 take\./);
+});
+
+test('an unscored latest take counts without erasing either three-day trend', () => {
+  const notes = transferNotes([
+    take(1, { feedback_mode: 'guide' }),
+    ...[2, 3, 4].map((day) => take(day, { stage_kind: 'carryover' })),
+    take(5, { stage_kind: 'carryover', percent_in_target: null }),
+  ]);
+  assert.equal(notes.length, 2);
+  for (const note of notes) assert.match(note, /4 takes.*20%, 30%, 40%/);
+});

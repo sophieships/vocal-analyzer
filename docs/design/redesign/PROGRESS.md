@@ -21,7 +21,7 @@ Specification for the Progress trend page (`#progress`).
   - Legend appears beneath the chart only when both lines are drawn: `"Recordings"`, `"Practice"`, and `"Your band"` (when a band exists).
 - **Compare shortcut:** Beside the legend, a Quiet link `"Hear Sep 1 against Oct 14"` opens Compare (`#recordings/<a>/vs/<b>`) for the farthest-apart eligible pair at least 14 days apart with no known setup mismatch (two reading takes also require matching saved passages). Dates are **month first** (`"Sep 1"`, adding the year when outside the current year, per Design system §7).
 - **Single point:** One recording renders a single dot on the lane with `"Your trend starts with your next recording."`
-- **Recording conditions.** Within the selected range, compare each reading of the
+- **Recording conditions.** Before filtering by date, compare each reading of the
   selected metric with every earlier reading since the last setup change using
   [Compare’s capture checks](COMPARE.md#recording-conditions). At the first mismatch,
   keep all dots and start a new line segment at the current reading. Mark that
@@ -35,6 +35,8 @@ Specification for the Progress trend page (`#progress`).
   and an approximate percentage. Unknown durations use the shortest measured floor.
 - **Method-version boundaries:** When a metric's measurement method version changes between adjacent recordings, the line breaks at the boundary and labels it (`"Pitch measurement corrected: …"`).
 - **Layout:** On desktop (≥ 640 px), Progress fills the content width between the sidebar and its outer margin (48 px at ≥ 1280 px, 64 px at ≥ 1600 px) and one viewport height, with the chart taking the remaining vertical space (minimum 320 px). On phones, the chart is 208 px tall in one column.
+  Place Blind summaries and saved speech details below the chart section.
+  They take no space from the desktop chart.
 
 ## Blind ear ratings
 
@@ -44,15 +46,18 @@ range. Omit the note on other metrics or without three eligible comparisons.
 
 ## Blind retention and carryover
 
-On Pitch, count fully Blind takes on later local calendar days after a saved
-Guide or Glance take under the same goal. Use the capture start when available.
+On Pitch, count a fully Blind take only if the latest preceding Guide or Glance
+take for the same goal was on an earlier local calendar day. A Guide or Glance
+take excludes subsequent Blind takes for that goal that day. Use the capture
+start when available.
 Count spontaneous speech separately by the Carryover stage or exercise, including
 standalone attempts. A take can count in both. Omit empty groups. Ratings are
 optional. Limit all three Blind summaries to the selected range since the latest
 known pitch setup or method break. Practice alone cannot establish a setup change.
 
-For each group, match the latest take by the same context, band and pitch outcome
-rules as ear ratings. Show daily median time on the exercise target or in the band
+For each group, match the latest take with a pitch outcome by the same context,
+band and pitch outcome rules as ear ratings. Unscored takes count toward the
+total only. Show daily median time on the exercise target or in the band
 for the latest three comparable days, oldest first. With fewer days, give the
 count and explain that there is too little information for a trend. These are
 observations and do not establish lasting learning.
