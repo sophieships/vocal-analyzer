@@ -3,6 +3,7 @@ import { statCell } from '../components/stat-cell';
 import { liveState, median, type Band } from '../practice-logic';
 import { RESONANCE_F1_F3_NAME } from '../settings-logic';
 import { el } from '../shared/dom-helpers';
+import { contrastNote, noteRetry } from './contrast-note';
 import { resonanceText } from './resonance-unit';
 
 // Count capture time, including packets between paints. A gap or return to the band
@@ -50,14 +51,26 @@ export function contrastTake(exercise: ExerciseDefinitionView | null) {
   const parts = sequence.segments.map(({ title }) => ({
     title,
     pitch: [] as number[],
+    pitchedS: 0,
     resonance: [] as number[],
   }));
+  const [a, b] = parts;
+  let first: ReturnType<typeof contrastNote> | undefined;
+  // Pitch packets lag the switch. Wait for the first frame attributed to B to freeze A.
+  const firstNote = () => (first ??= contrastNote(a.pitch, a.pitchedS));
   return {
-    add(index: number | null, pitch: number | null, resonance: number | null) {
-      const part = index == null ? null : parts[index];
+    add(index: number, pitch: number | null, resonance: number | null, seconds: number) {
+      const part = parts[index];
       if (!part) return;
-      if (pitch != null) part.pitch.push(pitch);
+      if (pitch != null) {
+        part.pitch.push(pitch);
+        part.pitchedS += seconds;
+      }
       if (resonance != null) part.resonance.push(resonance);
+    },
+    note() {
+      const window = firstNote();
+      return typeof window === 'string' ? null : window;
     },
     cells(unit: string) {
       return parts.map((part) => {
@@ -70,8 +83,13 @@ export function contrastTake(exercise: ExerciseDefinitionView | null) {
         });
       });
     },
-    caption:
-      RESONANCE_F1_F3_NAME +
-      ' and pitch are live medians for each part. A dash means no resonance reading.',
+    get caption() {
+      const note = firstNote();
+      const match = typeof note === 'string' ? note : contrastNote(b.pitch, b.pitchedS, note);
+      const caption = RESONANCE_F1_F3_NAME + ' and pitch are live medians for each part.';
+      const missing = parts.some((part) => !part.resonance.length);
+      const tip = typeof match === 'string' ? ' ' + noteRetry[match] : '';
+      return caption + (missing ? ' A dash means no resonance reading.' : '') + tip;
+    },
   };
 }

@@ -201,12 +201,16 @@ function enter(
     case 'running':
       state.startMs = Date.now();
       if (state.contrast && surface.run.takeSegmentMachine) {
+        ui.guardrail.textContent = 'Pitch outside your band';
         const machine = surface.run.takeSegmentMachine;
         ui.contrast.show(machine.current(), true);
         ui.contrast.next.addEventListener(
           'click',
           () => {
             segmentAction(surface, 'next');
+            if (state.live) state.live.driftS = 0;
+            ui.guardrail.hidden = true;
+            ui.guardrail.textContent = 'Match the note from A';
             ui.contrast.show(machine.current(), false);
           },
           { signal, once: true }

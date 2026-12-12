@@ -76,19 +76,32 @@ Stop ends the take from either part.
 A drill can pair one primary cue with one optional guardrail. This drill uses
 only **Resonance (F1–F3)**, with no score, band or snapshot, at every width.
 It leaves the saved free practice layout unchanged. In Guide and Glance,
-**Pitch outside your band** appears after 150 ms of clear pitch outside the
-band frozen at Start. The flag stays at full opacity in Glance. It clears on
-reentry, silence or ambiguous pitch. On a landscape phone, the plot fills
-the space left by the A/B instruction, flag, readout and peek control.
-There is no pitch gauge, direction or running time in the band. Tracking only
-omits the flag. Blind hides both the flag and gauge, keeping the A/B instructions.
+part A shows **Pitch outside your band** after 150 ms of clear pitch outside
+the band frozen at Start. Tracking only omits this warning.
+
+Switching to B clears the warning. In B, **Match the note from A** appears
+after 150 ms more than one semitone above or below A's median pitch, even
+in Tracking only. To establish the note, A needs at least 300 ms and at
+least half its clear pitch samples within one semitone of its median.
+Include delayed A samples that arrive after the switch. They never trigger
+a warning during B. If A lacks a clear note, B shows no warning.
+
+The flag stays at full opacity in Glance. It clears on reentry, silence or
+ambiguous pitch. On a landscape phone, the plot fills the space left by the
+A/B instruction, flag, readout and peek control. There is no pitch gauge,
+direction or running time in the band. Blind hides both the flag and gauge,
+keeping the A/B instructions.
 
 After rating or Skip, the recap shows median live resonance and pitch for each
 part alongside the whole take's pitch standing and trace. Frames crossing a
 segment boundary count toward neither part. Exclude the first 300 ms of B
 from its resonance median because the trailing window can still contain A.
-Pitch counts immediately. Missing readings stay empty.
-The A/B medians last only for this recap.
+Pitch counts immediately. Missing readings stay empty. The A/B medians last
+only for this recap. Check B against the same window and coverage rules as
+A, including whether B's median falls in A's window. If either part is too
+short, ask the learner to hold each “ah” longer. If the notes differ or too
+much of either part falls outside the window, ask for both sounds on the
+same note. These cues appear only after the rating or Skip.
 
 ## Speech details after the rating
 

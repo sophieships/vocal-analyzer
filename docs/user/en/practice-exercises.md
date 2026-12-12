@@ -34,13 +34,15 @@ The **Focus** card under the exercise gives a cue for how to do it. For **Pitch 
 ## Same pitch, darker then brighter
 
 Start with a darker “ah”. Press **Switch to B**, then try a brighter “ah” on the same note.
-Watch **Resonance (F1–F3)** if you want a visual cue. **Pitch outside your band** appears
-only if your pitch drifts out of your band. With **Tracking only** or no pitch band
-set, this warning stays hidden. **Blind** hides both cues.
+Watch **Resonance (F1–F3)** if you want a visual cue. In A, **Pitch outside your band**
+warns you if you leave your pitch band. In B, **Match the note from A** appears if
+your pitch stays more than a semitone from your first note. This check also works
+in **Tracking only**. **Blind** hides the gauge and both warnings.
 
 After you rate or skip, compare the pitch and live resonance of A and B.
-Did the sound change while your pitch stayed about the same? A dash means the app
-couldn't measure resonance for that part.
+If the notes differed, try again on the same note. If the app heard too little
+of either note, hold each “ah” longer. A dash means the app couldn't measure
+resonance for that part.
 
 ## Vowel chains
 
