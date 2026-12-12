@@ -91,6 +91,7 @@ fn track_pitch_viterbi<'py>(
     let rate = u32::try_from(sample_rate_hz)
         .map_err(|_| PyValueError::new_err("sample_rate_hz must be positive"))?;
     let data: Vec<f64> = samples.as_array().iter().copied().collect();
+    drop(samples);
     let cfg = build_config(
         pitch_floor_hz,
         pitch_ceiling_hz,

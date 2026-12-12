@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import sys
 from dataclasses import dataclass
 
@@ -39,7 +40,7 @@ def _track(sound: parselmouth.Sound, floor: float, ceiling: float, hop: float) -
     rate = round(sound.sampling_frequency)
     samples = sound.values[0] if sound.n_channels == 1 else sound.values.mean(axis=0)
     # At the lowest supported floor, allow two periods plus interpolation neighbors.
-    window = max(0.050, 2 / floor + 4 / rate)
+    window = max(0.050, (math.ceil(2 * rate / floor) + 4) / rate)
     if sys.platform == "emscripten":
         from pyodide.ffi import to_js
 

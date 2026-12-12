@@ -22,7 +22,7 @@ interface CoreExports {
     hop: number,
     window: number
   ): number;
-  batch_pitch_len(handle: number): number;
+  batch_pitch_len(this: void, handle: number): number;
   batch_free(handle: number): void;
   batch_perturbation(handle: number, rate: number, firstS: number, hopS: number): number;
   batch_harmonics(handle: number, rate: number, f0: number): number;

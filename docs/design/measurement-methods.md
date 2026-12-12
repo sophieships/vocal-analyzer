@@ -135,7 +135,7 @@ and interval summaries. Corrected harmonic differences use the winning fit's
 frequencies and bandwidths; F0/tilt coherence uses corrected H1–H2. The stored
 timeline and transcript-segment formants also reuse that fit and carry its
 analysis provenance. Raw H1–H2, CPPS, HNR, LTAS measures, jitter, shimmer and
-pitch use independent extraction paths and retain their methods. CPPS on recordings
+pitch use extraction paths independent of the ceiling search. CPPS on recordings
 longer than 10 s is computed in chunks under the same version
 ([chunked-cpps.md](chunked-cpps.md)).
 
