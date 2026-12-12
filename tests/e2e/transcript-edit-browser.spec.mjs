@@ -6,8 +6,15 @@
 // returns SPEECH_REPORT with the edited words as its transcript.
 // The flow does not depend on the engine, so it runs in Chromium only.
 import { expect, test } from './fixtures.mjs';
-import { agreeToRuntimeDownload, assembleRelease, site } from './releases.mjs';
-import { SPEECH_REPORT, backupFile, restoreBackup } from './seed.mjs';
+import {
+  agreeToRuntimeDownload,
+  assembleRelease,
+  site,
+  watchRuntimeRequests,
+  applicationCaches,
+} from './releases.mjs';
+import { removeRuntime, runtimePackage } from './runtime/studio.mjs';
+import { SPEECH_REPORT, reportBackup, restoreBackup } from './seed.mjs';
 
 // The sessions in the application store (web/app/storage/README.md).
 const storedSessions = (page) =>
@@ -34,21 +41,7 @@ test('a corrected word stays underlined after a reload, and Re-analyze with your
   const { dir } = await assembleRelease({ pyodide: true, analysis: SPEECH_REPORT });
   const server = await site({ dir });
   try {
-    const take = {
-      id: 'take-1',
-      filename: 'take-1.wav',
-      label: null,
-      timestamp: '2026-10-01T10:00:00.000Z',
-      has_audio: true,
-      result: SPEECH_REPORT,
-    };
-    await restoreBackup(page, server.url, backupFile([take], { audio: true }));
-    await page.evaluate(() => {
-      location.hash = '#recordings/take-1';
-    });
-    const row = page.locator('.va-trow').filter({ hasText: 'Philip Steels,' });
-    await agreeToRuntimeDownload(page, row);
-
+    const row = await openTranscript(page, server.url);
     await row.locator('.va-trow__word').getByText('Steels,', { exact: true }).click();
     const words = page.getByRole('textbox', { name: /^Words/ });
     await expect(words).toHaveValue('Author of The Danger Trail, Philip Steels, etc.');
@@ -95,6 +88,54 @@ test('a corrected word stays underlined after a reload, and Re-analyze with your
     await expect(head).toBeVisible();
     await expect(head).toHaveText('Re-analyze');
     await expect(rerunButton).toBeHidden();
+  } finally {
+    await server.close();
+  }
+});
+
+async function openTranscript(page, url) {
+  await restoreBackup(page, url, reportBackup(['2026-10-01T10:00:00.000Z']));
+  await page.evaluate(() => {
+    location.hash = '#recordings/take-1';
+  });
+  const row = page.locator('.va-trow').filter({ hasText: 'Philip Steels,' });
+  await agreeToRuntimeDownload(page, row);
+  return row;
+}
+
+test('an open transcript saves edits offline after removing the analyzer', async ({
+  page,
+  context,
+  browserName,
+}) => {
+  test.skip(browserName !== 'chromium', 'The offline edit regression runs in Chromium');
+  test.setTimeout(120_000);
+  const { dir, release } = await assembleRelease({ pyodide: true, analysis: SPEECH_REPORT });
+  const server = await site({ dir });
+  try {
+    const row = await openTranscript(page, server.url);
+    // Reopening a report needs presentation, so remove the analyzer in a second tab.
+    const settings = await context.newPage();
+    await settings.goto(server.url + '#settings');
+    await removeRuntime(settings);
+    await expect(runtimePackage(settings).getByRole('status')).toHaveText('Ready to install');
+    await settings.close();
+    expect(await applicationCaches(page, /^vocal-package-/)).toEqual([]);
+
+    const requests = watchRuntimeRequests(context, release);
+    await context.setOffline(true);
+    await row.locator('.va-trow__word').getByText('Steels,', { exact: true }).click();
+    const words = page.getByRole('textbox', { name: /^Words/ });
+    await words.fill('Author of The Danger Trail, Philip Steele, etc.');
+    await words.press('Escape');
+    await expect(page.locator('.va-trow__word.is-changed')).toHaveText(['Steele,']);
+    await expect
+      .poll(async () => (await storedSessions(page))[0].editedTranscript?.words.map((w) => w.text))
+      .toContain('Steele,');
+    await expect(
+      page.getByRole('dialog', { name: 'Download the analyzer to this browser?' })
+    ).toHaveCount(0);
+    expect(requests.list()).toEqual([]);
   } finally {
     await server.close();
   }
