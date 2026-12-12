@@ -39,16 +39,24 @@ shutil.copyfile(root / "web/browser-runtime/operations.py", args.output / "opera
 shutil.copytree(args.runtime_dir, args.output / "runtime", dirs_exist_ok=True)
 core = root / "web/vocal-core"
 shutil.copyfile(core / "vocal_core_wasm.wasm", args.output / "vocal_core_wasm.wasm")
-subprocess.run(
-    [
-        "node", "--input-type=module", "-e",
-        "import { stripTypeScriptTypes } from 'node:module';"
-        "import { readFileSync, writeFileSync } from 'node:fs';"
-        "writeFileSync(process.argv[2], stripTypeScriptTypes(readFileSync(process.argv[1], 'utf8')));",
-        core / "vocal-core.ts", args.output / "vocal-core.js",
-    ],
-    check=True,
-)
+for source_ts in sorted(core.glob("*.ts")):
+    if source_ts.name == "module-pin.ts":
+        continue
+    subprocess.run(
+        [
+            "node",
+            "--input-type=module",
+            "-e",
+            "import { stripTypeScriptTypes } from 'node:module';"
+            "import { readFileSync, writeFileSync } from 'node:fs';"
+            "const js = stripTypeScriptTypes(readFileSync(process.argv[1], 'utf8'))"
+            ".replace(/(from\\s+['\"]\\.\\/[^'\"]+)\\.ts(['\"])/g, '$1.js$2');"
+            "writeFileSync(process.argv[2], js);",
+            source_ts,
+            args.output / f"{source_ts.stem}.js",
+        ],
+        check=True,
+    )
 fixtures = write_fixtures(args.output, root / "spikes/fixtures")
 (args.output / "fixtures.json").write_text(json.dumps(fixtures))
 catalog = json.loads((root / "web/app/application/catalog.json").read_text())

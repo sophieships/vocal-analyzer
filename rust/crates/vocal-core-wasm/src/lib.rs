@@ -13,6 +13,7 @@
 //! `live_allocation_count` and `live_allocation_bytes` count the heap allocations not yet
 //! freed, for the memory tests.
 
+mod acoustics;
 mod allocations;
 #[cfg(target_family = "wasm")]
 mod analyzer;

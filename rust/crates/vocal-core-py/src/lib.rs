@@ -8,6 +8,7 @@ use pyo3::types::PyTuple;
 use vocal_core::InvalidArgument;
 use vocal_core::resampling::{self, DEFAULT_NUM_TAPS, RESONANCE_ANALYSIS_RATE_HZ};
 
+mod acoustics;
 mod analyzer;
 mod batch;
 mod config;
@@ -96,6 +97,7 @@ impl StreamingDecimator {
 #[pymodule]
 fn vocal_analyzer_core(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<StreamingDecimator>()?;
+    acoustics::register(module)?;
     levels::register(module)?;
     batch::register(module)?;
     ring_buffer::register(module)?;
