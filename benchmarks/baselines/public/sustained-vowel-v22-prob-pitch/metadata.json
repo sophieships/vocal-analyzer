@@ -1,0 +1,20 @@
+{
+  "artifact_dir": "<artifact-dir>",
+  "baseline_version": "v1",
+  "corridor": "off",
+  "environment": {
+    "machine": "<machine>",
+    "parselmouth_version": "0.4.7",
+    "platform": "macOS-27.0.1-arm64-arm-64bit",
+    "python_version": "3.11.14"
+  },
+  "git": {
+    "branch": "feat/prob-pitch-cutover",
+    "dirty": false,
+    "sha": "c73e02e863bc7d41a0b20655e465304562b3dc46",
+    "short_sha": "c73e02e86"
+  },
+  "subset": "all",
+  "suite": "sustained-vowel",
+  "timestamp": "2026-12-12T09:25:23.883022+00:00"
+}
