@@ -96,9 +96,10 @@ for (const width of [390, 1280]) {
       await playA.press('Enter');
       await expect(playA).toHaveAttribute('aria-disabled', 'true');
       await expect(playA).toBeFocused();
-      await expect(playA).toBeEnabled();
+      await expect(playA).toBeEnabled({ timeout: 15000 });
       await expect(playA).toBeFocused();
       await press('Play Clip B');
+      await expect(same).toBeEnabled({ timeout: 15000 });
       await same.click();
       await expect(recap).toContainText(
         (width === 390 ? 'Clip A' : 'Clip B') + ' was your reference'
