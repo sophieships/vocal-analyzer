@@ -4,8 +4,8 @@ use crate::memo::{Caches, with_caches};
 use crate::numeric::percentile;
 use crate::resampling::SavedSignal;
 use crate::resonance_scale::{
-    HOP_S, HarmonicFrame, MAX_HARMONICS, MAX_SHIFT, MIN_HARMONICS, NUM_SHIFTS, SAMPLE_RATE_HZ,
-    TEMPLATE_COUNT, argmin, curve_shape, decode_packaged_templates, estimate_shift,
+    FrameCosts, HOP_S, HarmonicFrame, MAX_HARMONICS, MAX_SHIFT, MIN_HARMONICS, NUM_SHIFTS,
+    SAMPLE_RATE_HZ, TEMPLATE_COUNT, argmin, curve_shape, decode_packaged_templates, estimate_shift,
     extract_harmonic_frame, extract_with_weights, frame_costs, harmonic_window, scale_of,
     single_frame_costs,
 };
@@ -22,6 +22,9 @@ pub enum Estimate {
 }
 
 /// The supplied track must use a 10 ms hop, including unvoiced frames.
+///
+/// # Errors
+/// Rejects an invalid pitch track, audio block, or template fit.
 pub fn measure(
     samples: &[f64],
     sample_rate: u32,
@@ -30,13 +33,20 @@ pub fn measure(
 ) -> Result<Estimate, InvalidArgument> {
     let mut plan = Plan::new(samples.len(), sample_rate, times, f0)?;
     while let Some(range) = plan.input() {
-        plan.append(&samples[range])?;
+        plan.append(
+            samples
+                .get(range)
+                .ok_or(InvalidArgument("invalid PCM range"))?,
+        )?;
     }
     plan.finish()
 }
 
 /// Benchmark the saved fit, prominence weighting and a 3.8 kHz cutoff on the
 /// same selected frames. A low-band fit needs six harmonics on those frames.
+///
+/// # Errors
+/// Returns the errors of [`measure`] or a mismatch between frames and their weights.
 pub fn measure_variants(
     samples: &[f64],
     sample_rate: u32,
@@ -46,17 +56,24 @@ pub fn measure_variants(
     let mut plan = Plan::new(samples.len(), sample_rate, times, f0)?;
     let mut weights = Vec::with_capacity(plan.selected.len());
     while let Some(range) = plan.input() {
-        plan.append_using(&samples[range], |x, rate, half, hz| {
-            let mut w = [0.0; MAX_HARMONICS];
-            let frame = extract_with_weights(x, rate, half, hz, Some(&mut w))?;
-            weights.push(w);
-            Some(frame)
-        })?;
+        plan.append_using(
+            samples
+                .get(range)
+                .ok_or(InvalidArgument("invalid PCM range"))?,
+            |x, rate, half, hz| {
+                let mut w = [0.0; MAX_HARMONICS];
+                let frame = extract_with_weights(x, rate, half, hz, Some(&mut w))?;
+                weights.push(w);
+                Some(frame)
+            },
+        )?;
     }
     let baseline = plan.finish()?;
     let prominence = plan.finish_using(|i, frame, templates| {
-        let w = &weights[i][..frame.count];
-        frame_costs(frame, templates, w.iter().sum(), |j| w[j])
+        let w = weights
+            .get(i)
+            .ok_or(InvalidArgument("missing frame weights"))?;
+        frame_costs(frame, templates, Some(w))
     })?;
     for frame in &mut plan.frames {
         let last = (3800.0 / frame.f0_hz) as usize;
@@ -82,6 +99,8 @@ pub struct Plan {
 }
 
 impl Plan {
+    /// # Errors
+    /// Rejects unsupported rates, mismatched pitch tracks, irregular timing or allocation failure.
     pub fn new(
         total: usize,
         sample_rate: u32,
@@ -94,8 +113,8 @@ impl Plan {
         if times.len() != f0.len()
             || times.first().is_some_and(|t| !t.is_finite())
             || !times
-                .windows(2)
-                .all(|w| (w[1] - w[0] - HOP_S).abs() <= 1.1e-7)
+                .array_windows::<2>()
+                .all(|[a, b]| (b - a - HOP_S).abs() <= 1.1e-7)
         {
             return Err(InvalidArgument(
                 "expected matching pitch arrays at 10 ms intervals",
@@ -137,6 +156,8 @@ impl Plan {
         self.audio.input()
     }
 
+    /// # Errors
+    /// Rejects an incomplete or nonfinite block or a selected window that cannot be analyzed.
     pub fn append(&mut self, pcm: &[f64]) -> Result<(), InvalidArgument> {
         self.append_using(pcm, extract_harmonic_frame)
     }
@@ -146,29 +167,38 @@ impl Plan {
         pcm: &[f64],
         mut extract: impl FnMut(&[f64], f64, usize, f64) -> Option<HarmonicFrame>,
     ) -> Result<(), InvalidArgument> {
+        let block_len = self.audio.seconds * SAMPLE_RATE_HZ as usize;
         let mut audio = self.audio.take(pcm)?;
         with_caches(&mut Caches::default(), || {
-            for &(center, half, hz) in &self.selected[self.frames.len()..] {
+            // Selection checked both ends at 16 kHz. The one-second block overlap
+            // covers the 25 ms half-window plus the resampling filter.
+            for &(center, half, hz) in self.selected.iter().skip(self.frames.len()) {
                 if center >= audio.end {
                     break;
                 }
+                if center < audio.end - block_len {
+                    return Err(InvalidArgument("selected window missed its audio block"));
+                }
                 let x = audio.window(center - half..center + half);
-                self.frames
-                    .push(extract(x, f64::from(SAMPLE_RATE_HZ), half, hz).expect("usable window"));
+                let frame = extract(x, f64::from(SAMPLE_RATE_HZ), half, hz)
+                    .ok_or(InvalidArgument("unusable selected harmonic window"))?;
+                self.frames.push(frame);
             }
-        });
-        Ok(())
+            Ok(())
+        })
     }
 
+    /// # Errors
+    /// Requires every selected frame and a valid template fit and bootstrap interval.
     pub fn finish(&self) -> Result<Estimate, InvalidArgument> {
         self.finish_using(|_, frame, templates| single_frame_costs(frame, templates))
     }
 
     fn finish_using(
         &self,
-        costs: impl Fn(usize, &HarmonicFrame, &[f32]) -> (Curve, [u8; NUM_SHIFTS]),
+        costs: impl Fn(usize, &HarmonicFrame, &[f32]) -> Result<FrameCosts, InvalidArgument>,
     ) -> Result<Estimate, InvalidArgument> {
-        if self.input().is_some() {
+        if self.input().is_some() || self.frames.len() != self.selected.len() {
             return Err(InvalidArgument("incomplete PCM"));
         }
         if self.below_rate {
@@ -178,17 +208,24 @@ impl Plan {
         if n < 300 {
             return Ok(Estimate::Withheld("too_few_voiced_frames"));
         }
-        let templates = decode_packaged_templates();
+        let templates = decode_packaged_templates()?;
         let mut total = [0.0; NUM_SHIFTS];
         let mut counts = [[0usize; TEMPLATE_COUNT]; NUM_SHIFTS];
-        let mut blocks = vec![[0.0; NUM_SHIFTS]; n.div_ceil(BLOCK)];
-        for (i, frame) in self.frames.iter().enumerate() {
-            let (cost, best) = costs(i, frame, &templates);
-            for j in 0..NUM_SHIFTS {
-                total[j] += cost[j];
-                blocks[i / BLOCK][j] += cost[j];
-                counts[j][usize::from(best[j])] += 1;
+        let mut blocks = Vec::with_capacity(n.div_ceil(BLOCK));
+        for (block_index, chunk) in self.frames.chunks(BLOCK).enumerate() {
+            let mut block = [0.0; NUM_SHIFTS];
+            for (offset, frame) in chunk.iter().enumerate() {
+                let (cost, best) = costs(block_index * BLOCK + offset, frame, &templates)?;
+                let sums = total.iter_mut().zip(&mut block).zip(&mut counts);
+                for (((sum, partial), row), (value, winner)) in sums.zip(cost.into_iter().zip(best))
+                {
+                    *sum += value;
+                    *partial += value;
+                    *row.get_mut(usize::from(winner))
+                        .ok_or(InvalidArgument("invalid template index"))? += 1;
+                }
             }
+            blocks.push(block);
         }
         let best = argmin(&total);
         if best == 0 || best + 1 == NUM_SHIFTS {
@@ -196,7 +233,10 @@ impl Plan {
         }
         let shift = estimate_shift(&total);
         let column = (shift.round_ties_even() as i32 + MAX_SHIFT) as usize;
-        let entropy = counts[column]
+        let Some((usage, cost)) = counts.get(column).zip(total.get(column)) else {
+            return Err(InvalidArgument("invalid scale column"));
+        };
+        let entropy = usage
             .iter()
             .filter(|&&k| k > 0)
             .map(|&k| {
@@ -208,19 +248,17 @@ impl Plan {
         if variety < 6.5 {
             return Ok(Estimate::Withheld("too_little_sound_variety"));
         }
-        if curve_shape(&total).margin < 0.3 {
+        let shape = curve_shape(&total).ok_or(InvalidArgument("empty scale curve"))?;
+        if shape.margin < 0.3 {
             return Ok(Estimate::Withheld("competing_scale_minimum"));
         }
-        let interval = shift_interval(&blocks)?;
+        let [low, high] = shift_interval(&blocks)?;
         Ok(Estimate::Measured([
             ("scale", python_round(scale_of(shift), 4)),
-            ("interval_low", python_round(scale_of(interval[0]), 4)),
-            ("interval_high", python_round(scale_of(interval[1]), 4)),
+            ("interval_low", python_round(scale_of(low), 4)),
+            ("interval_high", python_round(scale_of(high), 4)),
             ("voiced_s", python_round(self.usable as f64 * HOP_S, 2)),
-            (
-                "fit_rms_db",
-                python_round(libm::sqrt(total[column] / n as f64), 2),
-            ),
+            ("fit_rms_db", python_round(libm::sqrt(cost / n as f64), 2)),
             ("template_variety", variety),
         ]))
     }
@@ -244,23 +282,39 @@ fn block_indices(n: u32) -> impl Iterator<Item = usize> {
     })
 }
 
-fn shift_interval(blocks: &[Curve]) -> Result<Vec<f64>, InvalidArgument> {
+fn shift_interval(blocks: &[Curve]) -> Result<[f64; 2], InvalidArgument> {
     let mut draws = block_indices(blocks.len() as u32);
-    let shifts = [(); 200].map(|()| {
+    let mut shifts = [0.0; 200];
+    for shift in &mut shifts {
         let mut curve = [0.0; NUM_SHIFTS];
         for index in draws.by_ref().take(blocks.len()) {
-            for (sum, value) in curve.iter_mut().zip(blocks[index]) {
+            let block = blocks
+                .get(index)
+                .ok_or(InvalidArgument("invalid bootstrap draw"))?;
+            for (sum, value) in curve.iter_mut().zip(block) {
                 *sum += value;
             }
         }
-        estimate_shift(&curve)
-    });
-    percentile(&shifts, &[2.5, 97.5])
+        *shift = estimate_shift(&curve);
+    }
+    percentile(&shifts, &[2.5, 97.5])?
+        .try_into()
+        .map_err(|_| InvalidArgument("invalid bootstrap interval"))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_failed_extraction_cannot_finish_as_a_shorter_recording() {
+        let times: Vec<_> = (1..=400).map(|i| i as f64 * 0.01).collect();
+        let mut plan = Plan::new(64_000, 16_000, &times, &[160.0; 400]).unwrap();
+        let samples = vec![0.0; 64_000];
+        let failed = plan.append_using(&samples, |_, _, _, _| None);
+        assert_eq!(failed.unwrap_err().0, "unusable selected harmonic window");
+        assert_eq!(plan.finish().unwrap_err().0, "incomplete PCM");
+    }
 
     #[test]
     fn bootstrap_draws_follow_seeded_numpy_stream() {

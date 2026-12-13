@@ -439,7 +439,7 @@ pub fn match_harmonics_with(
     let result = match_on_grid(obs, snapshot, ablation.common_support, &mut costs);
     let gap = result
         .shift_pct
-        .and_then(|_| curve_shape(&costs).competitor)
+        .and_then(|_| curve_shape(&costs)?.competitor)
         .and_then(|i| Some(libm::sqrt(*costs.get(i)?) - libm::sqrt(*costs.get(argmin(&costs))?)));
     (result, gap)
 }
