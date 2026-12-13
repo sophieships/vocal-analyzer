@@ -49,10 +49,13 @@ pub extern "C" fn mp3_rate(mp3: &Mp3) -> u32 {
     mp3.rate
 }
 
+/// # Safety
+/// A non-null pointer must be a live handle from [`mp3_new`] with no further uses.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn mp3_free(mp3: *mut Mp3) {
     if !mp3.is_null() {
-        // SAFETY: `mp3` was allocated by `mp3_new` and is freed once.
+        // SAFETY: decodeMp3 returns the mp3_new Box once in finally, after
+        // copying decoded samples or abandoning the handle on error.
         drop(unsafe { Box::from_raw(mp3) });
     }
 }

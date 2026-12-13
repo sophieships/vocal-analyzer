@@ -1,9 +1,14 @@
 use crate::value_error;
 use numpy::{AllowTypeChange, IntoPyArray, PyArray2, PyArrayLike1, PyArrayMethods};
+use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 use vocal_core::saved::{formants::Score, measure, preprocess_saved_audio};
 
 type Input<'py> = PyArrayLike1<'py, f64, AllowTypeChange>;
+
+fn incomplete_block() -> PyErr {
+    PyValueError::new_err("expected a complete block of finite PCM")
+}
 
 // Copy before releasing the GIL so another Python thread cannot mutate PCM mid-analysis.
 fn owned(input: &Input<'_>) -> Vec<f64> {
@@ -23,12 +28,16 @@ pub fn burg_formants<'py>(
     max_formant_hz: u32,
     max_num_formants: usize,
 ) -> PyResult<Bound<'py, PyArray2<f64>>> {
-    let x = samples.as_array();
-    let mut plan =
-        vocal_core::burg::Plan::new(x.len(), sample_rate, max_formant_hz, max_num_formants)
-            .map_err(value_error)?;
+    let len = samples.as_array().len();
+    let mut plan = vocal_core::burg::Plan::new(len, sample_rate, max_formant_hz, max_num_formants)
+        .map_err(value_error)?;
     let mut frames = Vec::new();
     while let Some(range) = plan.input() {
+        // Keep NumPy views local to each block while the GIL is held.
+        let x = samples.as_array();
+        if range.start > range.end || range.end > x.len() {
+            return Err(incomplete_block());
+        }
         let block = x.slice_axis(numpy::ndarray::Axis(0), range.into()).to_vec();
         py.detach(|| plan.append(&block, &mut frames))
             .map_err(value_error)?;
@@ -84,7 +93,8 @@ pub fn preprocess<'py>(
     let mut plan =
         preprocess_saved_audio(x.len(), rate, enabled, minimum_s).map_err(value_error)?;
     while let Some(range) = plan.input() {
-        plan.append(&x[range]).map_err(value_error)?;
+        let block = x.get(range).ok_or_else(incomplete_block)?;
+        plan.append(block).map_err(value_error)?;
     }
     Ok(plan.finish().map_err(value_error)?.into_pyarray(py))
 }
@@ -98,10 +108,14 @@ pub fn score_ceiling<'py>(
     count: usize,
     times: Input<'py>,
 ) -> PyResult<Bound<'py, numpy::PyArray1<f64>>> {
-    let x = samples.as_slice()?;
-    let mut plan = Score::new(x.len(), rate, ceiling, count, owned(&times)).map_err(value_error)?;
+    let len = samples.as_slice()?.len();
+    let mut plan = Score::new(len, rate, ceiling, count, owned(&times)).map_err(value_error)?;
     while let Some(range) = plan.input() {
-        let block = x[range].to_vec();
+        let block = samples
+            .as_slice()?
+            .get(range)
+            .ok_or_else(incomplete_block)?
+            .to_vec();
         py.detach(|| plan.append(&block)).map_err(value_error)?;
     }
     Ok(plan.finish().into_pyarray(py))

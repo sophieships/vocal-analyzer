@@ -36,6 +36,8 @@ pub extern "C" fn saved_new() -> *mut Saved {
 /// The pointer came from saved_new and is not used again.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn saved_free(handle: *mut Saved) {
+    // SAFETY: The host's finally block returns the original saved_new Box
+    // once, after copying the result or consuming the error message.
     drop(unsafe { Box::from_raw(handle) });
 }
 

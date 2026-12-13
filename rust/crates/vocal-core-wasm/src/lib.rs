@@ -6,6 +6,11 @@
 //! which detaches every typed-array view of it, so the caller makes its views after the
 //! call that returns the pointer. `web/vocal-core/vocal-core.ts` wraps this ABI.
 //!
+//! A live handle belongs to one caller and one instance. The caller serializes access
+//! to it, including during clock callbacks, and releases it exactly once. The host
+//! may write only the requested input elements and must finish before the next call.
+//! Read output with its matching length and copy it before mutation or release.
+//!
 //! The module imports one function, `vocal_core.now_ms() -> f64`: the host's monotonic
 //! clock in milliseconds, which the live analyzer reads for each packet's latency. A
 //! native build cannot link that import, so the analyzer exists only in WebAssembly builds.
@@ -84,6 +89,8 @@ pub extern "C" fn decimator_new(
 /// `decimator` came from [`decimator_new`] and is not used again.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn decimator_free(decimator: *mut Decimator) {
+    // SAFETY: WasmDecimator returns the original Box from decimator_new once,
+    // after copying any output, then invalidates its private handle.
     drop(unsafe { Box::from_raw(decimator) });
 }
 
@@ -91,6 +98,8 @@ pub unsafe extern "C" fn decimator_free(decimator: *mut Decimator) {
 /// `decimator` is a live pointer from [`decimator_new`].
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn decimator_output_rate_hz(decimator: *const Decimator) -> u32 {
+    // SAFETY: The constructor reads the rate from the newly allocated Box
+    // before exposing the decimator to its caller.
     unsafe { &*decimator }.inner.output_rate_hz()
 }
 
@@ -100,6 +109,8 @@ pub unsafe extern "C" fn decimator_output_rate_hz(decimator: *const Decimator) -
 /// `decimator` is a live pointer from [`decimator_new`].
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn decimator_input(decimator: *mut Decimator, len: usize) -> *mut f64 {
+    // SAFETY: process holds the live decimator exclusively. No previous input
+    // view survives the resize, which supplies exactly len aligned f64 slots.
     let decimator = unsafe { &mut *decimator };
     decimator.input.clear();
     decimator.input.resize(len, 0.0);
@@ -113,6 +124,8 @@ pub unsafe extern "C" fn decimator_input(decimator: *mut Decimator, len: usize) 
 /// `decimator` is a live pointer from [`decimator_new`].
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn decimator_process(decimator: *mut Decimator) -> usize {
+    // SAFETY: WasmDecimator finished filling the input before this synchronous
+    // call and has already copied the prior output out of the live handle.
     let decimator = unsafe { &mut *decimator };
     decimator.output = decimator.inner.process(&decimator.input);
     decimator.output.len()
@@ -122,6 +135,8 @@ pub unsafe extern "C" fn decimator_process(decimator: *mut Decimator) -> usize {
 /// `decimator` is a live pointer from [`decimator_new`].
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn decimator_output(decimator: *const Decimator) -> *const f32 {
+    // SAFETY: The live decimator still owns the result. The host copies the
+    // f32 count returned by decimator_process before reusing the handle.
     unsafe { &*decimator }.output.as_ptr()
 }
 

@@ -31,6 +31,8 @@ pub extern "C" fn snapshot_new(source_rate_hz: u32) -> *mut Snapshot {
 /// `snapshot` came from [`snapshot_new`] and is not used again.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn snapshot_free(snapshot: *mut Snapshot) {
+    // SAFETY: WasmSnapshotSession returns the original snapshot_new Box
+    // exactly once between calls, then clears its private handle.
     drop(unsafe { Box::from_raw(snapshot) });
 }
 
@@ -40,6 +42,8 @@ pub unsafe extern "C" fn snapshot_free(snapshot: *mut Snapshot) {
 /// `snapshot` is a live pointer from [`snapshot_new`].
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn snapshot_start_calibration(snapshot: *mut Snapshot) {
+    // SAFETY: The host starts calibration on a live session outside any
+    // sample call, so the inner calibration state is exclusively borrowed.
     unsafe { &mut *snapshot }.inner.start_calibration();
 }
 
@@ -49,6 +53,8 @@ pub unsafe extern "C" fn snapshot_start_calibration(snapshot: *mut Snapshot) {
 /// `snapshot` is a live pointer from [`snapshot_new`].
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn snapshot_finish_calibration(snapshot: *mut Snapshot) -> u32 {
+    // SAFETY: The last sample call has returned. The host grants the live
+    // session exclusive access to finalize the calibration and replace output.
     let snap = unsafe { &mut *snapshot };
     let result = snap
         .inner
@@ -66,6 +72,8 @@ pub unsafe extern "C" fn snapshot_finish_calibration(snapshot: *mut Snapshot) ->
 /// `snapshot` is a live pointer from [`snapshot_new`].
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn snapshot_clear(snapshot: *mut Snapshot) {
+    // SAFETY: The host holds a live handle between calls. Only the inner
+    // session owns the calibration being discarded.
     unsafe { &mut *snapshot }.inner.clear_snapshot();
 }
 
@@ -75,6 +83,8 @@ pub unsafe extern "C" fn snapshot_clear(snapshot: *mut Snapshot) {
 /// `snapshot` is a live pointer from [`snapshot_new`].
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn snapshot_reset_input(snapshot: *mut Snapshot) {
+    // SAFETY: No sample call overlaps this reset. The host still owns the
+    // live Box while the inner session drops its prior audio.
     unsafe { &mut *snapshot }.inner.reset_input();
 }
 
@@ -84,6 +94,8 @@ pub unsafe extern "C" fn snapshot_reset_input(snapshot: *mut Snapshot) {
 /// `snapshot` is a live pointer from [`snapshot_new`].
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn snapshot_pcm_input(snapshot: *mut Snapshot, len: usize) -> *mut f32 {
+    // SAFETY: acceptSamples has sole access to this live session. It writes
+    // exactly len f32 samples through a fresh view after the Vec resize.
     let snap = unsafe { &mut *snapshot };
     snap.pcm.clear();
     snap.pcm.resize(len, 0.0);
@@ -96,6 +108,8 @@ pub unsafe extern "C" fn snapshot_pcm_input(snapshot: *mut Snapshot, len: usize)
 /// `snapshot` is a live pointer from [`snapshot_new`].
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn snapshot_accept_samples(snapshot: *mut Snapshot) -> u32 {
+    // SAFETY: acceptSamples has finished writing the input before lending
+    // this live session exclusively for processing and output replacement.
     let snap = unsafe { &mut *snapshot };
     let result = snap
         .inner
@@ -113,6 +127,8 @@ pub unsafe extern "C" fn snapshot_accept_samples(snapshot: *mut Snapshot) -> u32
 /// `snapshot` is a live pointer from [`snapshot_new`].
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn snapshot_output_ptr(snapshot: *const Snapshot) -> *const u8 {
+    // SAFETY: The live snapshot owns the calibration or sample result,
+    // including error text, while the host reads it after the call.
     unsafe { &*snapshot }.output.as_ptr()
 }
 
@@ -122,5 +138,7 @@ pub unsafe extern "C" fn snapshot_output_ptr(snapshot: *const Snapshot) -> *cons
 /// `snapshot` is a live pointer from [`snapshot_new`].
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn snapshot_output_len(snapshot: *const Snapshot) -> usize {
+    // SAFETY: The host requests the byte count on the same live snapshot
+    // before another operation can replace the output String.
     unsafe { &*snapshot }.output.len()
 }
