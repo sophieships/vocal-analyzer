@@ -23,6 +23,8 @@ export interface InterruptedTake {
 export const TAKE_RECORD_DELETED = "This take's record was deleted, so it can't be saved again.";
 const recordDeleted = () =>
   new ApplicationError('practice_record_deleted', TAKE_RECORD_DELETED, 409);
+const unavailable = () =>
+  new ApplicationError('NOT_FOUND', 'The analysis is unavailable. Save again to retry.', 404);
 const unreadable = () =>
   new ApplicationError(
     'TAKE_UNREADABLE',
@@ -82,15 +84,22 @@ export function createTakeRecovery(
     const { exercise, ...settings } = record.settings;
     async function upload(mode: 'hold' | 'analyze') {
       const { record: source, sampleCount, file } = await recording(id);
-      if (!source || sampleCount === undefined) throw unreadable();
+      if (!source || sampleCount !== source.sampleCount) throw unreadable();
       if (source.deleted) throw recordDeleted();
       if (sampleCount < source.sampleRate)
         throw new ApplicationError(
           'AUDIO_TOO_SHORT',
           'Less than one second was recorded, so the take cannot be analyzed. Download it or discard it.'
         );
+      // The take id also deduplicates recordings if saving the returned job id fails.
       const jobId = (
-        await finalize(file, settings, mode, record!.label ?? undefined, record!.context?.record_id)
+        await finalize(
+          file,
+          settings,
+          mode,
+          source.label ?? undefined,
+          source.context?.record_id ?? id
+        )
       ).job_id;
       await takes.update(id, { jobId });
       return jobId;
@@ -99,6 +108,7 @@ export function createTakeRecovery(
       let jobId = record.jobId;
       if (!(application && jobId && (await submitPracticeAnalysis(application, jobId)).linked))
         jobId = await upload('analyze');
+      if (application && !(await application.hasAnalysis(jobId))) throw unavailable();
       await remove();
       return { job_id: jobId };
     }
@@ -123,23 +133,19 @@ export function createTakeRecovery(
         await takes.update(id, { deleted: true });
         throw recordDeleted();
       }
-      // The record's analysis is the newest one made for its id.
-      if (practice.session_id === jobId)
-        return (await submitPracticeAnalysis(application!, jobId)).linked ? practice : null;
-      // The held analysis carries no record id (held before analyses recorded their practice record), so a new upload, which does, is the record's.
-      if (!practice.session_id) return null;
-      // The record has another analysis of this take, so the held one is not needed.
-      await deleteAnalysis(jobId);
+      // A newer analysis may own the take. Verify that link before discarding the held copy.
+      if (
+        !practice.session_id ||
+        !(await submitPracticeAnalysis(application!, practice.session_id)).linked
+      )
+        return null;
+      if (!(await application!.hasAnalysis(practice.session_id))) throw unavailable();
+      if (practice.session_id !== jobId) await deleteAnalysis(jobId);
       return practice;
     }
     const practice =
       (await link(record.jobId ?? (await upload('hold')))) ?? (await link(await upload('hold')));
-    if (!practice)
-      throw new ApplicationError(
-        'NOT_FOUND',
-        'The analysis is unavailable. Save again to retry.',
-        404
-      );
+    if (!practice) throw unavailable();
     await remove();
     return { job_id: practice.session_id!, practice };
   }

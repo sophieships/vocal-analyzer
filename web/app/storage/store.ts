@@ -46,6 +46,18 @@ import {
 } from './session-delete';
 import { putEditedTranscript } from './edited-transcripts';
 
+const unreadable = () =>
+  new ApplicationError('RECORDING_UNREADABLE', 'The saved recording could not be read.');
+
+function recordingAudioId(row: StoredJob | SessionRow, id: string) {
+  if (
+    !row.audioId ||
+    ('job' in row ? row.job?.id !== id : row.session?.id !== id || !row.session.has_audio)
+  )
+    throw unreadable();
+  return row.audioId;
+}
+
 export interface StoreOptions {
   name?: string;
   indexedDB?: IDBFactory;
@@ -212,17 +224,21 @@ export class BrowserStore implements StoreMembers {
     this.changed({ kind: 'jobs', id: job.id });
     return job.id;
   }
+  // A restored analysis may have only a session. Check its file outside the IndexedDB
+  // transaction so a missing or unreadable recording never releases the take log.
   async hasAnalysis(id: string): Promise<boolean> {
-    return transaction(
-      this.database,
-      ['jobs', 'sessions'],
-      'readonly',
-      async (tx) =>
-        !!(
-          (await request(tx.objectStore('jobs').get(id))) ||
-          (await request(tx.objectStore('sessions').get(id)))
-        )
-    );
+    const row =
+      (await this.read<StoredJob>('jobs', id)) ?? (await this.read<SessionRow>('sessions', id));
+    if (!row) return false;
+    try {
+      const audio = await this.blobs.get(recordingAudioId(row, id));
+      if (!audio?.size) throw unreadable();
+      await audio.slice(0, 1).arrayBuffer();
+    } catch (error) {
+      if (error instanceof DOMException && error.name === 'NotFoundError') throw unreadable();
+      throw error;
+    }
+    return true;
   }
   async getJob(id: string, includeResult = true): Promise<Contracts['Job']> {
     const row = await this.read<StoredJob>('jobs', id);
@@ -253,8 +269,11 @@ export class BrowserStore implements StoreMembers {
         const row = await request(jobs.get(id));
         if (row && claimed(row)) this.claims.watch(id);
         // A finished analysis restored from a backup has only its session.
-        if (!row && (await request(tx.objectStore('sessions').getKey(id))) === undefined)
-          return missing('Job', id);
+        if (!row) {
+          const saved = await request(tx.objectStore('sessions').get(id));
+          if (!saved) return missing('Job', id);
+          recordingAudioId(saved, id);
+        }
         if (!row || !['held', 'error'].includes(validate('Job', row.job).status))
           throw new ApplicationError('JOB_STATE', 'This recording was already submitted.', 409, {
             status: row?.job.status ?? 'done',
