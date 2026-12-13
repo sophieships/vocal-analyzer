@@ -13,22 +13,34 @@ use crate::InvalidArgument;
 use crate::fft::Complex;
 
 const RADIX: f64 = 2.0;
+const BOUNDS: InvalidArgument = InvalidArgument("Invalid companion matrix dimensions");
 
 /// `np.roots(p)`: the roots of `p[0] x**n + ... + p[n]`, one per degree, with a zero
-/// root for each trailing zero coefficient.
+/// root for each trailing zero coefficient. Constants and empty inputs have no roots.
+///
+/// # Errors
+/// Rejects non-finite coefficients or normalization, insufficient space for the matrix
+/// or roots, and failures of balancing or QR convergence.
 pub fn roots(p: &[f64]) -> Result<Vec<Complex>, InvalidArgument> {
-    let Some(first) = p.iter().position(|&c| c != 0.0) else {
+    let mut coefficients = p.iter();
+    let Some(&leading) = coefficients.find(|&&c| c != 0.0) else {
         return Ok(Vec::new());
     };
-    let last = p.iter().rposition(|&c| c != 0.0).unwrap_or(first);
-    let trailing_zeros = p.len() - last - 1;
-    let p = &p[first..=last];
-    let mut result = if p.len() > 1 {
-        companion_eigenvalues(p)?
-    } else {
-        Vec::new()
-    };
-    result.extend(std::iter::repeat_n(Complex::new(0.0, 0.0), trailing_zeros));
+    let rest = coefficients.as_slice();
+    let trailing_zeros = rest.iter().rev().take_while(|&&c| c == 0.0).count();
+    let (tail, _) = rest.split_at(rest.len() - trailing_zeros);
+    if !leading.is_finite() {
+        return Err(InvalidArgument("Non-finite leading coefficient"));
+    }
+    let mut result = Vec::new();
+    result
+        .try_reserve_exact(rest.len())
+        .map_err(|_| InvalidArgument("Insufficient memory for polynomial roots"))?;
+    result.resize(rest.len(), Complex::default());
+    if !tail.is_empty() {
+        let (nonzero, _) = result.split_at_mut(tail.len());
+        companion_eigenvalues(leading, tail, nonzero)?;
+    }
     Ok(result)
 }
 
@@ -42,9 +54,11 @@ pub fn autocorrelation(x: &[f64], max_lag: usize) -> Vec<f64> {
     };
     (0..lags)
         .map(|lag| {
-            x[lag..]
+            let (_, later) = x.split_at(lag);
+            let (earlier, _) = x.split_at(later.len());
+            later
                 .iter()
-                .zip(x)
+                .zip(earlier)
                 .fold(0.0, |acc, (later, earlier)| acc + later * earlier)
         })
         .collect()
@@ -52,123 +66,158 @@ pub fn autocorrelation(x: &[f64], max_lag: usize) -> Vec<f64> {
 
 /// Eigenvalues of `np.roots`'s companion matrix: first row `-p[1:] / p[0]`, ones on the
 /// subdiagonal.
-fn companion_eigenvalues(p: &[f64]) -> Result<Vec<Complex>, InvalidArgument> {
-    let n = p.len() - 1;
-    let mut h = vec![0.0; n * n];
-    for (j, &coefficient) in p[1..].iter().enumerate() {
-        h[j] = -coefficient / p[0];
+fn companion_eigenvalues(
+    leading: f64,
+    tail: &[f64],
+    roots: &mut [Complex],
+) -> Result<(), InvalidArgument> {
+    let n = tail.len();
+    let cells = n
+        .checked_mul(n)
+        .ok_or(InvalidArgument("Companion matrix is too large"))?;
+    let mut h = Vec::new();
+    h.try_reserve_exact(cells)
+        .map_err(|_| InvalidArgument("Insufficient memory for companion matrix"))?;
+    for &coefficient in tail {
+        let normalized = -coefficient / leading;
+        if !normalized.is_finite() {
+            return Err(InvalidArgument("Non-finite companion matrix"));
+        }
+        h.push(normalized);
     }
-    for i in 1..n {
-        h[i * n + i - 1] = 1.0;
+    h.resize(cells, 0.0);
+    // The subdiagonal starts at row 1, column 0 and advances one row and one column.
+    for entry in h.iter_mut().skip(n).step_by(n + 1) {
+        *entry = 1.0;
     }
-    balance(&mut h, n);
-    hqr(&mut h, n)
+    balance(&mut h, n)?;
+    hqr(&mut h, roots)
 }
 
 /// EISPACK `balanc` without its permutation step, which never fires on a companion
 /// matrix: every row but the first and every column but the last has a subdiagonal one,
 /// and the first row's and last column's shared entry is `-p[n] / p[0] != 0`.
-fn balance(h: &mut [f64], n: usize) {
+fn balance(h: &mut [f64], n: usize) -> Result<(), InvalidArgument> {
     let sqrdx = RADIX * RADIX;
     let mut converged = false;
     while !converged {
         converged = true;
         for i in 0..n {
-            let mut c = 0.0;
-            let mut r = 0.0;
-            for j in (0..n).filter(|&j| j != i) {
-                c += h[j * n + i].abs();
-                r += h[i * n + j].abs();
+            // Scaling preserves the companion matrix's sparsity. Only the first
+            // row and subdiagonal contribute to the off-diagonal norms.
+            let (first, _) = h.split_at(n);
+            let r = if i == 0 {
+                first.iter().skip(1).map(|v| v.abs()).sum()
+            } else {
+                h.get(i * n + i - 1).ok_or(BOUNDS)?.abs()
+            };
+            let mut c = if i == 0 {
+                0.0
+            } else {
+                first.get(i).ok_or(BOUNDS)?.abs()
+            };
+            if i + 1 < n {
+                c += h.get((i + 1) * n + i).ok_or(BOUNDS)?.abs();
             }
             if c == 0.0 || r == 0.0 {
                 continue;
             }
-            let mut g = r / RADIX;
+            let lower = r / RADIX;
             let mut f = 1.0;
             let s = c + r;
-            while c < g {
+            while c < lower {
                 f *= RADIX;
                 c *= sqrdx;
             }
-            g = r * RADIX;
-            while c >= g {
+            // Summing or scaling finite entries can overflow.
+            // Dividing an infinite column norm by the radix would never terminate.
+            if !c.is_finite() || !r.is_finite() {
+                return Err(InvalidArgument("Cannot balance companion matrix"));
+            }
+            let upper = r * RADIX;
+            while c >= upper {
                 f /= RADIX;
                 c /= sqrdx;
             }
+            let g = 1.0 / f;
+            if !f.is_finite() || !g.is_finite() {
+                return Err(InvalidArgument("Cannot balance companion matrix"));
+            }
             if (c + r) / f < 0.95 * s {
                 converged = false;
-                let g = 1.0 / f;
-                for j in 0..n {
-                    h[i * n + j] *= g;
+                for value in h.get_mut(i * n..(i + 1) * n).ok_or(BOUNDS)? {
+                    *value *= g;
                 }
-                for j in 0..n {
-                    h[j * n + i] *= f;
+                for value in h.iter_mut().skip(i).step_by(n) {
+                    *value *= f;
                 }
             }
         }
     }
+    Ok(())
 }
 
-/// EISPACK `hqr`: the eigenvalues of the upper Hessenberg `h` (row-major, `n` by `n`),
-/// which it overwrites, in the order they deflate.
-fn hqr(h: &mut [f64], n: usize) -> Result<Vec<Complex>, InvalidArgument> {
-    let at = |i: usize, j: usize| i * n + j;
-    let mut wr = vec![0.0; n];
-    let mut wi = vec![0.0; n];
+/// Adjacent diagonal entries and the two off-diagonal entries between them.
+fn diagonal_pair(h: &[f64], n: usize, i: usize) -> Result<[[f64; 2]; 2], InvalidArgument> {
+    let (top, bottom) = h.get(i * n..(i + 2) * n).ok_or(BOUNDS)?.split_at(n);
+    let pair = |row: &[f64]| row.get(i..)?.first_chunk::<2>().copied();
+    Ok([pair(top).ok_or(BOUNDS)?, pair(bottom).ok_or(BOUNDS)?])
+}
+
+/// EISPACK `hqr` overwrites the upper Hessenberg matrix. Each deflation fills
+/// the last one or two slots of the active prefix, preserving the original stride.
+fn hqr(h: &mut [f64], roots: &mut [Complex]) -> Result<(), InvalidArgument> {
+    let n = roots.len();
     let mut norm = 0.0;
-    for i in 0..n {
-        for j in i.saturating_sub(1)..n {
-            norm += h[at(i, j)].abs();
+    for (i, row) in h.chunks_exact(n).enumerate() {
+        for value in row.iter().skip(i.saturating_sub(1)) {
+            norm += value.abs();
         }
     }
     let mut t = 0.0;
+    // The allocation of n² f64 entries bounds both the stride offsets and 30 * n.
     let mut itn = 30 * n;
-    // `en` counts the rows still active, so the active block is rows `0..en`.
-    let mut en = n;
-    while en > 0 {
-        let e = en - 1;
+    let mut active = roots;
+    while let Some((last, rest)) = active.split_last_mut() {
+        let e = rest.len();
         let mut its = 0;
         loop {
             // Look for a single small subdiagonal element.
             let mut l = e;
             while l > 0 {
-                let mut s = h[at(l - 1, l - 1)].abs() + h[at(l, l)].abs();
+                let [[a, _], [b, d]] = diagonal_pair(h, n, l - 1)?;
+                let mut s = a.abs() + d.abs();
                 if s == 0.0 {
                     s = norm;
                 }
-                if s + h[at(l, l - 1)].abs() == s {
+                if s + b.abs() == s {
                     break;
                 }
                 l -= 1;
             }
-            let mut x = h[at(e, e)];
             if l == e {
-                wr[e] = x + t;
-                wi[e] = 0.0;
-                en -= 1;
+                *last = Complex::new(h.get(e * n + e).ok_or(BOUNDS)? + t, 0.0);
+                active = rest;
                 break;
             }
             let na = e - 1;
-            let mut y = h[at(na, na)];
-            let mut w = h[at(e, na)] * h[at(na, e)];
+            let [[mut y, upper], [lower, mut x]] = diagonal_pair(h, n, na)?;
+            let mut w = lower * upper;
             if l == na {
+                let (previous, remaining) = rest.split_last_mut().ok_or(BOUNDS)?;
                 let p = (y - x) / 2.0;
                 let q = p * p + w;
                 let zz = q.abs().sqrt();
                 let x = x + t;
                 if q >= 0.0 {
                     let zz = p + zz.copysign(p);
-                    wr[na] = x + zz;
-                    wr[e] = if zz == 0.0 { wr[na] } else { x - w / zz };
-                    wi[na] = 0.0;
-                    wi[e] = 0.0;
+                    *previous = Complex::new(x + zz, 0.0);
+                    *last = Complex::new(if zz == 0.0 { previous.re } else { x - w / zz }, 0.0);
                 } else {
-                    wr[na] = x + p;
-                    wr[e] = x + p;
-                    wi[na] = zz;
-                    wi[e] = -zz;
+                    *previous = Complex::new(x + p, zz);
+                    *last = previous.conj();
                 }
-                en -= 2;
+                active = remaining;
                 break;
             }
             if itn == 0 {
@@ -177,41 +226,45 @@ fn hqr(h: &mut [f64], n: usize) -> Result<Vec<Complex>, InvalidArgument> {
             if its == 10 || its == 20 {
                 // Exceptional shift.
                 t += x;
-                for i in 0..=e {
-                    h[at(i, i)] -= x;
+                for diagonal in h.iter_mut().step_by(n + 1).take(e + 1) {
+                    *diagonal -= x;
                 }
-                let s = h[at(e, na)].abs() + h[at(na, na - 1)].abs();
+                let s = lower.abs() + h.get(na * n + na - 1).ok_or(BOUNDS)?.abs();
                 x = 0.75 * s;
                 y = x;
                 w = -0.4375 * s * s;
             }
             its += 1;
             itn -= 1;
-            double_shift_step(h, n, l, e, x, y, w);
+            double_shift_step(h, n, l, e, x, y, w)?;
         }
     }
-    Ok(wr
-        .into_iter()
-        .zip(wi)
-        .map(|(re, im)| Complex::new(re, im))
-        .collect())
+    Ok(())
 }
 
 /// One Francis double-shift QR step on rows and columns `l..=e` of `h`, with the shift
 /// given by `x`, `y` and `w` as `hqr` forms them.
-fn double_shift_step(h: &mut [f64], n: usize, l: usize, e: usize, x: f64, y: f64, w: f64) {
-    let at = |i: usize, j: usize| i * n + j;
+fn double_shift_step(
+    h: &mut [f64],
+    n: usize,
+    l: usize,
+    e: usize,
+    x: f64,
+    y: f64,
+    w: f64,
+) -> Result<(), InvalidArgument> {
+    let h = h.get_mut(..(e + 1) * n).ok_or(BOUNDS)?;
     let na = e - 1;
     // Look for two consecutive small subdiagonal elements.
     let mut m = e - 2;
     let (mut p, mut q, mut r);
     loop {
-        let zz = h[at(m, m)];
+        let [[zz, upper], [lower, next]] = diagonal_pair(h, n, m)?;
         let rr = x - zz;
         let ss = y - zz;
-        p = (rr * ss - w) / h[at(m + 1, m)] + h[at(m, m + 1)];
-        q = h[at(m + 1, m + 1)] - zz - rr - ss;
-        r = h[at(m + 2, m + 1)];
+        p = (rr * ss - w) / lower + upper;
+        q = next - zz - rr - ss;
+        r = *h.get((m + 2) * n + m + 1).ok_or(BOUNDS)?;
         let s = p.abs() + q.abs() + r.abs();
         p /= s;
         q /= s;
@@ -219,27 +272,36 @@ fn double_shift_step(h: &mut [f64], n: usize, l: usize, e: usize, x: f64, y: f64
         if m == l {
             break;
         }
-        let tst1 = p.abs() * (h[at(m - 1, m - 1)].abs() + zz.abs() + h[at(m + 1, m + 1)].abs());
-        if tst1 + h[at(m, m - 1)].abs() * (q.abs() + r.abs()) == tst1 {
+        let [[prev, _], [below, _]] = diagonal_pair(h, n, m - 1)?;
+        let tst1 = p.abs() * (prev.abs() + zz.abs() + next.abs());
+        if tst1 + below.abs() * (q.abs() + r.abs()) == tst1 {
             break;
         }
         m -= 1;
     }
     for i in m + 2..=e {
-        h[at(i, i - 2)] = 0.0;
+        let row = h.get_mut(i * n..(i + 1) * n).ok_or(BOUNDS)?;
+        *row.get_mut(i - 2).ok_or(BOUNDS)? = 0.0;
         if i != m + 2 {
-            h[at(i, i - 3)] = 0.0;
+            *row.get_mut(i - 3).ok_or(BOUNDS)? = 0.0;
         }
     }
     for k in m..=na {
-        let notlas = k != na;
-        // The reflector's scale; the first step's vector was scaled by the search above.
+        // Apply the reflector to rows k and k+1, and to k+2 until the last step.
+        let rows = h.get_mut(k * n..).ok_or(BOUNDS)?;
+        let (top, rest) = rows.split_at_mut(n);
+        let (middle, rest) = rest.split_at_mut(n);
+        let bottom = rest.get_mut(..n);
+        // The first vector was scaled by the search above.
         let scale = if k == m {
             None
         } else {
-            p = h[at(k, k - 1)];
-            q = h[at(k + 1, k - 1)];
-            r = if notlas { h[at(k + 2, k - 1)] } else { 0.0 };
+            p = *top.get(k - 1).ok_or(BOUNDS)?;
+            q = *middle.get(k - 1).ok_or(BOUNDS)?;
+            r = match &bottom {
+                Some(row) => *row.get(k - 1).ok_or(BOUNDS)?,
+                None => 0.0,
+            };
             let scale = p.abs() + q.abs() + r.abs();
             if scale == 0.0 {
                 continue;
@@ -251,8 +313,11 @@ fn double_shift_step(h: &mut [f64], n: usize, l: usize, e: usize, x: f64, y: f64
         };
         let s = (p * p + q * q + r * r).sqrt().copysign(p);
         match scale {
-            Some(scale) => h[at(k, k - 1)] = -s * scale,
-            None if l != m => h[at(k, k - 1)] = -h[at(k, k - 1)],
+            Some(scale) => *top.get_mut(k - 1).ok_or(BOUNDS)? = -s * scale,
+            None if l != m => {
+                let sub = top.get_mut(k - 1).ok_or(BOUNDS)?;
+                *sub = -*sub;
+            }
             None => {}
         }
         p += s;
@@ -262,30 +327,40 @@ fn double_shift_step(h: &mut [f64], n: usize, l: usize, e: usize, x: f64, y: f64
         q /= p;
         r /= p;
         let last_row = e.min(k + 3);
-        if notlas {
-            for j in k..=e {
-                let p = h[at(k, j)] + q * h[at(k + 1, j)] + r * h[at(k + 2, j)];
-                h[at(k, j)] -= p * xk;
-                h[at(k + 1, j)] -= p * yk;
-                h[at(k + 2, j)] -= p * zk;
+        let a = top.get_mut(k..=e).ok_or(BOUNDS)?;
+        let b = middle.get_mut(k..=e).ok_or(BOUNDS)?;
+        // A column update starts at column k and advances by the full row stride.
+        // Its last chunk contains only the two or three entries being updated.
+        if let Some(bottom) = bottom {
+            let c = bottom.get_mut(k..=e).ok_or(BOUNDS)?;
+            for ((a, b), c) in a.iter_mut().zip(b).zip(c) {
+                let p = *a + q * *b + r * *c;
+                *a -= p * xk;
+                *b -= p * yk;
+                *c -= p * zk;
             }
-            for i in l..=last_row {
-                let p = xk * h[at(i, k)] + yk * h[at(i, k + 1)] + zk * h[at(i, k + 2)];
-                h[at(i, k)] -= p;
-                h[at(i, k + 1)] -= p * q;
-                h[at(i, k + 2)] -= p * r;
+            let columns = h.get_mut(l * n + k..last_row * n + k + 3).ok_or(BOUNDS)?;
+            for row in columns.chunks_mut(n) {
+                let [a, b, c] = row.first_chunk_mut::<3>().ok_or(BOUNDS)?;
+                let p = xk * *a + yk * *b + zk * *c;
+                *a -= p;
+                *b -= p * q;
+                *c -= p * r;
             }
         } else {
-            for j in k..=e {
-                let p = h[at(k, j)] + q * h[at(k + 1, j)];
-                h[at(k, j)] -= p * xk;
-                h[at(k + 1, j)] -= p * yk;
+            for (a, b) in a.iter_mut().zip(b) {
+                let p = *a + q * *b;
+                *a -= p * xk;
+                *b -= p * yk;
             }
-            for i in l..=last_row {
-                let p = xk * h[at(i, k)] + yk * h[at(i, k + 1)];
-                h[at(i, k)] -= p;
-                h[at(i, k + 1)] -= p * q;
+            let columns = h.get_mut(l * n + k..last_row * n + k + 2).ok_or(BOUNDS)?;
+            for row in columns.chunks_mut(n) {
+                let [a, b] = row.first_chunk_mut::<2>().ok_or(BOUNDS)?;
+                let p = xk * *a + yk * *b;
+                *a -= p;
+                *b -= p * q;
             }
         }
     }
+    Ok(())
 }
