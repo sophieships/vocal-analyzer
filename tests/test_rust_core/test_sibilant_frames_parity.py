@@ -1,15 +1,12 @@
-"""The Rust sibilant frame decisions reproduce ``engine/sibilants.py``, which saved analysis runs.
+"""Check the shared Rust sibilant decisions against ``benchmarks/sibilants.py``.
 
-The live accumulator builds each frame's spectral view, decides whether it is a sibilant
-candidate and groups candidates into segments with ports of the engine's
-``build_sibilant_frame_view``, ``decide_sibilant_candidate_frame`` and
-``form_sibilant_segments``. These tests hold the binding's ports to the engine's
-functions:
+Both live and saved analysis classify frames and group candidates into segments in Rust.
+These tests compare the binding with the Python reference on three sets of inputs.
 
-- on every 25 ms frame ending at a 20 ms hop of the 20 ms replay streams (the frames the
-  analyzer cuts), decided against the frame's own high-band power as the trailing peak;
-- on the segments those candidates form, per stream;
-- on constructed inputs: the candidate frame's constructor, each segment rule with its
+- Every 25 ms frame ending at a 20 ms hop of the 20 ms replay streams (the frames the
+  analyzer cuts), decided against the frame's own high-band power as the trailing peak.
+- The segments those candidates form in each stream.
+- Constructed inputs covering the candidate frame constructor, each segment rule with its
   input exactly at the limit, the decision's ``voiced_times`` keyword, and frames too
   short or flat for a spectrum.
 

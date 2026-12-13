@@ -1,13 +1,8 @@
 //! Shared live and batch sibilant frame and segment decisions.
 //!
-//! Port of the parts of `benchmarks/sibilants.py` that
-//! the live accumulator uses: `MIN_SAMPLE_RATE_HZ`, `SibilantCandidateFrame`,
-//! `build_sibilant_frame_view` (with `sibilant_frame_frequency_view`, `_band_power` and
-//! `_zero_crossing_rate`), `decide_sibilant_candidate_frame` (with
-//! `sibilant_spectral_moments` and `_band_flatness`), `form_sibilant_segments` (with
-//! `merge_sibilant_candidate_frames`) and `aggregate_sibilant_segments` (with
-//! `_segment_median`). Saved analysis keeps calling the Python; this copy is held to it by
-//! `tests/test_rust_core/test_sibilant_frames_parity.py` (ADR 0012, Risks).
+//! Live and saved analysis use the same frame classification and segment
+//! aggregation. The parity tests compare these decisions with the reference
+//! in `benchmarks/sibilants.py`.
 //!
 //! Callers apply the voicing veto before classifying a frame.
 //!
@@ -108,8 +103,8 @@ fn zero_crossing_rate(frame: &[f64], sample_rate_hz: f64) -> f64 {
         return 0.0;
     }
     let crossings = frame
-        .windows(2)
-        .filter(|pair| pair[1].is_sign_negative() != pair[0].is_sign_negative())
+        .array_windows::<2>()
+        .filter(|[left, right]| left.is_sign_negative() != right.is_sign_negative())
         .count();
     crossings as f64 / (frame.len() as f64 / sample_rate_hz)
 }
@@ -166,13 +161,16 @@ fn band_flatness(freqs: &[f64], power: &[f64]) -> f64 {
 }
 
 /// `sibilant_spectral_moments`: center of gravity, spread, skewness and kurtosis of the
-/// power between `low_hz` and `high_hz`.
+/// power between `low_hz` and `high_hz`. Each frequency must have one power value.
 pub fn sibilant_spectral_moments(
     freqs: &[f64],
     power: &[f64],
     low_hz: f64,
     high_hz: f64,
 ) -> Option<(f64, f64, f64, f64)> {
+    if freqs.len() != power.len() {
+        return None;
+    }
     let band_power = band(freqs, power, low_hz, high_hz);
     if band_power.is_empty() {
         return None;
@@ -295,14 +293,13 @@ fn merge_sibilant_candidate_frames(
     ordered.sort_by(|a, b| a.start_time.total_cmp(&b.start_time));
     let mut groups: Vec<Vec<SibilantCandidateFrame>> = Vec::new();
     for frame in ordered {
-        match groups.last_mut() {
-            Some(group)
-                if frame.start_time - group[group.len() - 1].end_time
-                    <= MAX_SEGMENT_GAP_S + 1e-9 =>
-            {
-                group.push(frame);
-            }
-            _ => groups.push(vec![frame]),
+        if let Some(group) = groups.last_mut()
+            && let Some(previous) = group.last()
+            && frame.start_time - previous.end_time <= MAX_SEGMENT_GAP_S + 1e-9
+        {
+            group.push(frame);
+        } else {
+            groups.push(vec![frame]);
         }
     }
     groups
@@ -313,8 +310,8 @@ pub fn form_sibilant_segments(frames: &[SibilantCandidateFrame]) -> Vec<Sibilant
     merge_sibilant_candidate_frames(frames)
         .into_iter()
         .filter_map(|group| {
-            let start_time = group[0].start_time;
-            let end_time = group[group.len() - 1].end_time;
+            let start_time = group.first()?.start_time;
+            let end_time = group.last()?.end_time;
             if end_time - start_time < MIN_SEGMENT_DURATION_S {
                 return None;
             }
@@ -337,24 +334,17 @@ pub fn form_sibilant_segments(frames: &[SibilantCandidateFrame]) -> Vec<Sibilant
 /// `np.median` over the segments of each segment's median of `field`.
 pub(crate) fn median_of_medians(
     segments: &[SibilantSegment],
-    field: impl Fn(&SibilantCandidateFrame) -> f64,
-) -> f64 {
-    let medians: Vec<f64> = segments
-        .iter()
-        .map(|segment| median(&segment.frames.iter().map(&field).collect::<Vec<f64>>()))
-        .collect();
-    median(&medians)
-}
-
-/// The median over segments of each segment's median center of gravity, spread, skewness
-/// and kurtosis.
-fn segment_moment_medians(segments: &[SibilantSegment]) -> [f64; 4] {
-    [
-        median_of_medians(segments, |frame| frame.center_of_gravity_hz),
-        median_of_medians(segments, |frame| frame.spread_hz),
-        median_of_medians(segments, |frame| frame.skewness),
-        median_of_medians(segments, |frame| frame.kurtosis),
-    ]
+    field: impl Fn(&SibilantCandidateFrame) -> Option<f64>,
+) -> Option<f64> {
+    let mut medians = Vec::with_capacity(segments.len());
+    for segment in segments {
+        let mut values = Vec::with_capacity(segment.frames.len());
+        for frame in &segment.frames {
+            values.push(field(frame)?);
+        }
+        medians.push(median(&values));
+    }
+    Some(median(&medians))
 }
 
 /// Aggregate per-segment spectral moments into a `SibilantResult`.
@@ -373,7 +363,10 @@ pub fn aggregate_sibilant_segments_unrounded(
     if segments.is_empty() {
         return None;
     }
-    let [center_of_gravity_hz, spread_hz, skewness, kurtosis] = segment_moment_medians(segments);
+    let center_of_gravity_hz = median_of_medians(segments, |f| Some(f.center_of_gravity_hz))?;
+    let spread_hz = median_of_medians(segments, |f| Some(f.spread_hz))?;
+    let skewness = median_of_medians(segments, |f| Some(f.skewness))?;
+    let kurtosis = median_of_medians(segments, |f| Some(f.kurtosis))?;
     // Python's builtin `sum` before 3.12: sequential from 0. From 3.12 it is compensated;
     // the parity bound covers both orders.
     let mut total_duration_s = 0.0;
