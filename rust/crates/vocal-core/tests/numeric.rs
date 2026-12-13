@@ -51,6 +51,7 @@ fn mean_and_std_divide_by_the_count() {
 #[test]
 fn median_takes_the_middle_value_or_the_mean_of_the_middle_pair() {
     assert_eq!(median(&PITCHES), 181.0);
+    assert_eq!(median(&[-0.0]).to_bits(), 0.0_f64.to_bits());
     assert_eq!(median(&PITCHES[..4]), 181.25);
     assert!(median(&[1.0, f64::NAN, 2.0]).is_nan());
 }
