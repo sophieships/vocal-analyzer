@@ -3,8 +3,6 @@
 from __future__ import annotations
 
 import json
-import os
-import shutil
 import subprocess
 from pathlib import Path
 
@@ -19,6 +17,7 @@ from benchmarks.resonance_scale.reference import (
     voiced_harmonic_frames,
 )
 from tests.test_rust_core.replay import REPO
+from tests.test_rust_core.wasm import WASM, wasm_node
 from vocal_analyzer.engine.pitch import extract_pitch_frame_track
 
 SAMPLE = REPO / "web/app/sample/sample.wav"
@@ -99,12 +98,7 @@ def test_scale_rejects_nonfinite_pitch_time() -> None:
 
 @pytest.mark.requires_node
 def test_saved_bit_identity_and_wasm_cleanup(tmp_path: Path) -> None:
-    wasm = Path(os.environ.get("VOCAL_CORE_WASM", REPO / "web/vocal-core/vocal_core_wasm.wasm"))
-    node = shutil.which("node")
-    if not node or not wasm.is_file():
-        if os.environ.get("VOCAL_REQUIRE_RUST_CORE") == "1":
-            pytest.fail("Node and VOCAL_CORE_WASM are required")
-        pytest.skip("Missing Node or WASM module")
+    node = wasm_node()
     sound = parselmouth.Sound(str(SAMPLE))
     track = extract_pitch_frame_track(sound, time_step=0.01)
     pcm = sound.values[0]
@@ -119,7 +113,7 @@ def test_saved_bit_identity_and_wasm_cleanup(tmp_path: Path) -> None:
 import assert from 'node:assert/strict';
 import {{readFileSync, writeFileSync}} from 'node:fs';
 import {{loadVocalCore}} from '{REPO / "web/vocal-core/vocal-core.ts"}';
-const core = await loadVocalCore(await WebAssembly.compile(readFileSync('{wasm.resolve()}')));
+const core = await loadVocalCore(await WebAssembly.compile(readFileSync('{WASM}')));
 const bytes = readFileSync('input.bin');
 const data = new Float64Array(bytes.buffer, bytes.byteOffset, bytes.byteLength / 8);
 const pcm = data.subarray(0, {len(pcm)});

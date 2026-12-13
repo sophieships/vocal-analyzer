@@ -1,7 +1,6 @@
 """Replay the Python exercise profiles captured before the port through both bindings."""
 
 import json
-import os
 import subprocess
 from pathlib import Path
 
@@ -9,8 +8,8 @@ import pytest
 from vocal_analyzer_core import exercise_target_profile_json
 
 from tests.test_rust_core.replay import REPO
+from tests.test_rust_core.wasm import WASM, wasm_node
 
-WASM = os.environ.get("VOCAL_CORE_WASM", REPO / "web/vocal-core/vocal_core_wasm.wasm")
 RUNNER = """
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -59,7 +58,7 @@ def test_exercise_targets_against_python_and_wasm():
 
 def _wasm(requests):
     result = subprocess.run(
-        ["node", "--input-type=module", "-e", RUNNER, WASM],
+        [wasm_node(), "--input-type=module", "-e", RUNNER, WASM],
         input=json.dumps(requests),
         cwd=REPO,
         capture_output=True,

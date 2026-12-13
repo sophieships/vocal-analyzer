@@ -14,7 +14,7 @@ import vocal_analyzer_core
 
 from benchmarks.praat_cpps import extract_cpps
 from tests.test_rust_core.replay import REPO
-from tests.test_rust_core.test_wasm_bit_identity import WASM, _node
+from tests.test_rust_core.wasm import WASM, wasm_node
 
 SAMPLE = REPO / "web/app/sample/sample.wav"
 
@@ -109,7 +109,7 @@ process.stdout.write(JSON.stringify(results));
         encoding="utf-8",
     )
     result = subprocess.run(
-        [_node(), str(script), str(WASM)],
+        [wasm_node(), str(script), str(WASM)],
         input=json.dumps(paths),
         text=True,
         stdout=subprocess.PIPE,

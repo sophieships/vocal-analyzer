@@ -3,8 +3,6 @@
 from __future__ import annotations
 
 import json
-import os
-import shutil
 import subprocess
 from pathlib import Path
 
@@ -13,14 +11,10 @@ import parselmouth
 import pytest
 import vocal_analyzer_core as vc
 
+from tests.test_rust_core.wasm import WASM, wasm_node
+
 REPO = Path(__file__).resolve().parents[2]
 SAMPLE_WAV = REPO / "web/app/sample/sample.wav"
-WASM_PATH = Path(
-    os.environ.get(
-        "VOCAL_CORE_WASM",
-        REPO / "web/vocal-core/vocal_core_wasm.wasm",
-    )
-)
 
 
 def _harmonic_tone(
@@ -84,12 +78,7 @@ def test_fixed_lag_smoother_matches_offline_viterbi_on_real_speech() -> None:
 
 @pytest.mark.requires_node
 def test_fixed_lag_smoother_is_bit_identical_in_wasm_and_frees_cleanly(tmp_path: Path) -> None:
-    node = shutil.which("node")
-    if node is None or not WASM_PATH.is_file():
-        missing = "node" if node is None else f"{WASM_PATH} (make rust-wasm)"
-        if os.environ.get("VOCAL_REQUIRE_RUST_CORE") == "1":
-            pytest.fail(f"VOCAL_REQUIRE_RUST_CORE=1, but {missing} is missing.", pytrace=False)
-        pytest.skip(f"{missing} is missing")
+    node = wasm_node()
 
     sound = parselmouth.Sound(str(SAMPLE_WAV)).convert_to_mono().resample(16000.0)
     samples = np.asarray(sound.values[0][:32000], dtype=np.float64)
@@ -108,7 +97,7 @@ def test_fixed_lag_smoother_is_bit_identical_in_wasm_and_frees_cleanly(tmp_path:
 import {{ readFileSync }} from 'node:fs';
 import {{ loadVocalCore }} from '{(REPO / "web/vocal-core/vocal-core.ts").as_posix()}';
 
-const wasmBytes = readFileSync('{WASM_PATH.as_posix()}');
+const wasmBytes = readFileSync('{WASM.as_posix()}');
 const mod = await WebAssembly.compile(wasmBytes);
 const core = await loadVocalCore(mod);
 const raw = readFileSync('{pcm_path.as_posix()}');

@@ -27,6 +27,7 @@ cache-keys = [
     { file = "../vocal-core/Cargo.toml" },
     { file = "../vocal-core/assets/pvqd_voice_quality_v4.json" },
     { file = "../vocal-core/src/**/*.rs" },
+    { file = "../vocal-core/src/resonance_scale_templates_v1.bin" },
     { file = "../../Cargo.toml" },
     { file = "../../Cargo.lock" },
     { file = "../../rust-toolchain.toml" },

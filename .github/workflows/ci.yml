@@ -211,6 +211,7 @@ jobs:
         background: true
         if: github.event_name == 'pull_request' || matrix.python-version != '3.11'
         env:
+          VOCAL_REQUIRE_RUST_CORE: ${{ github.event_name == 'pull_request' && needs.changes.outputs.rust == 'true' && '1' || '0' }}
           VOCAL_REQUIRE_GOLDEN: "1"
         run: >
           scripts/ci_heavy.sh uv run pytest
