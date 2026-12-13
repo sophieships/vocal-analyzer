@@ -71,8 +71,6 @@ vocal-core/src/ring_buffer.rs missing_errors_doc 0bfae15c4bc9 2a644b4dd79c 450ae
 vocal-core/src/rolling_stats.rs expect_used 794c525e1c0b
 vocal-core/src/rolling_stats.rs missing_errors_doc 4809f9e97b63 ea183f7e7f96
 vocal-core/src/rolling_stats.rs missing_panics_doc dee37e9a26d9
-vocal-core/src/roots.rs indexing_slicing 18180fd8f7d9 199d7ea25696 199d7ea25696 1c84992c863e 1c867c10ebd7 2209c8c47ce4 3239baf764fb 378ef852ac74 381c9b64e4c4 3a899e2532ae 3a899e2532ae 3cda018856e1 40ca2cc5ef7e 40ca2cc5ef7e 40ca2cc5ef7e 4a2656ff9266 4e1c70c1da7e 515f29f270ae 55f2d71fe9be 597e39a694f6 7099745cd568 7099745cd568 72d845282c71 733f1ed6a3ac 733f1ed6a3ac 743a570be68f 743a570be68f 7457f66ff38e 77f50da35a6f 77f50da35a6f 781533f893a5 788408a60c23 7b505fce8c55 8be553fa533c 8be553fa533c 8be553fa533c 8d461dad7c06 9b6eac681c84 aaadbe9a0205 aaadbe9a0205 aac75990baa8 afd31b0a8dd1 afd31b0a8dd1 b973c2531445 b973c2531445 ba68b9eeab5b bc2125a916f4 bff7ea405743 c1131b547c1e c855b59bbb40 c855b59bbb40 c8aaf61c98b8 c8aaf61c98b8 c94e26f95332 c9c66bbdd04e c9c66bbdd04e cb92181c2e6d cb92181c2e6d cff10a855f14 cff10a855f14 e458c991bf55 e820c68a07ab e820c68a07ab f58fc43b3423 f74624755447 f978cf45a5f7 fb9dbcd052f2 fe2cefe9f79f
-vocal-core/src/roots.rs missing_errors_doc 7ffc88a7b9c7
 vocal-core/src/rounding.rs expect_used 512856968bbf 7f91298e4547
 vocal-core/src/rounding.rs missing_errors_doc e0be34b9996a
 vocal-core/src/rounding.rs missing_panics_doc 9284a9260407
