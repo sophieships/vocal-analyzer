@@ -69,6 +69,15 @@ pub unsafe extern "C" fn snapshot_clear(snapshot: *mut Snapshot) {
     unsafe { &mut *snapshot }.inner.clear_snapshot();
 }
 
+/// Forget prior audio after a gap or change of take, keeping the calibration.
+///
+/// # Safety
+/// `snapshot` is a live pointer from [`snapshot_new`].
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn snapshot_reset_input(snapshot: *mut Snapshot) {
+    unsafe { &mut *snapshot }.inner.reset_input();
+}
+
 /// Reserve `len` float32 samples for the next [`snapshot_accept_samples`] call.
 ///
 /// # Safety

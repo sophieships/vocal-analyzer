@@ -135,6 +135,10 @@ export class WasmSnapshotSession {
     this.#core.snapshot_clear(this.#live());
   }
 
+  resetInput(): void {
+    this.#core.snapshot_reset_input(this.#live());
+  }
+
   acceptSamples(samples: Float32Array): string {
     const handle = this.#live();
     const input = this.#core.snapshot_pcm_input(handle, samples.length) >>> 0;

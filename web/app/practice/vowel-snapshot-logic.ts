@@ -6,7 +6,7 @@ import type { Contracts } from '../application/contracts';
 import type {
   SnapshotCalibrationSummary,
   SnapshotMatchReading,
-} from '../resonance-snapshot-engine';
+} from '../application/vowel-snapshot';
 import { sameTask, taskText, type Task } from './snapshot-reference';
 
 type LiveResonanceScale = NonNullable<Contracts['RealtimePacket']['resonance_scale']>;
@@ -70,6 +70,12 @@ export function formatVowelBaselineCaption(
     : `${base} · Task changed — recalibrate for ${taskText(currentTask)}.`;
 }
 
+/** An uncertain frame breaks the hold. Older shifts must not survive the next clear reading. */
+export function recentShifts(previous: readonly number[], reading: SnapshotMatchReading) {
+  if (reading.confidence !== 'moderate' && reading.confidence !== 'high') return [];
+  return reading.shift_pct == null ? [] : [...previous, reading.shift_pct].slice(-5);
+}
+
 /** Median of recent shift samples (short ~100 ms window) to steady single-frame jitter. */
 export function medianShift(samples: readonly number[]): number | null {
   if (!samples.length) return null;
@@ -78,18 +84,14 @@ export function medianShift(samples: readonly number[]): number | null {
   return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
 }
 
-/** Real-time brightness shift line against a locked personal vowel baseline. */
+/** Pitch alone can move this estimate, so the sign describes only the measured shift. */
 export function formatVowelShiftReadout(
   smoothedShiftPct: number | null,
   latest: SnapshotMatchReading | null
 ): string {
-  if (smoothedShiftPct != null) {
-    if (Math.abs(smoothedShiftPct) < 0.5) return `Vowel shift: ${SIGNED(0)} (matching baseline)`;
-    return smoothedShiftPct > 0
-      ? `Vowel shift: ${SIGNED(smoothedShiftPct)} brighter than baseline`
-      : `Vowel shift: ${SIGNED(smoothedShiftPct)} darker than baseline`;
-  }
+  if (smoothedShiftPct != null) return `Vowel shift: ${SIGNED(smoothedShiftPct)} from baseline`;
   if (!latest) return 'Hold your vowel to read live brightness shift.';
+  if (latest.confidence === 'low') return 'Uncertain reading. Recalibrate with a wider glide.';
   if (latest.reason === 'insufficient_baseline_support') {
     return 'Outside calibrated pitch/harmonic support — recalibrate with a wider glide.';
   }

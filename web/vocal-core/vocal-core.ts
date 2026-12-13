@@ -47,6 +47,7 @@ export interface SnapshotSession {
   startCalibration(): void;
   finishCalibration(): string;
   clear(): void;
+  resetInput(): void;
   acceptSamples(samples: Float32Array): string;
   free(): void;
 }

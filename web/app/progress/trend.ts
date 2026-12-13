@@ -108,7 +108,9 @@ export function trendSection(input: TrendInput) {
   // The first visible recording can differ from a setup or method just outside the range.
   let boundary = -Infinity;
   const history = everyRecording.map((point, index) => {
-    const capture = sessions.get(point.id)?.audio_info;
+    const session = sessions.get(point.id);
+    const capture = session?.audio_info;
+    const lowConfidence = channel.key === 'f0' && session?.pitch_confidence === 'low';
     // Check past untagged uploads for known changes. Otherwise only the adjacent
     // pair decides whether to join the dots.
     const different =
@@ -122,11 +124,12 @@ export function trendSection(input: TrendInput) {
       (index > 0 && point.method !== everyRecording[index - 1].method)
     )
       boundary = Date.parse(point.t);
-    return { ...point, setup: warning?.kind, reason: warning?.reason };
+    return { ...point, setup: warning?.kind, reason: warning?.reason, lowConfidence };
   });
   const recordings = inRange(history);
   const transitions = recordings.filter((p) => p.setup === 'changed');
   const unknown = recordings.some((p) => p.setup === 'unknown');
+  const uncertain = recordings.some((p) => p.lowConfidence);
   const selected = recordings.flatMap((p) => sessions.get(p.id) ?? []);
   const practice = inRange(M.practiceSeries(M.clusterPractice(input.practiceRecords), channel.key));
   const rawBand = similarity || resonanceScale ? null : channelBand(channel, input.targets);
@@ -142,7 +145,7 @@ export function trendSection(input: TrendInput) {
 
   const header = sectionHeader({
     title:
-      transitions.length || unknown
+      transitions.length || unknown || uncertain
         ? channel.label + ' over time'
         : 'How your ' + noun + ' has moved',
     id: 'progress-trend-title',
@@ -234,7 +237,7 @@ export function trendSection(input: TrendInput) {
       fill: () => phoneLayout?.matches === false,
     });
   }
-  if (everyRecording.length === 1 && !similarity)
+  if (everyRecording.length === 1 && !similarity && !uncertain)
     notes.push('Your trend starts with your next recording.');
   const last = transitions.at(-1);
   if (last) {
@@ -252,7 +255,10 @@ export function trendSection(input: TrendInput) {
     notes.push(
       'Recording setup unknown. The line breaks where we can’t verify that the microphone stayed the same.'
     );
-  const variation = M.uncertainty(channel.key, selected);
+  if (uncertain) notes.push('Pitch readings with low confidence appear as separate dots.');
+  const variation = recordings.slice(-2).some((p) => p.lowConfidence)
+    ? null
+    : M.uncertainty(channel.key, selected);
   if (variation) notes.push(variation);
   if (methodBreaks(recordings)) {
     notes.push(

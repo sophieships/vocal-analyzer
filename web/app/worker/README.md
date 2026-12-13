@@ -32,13 +32,16 @@ with the saved tracks. A completed job clears its journal entry.
 
 The second stage computes acoustics, evidence, voice quality, timeline and presentation.
 Long harmonics transforms combine strided FFTs on the full recording’s frequency grid. PCM and tracks still grow with
-duration. Imports stop at thirty minutes or 128 MiB of stored audio. The scheduler retires workers above
-384 MiB of WASM memory and terminates active computation on cancellation.
+duration. Imports stop at thirty minutes or 128 MiB of stored audio. If a batch reports a
+WebAssembly heap over 384 MiB, the scheduler retires the worker once any vowel calibration
+and active operation end. Canceling an active analysis still terminates the worker immediately.
 
 For held Practice takes up to fifteen seconds without a speaker reference, capture
 supplies the same quantized samples as the WAV. Preview packets can be dropped.
-The worker prepares the report during recap. Save consumes the matching job's
-result or waits for work still running. Only the claimed job commits the report.
+The worker usually prepares the report during recap. Save consumes the matching
+job's result or waits for work still running. A locked vowel baseline shares the
+worker, so analysis waits for Save in that case. Discard can then delete the take
+without terminating the calibration. Only the claimed job commits the report.
 
 `reserveLive(signal?)` waits for the active batch, then grants exclusive ownership.
 Reservations made while the worker is leased wait their turn in request order, ahead of
@@ -72,6 +75,15 @@ and the next take run without a new worker boot. A cancel before `started`, a wo
 crash, an error response, an unreadable message, or a `close` that is not answered
 with `closed` within 30 s terminates the worker instead. Each take has its own session
 id, and a message for another id is ignored.
+
+**Personal vowel calibration** uses the same live WebAssembly instance. The
+installed UI starts the acoustic worker on the first calibration while its normal
+preview continues over the WebSocket. A MessagePort per calibration carries up
+to four outstanding PCM chunks and the lock request in order. Its replies stay
+separate from preview and Save. Each frame names its take so a late match cannot
+change the next take. Stop drops an unfinished calibration but keeps a locked
+session. Clear, recalibration or a sample rate change frees the session. Retiring
+the worker invalidates its baseline.
 
 Run lifecycle tests with:
 

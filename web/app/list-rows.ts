@@ -63,15 +63,16 @@ function trash(name: string, onPress: (opener: HTMLButtonElement) => void) {
 
 // The median pitch in its status ink over an inline band-scale; the scale's own head is hidden
 // in rows, so the status phrase is read out after the number.
-function pitchValue(
-  value: number | null | undefined,
-  targets: RowContext['targets'],
-  nearMargins: RowContext['nearMargins']
-) {
+function pitchValue(session: SessionSummary, { targets, nearMargins }: RowContext) {
+  const value = session.headlines?.f0;
   if (value == null || !isFinite(value)) return null;
+  const lowConfidence = session.pitch_confidence === 'low';
   const served = targets.pitch;
   const band = served ? { low: served.low, high: served.high } : null;
-  const reading = bandReading('pitch', value, band, 'Hz', { marginSt: nearMargins.pitch });
+  const reading = bandReading('pitch', value, band, 'Hz', {
+    marginSt: nearMargins.pitch,
+    approx: lowConfidence,
+  });
   return el('div', {
     class: 'va-row__value',
     children: [
@@ -80,12 +81,16 @@ function pitchValue(
         attrs: { 'data-status': reading.state },
         text: Math.round(value) + ' Hz',
       }),
-      reading.text ? el('span', { class: 'va-visually-hidden', text: ', ' + reading.text }) : null,
+      el('span', {
+        class: 'va-visually-hidden',
+        text: (lowConfidence ? ', lower confidence, ' : ', ') + reading.text,
+      }),
       bandScale({
         metric: 'pitch',
         size: 'inline',
         label: 'Pitch',
         value,
+        lowConfidence,
         band,
         reading,
         unit: 'Hz',
@@ -141,7 +146,7 @@ export function sessionRow(session: SessionSummary, ctx: RowContext) {
     : trash(name, (opener) => ctx.onDelete(session.id, { errored: false, opener }));
   return listRow('done', { 'data-session-id': session.id }, [
     main,
-    reanalyze ?? pitchValue(session.headlines?.f0, ctx.targets, ctx.nearMargins),
+    reanalyze ?? pitchValue(session, ctx),
     remove && !older && !isSample(session.id) && ctx.referenceMenu
       ? el('div', {
           class: 'va-row__end va-row__actions',

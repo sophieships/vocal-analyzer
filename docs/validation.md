@@ -254,6 +254,10 @@ payloads as `evidence_status`. This is separate from per-recording
 specific recording is degraded, while `evidence_status` describes the
 benchmark or documentation support behind the metric family.
 
+Saved pitch stays visible. Estimated SNR below 30 dB or clipping on at
+least 0.1% of samples lowers confidence to moderate. Both together lower it
+to low. These warnings do not quantify pitch error. Missing SNR adds no warning.
+
 ## Tolerance policy
 
 Continuity suites use the shared tolerances in

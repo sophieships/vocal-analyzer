@@ -175,7 +175,17 @@ async function listError() {
 // shares the day), its median pitch over an inline scale, and its trash. A phone's list opens
 // nothing by itself.
 async function rowsAndWeeks() {
-  const { window, doc } = await at(new FakeServer(FOUR));
+  const server = new FakeServer(FOUR);
+  server.handlers.push((method, path) => {
+    if (method === 'GET' && path === '/api/v1/sessions')
+      return jsonResponse({
+        items: FOUR.items.map((s) => (s.id === 's2' ? { ...s, pitch_confidence: 'low' } : s)),
+        targets: { pitch: { low: 165, high: 255 } },
+        near_margins: { pitch: 1 },
+        next_cursor: null,
+      });
+  });
+  const { window, doc } = await at(server);
   assert.deepStrictEqual(headings(doc), [
     'This week Oct 12–18',
     'Last week Oct 5–11',
@@ -198,6 +208,12 @@ async function rowsAndWeeks() {
   const row = libRow(doc, 's1');
   assert.strictEqual(text(row.querySelector('.va-row__num')), '186 Hz');
   assert.ok(row.querySelector('.va-row__value .va-band-scale'), 'the value has its inline scale');
+  const uncertain = libRow(doc, 's2').querySelector('.va-row__value');
+  assert.ok(uncertain.querySelector('.bs-dot[data-confidence="low"]'));
+  assert.strictEqual(
+    text(uncertain.querySelector('.va-visually-hidden')),
+    ', lower confidence, about 15 Hz under your band'
+  );
   assert.strictEqual(libRow(doc, 's3').querySelector('.va-row__value'), null, 'no pitch, no value');
   assert.deepStrictEqual(
     [...row.querySelectorAll('.va-row__actions button')].map((node) =>

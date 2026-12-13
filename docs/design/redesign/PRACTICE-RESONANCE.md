@@ -2,7 +2,14 @@
 
 The maintainer's decisions A5 and A6 of 5 Nov 2026 (the resonance plan after the finding that the saved whole-recording resonance is unreliable on synthetic vowels). Practice's guided session and its cues stop reading the saved resonance, and the live resonance surfaces are labeled Experimental. Practice keeps the gauge's rules; Practice screens places the labels on the screens.
 
-- Today's session always drills Pitch glide. Its direction and the plan's title follow the goal ("Higher pitch" for a goal that raises pitch, "Lower pitch" for one that lowers it), and for the androgynous goal the recent pitch: below the band it raises, above it lowers, inside it or with no history it is "Balanced". The rationale names the pitch work and the band ("From your recent practice. Today works on raising pitch toward your band.") and never compares pitch with resonance.
+- Today's session always uses the same three stages and suggested times.
+  The pitch glide follows the profile's direction ("Higher pitch" or "Lower pitch").
+  For the androgynous profile with recording history, an anchor below the band selects "Higher pitch" and one above it selects "Lower pitch".
+  This profile uses "Balanced" when the anchor is inside the band or there is no recording history.
+  Tracking only always uses "Balanced".
+  The rationale describes the glide and identifies the source of the opening hum's pitch.
+  A saved practice anchor takes precedence over recent recordings.
+  Without either a saved anchor or a usable recorded pitch, the hum uses the default anchor.
 - The resonance cues (Resonance target's, and Phrase's while Phrase is defined) follow only a goal with a direction: brighter for feminine, warmer for masculine. The androgynous goal and tracking only get the neutral cues ("Try a brighter vowel, then a darker one, and listen to the difference.") whatever the saved resonance reads.
 - Resonance target prescribes no resonance value: its definition has no target points, so no value derived from the saved resonance reaches the exercise, its live frames or a take's record, and it draws no target line or band. Its reference is the person's own live snapshot (Your mark in Take settings). Records of older Resonance target takes load as they were saved.
 - Pitch stays the default gauge. The live resonance gauge and Resonance target stay reachable by choice and carry a neutral "Experimental" Chip (Core components, Chips): the gauge's after its name in the name row, Resonance target's after its title in the exercise picker. The chip is its own element, never part of the name or title.
@@ -19,9 +26,12 @@ reaches moderate or high. Omit the early number and direction.
 
 For sustained vowels and vowel chains (where connected-speech templates withhold on single vowels), **Your mark** in **Take settings** adds a page-load-only personal vowel calibration flow backed by the local WebAssembly `SnapshotSession`:
 
-- **Calibrate vowel** starts collecting voiced frames from the running take while the learner holds their vowel with a gentle pitch glide (~1 s); **Lock vowel baseline** finishes calibration and activates real-time brightness-shift tracking (`shift_pct` relative to the learner's own baseline, `0%` = baseline, `+` = brighter, `−` = darker, neutral color, no band or score); **Clear vowel** drops the baseline.
+- **Calibrate vowel** collects voiced frames while the learner holds a vowel with a gentle pitch glide (~1 s). **Lock vowel baseline** starts showing the signed estimate relative to that baseline, for example “Vowel shift: +0.2% from baseline”. Pitch alone can move this estimate. Keep the color neutral and omit direction words, matching judgments, bands and scores. **Clear vowel** drops the baseline.
 - Switching vowels or chain steps flags the active vowel baseline as belonging to the previous task and prompts for a fresh calibration.
+- Only moderate and high confidence matches contribute to the five-frame median. A low-confidence match clears the shift and asks for a wider calibration glide. A new take or a gap in the audio starts a fresh measurement window while keeping the locked baseline.
 - The vowel envelope is kept only for the current page load (never persisted in v1) and stays separate from scalar saved-take pins.
+- The acoustic worker collects and matches the vowel in both versions of the app. While the worker finishes calibration, **Lock vowel baseline** is disabled and **Clear vowel** can still cancel it. Stop cancels unfinished calibration and clears the latest shift. A locked baseline remains available for the next take. A sample rate change or worker restart requires a new calibration.
+- If the analyzer restarts, clear the baseline and announce “The analyzer restarted. Calibrate your vowel again.” Keep **Calibrate vowel** available during the running take. A failure to start the analyzer reports that vowel snapshot is unavailable.
 
 ## The saved take's card
 

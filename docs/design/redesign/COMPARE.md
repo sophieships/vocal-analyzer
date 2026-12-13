@@ -18,6 +18,13 @@ use the 5th and 95th percentiles but estimate pitch differently.
 
 For the resonance scale, use the [held-out duration thresholds](../../../benchmarks/RESONANCE_SCALE.md#result) for the shorter usable voiced time in the pair. Use the shortest measured duration if either is missing.
 
+When either recording has low pitch confidence, keep both pitch readings and
+omit the pitch delta, including “steady”. Label the older reading with its date
+or name and add “(lower confidence)” if applicable. For a newer reading with
+low confidence, use the scale’s hollow dot, “Lower confidence” chip and
+approximate distance to the band. Keep setup and method warnings in place.
+The other metrics keep their own comparison rules.
+
 ## Recording conditions
 
 When any [capture check](../../../benchmarks/NO_CHANGE.md#device-replay-and-direction)

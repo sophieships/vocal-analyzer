@@ -33,6 +33,11 @@ Specification for the Progress trend page (`#progress`).
   markers for known changes, even across an upload with an unknown setup.
   The playback shortcut can still open a pair with an unknown setup.
   Practice days lack capture metadata and remain a separate series.
+- **Low pitch confidence.** Keep the dot for each low-confidence pitch reading
+  and leave it unconnected on both sides. Use “Pitch over time” and explain
+  the isolated dots below the chart. Keep the dates, setup notices and playback
+  shortcut. Omit the pitch variation estimate if either of the latest two
+  visible readings has low confidence.
 - **Measurement variation.** Show the approximate same-setup difference that can arise
   from measurement variation for the latest two visible recordings, or one if alone.
   Use Compare’s interim MDC95 for the shorter duration in pitch or D4 (Hz, including

@@ -5,13 +5,18 @@ import type { ApplicationOperations } from './operations';
 import type { DeviceOperations } from './device';
 import { applicationMode } from './mode';
 import { withSampleRecording } from '../adapters/sample-recording';
+import { BrowserAnalysisRuntime } from '../worker/scheduler';
 
 export function installApplication(operations: ApplicationOperations): void {
   application = operations;
 }
+// The installed app uses the same lazy worker for local vowel calibration.
+const runtime = new BrowserAnalysisRuntime();
+export const openVowelSnapshot = (signal: AbortSignal, lost: () => void) =>
+  runtime.openVowelSnapshot(signal, lost);
 const browserContext =
   applicationMode === 'browser'
-    ? openBrowserContext((file, settings, mode, label, recordId) =>
+    ? openBrowserContext(runtime, (file, settings, mode, label, recordId) =>
         browserApplication!.finalizeRecording(file, settings, mode, label, recordId)
       )
     : null;

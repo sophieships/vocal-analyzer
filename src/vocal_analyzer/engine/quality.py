@@ -1,10 +1,7 @@
 """Recording-quality estimators (SNR, clipping/saturation checks).
 
-These metrics inform user-facing warnings only — they never gate any
-analysis. Per the 2026 scientific audit (§8) and Bridge2AI Voice
-Consortium (Awan et al. 2024), F0 and formants stay usable across
-recording conditions; only voice-quality and HNR values are
-meaningfully biased by low SNR.
+Saved reports use these estimates for warnings and per-metric confidence.
+Pitch remains visible when noise or clipping lowers its confidence.
 """
 
 from __future__ import annotations
@@ -15,9 +12,8 @@ import parselmouth
 from vocal_analyzer.engine.saved import measure, optional
 from vocal_analyzer.models.results import AudioInfo
 
-# 30 dB is the Bridge2AI threshold below which voice-quality measures
-# start to lose discriminative power. Pitch and formants stay reliable
-# below this floor; the warning surfaces only the metrics that don't.
+# The 30 dB warning threshold comes from voice-quality measurements
+# (Awan et al. 2024). It does not estimate the size of a pitch error.
 SNR_WARNING_THRESHOLD_DB = 30.0
 # Empirically tuned, not cited: warn once ~0.1% of samples are at full scale.
 # Clipping is hard saturation, so even a small clipped fraction injects

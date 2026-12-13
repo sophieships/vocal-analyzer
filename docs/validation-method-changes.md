@@ -3,6 +3,21 @@
 Measurement-method changes that move stored numbers or a model's evidence tier.
 The evidence tiers themselves are in [validation.md](validation.md).
 
+## Saved pitch confidence
+
+New analyses grade pitch confidence from two recording warnings, low
+signal-to-noise ratio (`low_snr`) and clipping (`clipping_detected`). With
+neither warning, confidence is high. One warning gives moderate confidence
+and both give low confidence. The grade describes recording conditions.
+It does not estimate the probability of a pitch error.
+
+Recordings labels low-confidence pitch readings. Compare keeps both values
+and omits the pitch delta if either reading has low confidence. Progress
+shows each low-confidence reading as an isolated dot.
+
+Earlier reports retain their stored high confidence until reanalysis. The
+pitch estimator and method version are unchanged. See [ADR 0013](adr/0013-one-method-version-per-estimator.md).
+
 ## Comparing saved resonance scale readings
 
 The [repeatability run](../benchmarks/RESONANCE_SCALE.md#result) on the Rust engine

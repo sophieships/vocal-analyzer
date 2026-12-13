@@ -17,6 +17,7 @@ Specification for the Recordings list, grouping, search, filter, Select mode, de
 ## Rows and Select mode
 
 - **Recording rows:** Display name (wraps when long), caption (`"Oct 15, 0:24"`; adds time of day only when another recording shares the day, e.g., `"Jul 17, 7:42 pm, 4:11"`), median pitch in status ink over an inline band-scale, and an always-visible 44 px trash icon (`"Delete <name>"`). Recordings saved by an unreadable older schema add `"Older analysis"` to the caption and replace pitch with Secondary Dense **Re-analyze**.
+- A low-confidence pitch reading keeps its number and uses a hollow dot. Screen readers announce “lower confidence” and say “about” before a distance to the band.
 - A saved recording with a readable analysis has a **More actions** menu beside the trash. **Set as reference** marks that recording with a **Reference** chip for the current goal. Each goal can have one reference. Choosing another recording moves the chip and keeps both recordings. **Remove as reference** clears it for this goal. The bundled sample cannot be a reference.
 - **Select mode:** Pressing **Select** replaces the row actions with 24 px checkboxes (`role="checkbox"`; failed rows keep text and hide controls) and displays the Select bar (`"N selected"`, **Compare** enabled at exactly 2, **Delete** enabled at ≥ 1; replaces the tab bar on phones, floats at list bottom from 640 px). **Compare** opens `#recordings/<older>/vs/<newer>` and exits Select mode. **Cancel**, `Escape`, or leaving the page exits Select mode and returns focus to **Select**.
 

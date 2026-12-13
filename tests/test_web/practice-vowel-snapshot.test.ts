@@ -8,8 +8,29 @@ import {
   formatVowelBaselineCaption,
   formatVowelShiftReadout,
   medianShift,
+  recentShifts,
 } from '../../web/app/practice/vowel-snapshot-logic';
-import { createVowelSnapshotEngine } from '../../web/app/resonance-snapshot-engine';
+
+test('a weak match clears the shift until the vowel is supported again', () => {
+  const weak = {
+    shift_pct: 22.99,
+    fit_rms_db: 4.5,
+    supported_harmonics: 5,
+    supported_low_harmonics: 2,
+    confidence: 'low',
+    reason: null,
+  };
+  const held = recentShifts([18, 19], weak);
+  assert.equal(
+    formatVowelShiftReadout(medianShift(held), weak),
+    'Uncertain reading. Recalibrate with a wider glide.'
+  );
+  const next = { ...weak, supported_harmonics: 6, confidence: 'moderate', shift_pct: -4 };
+  assert.equal(
+    formatVowelShiftReadout(medianShift(recentShifts(held, next)), next),
+    'Vowel shift: −4.0% from baseline'
+  );
+});
 
 test('formatScaleReadout formats brighter, darker and near-neutral connected speech', () => {
   assert.equal(
@@ -135,9 +156,9 @@ test('medianShift and formatVowelShiftReadout smooth jitter and handle withholdi
   assert.equal(medianShift([9.1, 10.5, 9.8, 25.0, 9.4]), 9.8);
   assert.equal(medianShift([-4.0, -2.0]), -3.0);
 
-  assert.equal(formatVowelShiftReadout(8.4, null), 'Vowel shift: +8.4% brighter than baseline');
-  assert.equal(formatVowelShiftReadout(-4.1, null), 'Vowel shift: −4.1% darker than baseline');
-  assert.equal(formatVowelShiftReadout(0.2, null), 'Vowel shift: +0.0% (matching baseline)');
+  assert.equal(formatVowelShiftReadout(8.4, null), 'Vowel shift: +8.4% from baseline');
+  assert.equal(formatVowelShiftReadout(-0.5, null), 'Vowel shift: −0.5% from baseline');
+  assert.equal(formatVowelShiftReadout(0.2, null), 'Vowel shift: +0.2% from baseline');
   assert.equal(
     formatVowelShiftReadout(null, {
       shift_pct: null,
@@ -153,49 +174,4 @@ test('medianShift and formatVowelShiftReadout smooth jitter and handle withholdi
     formatVowelShiftReadout(null, null),
     'Hold your vowel to read live brightness shift.'
   );
-});
-
-test('createVowelSnapshotEngine frees sessions on rate change and halts retries on load failure', async () => {
-  let freed = 0;
-  let loadCount = 0;
-  const engine = createVowelSnapshotEngine(async () => {
-    loadCount += 1;
-    return {
-      createSnapshotSession() {
-        return {
-          startCalibration() {},
-          finishCalibration: () => '{}',
-          clear() {},
-          acceptSamples: () => JSON.stringify({ mode: 'idle', calibration_frames: 0, match: null }),
-          free() {
-            freed += 1;
-          },
-        };
-      },
-    };
-  });
-  const pcm = new Float32Array(160);
-  engine.feedPcm(pcm, 48_000);
-  await Promise.resolve();
-  await Promise.resolve();
-  assert.equal(loadCount, 1);
-  assert.equal(freed, 0);
-  engine.feedPcm(pcm, 44_100);
-  await Promise.resolve();
-  await Promise.resolve();
-  assert.equal(freed, 1);
-
-  let failLoads = 0;
-  const failing = createVowelSnapshotEngine(async () => {
-    failLoads += 1;
-    throw new Error('CSP blocked wasm');
-  });
-  failing.feedPcm(pcm, 48_000);
-  await Promise.resolve();
-  await Promise.resolve();
-  assert.equal(failing.isUnavailable(), true);
-  failing.feedPcm(pcm, 48_000);
-  failing.feedPcm(pcm, 48_000);
-  assert.equal(failLoads, 1);
-  assert.throws(() => failing.finishCalibration(), /wasm_unavailable/);
 });

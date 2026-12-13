@@ -31,8 +31,10 @@ def _saved(pitch_hz: float, dispersion_hz: float) -> SimpleNamespace:
     )
 
 
-def _library(results: list[SimpleNamespace], goal: VoiceGoalProfile) -> dict[str, Any]:
-    payload: dict[str, Any] = exercise_library(results, goal)  # type: ignore[arg-type]
+def _library(
+    results: list[SimpleNamespace], goal: VoiceGoalProfile, *, anchor: float | None = None
+) -> dict[str, Any]:
+    payload = exercise_library(results, goal, pitch_anchor_hz=anchor)  # type: ignore[arg-type]
     items = {item["id"]: item for item in payload["items"]}
     return {"plan": payload["session_plan"], "items": items}
 
@@ -53,7 +55,23 @@ def test_a_saved_resonance_far_outside_the_band_still_features_the_pitch_glide()
     ]
     assert plan["title"] == "Higher pitch"
     assert plan["rationale"] == (
-        "From your recent practice. Today works on raising pitch toward your band."
+        "Practice raising pitch smoothly. The pitch for the opening hum comes from your "
+        "recent recordings."
+    )
+
+
+def test_saved_anchor_sets_the_opening_hum_even_with_recent_recordings() -> None:
+    library = _library([_saved(190.0, 1000.0)], ANDROGYNOUS_REFERENCE, anchor=160.0)
+    assert library["items"]["sovte-warmup"]["targets"][0]["value"] == 160.0
+    assert library["plan"]["rationale"] == (
+        "Practice a smooth pitch glide. The opening hum uses your saved practice anchor."
+    )
+
+
+def test_history_without_usable_pitch_keeps_the_default_anchor() -> None:
+    plan = _library([_saved(0.0, 1000.0)], MASCULINE_REFERENCE)["plan"]
+    assert plan["rationale"] == (
+        "Practice lowering pitch smoothly. The opening hum uses the default anchor."
     )
 
 

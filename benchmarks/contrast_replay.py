@@ -3,6 +3,9 @@
 Run ``python -m benchmarks.contrast_replay`` from a checkout with the native binding
 and web development dependencies. Use ``--sessions 0`` for synthetic controls alone.
 The SVD inputs are the paired-vowel cache from the vocal weight benchmark.
+For native-only changes, build the contrast example with
+``cd rust && cargo build --release --locked -p vocal-core --example contrast``.
+Add ``--ablate`` to compare those changes on the same clips in both orders.
 """
 
 from __future__ import annotations
@@ -159,28 +162,59 @@ def score(condition: str, forward: dict[str, Any], reverse: dict[str, Any]) -> s
     return "correct" if up > 0 > down else "incorrect"
 
 
-def evaluate(pairs: Iterator[Pair]) -> dict[str, Counter[str]]:
+def _experiment(pair: Pair, process: subprocess.Popen[str]) -> dict[str, list[dict[str, Any]]]:
+    assert process.stdin and process.stdout
+    glide = _blocks(pair.glide)
+    a, b = (_blocks(x, RATE * 2 // 5) for x in (pair.first, pair.second))
+    program = REPO_ROOT / "rust/target/release/examples/contrast"
+    decisions: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    for first, second in ((a, b), (b, a)):
+        result = subprocess.run(
+            [program, json.dumps(CONFIG), str(len(glide))],
+            input=glide.tobytes() + first.tobytes() + second.tobytes(),
+            stdout=subprocess.PIPE,
+            check=True,
+        )
+        request = json.loads(result.stdout)
+        request["split"] = len(first)
+        process.stdin.write(json.dumps(request) + "\n")
+        process.stdin.flush()
+        for method, decision in json.loads(process.stdout.readline()).items():
+            decisions[method].append(decision)
+    return decisions
+
+
+def evaluate(pairs: Iterator[Pair], *, ablate: bool = False) -> dict[str, Counter[str]]:
     counts: dict[str, Counter[str]] = defaultdict(Counter)
-    command = ["node", "--import", "tsx", "benchmarks/contrast-replay.ts"]
+    script = "contrast-ablation" if ablate else "contrast-replay"
+    command = ["node", "--import", "tsx", f"benchmarks/{script}.ts"]
     with subprocess.Popen(
         command, cwd=REPO_ROOT, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True
     ) as process:
         for pair in pairs:
-            decisions = _replay(process, pair)
-            group = counts[f"{pair.condition}_{pair.vowel}"]
-            group["pairs"] += 1
-            group[score(pair.condition, *decisions)] += 1
-            for decision in decisions:
-                group[decision["reason"] or "reported"] += 1
+            trials = _experiment(pair, process) if ablate else {"baseline": _replay(process, pair)}
+            baseline = score(pair.condition, *trials["baseline"])
+            for method, decisions in trials.items():
+                name = f"{pair.condition}_{pair.vowel}"
+                group = counts[f"{name}/{method}" if ablate else name]
+                group["pairs"] += 1
+                outcome = score(pair.condition, *decisions)
+                group[outcome] += 1
+                if outcome != baseline:
+                    group[f"{baseline}_to_{outcome}"] += 1
+                for decision in decisions:
+                    group[decision["reason"] or "reported"] += 1
         assert process.stdin
         process.stdin.close()
         if process.wait():
-            raise RuntimeError("Browser binding replay failed")
+            raise RuntimeError("Vowel comparison stopped unexpectedly")
     return counts
 
 
-def _partition(pitches: tuple[int, ...], sessions: list[str]) -> dict[str, Counter[str]]:
-    return evaluate(chain(_tube_pairs(pitches), _svd_pairs(sessions)))
+def _partition(
+    pitches: tuple[int, ...], sessions: list[str], ablate: bool
+) -> dict[str, Counter[str]]:
+    return evaluate(chain(_tube_pairs(pitches), _svd_pairs(sessions)), ablate=ablate)
 
 
 def main() -> None:
@@ -188,6 +222,7 @@ def main() -> None:
     parser.add_argument("--sessions", type=int, default=208, help="Number of public SVD sessions")
     parser.add_argument("--pitches", type=int, default=len(PITCHES), help="Number of tube pitches")
     parser.add_argument("--workers", type=int, default=1, help="Parallel native and browser pairs")
+    parser.add_argument("--ablate", action="store_true", help="Compare native snapshot variants")
     args = parser.parse_args()
     # The first 60 sessions were used for the calibration pilot.
     sessions = sorted(row["session"] for row in svd.read_sessions())[60:]
@@ -200,7 +235,9 @@ def main() -> None:
     counts: dict[str, Counter[str]] = defaultdict(Counter)
     with ProcessPoolExecutor(max_workers=args.workers) as pool:
         partitions = [
-            pool.submit(_partition, pitches[i :: args.workers], sessions[i :: args.workers])
+            pool.submit(
+                _partition, pitches[i :: args.workers], sessions[i :: args.workers], args.ablate
+            )
             for i in range(args.workers)
         ]
         for partition in partitions:

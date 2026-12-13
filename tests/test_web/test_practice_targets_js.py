@@ -24,13 +24,13 @@ def test_a_goal_saved_in_settings_shows_that_goals_cues_on_return_to_practice(fl
     assert flow["a_goal_saved_in_settings_brings_its_cues"] == {
         "before": {
             "cue": "Keep it bright.",
-            "plan": "Higher pitch: A starter session that works on raising pitch toward your "
-            "band. It changes as you save takes.",
+            "plan": "Higher pitch: Practice raising pitch smoothly. "
+            "The opening hum uses the default anchor.",
         },
         "after": {
             "cue": "Let it go warm and dark.",
-            "plan": "Lower pitch: A starter session that works on lowering pitch toward your "
-            "band. It changes as you save takes.",
+            "plan": "Lower pitch: Practice lowering pitch smoothly. "
+            "The opening hum uses the default anchor.",
         },
         "requests": 2,
     }

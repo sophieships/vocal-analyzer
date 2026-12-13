@@ -7,7 +7,8 @@ import { savedAnalysis } from './saved-analysis';
 import { applyTranscriptEdit } from './transcript-edit';
 import { decodeAudio, type AudioInput } from '../application/audio-decode';
 import { mappedError } from './errors';
-import { newCore } from './live-core';
+import { liveCore, newCore } from './live-core';
+import { attachVowelSnapshot } from './vowel-snapshot';
 import { handleLiveRequest } from './live-worker';
 import { handleSpeakerFeatures } from './speaker-feature-worker';
 import type { SpeakerFeatureRequest } from './speaker-feature-worker';
@@ -26,6 +27,11 @@ scope.onmessage = ({ data }) => {
 };
 
 async function handle(data: unknown): Promise<void> {
+  if (data && typeof data === 'object' && 'kind' in data && data.kind === 'vowel-snapshot') {
+    if ('port' in data && data.port instanceof MessagePort)
+      await attachVowelSnapshot(data.port, liveCore());
+    return;
+  }
   if (data && typeof data === 'object' && 'kind' in data && data.kind === 'live') {
     await handleLiveRequest(data, (message) => scope.postMessage(message));
     return;
