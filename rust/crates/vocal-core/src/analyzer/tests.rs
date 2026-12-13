@@ -1,6 +1,17 @@
 use super::*;
 
 #[test]
+fn rejects_zero_hop_before_sizing_the_pitch_clock() {
+    let mut config =
+        AnalyzerConfig::from_json(r#"{"schema_version":"realtime-config-v1"}"#).unwrap();
+    config.packet_duration_s = 0.0;
+    assert_eq!(
+        StreamingAnalyzer::new(config).unwrap_err().0,
+        "hop_duration_s must be positive"
+    );
+}
+
+#[test]
 fn pitch_centers_are_relative_to_capture_and_levels_remain_current() {
     let config = AnalyzerConfig::from_json(
         r#"{"schema_version": "realtime-config-v1", "sample_rate_hz": 16000,

@@ -63,8 +63,14 @@ pub struct StreamingAnalyzer {
 }
 
 impl StreamingAnalyzer {
+    /// Construct a single stream from a validated [`AnalyzerConfig`].
+    ///
+    /// # Errors
+    /// Returns an error if a buffer or an enabled estimator cannot support the
+    /// configured rate, timing or pitch range.
     pub fn new(config: AnalyzerConfig) -> Result<Self, InvalidArgument> {
         let rate = config.sample_rate_hz;
+        let scheduler = FrameScheduler::new(rate, config.packet_duration_s)?;
         let gate_config = VoicingGateConfig {
             min_level_dbfs: config.min_level_dbfs,
             packet_duration_s: config.packet_duration_s,
@@ -116,7 +122,8 @@ impl StreamingAnalyzer {
         // advances the scheduler before enough samples arrive for another hop.
         let lag_s = DEFAULT_PROB_PITCH_LAG_FRAMES as f64 * DEFAULT_PROB_PITCH_HOP_S;
         let clock_slots = if pitch.is_some() {
-            libm::ceil((lag_s + pitch_window_s / 2.0) / config.packet_duration_s) as usize + 2
+            let hop_s = scheduler.hop_samples() as f64 / f64::from(rate);
+            libm::ceil((lag_s + pitch_window_s / 2.0) / hop_s) as usize + 2
         } else {
             0
         };
@@ -126,7 +133,7 @@ impl StreamingAnalyzer {
                 rate,
                 config.rolling_window_s.max(1.0) + RESONANCE_WINDOW_S,
             )?,
-            scheduler: FrameScheduler::new(rate, config.packet_duration_s)?,
+            scheduler,
             rolling_pitch: RollingPitchStats::new(
                 config.rolling_window_s,
                 DEFAULT_MIN_VOICED_FRAMES,
@@ -151,6 +158,10 @@ impl StreamingAnalyzer {
 
     /// `accept_samples`: accept one source chunk and return packets for crossed frame
     /// boundaries. `clock` reads the host's monotonic time in milliseconds.
+    ///
+    /// # Errors
+    /// Rejects a rate mismatch, non-finite audio or an invalid source timestamp before
+    /// consuming samples. Estimator and latency errors can occur after consumption.
     pub fn accept_samples(
         &mut self,
         samples: &[f32],
@@ -176,25 +187,27 @@ impl StreamingAnalyzer {
 
     fn analyze(
         &mut self,
-        samples: &[f32],
+        mut samples: &[f32],
         sample_rate_hz: u32,
         timestamp_s: f64,
         clock: &mut dyn FnMut() -> f64,
     ) -> Result<Vec<Packet>, InvalidArgument> {
-        let start = self.buffer.total_samples_written();
-        let mut offset = 0;
         let rate = f64::from(sample_rate_hz);
         let positions = self.scheduler.accept(samples.len() as u64, timestamp_s)?;
 
         let mut packets = Vec::with_capacity(positions.len());
         for position in positions {
             let frame_started = clock();
-            let end_sample = (position.sample_index + self.scheduler.hop_samples())
-                .min(start + samples.len() as u64);
+            let remaining = self.scheduler.samples_seen() - position.sample_index;
+            let end_sample = position.sample_index + remaining.min(self.scheduler.hop_samples());
             // Drain long chunks by hop so future samples cannot evict a pending window.
-            let next = (end_sample - start) as usize;
-            self.buffer.append(&samples[offset..next], timestamp_s)?;
-            offset = next;
+            let (hop, rest) = end_sample
+                .checked_sub(self.buffer.total_samples_written())
+                .and_then(|count| usize::try_from(count).ok())
+                .and_then(|count| samples.split_at_checked(count))
+                .ok_or(InvalidArgument("scheduled frame outside input chunk"))?;
+            self.buffer.append(hop, timestamp_s)?;
+            samples = rest;
             let frame_samples = self
                 .buffer
                 .window_ending_at(end_sample, self.config.packet_duration_s)?;
@@ -220,7 +233,7 @@ impl StreamingAnalyzer {
             let output = self.last_pitch.filter(|_| pitch_for_output);
             let frame_time = match output {
                 Some((time, _, _)) => time,
-                None if pitch_for_output => self.pitch_clock[0].timestamp_s,
+                None if pitch_for_output => self.pitch_source()?.timestamp_s,
                 None => position.timestamp_s,
             };
             let estimate = output.as_ref().map(|(_, _, estimate)| estimate);
@@ -268,7 +281,7 @@ impl StreamingAnalyzer {
             let exercise = self.exercise_score(position.timestamp_s, &frame, resonance.as_ref());
             let analysis_latency_ms = python_round(clock() - frame_started, 3);
             if analysis_latency_ms < 0.0 {
-                self.buffer.append(&samples[offset..], timestamp_s)?;
+                self.buffer.append(samples, timestamp_s)?;
                 return Err(InvalidArgument("analysis_latency_ms must be non-negative"));
             }
             packets.push(Packet {
@@ -291,8 +304,15 @@ impl StreamingAnalyzer {
                 },
             });
         }
-        self.buffer.append(&samples[offset..], timestamp_s)?;
+        self.buffer.append(samples, timestamp_s)?;
         Ok(packets)
+    }
+
+    fn pitch_source(&self) -> Result<FramePosition, InvalidArgument> {
+        self.pitch_clock
+            .front()
+            .copied()
+            .ok_or(InvalidArgument("missing pitch frame position"))
     }
 
     fn advance_pitch(
@@ -346,7 +366,7 @@ impl StreamingAnalyzer {
             {
                 self.pitch_clock.pop_front();
             }
-            let source = self.pitch_clock[0];
+            let source = self.pitch_source()?;
             let time = source.timestamp_s + (point.time_s - source.sample_index as f64 / hz);
             if self.config.enabled("rolling_pitch") {
                 self.rolling_pitch.add(time, &estimate)?;
