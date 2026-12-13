@@ -191,8 +191,7 @@ test('at phone width the Progress trend chart labels are at least 11 px', async 
   expect(await chart.locator('text').count()).toBeGreaterThan(0);
 });
 
-// On desktop the page is one window tall and the chart takes the height the title, the controls and
-// the legend leave (PROGRESS.md): at 1920 x 1080 the frame's chart is 801 px.
+// The notes below the chart vary with recording setup and measurement confidence.
 test('at desktop width the Progress chart takes the height the window leaves', async ({ page }) => {
   await skipWithoutFileSystem(page);
   await page.setViewportSize({ width: 1920, height: 1080 });
@@ -208,7 +207,7 @@ test('at desktop width the Progress chart takes the height the window leaves', a
   await expect(chart).toBeVisible();
   // The chart is redrawn at its rendered size after layout, so the drawn height is polled.
   const drawnHeight = () => chart.evaluate((svg) => svg.viewBox.baseVal.height);
-  await expect.poll(drawnHeight).toBeGreaterThan(700);
+  await expect.poll(drawnHeight).toBeGreaterThan(320);
   const box = await chart.boundingBox();
   expect(Math.abs(box.height - (await drawnHeight()))).toBeLessThanOrEqual(1);
   expect(box.width).toBeGreaterThan(1500);
@@ -217,6 +216,9 @@ test('at desktop width the Progress chart takes the height the window leaves', a
     .locator('#progress-view main')
     .evaluate((main) => main.getBoundingClientRect().bottom);
   expect(pageBottom).toBe(1080);
+  // At the same width the chart gets all the extra vertical space.
+  await page.setViewportSize({ width: 1920, height: 1180 });
+  await expect.poll(drawnHeight).toBe(Math.round(box.height) + 100);
   // A shorter window gives the chart less height, down to 320 px.
   await page.setViewportSize({ width: 1280, height: 500 });
   await expect.poll(drawnHeight).toBe(320);

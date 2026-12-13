@@ -64,6 +64,33 @@ test('restore skips a deleted reference and undo drops the imported link', async
   assert.deepEqual((await target.store.getPreferences()).value.reference_recordings ?? {}, {});
 });
 
+test('backup references to local recordings must identify the same take', async (t) => {
+  const source = await setup();
+  const target = await setup();
+  t.after(() => {
+    source.store.close();
+    target.store.close();
+  });
+  await saved(source.store);
+  await saved(source.store, 'two');
+  await saved(target.store);
+  await saved(target.store, 'two');
+  await saved(target.store, 'local');
+  const archive = await rewriteArchive(await source.store.exportArchive(), (manifest: any) => {
+    manifest.preferences.reference_recordings = {
+      androgynous_reference: 'one',
+      masculine_reference: 'two',
+      feminine_reference: 'local',
+    };
+    const other = manifest.sessions.find((row: any) => row.session.id === 'two');
+    other.session.timestamp = '2020-01-01T12:00:00Z';
+  });
+  await restoredRecordings(target.store, archive, { duplicates: 'skip' });
+  assert.deepEqual((await target.store.getPreferences()).value.reference_recordings, {
+    androgynous_reference: 'one',
+  });
+});
+
 test('switching to Standard keeps the custom passage in browser preferences', async () => {
   const { store } = await setup();
   await store.patchPreferences(

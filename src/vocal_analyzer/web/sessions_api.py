@@ -52,7 +52,7 @@ from vocal_analyzer.web.errors import (
     ApiErrorEnvelope,
     RaisedApiError,
 )
-from vocal_analyzer.web.preferences_patch import replace_recording_references
+from vocal_analyzer.web.preferences_patch import clear_recording_references
 
 sessions_router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -453,7 +453,7 @@ async def delete_session(session_id: str) -> Response:
     if not deleted:
         raise _delete_lost_race_error(store.get(session.id), was_held=is_held)
     if is_session:
-        await asyncio.to_thread(replace_recording_references, session.id)
+        await asyncio.to_thread(clear_recording_references, session.id)
     return Response(status_code=204)
 
 

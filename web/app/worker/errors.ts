@@ -10,6 +10,7 @@ export function mappedError(error: unknown): Contracts['OperationError'] {
     return { code: 'INVALID_AUDIO', message: error.message };
   const message = String(error);
   if (
+    (error instanceof RangeError && error.message.startsWith('Cannot allocate ')) ||
     /MemoryError|out of memory|allocation failed|failed to allocate|insufficient memory|failed to grow memory|memory\.grow.*(?:failed|maximum)/i.test(
       message
     )

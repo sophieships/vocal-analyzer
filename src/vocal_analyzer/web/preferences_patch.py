@@ -8,7 +8,8 @@ from pathlib import Path
 from typing import Any
 
 from vocal_analyzer.models.profiles import builtin_goal_profiles
-from vocal_analyzer.storage.atomic import locked_file, move_aside_unparseable, read_json_for_rewrite
+from vocal_analyzer.storage.jobs import JobStore
+from vocal_analyzer.storage.preferences import locked_preferences
 from vocal_analyzer.web import preferences
 from vocal_analyzer.web.analysis_workers import analysis_resources
 from vocal_analyzer.web.layout_types import LayoutBlock
@@ -144,8 +145,7 @@ def persist_preferences_patch(
     """
     # Resolved through the module: tests redirect the path there.
     prefs_path = path or preferences.get_preferences_path()
-    with locked_file(prefs_path):
-        stored, unparseable = read_json_for_rewrite(prefs_path, dict)
+    with locked_preferences(prefs_path) as (stored, unparseable):
         current = Preferences() if stored is None else preferences_from_dict(stored)
         if if_match is not None and preferences_etag(current) != if_match:
             raise PreferencesConflictError
@@ -163,21 +163,36 @@ def persist_preferences_patch(
                 recording
             ):
                 raise ValueError("Choose a saved recording as the reference.")
-        if unparseable:
-            move_aside_unparseable(prefs_path)
-        save_preferences(updated, prefs_path)
+        save_preferences(updated, prefs_path, replace_unparseable=unparseable)
         return updated
 
 
-def replace_recording_references(session_id: str, replacement: str | None = None) -> None:
-    """Re-analysis saves the same recording under a new ID. Deletion leaves no replacement."""
+def _move_references(
+    path: Path, stored: dict[str, object] | None, session_id: str, replacement: str | None
+) -> None:
+    if stored is None:
+        return
+    current = preferences_from_dict(stored)
+    changes = {
+        goal: replacement
+        for goal, recording in current.reference_recordings.items()
+        if recording == session_id
+    }
+    if changes:
+        save_preferences(apply_patch(current, reference_recordings=changes), path)
+
+
+def clear_recording_references(session_id: str) -> None:
     path = preferences.get_preferences_path()
-    with locked_file(path):
-        current = preferences.load_preferences(path)
-        changes = {
-            goal: replacement
-            for goal, recording in current.reference_recordings.items()
-            if recording == session_id
-        }
-        if changes:
-            save_preferences(apply_patch(current, reference_recordings=changes), path)
+    with locked_preferences(path) as (stored, _):
+        _move_references(path, stored, session_id, None)
+
+
+def retire_rerun_source(store: JobStore, session_id: str, replacement: str) -> None:
+    """Leave the source for the boot sweep if saving its new reference fails."""
+    path = preferences.get_preferences_path()
+    with locked_preferences(path) as (stored, _):
+        if store.has_saved_session(replacement):
+            _move_references(path, stored, session_id, replacement)
+            # A concurrent patch must not select the source again before it disappears.
+            store.delete(session_id, remember=True)

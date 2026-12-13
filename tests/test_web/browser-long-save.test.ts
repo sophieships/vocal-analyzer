@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { jobFailure } from '../../web/app/application/job-failure';
 import { savedAnalysis } from '../../web/app/worker/saved-analysis';
 import { reportTransport } from '../../web/app/worker/report-transport';
 import { instantiate, request, speech } from './browser-saved-fixture';
@@ -58,6 +59,7 @@ test('a failed memory growth during preprocessing reports a resource limit', asy
   const pcm = { samples: await speech(), sampleRate: 16000 };
   const core = await instantiate();
   for (const error of [
+    new RangeError('Cannot allocate CPPS input.'),
     new RangeError('Insufficient memory for saved analysis'),
     new WebAssembly.RuntimeError('out of memory'),
     new Error('allocation failed'),
@@ -72,7 +74,13 @@ test('a failed memory growth during preprocessing reports a resource limit', asy
         async () => core,
         () => {}
       ),
-      (err) => mappedError(err).code === 'RESOURCE_EXHAUSTED'
+      (err) => {
+        const failure = mappedError(err);
+        assert.equal(failure.code, 'RESOURCE_EXHAUSTED');
+        const advice = jobFailure(failure);
+        assert.match(advice.text, /Trim it or split it/);
+        return !advice.retryable;
+      }
     );
   }
 });

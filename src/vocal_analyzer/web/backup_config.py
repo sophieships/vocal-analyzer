@@ -27,16 +27,16 @@ SETTING_FIELDS: dict[str, tuple[str, ...]] = {
 
 
 def restored_preferences(
-    data: dict[str, object], store: JobStore, incoming: Collection[str] = ()
+    data: dict[str, object], store: JobStore, available: Collection[str] | None = None
 ) -> Preferences:
-    """A skipped or since-deleted recording cannot become a reference on restore or undo."""
+    """Backup links must identify the same take. Undo checks the surviving local sessions."""
     prefs = preferences_from_dict(data)
     return replace(
         prefs,
         reference_recordings={
             goal: session
             for goal, session in prefs.reference_recordings.items()
-            if session in incoming or store.has_saved_session(session)
+            if (session in available if available is not None else store.has_saved_session(session))
         },
     )
 
