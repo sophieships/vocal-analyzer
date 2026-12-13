@@ -18,7 +18,7 @@ import {
   SIBILANT_METHODS,
   type AnalysisDefaults,
 } from './settings-analysis-defaults';
-import { loadProfileSection } from './settings-profile';
+import { showProfileSection } from './settings-profile';
 import { displayState, loadDisplay } from './settings-display';
 import { loadedValue, saveChange } from './settings-save';
 import * as S from './settings-summaries';
@@ -379,7 +379,11 @@ async function load(call: number) {
     application.getProfiles(),
     prefsState ? Promise.resolve(prefsState) : prefs.load(),
     application.getCapabilities(),
-  ]).then(function ([cfg, prof, pr, capabilities]) {
+    application.listSessions().catch((error: unknown) => {
+      console.warn('Settings could not read the last recording for the band editors.', error);
+      return null;
+    }),
+  ]).then(function ([cfg, prof, pr, capabilities, sessions]) {
     if (call !== latestLoad) return;
     state.environment = capabilities.environment;
     ui.buildChip.replaceChildren(
@@ -460,23 +464,25 @@ async function load(call: number) {
         })
         .catch((error: unknown) => window.reportError(error));
     }
-    return Promise.all([
-      deviceLoaded,
-      loadProfileSection({
+    showProfileSection(
+      {
         profiles: prof.profiles || [],
         profileKey: cfg.goal_profile || PROFILE_FALLBACK,
         chosen: cfg.goal_profile_chosen,
         overrides: pr.target_overrides || {},
         resonanceUnit: displayState().resonanceUnit,
-      }),
-    ]);
+      },
+      sessions
+    );
+    return deviceLoaded;
   });
 }
 
 async function activate() {
   if (!state.built) build();
   const call = ++latestLoad;
-  const main = view.querySelector('main')!;
+  ui.main.hidden = true;
+  ui.main.before(ui.outline);
   try {
     await load(call);
     if (call === latestLoad) showLoadFailure(false);
@@ -486,7 +492,7 @@ async function activate() {
   } finally {
     if (call === latestLoad) {
       ui.outline.remove();
-      main.hidden = false;
+      ui.main.hidden = false;
       focusRenderedRoute('settings');
     }
   }
