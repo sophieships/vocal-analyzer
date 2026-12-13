@@ -25,4 +25,4 @@ export type SnapshotReply =
   | { type: 'match'; take: string; segment: number; reading: SnapshotMatchReading | null }
   | { type: 'gap' }
   | { type: 'locked'; summary: SnapshotCalibrationSummary }
-  | { type: 'error'; reason: 'unavailable' | 'insufficient' | 'rate_changed' };
+  | { type: 'error'; reason: 'unavailable' | 'restarted' | 'insufficient' | 'rate_changed' };

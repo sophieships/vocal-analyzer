@@ -63,6 +63,13 @@ test('a large analysis delivers its result and retires before the next job', asy
   assert.deepEqual(await small, report);
 });
 
+test('a canceled vowel request cannot start or hold a worker', () => {
+  const { runtime, workers } = setup();
+  assert.throws(() => runtime.openVowelSnapshot(AbortSignal.abort(), assert.fail), cancelled);
+  assert.equal(workers.length, 0);
+  runtime.dispose();
+});
+
 test('a large analysis preserves vowel calibration and retires after the last live owner', async (t) => {
   const { runtime, workers } = setup();
   const first = await runtime.reserveLive();

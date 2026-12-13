@@ -23,6 +23,7 @@ export async function attachVowelSnapshot(
   let previousTake: string;
   let previousSegment: number;
   const close = () => {
+    port.onmessage = port.onmessageerror = null;
     port.close();
     session?.free();
   };

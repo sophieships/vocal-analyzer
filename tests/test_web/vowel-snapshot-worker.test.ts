@@ -5,6 +5,7 @@ import { createVowelSnapshotEngine } from '../../web/app/resonance-snapshot-engi
 import { MAX_PREVIEW_CHUNKS } from '../../web/app/worker/live-capture';
 import { BrowserAnalysisRuntime } from '../../web/app/worker/scheduler';
 import { attachVowelSnapshot } from '../../web/app/worker/vowel-snapshot';
+import { flush, setup, task } from './browser-worker-fixture';
 import { liveWorker } from './live-worker-fixture';
 
 function vowel(rate: number) {
@@ -120,6 +121,40 @@ test('one worker can track a locked vowel on the next take and frees it on a rat
   assert.deepEqual(await reply(), { type: 'error', reason: 'rate_changed' });
   assert.deepEqual(wasm.liveAllocations(), before);
   second.release(true);
+});
+
+test('canceling a batch loses the locked baseline but allows immediate recalibration', async (t) => {
+  const { core } = await liveWorker();
+  const { runtime, workers } = setup();
+  t.after(() => runtime.dispose());
+  const replies: SnapshotReply[] = [];
+  async function calibrate() {
+    const session = new AbortController();
+    t.after(() => session.abort());
+    const result = new Promise<SnapshotReply>((resolve) => {
+      const engine = createVowelSnapshotEngine(
+        (signal, lost) => runtime.openVowelSnapshot(signal, lost),
+        session.signal,
+        (reply) => {
+          if (reply.type === 'progress') return;
+          replies.push(reply);
+          if (reply.type === 'error') session.abort();
+          resolve(reply);
+        }
+      )!;
+      engine.feedPcm(pcm, 16_000, 'take');
+      engine.finishCalibration();
+    });
+    await attachVowelSnapshot(workers.at(-1)!.messages[0].port, core());
+    assert.equal((await result).type, 'locked');
+  }
+  await calibrate();
+  const batch = runtime.analyze(task('upload'));
+  await flush();
+  runtime.cancel('upload');
+  await assert.rejects(batch, { code: 'CANCELLED' });
+  assert.deepEqual(replies.slice(1), [{ type: 'error', reason: 'restarted' }]);
+  await calibrate();
 });
 
 test('clear cancels a pending lock and frees the session even during worker startup', async () => {

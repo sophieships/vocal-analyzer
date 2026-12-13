@@ -246,12 +246,13 @@ export class BrowserAnalysisRuntime {
   /** A calibration spans live leases. Its own port keeps replies out of the current job. */
   openVowelSnapshot(signal: AbortSignal, lost: () => void): MessagePort {
     if (this.closed) throw new ApplicationError('WORKER_CLOSED', 'Runtime is closed.');
+    if (signal.aborted) throw cancelled();
     const worker = this.getWorker();
-    worker.lifetime.signal.addEventListener('abort', lost, { signal });
     // In installed mode the WebSocket owns capture. Calibration alone needs this worker.
     const standalone = !this.liveActive && !this.active;
     const { port1, port2 } = new MessageChannel();
     worker.port.postMessage({ kind: 'vowel-snapshot', port: port2 }, [port2]);
+    worker.lifetime.signal.addEventListener('abort', lost, { signal });
     this.vowelSnapshot = signal;
     if (standalone) this.idle();
     signal.addEventListener(

@@ -50,6 +50,7 @@ import {
 
 const vowelError = {
   unavailable: 'Vowel snapshot is unavailable in this browser.',
+  restarted: 'The analyzer restarted. Calibrate your vowel again.',
   insufficient: 'Not enough voiced frames to calibrate — hold the vowel for about 1 second.',
   rate_changed: 'Microphone changed — recalibrate vowel baseline.',
 };

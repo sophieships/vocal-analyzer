@@ -7,14 +7,14 @@ export function createVowelSnapshotEngine(
   signal: AbortSignal,
   receive: (reply: SnapshotReply) => void
 ) {
-  const lost = () => {
-    if (!signal.aborted) receive({ type: 'error', reason: 'unavailable' });
+  const fail = (reason: 'unavailable' | 'restarted') => {
+    if (!signal.aborted) receive({ type: 'error', reason });
   };
   let port: MessagePort;
   try {
-    port = connect(signal, lost);
+    port = connect(signal, () => fail('restarted'));
   } catch {
-    lost();
+    fail('unavailable');
     return;
   }
   let pending = 0;
@@ -31,7 +31,7 @@ export function createVowelSnapshotEngine(
     send({ type: 'close' });
     port.close();
   };
-  port.onmessageerror = lost;
+  port.onmessageerror = () => fail('unavailable');
   port.onmessage = ({ data }: MessageEvent<SnapshotReply>) => {
     if (signal.aborted) return;
     if ('take' in data) pending--;

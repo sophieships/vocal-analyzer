@@ -31,6 +31,7 @@ For sustained vowels and vowel chains (where connected-speech templates withhold
 - Only moderate and high confidence matches contribute to the five-frame median. A low-confidence match clears the direction and asks for a wider calibration glide. A new take or a gap in the audio starts a fresh measurement window while keeping the locked baseline.
 - The vowel envelope is kept only for the current page load (never persisted in v1) and stays separate from scalar saved-take pins.
 - The acoustic worker collects and matches the vowel in both versions of the app. While the worker finishes calibration, **Lock vowel baseline** is disabled and **Clear vowel** can still cancel it. Stop cancels unfinished calibration and clears the latest shift. A locked baseline remains available for the next take. A sample rate change or worker restart requires a new calibration.
+- If the analyzer restarts, clear the baseline and announce “The analyzer restarted. Calibrate your vowel again.” Keep **Calibrate vowel** available during the running take. A failure to start the analyzer reports that vowel snapshot is unavailable.
 
 ## The saved take's card
 
