@@ -58,6 +58,7 @@ export interface CompareSide extends Omit<SessionSummary, 'timestamp'> {
 export interface CompareModel {
   a: CompareSide;
   b: CompareSide;
+  reference?: string | null;
   targets?: Targets;
   margins?: NearMargins;
   onClose?: () => void;

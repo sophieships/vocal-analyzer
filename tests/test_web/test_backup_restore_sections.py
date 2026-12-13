@@ -35,6 +35,25 @@ def _only_analysis_settings(manifest: dict) -> None:
             }
 
 
+def test_restore_only_links_saved_recordings_and_undo_clears_the_imported_link(setup) -> None:  # noqa: F811
+    backup, installed, _ = setup
+
+    def add_links(manifest):
+        manifest["preferences"]["reference_recordings"] = {
+            "androgynous_reference": "session2",
+            "masculine_reference": "missing",
+        }
+
+    with TestClient(create_app(job_store=installed.store)) as client:
+        assert restore(client, _rewrite(backup, add_links)).status_code == 200
+        route = "/api/v1/preferences"
+        assert client.get(route).json()["reference_recordings"] == {
+            "androgynous_reference": "session2"
+        }
+        assert client.post(UNDO_URL).status_code == 200
+        assert client.get(route).json()["reference_recordings"] == {}
+
+
 def test_undo_keeps_one_preference_section_changed_after_the_restore(setup) -> None:  # noqa: F811
     backup, installed, _ = setup
     with TestClient(create_app(job_store=installed.store)) as client:
@@ -56,6 +75,19 @@ def test_undo_keeps_one_preference_section_changed_after_the_restore(setup) -> N
             "default_timeline_zoom": "full",
         }
         assert client.get("/api/v1/config").json()["goal_profile"] == "feminine_reference"
+
+
+def test_a_backup_reference_must_identify_the_same_local_take(setup) -> None:  # noqa: F811
+    backup, installed, _ = setup
+
+    def other_take(manifest):
+        manifest["preferences"]["reference_recordings"] = {"masculine_reference": "session1"}
+        row = next(r for r in manifest["sessions"] if r["session"]["id"] == "session1")
+        row["session"]["timestamp"] = "2020-01-01T12:00:00Z"
+
+    with TestClient(create_app(job_store=installed.store)) as client:
+        assert restore(client, _rewrite(backup, other_take)).status_code == 200
+        assert client.get("/api/v1/preferences").json()["reference_recordings"] == {}
 
 
 def test_undo_keeps_one_setting_changed_after_the_restore(setup) -> None:  # noqa: F811

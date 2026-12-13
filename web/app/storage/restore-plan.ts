@@ -25,6 +25,25 @@ export interface RestoreSummary {
   skipped: Counts;
   replaced: string[];
 }
+/** Backup links must identify the same take. Undo checks the surviving local sessions. */
+export async function restoredPreferences(
+  tx: StoreTransaction,
+  value: Preferences,
+  incoming = new Set<string>(),
+  archived?: LegacySessionRow[]
+): Promise<Preferences> {
+  if (!value.reference_recordings) return value;
+  const references = { ...value.reference_recordings };
+  for (const [goal, id] of Object.entries(references)) {
+    if (incoming.has(id)) continue;
+    const local = await request(tx.objectStore('sessions').get(id));
+    const saved = archived?.find((row) => row.session.id === id);
+    if (!local || (archived && (!saved || saved.session.timestamp !== local.session.timestamp)))
+      delete references[goal];
+  }
+  return { ...value, reference_recordings: references };
+}
+
 /** The restore of `manifest` onto the stores `tx` holds, worked out before any change. */
 export async function plan(tx: StoreTransaction, manifest: Manifest, duplicates: 'error' | 'skip') {
   const sessions = tx.objectStore('sessions'),
@@ -120,17 +139,20 @@ export async function plan(tx: StoreTransaction, manifest: Manifest, duplicates:
   // them, with the built-in values under the saved ones, and only a section that reads differently
   // is saved, so a built-in value stays built in.
   const read = (value: Preferences) => ({ ...catalogDefaults.preferences, ...value });
-  const sections = Object.keys(manifest.preferences).filter(
+  const incoming = await restoredPreferences(
+    tx,
+    manifest.preferences,
+    new Set(accepted.map((row) => row.session.id)),
+    manifest.sessions
+  );
+  const sections = Object.keys(incoming).filter(
     (section) =>
       section !== 'schema_version' &&
-      !same(
-        read(manifest.preferences)[section as keyof Preferences],
-        read(saved)[section as keyof Preferences]
-      )
+      !same(read(incoming)[section as keyof Preferences], read(saved)[section as keyof Preferences])
   ) as Array<keyof Preferences>;
   const after = validatePreferences({
     ...saved,
-    ...Object.fromEntries(sections.map((section) => [section, manifest.preferences[section]])),
+    ...Object.fromEntries(sections.map((section) => [section, incoming[section]])),
   });
   const stored = (await request(settings.get('app-config'))) as Partial<AppConfig> | undefined;
   const current: AppConfig = { ...structuredClone(catalogDefaults.config), ...stored };

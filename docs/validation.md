@@ -242,8 +242,9 @@ original token.
 `compare_capture_conditions` reports different known setup tokens, sample rates
 on opposite sides of the 16 kHz analysis threshold or at least a factor of two
 apart, bandwidths on opposite sides of the 4 kHz cutoff, and noise floor or
-SNR differences of at least 15 dB. These thresholds are heuristics. Missing
-fields supply no evidence of a mismatch.
+SNR differences of at least 15 dB. These thresholds are heuristics. If no check
+finds a difference but either setup token is missing, the result is
+`setup_unknown`. Both cases withhold judgments about progress.
 
 ## Runtime evidence status
 
@@ -302,12 +303,8 @@ Method changes that move stored numbers or an evidence tier are listed in
 
 ## No-change repeatability
 
-`make bench-no-change` measures how far the metrics listed in `benchmarks/no_change.py` move
-between recordings of a voice that did not change. The standard error of measurement (SEM) is
-the pooled within-group SD, where a group is one speaker's recordings in one stratum;
-MDC95 = 1.96 · √2 · SEM is the difference two recordings of an unchanged voice exceed 5 % of
-the time. A pair whose true change is MDC95 exceeds it only half the time, and exceeding it
-80 % of the time takes a true change of 1.43 × MDC95.
+`make bench-no-change` measures variation between recordings of the same voice.
+See [the calculation and detection probabilities](../benchmarks/NO_CHANGE.md#interpreting-mdc95).
 The per-metric table is in
 [benchmarks/NO_CHANGE.md](../benchmarks/NO_CHANGE.md). On same-session read speech at a157e5400,
 MDC95 for a single sentence is 26 Hz in median F0 and 157–183 Hz in formant dispersion; for
@@ -317,7 +314,9 @@ Device replay tests separately measure false progress with known and unknown set
 Compare and Progress use the 3.7 s same-sentence and 48 s MDC95 values as interim floors for pitch
 and formant dispersion. Both interpolate by the shorter recording's length. Compare
 labels smaller differences **steady** only across compatible methods and setups. Expressiveness shows the
-measurement without a direction label.
+measurement without a direction label. For the [resonance scale](../benchmarks/RESONANCE_SCALE.md#result),
+the shorter usable voiced duration determines the threshold. It ranges from 6.12 log percent
+for short readings to 3.21 for long ones on the current saved engine.
 
 ## Known limits
 

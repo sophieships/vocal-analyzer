@@ -41,7 +41,12 @@ from vocal_analyzer.storage.jobs import JobStore
 from vocal_analyzer.storage.restore_journal import RestoreJournal
 from vocal_analyzer.storage.session_embeddings import SessionEmbedding, save_session_embedding
 from vocal_analyzer.web.audio_policy import AUDIO_MEDIA_TYPES
-from vocal_analyzer.web.backup_config import copy_setting, read_setting, restored_config
+from vocal_analyzer.web.backup_config import (
+    copy_setting,
+    read_setting,
+    restored_config,
+    restored_preferences,
+)
 from vocal_analyzer.web.practice_record import PracticeRecord
 from vocal_analyzer.web.practice_records import (
     add_restored_practice_records,
@@ -52,7 +57,6 @@ from vocal_analyzer.web.practice_records import (
 from vocal_analyzer.web.preferences import (
     Preferences,
     load_preferences,
-    preferences_from_dict,
     save_preferences,
 )
 
@@ -258,12 +262,24 @@ def plan_restore(archive: Archive, store: JobStore) -> RestorePlan:
         for row in _speaker_rows(settings, "speaker-embeddings")
     }
     deleted = {job_id for job_id, _at in deleted_jobs.read_rows(store.db_path)}
+    available: set[str] = set()
     for item in recordings:
-        if store.get(item.job.id) is not None or item.job.id in deleted:
-            plan.skipped["sessions" if item.job.status == "done" else "unfinished_analyses"] += 1
+        job = item.job
+        local = store.get(job.id)
+        if (
+            job.status == "done"
+            and job.id not in deleted
+            and (
+                local is None
+                or (local.created_at == job.created_at and store.has_saved_session(job.id))
+            )
+        ):
+            available.add(job.id)
+        if local is not None or job.id in deleted:
+            plan.skipped["sessions" if job.status == "done" else "unfinished_analyses"] += 1
             continue
-        if item.job.status == "done" and item.job.id in speakers:
-            item.speaker = _speaker(speakers[item.job.id], f"session {item.job.id}")
+        if job.status == "done" and job.id in speakers:
+            item.speaker = _speaker(speakers[job.id], f"session {job.id}")
         plan.recordings.append(item)
     records = []
     for key, value in settings.items():
@@ -300,7 +316,10 @@ def plan_restore(archive: Archive, store: JobStore) -> RestorePlan:
         )
     old = load_preferences().to_dict()
     # Only the sections the backup carries replace this app's.
-    backup_prefs = preferences_from_dict({**old, **manifest["preferences"]})
+    offered = manifest["preferences"]
+    backup_prefs = restored_preferences(
+        {**old, **offered}, store, available if "reference_recordings" in offered else None
+    )
     new = backup_prefs.to_dict()
     plan.replaced = [
         f"preferences.{key}" for key in new if key != "schema_version" and new[key] != old[key]
@@ -346,7 +365,7 @@ def _apply(plan: RestorePlan, store: JobStore) -> None:
         save_config(plan.config)
 
 
-def _put_back_settings(journal: RestoreJournal) -> list[str]:
+def _put_back_settings(journal: RestoreJournal, store: JobStore) -> list[str]:
     """Put back each name in ``journal.replaced`` that still has the value the restore
     wrote, writing each settings file at most once. Returns the names changed since, which
     are kept."""
@@ -372,8 +391,9 @@ def _put_back_settings(journal: RestoreJournal) -> list[str]:
             prefs[key] = before
         else:
             config = copy_setting(key, journal.config_before, config)
-    if prefs != current_prefs:
-        save_preferences(preferences_from_dict(prefs))
+    restored = restored_preferences(prefs, store)
+    if restored.to_dict() != current_prefs:
+        save_preferences(restored)
     if not journal.config_stored and asdict(config) == journal.config_before:
         restore_journal.remove_restored_config(config_file.get_config_path())
     elif config != current_config:
@@ -395,7 +415,7 @@ def undo_journal(journal: RestoreJournal, store: JobStore) -> dict[str, Any]:
         if (name, created_at) in known:
             removed["speaker_references"] += delete_enrollment(name)
     restore_journal.put_back_legacy_files(journal)
-    kept = _put_back_settings(journal)
+    kept = _put_back_settings(journal, store)
     restore_journal.clear_journal(store.root)
     return {"removed": removed, "kept": kept}
 

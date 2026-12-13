@@ -111,7 +111,7 @@ const reasons = {
 type Reason = keyof typeof reasons;
 type Capture = CompareSide['audio_info'];
 
-// Match compare_capture_conditions. Missing evidence says nothing about a change.
+// An untagged recording can still show a measurable change in recording conditions.
 export function captureMismatches(a: Capture, b: Capture): Reason[] {
   if (!a || !b) return [];
   const result: Reason[] = [];
@@ -137,10 +137,20 @@ export function captureMismatches(a: Capture, b: Capture): Reason[] {
   return result;
 }
 
-export function setupReason(a: Capture, b: Capture) {
-  return captureMismatches(a, b)
-    .map((code) => reasons[code])
-    .join(' ');
+// Match compare_capture_conditions. Similar acoustics alone cannot identify the microphone.
+export function setupWarning(a: Capture, b: Capture) {
+  const changes = captureMismatches(a, b);
+  if (changes.length)
+    return {
+      kind: 'changed' as const,
+      reason: changes.map((code) => reasons[code]).join(' '),
+    };
+  if (!a?.setup_fingerprint || !b?.setup_fingerprint)
+    return {
+      kind: 'unknown' as const,
+      reason: 'We can’t tell whether these recordings used the same microphone.',
+    };
+  return null;
 }
 
 export interface ResonanceScaleComparison {
@@ -167,17 +177,16 @@ function resonanceScaleVoicedSeconds(side: CompareSide | null | undefined): numb
   return typeof voiced === 'number' && Number.isFinite(voiced) && voiced > 0 ? voiced : null;
 }
 
-// Held-out same-speaker MDC95 floors in 100 * ln(ratio) percent from
-// benchmarks/RESONANCE_SCALE.md: 6.2% at 7.6 s usable voiced, 3.9% at 14.9 s,
-// and 2.6% at 31.6 s. Piecewise power-law interpolation clamped to [7.6, 31.6] s.
+// Same-speaker MDC95 in 100 × ln(ratio) from benchmarks/RESONANCE_SCALE.md.
+// Interpolate between the measured median usable durations on log axes.
 export function resonanceScaleMdc95Pct(voicedSeconds: number): number {
-  const clamped = Math.max(7.6, Math.min(31.6, voicedSeconds));
-  if (clamped <= 14.9) {
-    const w = Math.log(clamped / 7.6) / Math.log(14.9 / 7.6);
-    return 6.2 ** (1 - w) * 3.9 ** w;
+  const clamped = Math.max(7.78, Math.min(32.31, voicedSeconds));
+  if (clamped <= 15.46) {
+    const w = Math.log(clamped / 7.78) / Math.log(15.46 / 7.78);
+    return 6.12 ** (1 - w) * 4.2 ** w;
   }
-  const w = Math.log(clamped / 14.9) / Math.log(31.6 / 14.9);
-  return 3.9 ** (1 - w) * 2.6 ** w;
+  const w = Math.log(clamped / 15.46) / Math.log(32.31 / 15.46);
+  return 4.2 ** (1 - w) * 3.21 ** w;
 }
 
 // Compare saved resonance_scale between the older (a) and newer (b) takes.
@@ -194,7 +203,7 @@ export function compareResonanceScale(
   const changed = older != null && newer != null && methodChanged(a, b, 'resonance_scale');
   if (
     changed ||
-    captureMismatches(a?.audio_info, b?.audio_info).length ||
+    setupWarning(a?.audio_info, b?.audio_info) ||
     older == null ||
     newer == null ||
     older <= 0 ||
@@ -214,8 +223,8 @@ export function compareResonanceScale(
   const deltaPct = (newer / older - 1) * 100;
   const voicedA = resonanceScaleVoicedSeconds(a);
   const voicedB = resonanceScaleVoicedSeconds(b);
-  // Missing voiced duration falls back to the conservative short-take floor (7.6 s -> 6.2%).
-  const minVoiced = voicedA != null && voicedB != null ? Math.min(voicedA, voicedB) : 7.6;
+  // Missing voiced duration falls back to the conservative short-take floor.
+  const minVoiced = voicedA != null && voicedB != null ? Math.min(voicedA, voicedB) : 0;
   const mdc95Pct = resonanceScaleMdc95Pct(minVoiced);
   const logDeltaPct = Math.abs(100 * Math.log(newer / older));
   const steady = logDeltaPct < mdc95Pct;

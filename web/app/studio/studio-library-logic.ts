@@ -185,6 +185,7 @@ export interface Deletable {
   timestamp?: string | null;
   failed?: boolean;
   practice?: boolean;
+  reference?: boolean;
 }
 
 /** "from July" when every recording falls in one month (with the year outside this one), else "from Jul 3 to Oct 28". */
@@ -212,6 +213,10 @@ function spanOf(items: Deletable[], now: Date) {
  */
 export function deletePrompt(items: Deletable[], now = new Date()) {
   const takes = items.filter((item) => item.practice).length;
+  const warning = items.some((item) => item.reference)
+    ? ' This also clears the reference for each goal that uses ' +
+      (items.length === 1 ? 'this recording.' : 'one of these recordings.')
+    : '';
   if (items.length === 1) {
     const [item] = items;
     const body = item.failed
@@ -219,7 +224,8 @@ export function deletePrompt(items: Deletable[], now = new Date()) {
       : [item.name, ...item.pieces].join(', ') + '. Its audio and its reading are deleted.';
     return {
       title: 'Delete this recording?',
-      body: body + (takes ? ' Its practice record goes too.' : '') + " This can't be undone.",
+      body:
+        body + (takes ? ' Its practice record goes too.' : '') + warning + " This can't be undone.",
     };
   }
   const span = spanOf(items, now);
@@ -240,6 +246,7 @@ export function deletePrompt(items: Deletable[], now = new Date()) {
       (span ? ' from ' + span : '') +
       '. Their audio and their readings are deleted.' +
       records +
+      warning +
       " This can't be undone.",
   };
 }

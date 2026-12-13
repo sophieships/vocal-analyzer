@@ -11,6 +11,8 @@ process.env.TZ = 'UTC';
 import assert from 'node:assert';
 
 import { exitOnUnhandledRejection } from './app-shell.mjs';
+import { defaultBootBodies, jsonResponse } from './boot-fetch.mjs';
+import { sessionPayload } from './studio_app_fixture.mjs';
 import {
   FOUR,
   at,
@@ -232,8 +234,144 @@ async function rowDelete() {
   assert.strictEqual(undoBar(doc), null, 'no Undo bar');
 }
 
+function referenceServer(id) {
+  const server = new FakeServer(FOUR);
+  const { config, preferences } = defaultBootBodies();
+  const references = (preferences.reference_recordings = id ? { feminine_reference: id } : {});
+  server.handlers.push((method, path, init) => {
+    if (path === '/api/v1/config') {
+      if (method === 'PUT') Object.assign(config, JSON.parse(init.body));
+      return jsonResponse(config);
+    }
+    if (path !== '/api/v1/preferences') return;
+    if (method === 'PATCH') {
+      for (const [key, value] of Object.entries(JSON.parse(init.body).reference_recordings)) {
+        if (value === null) delete references[key];
+        else references[key] = value;
+      }
+    }
+    return jsonResponse(preferences);
+  });
+  return { server, config };
+}
+
+async function changeReference(doc, id, label = 'Set as reference') {
+  libRow(doc, id).querySelector('[aria-haspopup="dialog"]').click();
+  const action = [...doc.querySelectorAll('dialog[open] button')].find((b) => text(b) === label);
+  assert.ok(action, label);
+  action.click();
+  await drain();
+}
+
+async function compareReading(doc, place) {
+  const buttons = doc.querySelectorAll(`.va-reading__actions[data-place="${place}"] button`);
+  [...buttons].find((b) => text(b) === 'Compare').click();
+  await drain();
+}
+
+async function goalReference() {
+  const { server, config } = referenceServer();
+  const { window, doc } = await at(server, 'recordings/s2', true);
+  const mark = (id) => text(libRow(doc, id).querySelector('.va-chip'));
+  await changeReference(doc, 's1');
+  assert.strictEqual(mark('s1'), 'Reference');
+  assert.deepStrictEqual(server.bodies('PATCH', '/api/v1/preferences'), [
+    { reference_recordings: { feminine_reference: 's1' } },
+  ]);
+  await compareReading(doc, 'head');
+  assert.strictEqual(window.location.hash, '#recordings/s2/vs/s1');
+  const title = () => text(doc.querySelector('#studio-compare h1'));
+  assert.strictEqual(title(), 'Compare s2 and s1 (reference)');
+  await changeReference(doc, 's2');
+  assert.strictEqual(title(), 'Compare s2 (reference) and s1');
+  assert.strictEqual(mark('s1'), null);
+  assert.strictEqual(mark('s2'), 'Reference');
+  await changeReference(doc, 's2', 'Remove as reference');
+  assert.strictEqual(title(), 'Compare s2 and s1');
+  await changeReference(doc, 's2');
+  buttonNamed(doc, 'Select').click();
+  for (const id of ['s1', 's3']) libRow(doc, id).querySelector('.va-row__main').click();
+  buttonNamed(doc, 'Compare').click();
+  await drain();
+  assert.strictEqual(window.location.hash, '#recordings/s3/vs/s1');
+  assert.strictEqual(title(), 'Compare s3 and s1');
+  await setHash(window, 'settings');
+  const options = doc.querySelectorAll('.va-settings-profile .va-radio__label');
+  [...options].find((option) => text(option) === 'Tracking only').click();
+  await drain();
+  assert.strictEqual(config.goal_profile, 'custom_tracking_only');
+  await setHash(window, 'recordings');
+  assert.strictEqual(mark('s2'), null);
+  pressTrash(doc, libRow(doc, 's2'));
+  assert.match(text(deletePrompt(doc).querySelector('.va-sheet__body')), /clears the reference/);
+  answerDeletePrompt(doc);
+  await drain();
+  assert.strictEqual(libRow(doc, 's2'), null);
+}
+
+async function chooseAnother(id) {
+  const { server } = referenceServer(id);
+  const desktop = id === 's2';
+  const { window, doc } = await at(server, 'recordings/s2', desktop);
+  await compareReading(doc, desktop ? 'head' : 'end');
+  assert.strictEqual(window.location.hash, '#recordings');
+  const main = (key) => libRow(doc, key).querySelector('.va-row__main');
+  assert.strictEqual(main('s2').getAttribute('aria-checked'), 'true');
+  main('s3').click();
+  buttonNamed(doc, 'Compare').click();
+  await drain();
+  assert.strictEqual(window.location.hash, '#recordings/s3/vs/s2');
+  assert.ok(doc.getElementById('studio-compare'));
+}
+
+async function slowLibrary() {
+  const { server } = referenceServer('s1');
+  let release;
+  const gate = new Promise((resolve) => {
+    release = resolve;
+  });
+  server.handlers.push(async (method, path) => {
+    if (path === '/api/v1/sessions') await gate;
+  });
+  const { window, doc } = await at(server, 'recordings/s2');
+  await compareReading(doc, 'end');
+  assert.strictEqual(window.location.hash, '#recordings/s2');
+  release();
+  await drain();
+  assert.strictEqual(window.location.hash, '#recordings/s2/vs/s1');
+}
+
+async function olderReference() {
+  const { server } = referenceServer('s1');
+  server.library = { items: [{ ...FOUR.items[0], has_analysis: false }, FOUR.items[1]] };
+  server.handlers.push((method, path) => {
+    if (method === 'GET' && path === '/api/v1/sessions/s1')
+      return jsonResponse({ ...sessionPayload('s1'), result: null });
+  });
+  const { doc } = await at(server, 'recordings/s2');
+  await compareReading(doc, 'end');
+  assert.strictEqual(
+    libRow(doc, 's2').querySelector('.va-row__main').getAttribute('aria-checked'),
+    'true'
+  );
+  buttonNamed(doc, 'Cancel').click();
+  libRow(doc, 's1').querySelector('.va-row__main').click();
+  await drain();
+  doc.querySelector('#dashboard-main .va-empty button').click();
+  assert.match(text(deletePrompt(doc).querySelector('.va-sheet__body')), /clears the reference/);
+  answerDeletePrompt(doc, 'Cancel');
+  await drain();
+  assert.ok(libRow(doc, 's1'));
+}
+
 runCase(
   {
+    'goal-reference': goalReference,
+    'slow-library-reference': slowLibrary,
+    'older-reference': olderReference,
+    'compare-without-reference': () => chooseAnother(null),
+    'compare-missing-reference': () => chooseAnother('gone'),
+    'compare-self-reference': () => chooseAnother('s2'),
     'desktop-opens-latest': desktopOpensLatest,
     'select-mode': selectMode,
     'select-delete': selectDelete,

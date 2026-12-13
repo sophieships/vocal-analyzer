@@ -160,6 +160,9 @@ _Avoid_: recording (for something that could be an uploaded file)
 Any entry listed in Recordings: an added audio file or a saved Practice take.
 _Avoid_: take, session, entry (in copy)
 
+**Reference recording**:
+A saved recording chosen for a goal. Compare pairs it with the open reading and keeps the recordings in date order.
+
 **Reading**:
 The analyzed metric view displayed on Recordings for a single recording.
 _Avoid_: report

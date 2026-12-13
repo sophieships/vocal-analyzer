@@ -282,7 +282,7 @@ def test_the_sample_opens_its_reading_against_the_feminine_reference(
     assert end["reading"] == "Sample recording"
     assert end["provenance"] == "Bands from the feminine reference."
     assert end["heroBands"] == [True, True, True]
-    assert end["readingActions"] == ["All measurements"]
+    assert end["readingActions"] == ["Compare", "All measurements"]
     assert end["libraryRows"] == ["Sample recording"]
 
 

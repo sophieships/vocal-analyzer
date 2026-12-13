@@ -67,9 +67,12 @@ def _deleted() -> list[str]:
 
 def test_a_boot_finishes_the_replacement_a_crash_left_owed(client):
     source, rerun = _crashed_rerun(client)
+    route = "/api/v1/preferences"
+    client.patch(route, json={"reference_recordings": {"custom_tracking_only": source}})
 
     _boot(analysis_runtime._get_job_store())
 
+    assert client.get(route).json()["reference_recordings"] == {"custom_tracking_only": rerun}
     assert [s["id"] for s in _session_items(client)] == [rerun]
     job = analysis_runtime._get_job_store().get(rerun)
     assert job is not None
@@ -80,6 +83,22 @@ def test_a_boot_finishes_the_replacement_a_crash_left_owed(client):
     assert carried["consumed_by"]["at"] == job.input["transcript_taken_at"]
     assert carried["consumed_by"]["at"] >= carried["edited_at"]
     assert _deleted() == [source]
+
+
+def test_a_failed_reference_write_leaves_the_source_for_the_next_boot(client):
+    source, rerun = _crashed_rerun(client)
+    route = "/api/v1/preferences"
+    link = {"custom_tracking_only": source}
+    assert client.patch(route, json={"reference_recordings": link}).status_code == 200
+    store = analysis_runtime._get_job_store()
+    with patch("vocal_analyzer.web.preferences_patch.save_preferences", side_effect=OSError):
+        replace_rerun_source(store, rerun)
+
+    assert {s["id"] for s in _session_items(client)} == {source, rerun}
+    assert client.get(route).json()["reference_recordings"] == link
+    _boot(store)
+    assert [s["id"] for s in _session_items(client)] == [rerun]
+    assert client.get(route).json()["reference_recordings"] == {"custom_tracking_only": rerun}
 
 
 def test_a_second_boot_changes_nothing(client):

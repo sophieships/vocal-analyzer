@@ -166,6 +166,11 @@ def build_schema() -> dict:
         "maximum": CHANT_LEVEL_MAX,
     }
     model("PreferencesPatch", PreferencesPatch)
+    for name in ("Preferences", "PreferencesPatch"):
+        references = definitions[name]["properties"]["reference_recordings"]
+        for option in references.get("anyOf", [references]):
+            if option["type"] == "object":
+                option["propertyNames"] = {"enum": list(builtin_goal_profiles())}
     metric = model("MetricDisplay", MetricDisplay)
     definitions["HeadlineMethodVersions"] = {
         "type": "object",

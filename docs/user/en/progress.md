@@ -28,7 +28,7 @@ One recording can differ from the next for reasons that have nothing to do with 
 
 The solid line is your analyzed recordings. On the pitch view, the dashed line shows the median live pitch of each practice day; it comes from the live estimate, not the saved analysis, so it can differ from the recordings line (see [Live numbers are not the saved analysis](/docs/practice#live-numbers-are-not-the-saved-analysis)). Practice is plotted on the pitch view only. A legend appears when both lines are drawn. With one recording the trend reads **Your trend starts with your next recording.**
 
-When **Progress** detects a change in recording setup, the solid line breaks. A dashed vertical line marks the first reading with the new setup. **Recording setup changed** gives the date and reason for the latest break. If you switch microphones and upload a file in between, the chart can still flag the switch.
+When **Progress** detects a change in recording setup, the solid line breaks. A dashed vertical line marks the first reading with the new setup. **Recording setup changed** gives the date and reason for the latest break. **Recording setup unknown** means the app can’t verify that the microphone stayed the same. The points remain visible with a gap between them. If you switch microphones and upload a file in between, the chart can still flag the switch.
 
 For **Pitch**, **Resonance** and **Resonance scale**, a note estimates how much readings can differ from measurement variation alone, even with the same setup. It uses the shorter of the latest two recordings in view, or the only one shown. For **Resonance scale**, only voiced speech counts toward the recording length.
 
@@ -64,19 +64,23 @@ takes with the gauges hidden throughout, even if you skipped the rating.
 After three comparable days you’ll see the middle percentage for each day,
 oldest first. Look for how consistently you stayed in your band or followed
 the exercise target. The counts alone can’t tell you whether a change lasted.
-The summaries use takes in your selected dates since the last known change
-in recording setup or pitch measurement. Progress checks for changes even
+The summaries use takes in your selected dates since the last break
+in the recording setup or pitch measurement. Progress checks for changes even
 when the earlier recording falls outside those dates.
 
 ## Compare
 
-In **Recordings**, press **Select**, choose two recordings and press **Compare**. Two **Phrase, read a line** takes must have used the same passage. If their passages differ, **Reading passages differ** appears and returns you to the list. Earlier reading takes count as standard. The page is titled with the two dates, older first, such as **Compare Oct 9 and Oct 15** (with their names when both are from one day). **Close**, or **Recordings** on a phone, returns to the list.
+To compare several takes with the same recording, open its **More actions** menu (•••) in **Recordings** and choose **Set as reference**. Open another reading and press **Compare**. The two dates stay in order, even when your reference is newer. If you open the reference itself or the app can’t use it, choose the second recording from the list.
+
+Each goal has its own reference. Setting a new one replaces it for that goal. Choose **Remove as reference** to keep the recording and clear the mark. Deleting the recording clears it from every goal that used it.
+
+To choose both recordings yourself, press **Select**, choose two recordings and press **Compare**. Two **Phrase, read a line** takes must have used the same passage. If their passages differ, **Reading passages differ** appears and returns you to the list. Earlier reading takes count as standard. The page is titled with the two dates, older first, such as **Compare Oct 9 and Oct 15** (with their names when both are from one day). **Close**, or **Recordings** on a phone, returns to the list.
 
 - **Hear Oct 9** and **Hear Oct 15** switch the player between the recordings at the same fraction of each one's length, so for two readings of the same passage you hear about the same moment twice.
 - **Over the recording** draws both recordings' pitch and resonance from start to end, the newer recording in full color and the older one paler in the same color.
-- **What moved** shows pitch, resonance and expressiveness on a scale with your band. The solid dot marks the newer recording and the pale dot marks the older one. If **Compare** detects no setup or method change, it labels pitch and resonance differences below the measurement noise threshold **steady**. The threshold is lower when both recordings are longer, up to 48 seconds. For a larger change, a line such as **30 Hz toward your band since Oct 9** can show how far the reading moved relative to your band. Expressiveness shows its measured value without a direction label.
+- **What moved** shows pitch, resonance and expressiveness on a scale with your band. The solid dot marks the newer recording and the pale dot marks the older one. If both readings have matching microphone information and the setup and measurement checks pass, it labels pitch and resonance differences below the measurement noise threshold **steady**. The threshold is lower when both recordings are longer, up to 48 seconds. For a larger change, a line such as **30 Hz toward your band since Oct 9** can show how far the reading moved relative to your band. Expressiveness shows its measured value without a direction label.
 
-**Recording setup changed** means a different microphone or a change in background noise, for example, could explain the difference between readings. You can still listen and see both values. **Compare** leaves out **steady** and any direction of change, including whether the resonance scale got brighter or darker.
+**Recording setup changed** means a different microphone or a change in background noise, for example, could explain the difference between readings. **Recording setup unknown** means at least one recording lacks microphone information. In either case you can still listen and see both values. **Compare** leaves out **steady** and any direction of change, including whether the resonance scale got brighter or darker.
 
 **Method changed** appears when the readings use different versions of a measurement. It also appears for resonance when the readings record different formant settings, such as different fixed formant ceilings. **Re-analyze Oct 9 the same way** measures the older recording again with the current version and settings, and Compare opens again with the new reading.
 
