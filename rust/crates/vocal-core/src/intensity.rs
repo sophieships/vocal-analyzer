@@ -30,6 +30,7 @@ fn kaiser(x: f64) -> f64 {
 }
 
 /// A 6.4-period Kaiser window every 0.8 periods, with local DC removed.
+/// Returns an empty contour with no mean if the input cannot fill a window.
 pub fn intensity(samples: &[f64], rate: u32, floor_hz: f64) -> Intensity {
     measure(samples, rate, floor_hz, true)
 }
@@ -56,10 +57,17 @@ pub(crate) fn measure(samples: &[f64], rate: u32, floor_hz: f64, contour: bool) 
     for i in 0..count {
         let time = first_time_s + i as f64 * step_s;
         let center = ((time - 0.5 * dx) / dx + 0.5) as usize;
-        let frame = &samples[center.saturating_sub(half)..(center + half + 1).min(samples.len())];
-        let w = &weights[half.saturating_sub(center)..][..frame.len()];
-        let dc = if frame.iter().all(|&x| x == frame[0]) {
-            frame[0]
+        let start = center.saturating_sub(half);
+        let end = (center + half + 1).min(samples.len());
+        let Some(frame @ [first, rest @ ..]) = samples.get(start..end) else {
+            return Intensity::default();
+        };
+        let offset = half.saturating_sub(center);
+        let Some(w) = weights.get(offset..offset + frame.len()) else {
+            return Intensity::default();
+        };
+        let dc = if rest.iter().all(|x| x == first) {
+            *first
         } else {
             mean(frame)
         };

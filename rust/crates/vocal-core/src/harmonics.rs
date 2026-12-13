@@ -7,15 +7,16 @@ use fft::Complex;
 
 type Bands = [std::ops::Range<usize>; 3];
 
-fn peaks(samples: &[f64], n: usize, bands: Bands) -> [f64; 3] {
+fn peaks(samples: &[f64], n: usize, bands: Bands) -> Option<[f64; 3]> {
     let peak = |bins: &[Complex]| {
         bins.iter()
             .map(|z| libm::hypot(z.re, z.im))
             .fold(0., f64::max)
     };
     if n <= 1 << 20 {
-        let spectrum = fft::rfft(samples, n).unwrap();
-        return bands.map(|range| peak(&spectrum[range]));
+        let spectrum = fft::rfft(samples, n).ok()?;
+        let [h1, h2, a3] = bands.map(|range| spectrum.get(range).map(peak));
+        return Some([h1?, h2?, a3?]);
     }
     // Decimate in time. Each row contributes to just the requested bins on the original grid.
     const C: usize = 1 << 16;
@@ -27,7 +28,7 @@ fn peaks(samples: &[f64], n: usize, bands: Bands) -> [f64; 3] {
             for (c, x) in row.iter_mut().enumerate() {
                 *x = samples.get(r + rows * c).copied().unwrap_or_default();
             }
-            let y = fft::rfft(&row, C).unwrap();
+            let y = fft::rfft(&row, C).ok()?;
             let phase = |k: usize| {
                 let (sin, cos) = libm::sincos(-TAU * (r.wrapping_mul(k) % n) as f64 / n as f64);
                 Complex::new(cos, sin)
@@ -40,13 +41,18 @@ fn peaks(samples: &[f64], n: usize, bands: Bands) -> [f64; 3] {
                         w = phase(k);
                     }
                     let j = k % C;
-                    *z = *z + w * if j <= C / 2 { y[j] } else { y[C - j].conj() };
+                    let bin = if j <= C / 2 {
+                        *y.get(j)?
+                    } else {
+                        y.get(C - j)?.conj()
+                    };
+                    *z = *z + w * bin;
                     w = w * step;
                 }
             }
         }
-    });
-    sums.map(|bins| peak(&bins))
+        Some(sums.map(|bins| peak(&bins)))
+    })
 }
 
 #[derive(Debug, Default, PartialEq)]
@@ -74,6 +80,8 @@ fn gain(hz: f64, formant: f64, bandwidth: f64) -> Option<f64> {
 }
 
 /// Pass F1–F3 and B1–B3 in Hz. Missing entries disable only dependent corrections.
+/// An invalid pitch, unrepresentable frequency grid or failed transform leaves
+/// all differences unavailable.
 pub fn harmonics(
     samples: &[f64],
     rate: f64,
@@ -90,24 +98,33 @@ fn measure(
     f0: f64,
     formants: &[f64],
     bandwidths: &[f64],
-    spectrum: fn(&[f64], usize, Bands) -> [f64; 3],
+    spectrum: fn(&[f64], usize, Bands) -> Option<[f64; 3]>,
 ) -> Harmonics {
     if samples.len() < 2 || !rate.is_finite() || !(f0 > 0.0 && 2.0 * f0 < rate / 2.0) {
         return Harmonics::default();
     }
     let n = samples.len().next_power_of_two();
+    // Subnormal spacing can round the Nyquist bin beyond the spectrum or underflow to zero.
+    let spacing = rate / n as f64;
+    if spacing == 0.0 {
+        return Harmonics::default();
+    }
     let radius = (0.25 * f0).max(20.0);
     // Spectrum bin numbers are one-based when ties round to even.
-    let bin = |hz: f64| {
-        (1.0 + hz.clamp(0.0, rate / 2.0) / (rate / n as f64)).round_ties_even() as usize - 1
-    };
+    let bin = |hz: f64| (1.0 + hz.clamp(0.0, rate / 2.0) / spacing).round_ties_even() as usize - 1;
     let a3 = formants
         .get(2)
         .map(|f| (f / f0).round_ties_even().max(1.) * f0)
         .filter(|&f| f < rate / 2.);
     let bands = [Some(f0), Some(2. * f0), a3]
         .map(|hz| hz.map_or(0..0, |f| bin(f - radius)..bin(f + radius) + 1));
-    let [h1, h2, h3] = spectrum(samples, n, bands).map(|v| {
+    if bands.iter().any(|band| band.end > n / 2 + 1) {
+        return Harmonics::default();
+    }
+    let Some(peaks) = spectrum(samples, n, bands) else {
+        return Harmonics::default();
+    };
+    let [h1, h2, h3] = peaks.map(|v| {
         let amplitude = v / rate;
         (amplitude > 1e-12 && amplitude.is_finite()).then(|| 20. * libm::log10(amplitude))
     });

@@ -12,17 +12,11 @@ vocal-core/src/exercise_scoring.rs missing_errors_doc 27b2fdeda6b2 27b2fdeda6b2 
 vocal-core/src/exercise_scoring.rs missing_panics_doc dca13f94070f
 vocal-core/src/exercise_targets.rs missing_errors_doc da4dc3465512
 vocal-core/src/goal_profiles.rs missing_errors_doc 59fe215b0978 ccf731fc2ef5 f3d6f304215a
-vocal-core/src/harmonics.rs indexing_slicing 29fa31dee9d1 7549674b2d34 7549674b2d34
-vocal-core/src/harmonics.rs unwrap_used 6ddc5f81b71e b7c6771c93df
-vocal-core/src/intensity.rs indexing_slicing 18910f2d8d9f 937fad80d584 dc7bfe36ac87 f3ca8d7d6134 f3ca8d7d6134
 vocal-core/src/json.rs expect_used 8dc1da5c8a94 904a64def5bc a5a77905f0bc abdf87ef1a9c d529b853f580
 vocal-core/src/json.rs indexing_slicing 3635e18bb2c5
 vocal-core/src/json.rs missing_errors_doc 303282727eda d8a79c939b81
 vocal-core/src/json.rs missing_panics_doc ce611a70edef
 vocal-core/src/levels.rs missing_errors_doc 87bd26c5e383 d021763d86f5
-vocal-core/src/ltas.rs expect_used 5822ec516f5a e2cc20990500
-vocal-core/src/ltas.rs indexing_slicing 1128da4f7aec 1128da4f7aec 5822ec516f5a 688c1c267f4b 91183361bf95 ae96c573ed8b ba4db3794940 ba4db3794940 e6165c24aa79 e6165c24aa79 e6165c24aa79 ef0f1c603c23
-vocal-core/src/ltas.rs missing_panics_doc 30682fc7a3b5
 vocal-core/src/memo.rs expect_used 9b91b8eedf7d
 vocal-core/src/mp3.rs indexing_slicing 13bc6b111e6c 529ae0dce51e 6c3062b2826b 9e18c9fbe292 dfd34de8560a
 vocal-core/src/mp3.rs missing_errors_doc 6a65fa52b559
