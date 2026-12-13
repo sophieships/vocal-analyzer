@@ -83,8 +83,12 @@ as a regression.
 | `benchmark-baselines.yml` (weekly) | `make bench-gold`, `make bench-robustness`, `make bench-compare SUITE=sustained-vowel`, `make bench-corridor` |
 | `pvqd-pilot-baseline.yml` (weekly, manual) | `make bench-compare SUITE=pvqd-pilot`; the workflow also checks that an injected pitch change fails the comparison |
 | `browser-runtime.yml`, `browser-pages.yml` | [docs/deploy/browser-pages-release.md](docs/deploy/browser-pages-release.md) |
-| `dependency-audit.yml` (weekly) | `make audit-deps`, `make audit-web-deps` |
+| `dependency-audit.yml` (weekly) | `make audit-deps`, `make audit-web-deps`, `cargo audit --no-yanked --file rust/Cargo.lock` with cargo-audit 0.23.0 |
 | `public-text.yml` (pull requests, also when the title or body is edited) | `make public-text` for the commits |
+
+If the RustSec fetch fails, retry after the database is available. For a reported
+advisory, review the affected dependency and update it in a separate change.
+Run `make rust-check rust-wasm-check rust-parity` and review any change to the WebAssembly pin.
 
 Every job for a fork pull request runs on GitHub-hosted `ubuntu-24.04`.
 A maintainer approves the first workflow run of each new contributor. Same-repository
