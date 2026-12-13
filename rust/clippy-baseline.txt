@@ -18,9 +18,6 @@ vocal-core/src/exercise_targets.rs missing_errors_doc da4dc3465512
 vocal-core/src/goal_profiles.rs missing_errors_doc 59fe215b0978 ccf731fc2ef5 f3d6f304215a
 vocal-core/src/harmonics.rs indexing_slicing 29fa31dee9d1 7549674b2d34 7549674b2d34
 vocal-core/src/harmonics.rs unwrap_used 6ddc5f81b71e b7c6771c93df
-vocal-core/src/hnr.rs expect_used 507c37949bbc af8c705e5990 c765ec553be9 d4f7d6348b86
-vocal-core/src/hnr.rs indexing_slicing 0a9d7b3eec7c 0a9d7b3eec7c 0a9d7b3eec7c 0a9d7b3eec7c 0a9d7b3eec7c 0ed0bc611a33 1a09ec62eba0 248d10994006 248d10994006 248d10994006 259e9b31dee2 35c2ac5b414c a416b932b5da a6ee419f6339 c641620f3593 d1bd56e2372a d1bd56e2372a
-vocal-core/src/hnr.rs missing_panics_doc 3da101cb8e3d
 vocal-core/src/intensity.rs indexing_slicing 18910f2d8d9f 937fad80d584 dc7bfe36ac87 f3ca8d7d6134 f3ca8d7d6134
 vocal-core/src/json.rs expect_used 8dc1da5c8a94 904a64def5bc a5a77905f0bc abdf87ef1a9c d529b853f580
 vocal-core/src/json.rs indexing_slicing 3635e18bb2c5
@@ -37,10 +34,6 @@ vocal-core/src/packet.rs expect_used de76fca60ffc e42adf1e7267
 vocal-core/src/packet.rs missing_errors_doc 328bf9dd3c71
 vocal-core/src/packet.rs missing_panics_doc 7242ca8e3f17
 vocal-core/src/perturbation.rs indexing_slicing 071a42378beb 1c2d937485cc 1c2d937485cc 1c2d937485cc 22e6bf01f9c7 360b3ce971b4 37c90a6204ec 3b42565e6abc 3b42565e6abc 42402079ed93 42402079ed93 42402079ed93 42402079ed93 49ec9564564f 49ec9564564f 49ec9564564f 49ec9564564f 6c8f8264c24e 6c8f8264c24e 6d38aee64656 a79dfee45f7c a85d3199fa41 a85d3199fa41 f66aab2a9e73 f66aab2a9e73
-vocal-core/src/pitch.rs expect_used 4806e4ed11f2 801d335d3721 d2a91aad1c09
-vocal-core/src/pitch.rs indexing_slicing 1db029c69045 1db029c69045 1db029c69045 1db029c69045 2363a2e7f103 2e6eecf4441a 344a8fcd1682 4131260e6ea2 445b3bd8ff3e 572b4438f1a8 59a24410a8a2 8a5065902238 8eafee39905c 8eafee39905c 96df5ef42cbb 97510b6bd7d4 bbfd7c5e9fd8 c31f1cea2e98 d4de8fb658fd d4de8fb658fd f1ee20476143 fd7ccd8ab129
-vocal-core/src/pitch.rs missing_errors_doc 4037ba112cb5 5810dada6f5b 93e04aa60d19 9e4fbe7fc419
-vocal-core/src/pitch.rs missing_panics_doc a84310fdd610
 vocal-core/src/presentation.rs missing_errors_doc 205ce947c857
 vocal-core/src/presentation.rs unwrap_used 5b202619535b
 vocal-core/src/presentation/summary.rs unwrap_used 1528aa713645 5c1431ffa4c9 98519a362ff5 ab0a011ed2a9 da14492c7277
@@ -83,6 +76,3 @@ vocal-core/src/sibilant_frames.rs indexing_slicing 11bf29bac78e 11bf29bac78e 1da
 vocal-core/src/sibilants.rs indexing_slicing 3f396d9964bc
 vocal-core/src/sibilants.rs missing_errors_doc 159f1556a16b 219d6de68d87 c27daba7332f
 vocal-core/src/transport.rs missing_errors_doc 692435cf50a3
-vocal-core/src/voicing_gate.rs expect_used 1260d380f14c
-vocal-core/src/voicing_gate.rs missing_errors_doc 5625069a2d9f
-vocal-core/src/voicing_gate.rs missing_panics_doc 5625069a2d9f

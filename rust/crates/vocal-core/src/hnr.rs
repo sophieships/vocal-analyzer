@@ -11,29 +11,37 @@ fn peak(samples: &[f64], dc: f64) -> f64 {
     samples.iter().fold(0.0_f64, |a, x| a.max((x - dc).abs()))
 }
 
-fn correlate(reference: &[Complex], signal: &[f64], n: usize) -> Vec<f64> {
-    let mut spectrum = rfft(signal, n).expect("positive FFT size");
+fn correlate(reference: &[Complex], signal: &[f64], n: usize) -> Option<Vec<f64>> {
+    let mut spectrum = rfft(signal, n).ok()?;
+    if spectrum.len() != reference.len() {
+        return None;
+    }
     for (bin, r) in spectrum.iter_mut().zip(reference) {
         *bin = *bin * r.conj();
     }
-    irfft(&spectrum, n).expect("positive FFT size")
+    irfft(&spectrum, n).ok()
 }
 
 // A parabolic lag estimate and Hann-windowed sinc interpolation avoid
 // measuring the sampling grid's fractional-period error as noise.
 fn strength(r: &[f64]) -> Option<f64> {
-    let (i, delta, _) = (2..r.len() - 1)
-        .filter(|&i| r[i] > 0.0 && r[i] > r[i - 1] && r[i] >= r[i + 1])
-        .map(|i| {
-            let diff = r[i + 1] - r[i - 1];
-            let delta = 0.5 * diff / (2.0 * r[i] - r[i - 1] - r[i + 1]);
-            (i, delta, r[i] + 0.25 * delta * diff)
+    let (i, at, delta, _) = r
+        .array_windows::<3>()
+        .enumerate()
+        .skip(1) // The first eligible center is lag two.
+        .filter_map(|(offset, &[left, at, right])| {
+            if !(at > 0.0 && at > left && at >= right) {
+                return None;
+            }
+            let diff = right - left;
+            let delta = 0.5 * diff / (2.0 * at - left - right);
+            Some((offset + 1, at, delta, at + 0.25 * delta * diff))
         })
-        .max_by(|a, b| a.2.total_cmp(&b.2))?;
+        .max_by(|a, b| a.3.total_cmp(&b.3))?;
     let radius = 192.min(i).min(r.len() - 1 - i);
     let mut value = 0.0;
     let mut weight = 0.0;
-    for (j, x) in r[i - radius..=i + radius].iter().enumerate() {
+    for (j, x) in r.get(i - radius..=i + radius)?.iter().enumerate() {
         let d = j as f64 - radius as f64 - delta;
         let w = sinc(d) * (1.0 + libm::cos(PI * (d / radius as f64).clamp(-1.0, 1.0)));
         value += w * x;
@@ -45,7 +53,7 @@ fn strength(r: &[f64]) -> Option<f64> {
     Some(
         interpolated
             .min(1.0 / interpolated)
-            .max(r[i])
+            .max(at)
             .min(1.0 - 1e-10),
     )
 }
@@ -59,12 +67,15 @@ pub fn hnr_db(samples: &[f64], rate: u32, floor_hz: f64) -> Option<f64> {
     if !(floor_hz > 0.0 && floor_hz <= rate / 4.0 && duration >= span) {
         return None;
     }
+    let (&first_sample, rest) = samples.split_first()?;
     let global = peak(samples, mean(samples));
-    if global == 0.0 || samples.iter().all(|&x| x == samples[0]) {
+    if global == 0.0 || rest.iter().all(|&x| x == first_sample) {
         return None;
     }
     let period = (rate / floor_hz) as usize;
-    let n = (2 * period).next_power_of_two();
+    let frame_len = period.checked_mul(2)?;
+    let last_start = samples.len().checked_sub(frame_len)?;
+    let n = frame_len.checked_next_power_of_two()?;
     let count = ((duration - span) / 0.01) as usize + 1;
     let first = 0.5 * (duration - (count - 1) as f64 * 0.01);
     // For a Gaussian g, g(t-lag/2)g(t+lag/2) / g(t)^2 is constant in t.
@@ -78,32 +89,35 @@ pub fn hnr_db(samples: &[f64], rate: u32, floor_hz: f64) -> Option<f64> {
         })
         .collect();
     with_caches(&mut Caches::default(), || {
-        let window = rfft(&weights, n).expect("positive FFT size");
+        let window = rfft(&weights, n).ok()?;
         let mut total = 0.0;
         let mut valid = 0;
         for i in 0..count {
             let time = first + i as f64 * 0.01;
             let start = ((time - span / 2.0) * rate - 0.5) as usize;
-            let start = start.min(samples.len() - 2 * period);
-            let frame = &samples[start..start + 2 * period];
+            let start = start.min(last_start);
+            let frame = samples.get(start..start + frame_len)?;
             let dc = mean(frame);
-            let level = peak(&frame[period / 2..period / 2 + period], dc) / global;
+            let level = peak(frame.get(period / 2..period / 2 + period)?, dc) / global;
             if level <= 0.1 {
                 continue;
             }
             let x: Vec<_> = frame.iter().map(|v| v - dc).collect();
-            let reference: Vec<_> = x.iter().zip(&weights).map(|(v, w)| v * w).collect();
-            let spectrum = rfft(&reference, n).expect("positive FFT size");
-            let mut ac = correlate(&spectrum, &x, n);
+            let (base, _) = x.split_at(period);
+            let reference: Vec<_> = base.iter().zip(&weights).map(|(v, w)| v * w).collect();
+            let spectrum = rfft(&reference, n).ok()?;
+            let mut ac = correlate(&spectrum, &x, n)?;
             let squares: Vec<_> = x.iter().map(|v| v * v).collect();
-            let power = correlate(&window, &squares, n);
-            ac.truncate(period + 1);
-            for (r, p) in ac.iter_mut().zip(&power) {
-                *r /= libm::sqrt(power[0] * p);
+            let power = correlate(&window, &squares, n)?;
+            let ac = ac.get_mut(..=period)?;
+            let power = power.get(..=period)?;
+            let zero_lag = *power.first()?;
+            for (r, p) in ac.iter_mut().zip(power) {
+                *r /= libm::sqrt(zero_lag * p);
             }
             // Between 10% and 20% of peak amplitude require stronger
             // periodicity as the signal approaches the silence threshold.
-            if let Some(r) = strength(&ac).filter(|r| r + level / 0.1 > 2.0) {
+            if let Some(r) = strength(ac).filter(|r| r + level / 0.1 > 2.0) {
                 total += 10.0 * libm::log10(r / (1.0 - r));
                 valid += 1;
             }
