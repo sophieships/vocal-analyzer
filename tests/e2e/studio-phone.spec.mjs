@@ -159,14 +159,17 @@ for (const width of [375, 390]) {
 
       for (const back of [() => headerBack(page).click(), () => page.goBack()]) {
         const row = rowButton(page, 'take-18');
-        // Centered, so the click needs no further scroll: one under the tab bar would make
-        // Playwright scroll again before it presses.
-        await row.evaluate((button) =>
-          button.scrollIntoView({ block: 'center', behavior: 'instant' })
-        );
-        const libraryScroll = await page.evaluate(() => window.scrollY);
-        expect(libraryScroll).toBeGreaterThan(0);
+        // Playwright can scroll again as it clicks. Back must restore the position at the press.
+        await row.evaluate((button) => {
+          button.scrollIntoView({ block: 'center', behavior: 'instant' });
+          window.libraryScroll = null;
+          button.addEventListener('pointerdown', () => (window.libraryScroll = window.scrollY), {
+            once: true,
+          });
+        });
         await row.click();
+        const libraryScroll = await page.evaluate(() => window.libraryScroll);
+        expect(libraryScroll).toBeGreaterThan(0);
         await expect(page).toHaveURL(/#recordings\/seed-18$/);
         await expectBundledAnalysis(page, headerBack(page));
         // The opened row is gone with the library, so the focus moves to Back.
