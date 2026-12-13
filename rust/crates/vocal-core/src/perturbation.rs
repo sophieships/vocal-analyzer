@@ -34,8 +34,8 @@ fn next_pulse(x: &[f64], at: f64, period: f64, direction: f64) -> Option<(f64, f
     let low = (0.8 * period).floor() as usize;
     let high = (1.2 * period).ceil() as usize;
     for lag in low..=high {
-        let offset = start as isize + direction as isize * lag as isize;
-        let other = x.get(offset as usize..)?.get(..cycle.len())?;
+        let offset = start.checked_add_signed(direction as isize * lag as isize)?;
+        let other = x.get(offset..)?.get(..cycle.len())?;
         let mut dot = 0.0;
         let mut norm = 0.0;
         for (&a, &b) in cycle.iter().zip(other) {
@@ -60,35 +60,46 @@ fn next_pulse(x: &[f64], at: f64, period: f64, direction: f64) -> Option<(f64, f
         shift = high as f64;
         best = mid;
     }
-    Some((at + direction * shift, best))
+    let next = at + direction * shift;
+    next.is_finite().then_some((next, best))
 }
 
-fn pulses(x: &[f64], rate: f64, hz: &[f64], first: f64, hop: f64) -> Vec<f64> {
-    let last = hz.len() - 1;
+fn pulses(x: &[f64], rate: f64, hz: &[f64], first: f64, hop: f64) -> Option<Vec<f64>> {
+    let last = hz.len().checked_sub(1)?;
     let period = |at: f64| {
         let i = ((at - first) / hop).clamp(0.0, last as f64);
         let j = i as usize;
-        rate / (hz[j] + (i - j as f64) * (hz[(j + 1).min(last)] - hz[j]))
+        let a = hz.get(j)?;
+        let b = hz.get((j + 1).min(last))?;
+        Some(rate / (a + (i - j as f64) * (b - a)))
     };
     let center = first + hop * last as f64 / 2.0;
     if !center.is_finite() || center < 0.0 || center >= x.len() as f64 {
-        return vec![];
+        return None;
     }
-    let radius = period(center) / 2.0;
-    let range = (center - radius).ceil() as usize..x.len().min((center + radius) as usize + 1);
-    let Some(i) = range.max_by(|&a, &b| x[a].abs().total_cmp(&x[b].abs())) else {
-        return vec![];
-    };
+    let radius = period(center)? / 2.0;
+    let start = (center - radius).ceil() as usize;
+    let end = x.len().min((center + radius) as usize + 1);
+    let (offset, peak) = x
+        .get(start..end)?
+        .iter()
+        .enumerate()
+        .max_by(|(_, a), (_, b)| a.abs().total_cmp(&b.abs()))?;
+    let i = start + offset;
     let seed = i as f64
         + vertex(
-            x[i.saturating_sub(1)].abs(),
-            x[i].abs(),
-            x[(i + 1).min(x.len() - 1)].abs(),
+            x.get(i.saturating_sub(1))?.abs(),
+            peak.abs(),
+            x.get((i + 1).min(x.len() - 1))?.abs(),
         );
+    // A non-finite vertex cannot advance the search or cross the run boundary.
+    if !seed.is_finite() {
+        return None;
+    }
     let mut points = vec![seed];
     for dir in [-1.0, 1.0] {
         let mut at = seed;
-        while let Some((next, score)) = next_pulse(x, at, period(at), dir) {
+        while let Some((next, score)) = next_pulse(x, at, period(at)?, dir) {
             let outside = (next - center).abs() > hop * hz.len() as f64 / 2.0;
             let threshold = if outside { 0.7 } else { 0.3 };
             if score > threshold {
@@ -103,29 +114,32 @@ fn pulses(x: &[f64], rate: f64, hz: &[f64], first: f64, hop: f64) -> Vec<f64> {
             points.reverse();
         }
     }
-    points
+    Some(points)
 }
 
 // Refine both extrema on an 8x grid without upsampling the whole recording.
-fn amplitude(x: &[f64], start: f64, end: f64, phases: &[Vec<f64>]) -> f64 {
+fn amplitude(x: &[f64], start: f64, end: f64, phases: &[Vec<f64>]) -> Option<f64> {
+    let width = phases.first()?.len();
     let first = start.ceil() as usize;
-    let last = end as usize;
+    let cycle = x.get(first..=end as usize)?;
+    let mut min = *cycle.first()?;
+    let mut max = min;
     let (mut low, mut high) = (first, first);
-    for i in first..=last {
-        if x[i] < x[low] {
-            low = i;
+    // Keep the first occurrence of each extreme on a plateau.
+    for (offset, &sample) in cycle.iter().enumerate() {
+        if sample < min {
+            (low, min) = (first + offset, sample);
         }
-        if x[i] > x[high] {
-            high = i;
+        if sample > max {
+            (high, max) = (first + offset, sample);
         }
     }
-    let (mut min, mut max) = (x[low], x[high]);
     for peak in [low, high] {
         for i in peak.saturating_sub(1)..=peak {
-            let Some(offset) = (i + 1).checked_sub(phases[0].len() / 2) else {
+            let Some(offset) = (i + 1).checked_sub(width / 2) else {
                 continue;
             };
-            let Some(samples) = x.get(offset..offset + phases[0].len()) else {
+            let Some(samples) = x.get(offset..offset + width) else {
                 continue;
             };
             for (j, taps) in phases.iter().enumerate() {
@@ -138,7 +152,7 @@ fn amplitude(x: &[f64], start: f64, end: f64, phases: &[Vec<f64>]) -> f64 {
             }
         }
     }
-    max - min
+    Some(max - min)
 }
 
 #[derive(Default)]
@@ -171,6 +185,8 @@ impl Variation {
 }
 
 /// `first_s` is the first frame center. Zero or missing F0 splits voiced runs.
+/// A run with no finite seed contributes no pulses. Each measure needs a
+/// valid pair and a positive mean, otherwise it is unavailable.
 pub fn perturbation(x: &[f64], rate: f64, f0: &[f64], first_s: f64, hop_s: f64) -> Perturbation {
     let mut jitter = Variation::default();
     let mut shimmer = Variation::default();
@@ -187,25 +203,31 @@ pub fn perturbation(x: &[f64], rate: f64, f0: &[f64], first_s: f64, hop_s: f64) 
     for run in f0.chunk_by(|a, b| voiced(a) == voiced(b)) {
         let start = first;
         first += hop * run.len() as f64;
-        if !voiced(&run[0]) || start > x.len() as f64 || first < 0.0 {
+        if !run.first().is_some_and(voiced) || start > x.len() as f64 || first < 0.0 {
             continue;
         }
-        let points = pulses(x, rate, run, start, hop);
+        let Some(points) = pulses(x, rate, run, start, hop) else {
+            continue;
+        };
         let mut previous = None::<f64>;
-        for p in points.windows(3) {
-            let (a, b) = (p[1] - p[0], p[2] - p[1]);
+        for &[left, center, right] in points.array_windows::<3>() {
+            let (a, b) = (center - left, right - center);
             let valid =
                 a.min(b) >= 0.0001 * rate && a.max(b) <= 0.02 * rate && a.max(b) <= 1.3 * a.min(b);
             if !valid {
                 previous = None;
                 continue;
             }
+            let Some(amp) = amplitude(x, (left + center) / 2.0, (center + right) / 2.0, &phases)
+            else {
+                previous = None;
+                continue;
+            };
             if previous.is_none() {
                 jitter.include(a);
             }
             jitter.include(b);
             jitter.compare(a, b);
-            let amp = amplitude(x, (p[0] + p[1]) / 2.0, (p[1] + p[2]) / 2.0, &phases);
             if let Some(prev) = previous
                 && amp.max(prev) <= 1.6 * amp.min(prev)
             {
@@ -219,6 +241,15 @@ pub fn perturbation(x: &[f64], rate: f64, f0: &[f64], first_s: f64, hop_s: f64) 
         jitter_local_percent: jitter.percent(),
         shimmer_local_percent: shimmer.percent(),
     }
+}
+
+#[test]
+fn nonfinite_seed_at_the_last_sample_has_no_pulse_pairs() {
+    let mut x = [0.0; 16];
+    x[15] = f64::INFINITY;
+    let result = perturbation(&x, 16000.0, &[200.0], 0.0005, 0.01);
+    assert_eq!(result.jitter_local_percent, None);
+    assert_eq!(result.shimmer_local_percent, None);
 }
 
 #[test]
