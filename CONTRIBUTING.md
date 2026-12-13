@@ -90,6 +90,10 @@ If the RustSec fetch fails, retry after the database is available. For a reporte
 advisory, review the affected dependency and update it in a separate change.
 Run `make rust-check rust-wasm-check rust-parity` and review any change to the WebAssembly pin.
 
+Run `VOCAL_REQUIRE_RUST_CORE=1 make test TEST_PATHS=tests/test_rust_core` to
+check the shipped module. Set `VOCAL_CORE_WASM` to test a specific file.
+`make rust-parity` always tests a fresh build.
+
 Use `make rust-lint BASE_REF=origin/main` to list the remaining production Clippy
 findings by module. Substitute your branch base for a stacked change. Resolve the
 cause, run `make rust-lint-update` against that base and commit the reduced inventory

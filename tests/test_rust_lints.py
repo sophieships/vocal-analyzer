@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from scripts.rust_lints import check, diagnostics
+from scripts.rust_lints import check, check_suppressions, diagnostics
 
 
 def _cargo(*expressions: str, first: int = 1) -> list[str]:
@@ -55,3 +55,18 @@ def test_missing_wasm_or_partial_cargo_output_fails():
         diagnostics(lines, {"vocal_core_wasm"})
     with pytest.raises(SystemExit, match="Incomplete"):
         diagnostics(lines[:-1], {"vocal_core"})
+
+
+def test_lint_exceptions_must_be_local(tmp_path):
+    module = tmp_path / "lib.rs"
+    module.write_text('#[expect(clippy::indexing_slicing, reason = "fixed packet width")]')
+    check_suppressions(tmp_path)
+    for attr in (
+        "#![allow(warnings)]",
+        "#[allow(clippy::all)]",
+        '#![expect(clippy::unwrap_used, reason = "module")]',
+        "#[expect(clippy::panic)]",
+    ):
+        module.write_text(attr)
+        with pytest.raises(SystemExit, match="narrow"):
+            check_suppressions(tmp_path)

@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import re
 import subprocess
 from collections import Counter, defaultdict
 from collections.abc import Iterable
@@ -26,6 +27,22 @@ TARGETS = {
     "vocal_analyzer_core": "vocal-core-py",
     "vocal_core_wasm": "vocal-core-wasm",
 }
+
+
+def check_suppressions(source: Path) -> None:
+    """Keep blanket lint exceptions out of production modules during the migration."""
+    groups = "all restriction pedantic correctness suspicious complexity perf style nursery cargo"
+    blanket = {"warnings", *(f"clippy::{group}" for group in groups.split())}
+    tracked = {f"clippy::{lint}" for lint in LINTS}
+    for path in source.rglob("*.rs"):
+        text = path.read_text()
+        for attr in re.finditer(r"(?m)^[ \t]*#(!?)\s*\[\s*(allow|expect)\s*\(([^)]*)", text):
+            inner, level, args = attr.groups()
+            names = {name.strip() for name in args.split(",")}
+            local = not inner and level == "expect" and re.search(r'\breason\s*=\s*"[^"]+', args)
+            if names & blanket or (names & tracked and not local):
+                line = text.count("\n", 0, attr.start()) + 1
+                raise SystemExit(f"{path}:{line} use a narrow, justified lint expectation")
 
 
 def diagnostics(lines: Iterable[str], targets: set[str]) -> dict[str, list[str]]:
@@ -131,6 +148,8 @@ def main() -> None:
         if exists
         else recorded
     )
+    for package in TARGETS.values():
+        check_suppressions(Path("rust/crates") / package / "src")
     sites = audit({"vocal_core", "vocal_analyzer_core"})
     sites.update(audit({"vocal_core_wasm"}, "--target", "wasm32-unknown-unknown"))
     expected = check(sites, recorded, limit, args.update)
