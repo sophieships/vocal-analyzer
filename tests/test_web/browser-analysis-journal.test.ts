@@ -262,11 +262,13 @@ test('a reopened job skips pitch and formants and produces the uninterrupted rep
   );
   const fresh = await savedAnalysis(req, pcm, instantiate, () => {});
   resume.report.analysis.timestamp = fresh.report.analysis.timestamp;
+  const recovered = { ...session('job'), result: resume.report };
+  assert.ok(await reopened.completeJob('job', next.generation, 'other', recovered));
+  const stored = await reopened.getSession('job');
   assert.deepEqual(
-    JSON.parse(JSON.stringify(resume.report)),
+    JSON.parse(JSON.stringify(stored.result)),
     JSON.parse(JSON.stringify(fresh.report))
   );
-  assert.ok(await reopened.completeJob('job', next.generation, 'other', session('job')));
   await next.release();
   assert.deepEqual(await reopened.all('analysis_journal'), []);
 });
