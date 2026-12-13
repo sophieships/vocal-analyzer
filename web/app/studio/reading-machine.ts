@@ -1,4 +1,5 @@
-import type { Contracts, ErrorInfo } from '../application/contracts';
+import type { Contracts } from '../application/contracts';
+import type { AnalysisFailure } from '../application/job-failure';
 import type { AudioArtifact, TranscriptSource } from '../application/operations';
 import { errorMessage } from '../shared/dom-helpers';
 import type { uploadQueue } from '../upload-queue';
@@ -255,7 +256,7 @@ export interface ReadingHost {
     follow(name: string, verb?: string): HTMLElement;
     step(progress: Pick<Contracts['JobProgress'], 'phase'> | string): void;
     done(node: HTMLElement): void;
-    failed(jobId: string, error: Pick<ErrorInfo, 'code'> | undefined): void;
+    failed(jobId: string, error: AnalysisFailure | undefined): void;
     problem(title: string, caption: string): void;
   };
   name(id: string): string;
@@ -288,7 +289,8 @@ function follow(
       );
     } else if (event.type === 'done') done();
     else if (event.type === 'failed') {
-      host.notices.failed(jobId, entry?.code ? { code: entry.code } : undefined);
+      // Browser job ids are issued only after the audio write commits.
+      host.notices.failed(jobId, entry && { code: entry.code, has_audio: entry.hasJob });
       failed();
     }
   });

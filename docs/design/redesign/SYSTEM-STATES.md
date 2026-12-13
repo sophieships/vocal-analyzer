@@ -23,6 +23,7 @@ Rules for notices, undo bars, confirmation sheets, microphone/offline/server sta
 - Titles state what happened in plain learner words; captions state impact, what is preserved, and the next action. Never apologize.
 - Errors name the reported condition (`"The file seems cut short"`), never speculative guess lists or traits of the user's voice.
 - Only offer **Try again** when retrying can succeed; otherwise link to the fix (`"Open Remote access"`).
+- If storage fills during analysis, the Recordings notice and failed row offer **Try again** after freeing space only when the audio was saved. A failed upload with no saved job offers **Dismiss**.
 - Denied microphone permission is a **warning**, not an error; red is reserved for failures (mic disconnect, unreachable server, refused key, stopped download).
 
 ## 4. Specific flows
@@ -31,7 +32,11 @@ Rules for notices, undo bars, confirmation sheets, microphone/offline/server sta
 
 The shell includes the analyzer. Once the shell is cached, Practice, Save, uploads, re-analysis, readings, transcript edits, Compare and Progress work offline without an analyzer prompt. Practice may prepare a short take during recap. Save follows progress and supports cancellation while preparation runs. If preparation failed, Save starts a new analysis from the stored take. Discard leaves no saved report.
 
-Uploads accept up to 30 minutes. The stored audio must also fit the backup format's 128 MiB per-file limit. When either limit is exceeded, offer the longest whole-second prefix that fits both limits. For PCM, account for the sample rate, bytes per frame and container overhead. Practice capture still ends at five minutes. An interrupted analysis can resume from a compatible checkpoint on retry. Settings offers a separate download for optional speaker similarity.
+Uploads accept up to 30 minutes. The stored audio must also fit the backup format's 128 MiB per-file limit. When either limit is exceeded, offer the longest whole-second prefix that fits both limits. For PCM, account for the sample rate, bytes per frame and container overhead.
+
+When FLAC declares its sample count, check the size of the converted mono float WAV before decoding. For M4A, WebM and FLAC with an unknown sample count, check the decoded audio and prepare only the prefix that fits. Accepting the prefix requires no second decode. Store audio only after acceptance.
+
+Practice capture still ends at five minutes. An interrupted analysis can resume from a compatible checkpoint on retry. Settings offers a separate download for optional speaker similarity.
 
 ### Take recovery, microphone, offline, and server states
 

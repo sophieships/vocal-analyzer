@@ -20,7 +20,7 @@ export function pcm16(samples: Float32Array): Int16Array<ArrayBuffer> {
 }
 
 export function recordingFile(
-  chunks: ArrayBuffer[],
+  chunks: (ArrayBuffer | Float32Array<ArrayBuffer>)[],
   sampleCount: number,
   sampleRate: number,
   name: string,

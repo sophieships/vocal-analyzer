@@ -14,14 +14,17 @@ const invalid = (message: string) => new ApplicationError('INVALID_AUDIO', messa
 // decodeAudioData resamples to the context's rate. Use the encoded rate when
 // present, and the Opus playback rate for WebM and untagged voice memos.
 async function encodedFormat(file: File, extension: string) {
-  const reader = new ByteReader(file);
   if (extension === '.flac') {
-    const head = await reader.bytes(0, 22);
-    if (!head) throw invalid('Incomplete FLAC stream header.');
-    const stream = new DataView(head.buffer).getUint32(18);
-    return { rate: stream >>> 12, bits: ((stream >>> 4) & 31) + 1 };
+    const head = new DataView(await file.slice(0, 42).arrayBuffer());
+    if (head.byteLength < 42 || (head.getUint32(4) & 0x7fffffff) !== 34)
+      throw invalid('Incomplete FLAC stream header.');
+    const stream = head.getUint32(18);
+    // STREAMINFO ends this field with a 36-bit sample count per channel. Zero means unknown.
+    const frames = (stream & 15) * 2 ** 32 + head.getUint32(22);
+    return { rate: stream >>> 12, bits: ((stream >>> 4) & 31) + 1, frames };
   }
   if (extension === '.m4a') {
+    const reader = new ByteReader(file);
     // An MP4 audio sample entry stores the rate as a 16.16 fixed-point number.
     const size = Math.min(file.size, 1 << 20);
     for (const offset of new Set([0, file.size - size])) {
@@ -42,8 +45,47 @@ async function encodedFormat(file: File, extension: string) {
   return { rate: 48000 };
 }
 
-async function decodeCompressed(file: File, extension: '.flac' | '.m4a' | '.webm') {
-  const { rate, bits } = await encodedFormat(file, extension);
+// A video track can run longer than its audio. Use the container duration only
+// when the browser recognizes an audio-only file with a finite end.
+async function audioOnlyDuration(file: File) {
+  if (typeof document === 'undefined') return;
+  const media = document.createElement('video');
+  media.preload = 'metadata';
+  const url = URL.createObjectURL(file);
+  let timeout: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await new Promise<number | undefined>((resolve) => {
+      media.onloadedmetadata = () => {
+        const { videoWidth, videoHeight, duration } = media;
+        resolve(!videoWidth && !videoHeight && Number.isFinite(duration) ? duration : undefined);
+      };
+      media.onerror = () => resolve(undefined);
+      // Some browsers defer preloading. The decoder can still read the file.
+      timeout = setTimeout(() => resolve(undefined), 3000);
+      media.src = url;
+    });
+  } finally {
+    clearTimeout(timeout);
+    media.onloadedmetadata = media.onerror = null;
+    media.removeAttribute('src');
+    media.load();
+    URL.revokeObjectURL(url);
+  }
+}
+
+type Compressed = '.flac' | '.m4a' | '.webm';
+type CheckDuration = (frames: number, rate: number, extension: Compressed) => void;
+
+async function decodeCompressed(file: File, extension: Compressed, checkDuration?: CheckDuration) {
+  const { rate, bits, frames } = await encodedFormat(file, extension);
+  if (checkDuration && rate) {
+    if (extension === '.flac') {
+      if (frames) checkDuration(frames, rate, extension);
+    } else {
+      const seconds = await audioOnlyDuration(file);
+      if (seconds && seconds > 0) checkDuration(seconds * rate, rate, extension);
+    }
+  }
   let audio: AudioBuffer;
   try {
     audio = await new OfflineAudioContext(1, 1, rate).decodeAudioData(await file.arrayBuffer());
@@ -77,10 +119,10 @@ async function decodeCompressed(file: File, extension: '.flac' | '.m4a' | '.webm
 }
 
 /** Workers lack Web Audio. PCM and MPEG files can cross as blobs without a full read. */
-export async function prepareAudio(file: File) {
+export async function prepareAudio(file: File, checkDuration?: CheckDuration) {
   const format = await audioFormat(file);
   if (format === '.flac' || format === '.m4a' || format === '.webm')
-    return decodeCompressed(file, format);
+    return decodeCompressed(file, format, checkDuration);
   if (format === '.wav' || format === '.aiff' || format === '.mp3') return file;
   const dot = file.name.lastIndexOf('.');
   if (dot < 0) throw invalid('Unsupported audio format. The file has no extension.');

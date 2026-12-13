@@ -268,6 +268,23 @@ async function main() {
     'the delete-only hint explains why Retry is missing'
   );
 
+  const full = { ...errored('saved', 'Storage is full.'), code: 'STORAGE_QUOTA' };
+  fetchImpl = async () =>
+    listResponse({
+      items: [],
+      errored: [
+        full,
+        { ...full, id: 'lost', has_audio: false },
+        { ...full, id: 'unknown', has_audio: undefined },
+      ],
+    });
+  await Lib.refresh();
+  await drain();
+  assert.equal(erroredRow('lost').querySelector('.va-row__retry'), null);
+  assert.equal(erroredRow('unknown').querySelector('.va-row__retry'), null);
+  erroredRow('saved').querySelector('.va-row__retry').click();
+  assert.strictEqual(retried.at(-1), 'saved');
+
   process.stdout.write('OK\n');
 }
 

@@ -9,7 +9,7 @@ import { backupFile, restoreBackup, SPEECH_REPORT } from './seed.mjs';
 const speech = resolve(import.meta.dirname, '../../spikes/fixtures/cmu-slt-a0001.wav');
 test.use({ launchOptions: fakeMicrophone(speech) });
 
-function savedPractice() {
+function savedPractice(audio = readFileSync(speech)) {
   const settings = [1, 2, 3, 4].map((day) => {
     const id = 'e5717a7e-0000-4000-8000-00000000000' + day;
     const value = {
@@ -46,7 +46,7 @@ function savedPractice() {
         result: SPEECH_REPORT,
       },
     ],
-    { settings, audio: readFileSync(speech) }
+    { settings, audio }
   );
 }
 
@@ -74,12 +74,6 @@ for (const width of [390, 1280]) {
       const recap = page.getByRole('region', { name: 'Take recap' });
       await page.evaluate(
         (draw) => {
-          window.gains = [];
-          const connect = GainNode.prototype.connect;
-          GainNode.prototype.connect = function (...args) {
-            window.gains.push(this.gain.value);
-            return connect.apply(this, args);
-          };
           Math.random = () => draw;
         },
         width === 390 ? 0.1 : 0.9
@@ -92,23 +86,23 @@ for (const width of [390, 1280]) {
       const same = recap.getByRole('button', { name: 'About the same' });
       await expect(same).toBeDisabled();
       const playA = recap.getByRole('button', { name: 'Play Clip A' });
+      const playB = recap.getByRole('button', { name: 'Play Clip B' });
       await expect(playA).toBeFocused();
       await playA.press('Enter');
       await expect(playA).toHaveAttribute('aria-disabled', 'true');
+      await expect(playB).toHaveAttribute('aria-disabled', 'true');
       await expect(playA).toBeFocused();
       await expect(playA).toBeEnabled({ timeout: 15000 });
       await expect(playA).toBeFocused();
-      await press('Play Clip B');
+      await expect(same).toBeDisabled();
+      await playB.click();
+      await expect(recap).toContainText('Playing Clip B');
       await expect(same).toBeEnabled({ timeout: 15000 });
       await same.click();
       await expect(recap).toContainText(
         (width === 390 ? 'Clip A' : 'Clip B') + ' was your reference'
       );
       await expect(same).toHaveCount(0);
-      const gains = await page.evaluate(() => window.gains);
-      expect(gains).toHaveLength(2);
-      expect(Math.max(...gains)).toBeLessThanOrEqual(1);
-      expect(Math.min(...gains)).toBeGreaterThan(0);
       await expect(recap.locator('.va-recap__numbers')).toHaveCount(0);
       await recap.getByRole('radio').nth(2).click();
       await expect(recap).toContainText('Pitch range (5th–95th percentile)');
@@ -119,6 +113,29 @@ for (const width of [390, 1280]) {
     }
   );
 }
+
+test('Blind listening warns before playing a reference below −55 dBFS', async ({
+  page,
+  browserName,
+}) => {
+  test.skip(browserName !== 'chromium', 'Uses file-backed microphone capture');
+  // The same speech at approximately −61 dBFS still decodes normally.
+  const buffer = readFileSync(speech);
+  for (let i = 44; i < buffer.length; i += 2) buffer.writeInt16LE(buffer.readInt16LE(i) / 128, i);
+  const origin = process.env.E2E_ORIGIN;
+  await restoreBackup(page, origin, savedPractice(buffer));
+  await page.goto(origin + '#practice');
+  await chooseTakeSetting(page, 'Feedback', 'Blind');
+  await startPracticeTake(page);
+  await takeLogged(page);
+  await page.getByRole('button', { name: 'Stop', exact: true }).click();
+  await page.getByRole('button', { name: 'Compare by ear' }).click();
+  const recap = page.getByRole('region', { name: 'Take recap' });
+  await expect(recap).toContainText('Original levels. Volume may differ.');
+  await expect(recap.getByRole('button', { name: 'About the same' })).toBeDisabled();
+  await recap.getByRole('button', { name: 'Skip comparison' }).click();
+  await expect(recap).not.toContainText('was your reference');
+});
 
 test('installed Practice plays a previously saved take without opening a reading', async ({
   page,

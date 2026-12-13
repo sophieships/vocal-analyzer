@@ -169,3 +169,25 @@ export const storedSessions = (page) =>
       db.close();
     }
   });
+
+// The single recording in the application’s origin private file system.
+export async function storedAudio(page) {
+  const files = await page.evaluate(async () => {
+    const directory = await (await navigator.storage.getDirectory()).getDirectoryHandle(
+      'vocal-analyzer'
+    );
+    const audio = [];
+    for await (const handle of directory.values()) {
+      if (handle.kind !== 'file') continue;
+      const file = await handle.getFile();
+      const digest = await crypto.subtle.digest('SHA-256', await file.arrayBuffer());
+      const sha256 = Array.from(new Uint8Array(digest), (b) =>
+        b.toString(16).padStart(2, '0')
+      ).join('');
+      audio.push({ bytes: file.size, sha256 });
+    }
+    return audio;
+  });
+  expect(files).toHaveLength(1);
+  return files[0];
+}
