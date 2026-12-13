@@ -102,6 +102,8 @@ pub struct StreamingResonanceScaleAccumulator {
 }
 
 impl StreamingResonanceScaleAccumulator {
+    /// # Errors
+    /// Rejects unsupported rates, invalid tuning limits or invalid packaged templates.
     pub fn new(sample_rate_hz: u32, config: ResonanceScaleConfig) -> Result<Self, InvalidArgument> {
         if sample_rate_hz < SAMPLE_RATE_HZ {
             return Err(InvalidArgument(
@@ -137,7 +139,7 @@ impl StreamingResonanceScaleAccumulator {
             sample_rate_hz,
             config,
             decay,
-            templates: decode_packaged_templates(),
+            templates: decode_packaged_templates()?,
             buffer: MonoRingBuffer::new(sample_rate_hz, BUFFER_DURATION_S)?,
             scheduler: FrameScheduler::new(sample_rate_hz, HOP_S)?,
             samples_seen: 0,
@@ -170,6 +172,9 @@ impl StreamingResonanceScaleAccumulator {
     }
 
     /// Feed decimated 16 kHz samples along with the current packet's voiced `f0_hz` (if any).
+    ///
+    /// # Errors
+    /// Propagates buffer, clock, harmonic fit and accumulation errors.
     pub fn add_samples(
         &mut self,
         samples_16k: &[f32],
@@ -211,8 +216,8 @@ impl StreamingResonanceScaleAccumulator {
                 let Some(frame) = extract_harmonic_frame(&widened, rate, center, f0) else {
                     continue;
                 };
-                let (costs, best) = single_frame_costs(&frame, &self.templates);
-                self.fold_frame(&costs, &best);
+                let (costs, best) = single_frame_costs(&frame, &self.templates)?;
+                self.fold_frame(&costs, &best)?;
             }
         }
         Ok(())
@@ -227,77 +232,76 @@ impl StreamingResonanceScaleAccumulator {
         }
     }
 
-    fn fold_frame(&mut self, costs: &[f64; NUM_SHIFTS], best: &[u8; NUM_SHIFTS]) {
+    fn fold_frame(
+        &mut self,
+        costs: &[f64; NUM_SHIFTS],
+        best: &[u8; NUM_SHIFTS],
+    ) -> Result<(), InvalidArgument> {
         let d = self.decay;
         self.weight_sum = self.weight_sum * d + 1.0;
         self.voiced_frames += 1;
 
-        for s in 0..NUM_SHIFTS {
-            self.weighted_costs[s] = self.weighted_costs[s] * d + costs[s];
-            let usage_row = &mut self.weighted_usage[s];
-            for u in usage_row.iter_mut() {
+        let rows = self
+            .weighted_costs
+            .iter_mut()
+            .zip(self.weighted_usage.iter_mut());
+        for ((sum, usage), (&cost, &winner)) in rows.zip(costs.iter().zip(best)) {
+            *sum = *sum * d + cost;
+            for u in usage.iter_mut() {
                 *u *= d;
             }
-            usage_row[usize::from(best[s])] += 1.0;
+            *usage
+                .get_mut(usize::from(winner))
+                .ok_or(InvalidArgument("invalid template index"))? += 1.0;
         }
 
-        // Decay active jackknife blocks and accumulate into the current block.
-        let active_blocks = self.block_count.max(1);
-        for b in 0..active_blocks {
-            for s in 0..NUM_SHIFTS {
-                self.blocks[b][s] *= d;
+        self.block_count = self.block_count.max(1);
+        for block in self.blocks.iter_mut().take(self.block_count) {
+            for value in block {
+                *value *= d;
             }
         }
-        if self.block_count == 0 {
-            self.block_count = 1;
-        }
-        let cur = self.block_cursor;
-        for (dst, &c) in self.blocks[cur].iter_mut().zip(costs.iter()) {
+        let current = self
+            .blocks
+            .get_mut(self.block_cursor)
+            .ok_or(InvalidArgument("invalid jackknife block"))?;
+        for (dst, &c) in current.iter_mut().zip(costs) {
             *dst += c;
         }
         self.cur_block_frames += 1;
-        if self.cur_block_frames >= BLOCK_FRAMES {
+        if self.cur_block_frames == BLOCK_FRAMES {
             self.cur_block_frames = 0;
             self.block_cursor = (self.block_cursor + 1) % MAX_JACKKNIFE_BLOCKS;
-            if self.block_count < MAX_JACKKNIFE_BLOCKS {
-                self.block_count += 1;
-            }
-            self.blocks[self.block_cursor] = [0.0; NUM_SHIFTS];
+            self.block_count = (self.block_count + 1).min(MAX_JACKKNIFE_BLOCKS);
+            self.blocks
+                .get_mut(self.block_cursor)
+                .ok_or(InvalidArgument("invalid jackknife block"))?
+                .fill(0.0);
         }
+        Ok(())
     }
 
     fn jackknife_uncertainty_pct(&self) -> Option<f64> {
-        let completed = if self.block_count < MAX_JACKKNIFE_BLOCKS {
-            self.block_count.saturating_sub(1)
-        } else {
-            MAX_JACKKNIFE_BLOCKS - 1
-        };
-        if completed < MIN_JACKKNIFE_BLOCKS {
-            return None;
-        }
-        let mut indices = [0usize; MAX_JACKKNIFE_BLOCKS];
-        let mut count = 0usize;
-        for b in 0..self.block_count {
-            if b == self.block_cursor {
-                continue;
-            }
-            indices[count] = b;
-            count += 1;
-        }
+        // Omit the current block, even immediately after the cursor wraps.
+        let count = self.block_count.checked_sub(1)?;
         if count < MIN_JACKKNIFE_BLOCKS {
             return None;
         }
-        let mut thetas = [0.0f64; MAX_JACKKNIFE_BLOCKS];
+        let completed = self
+            .blocks
+            .iter()
+            .take(self.block_count)
+            .enumerate()
+            .filter(|(i, _)| *i != self.block_cursor);
+        let mut thetas = [0.0; MAX_JACKKNIFE_BLOCKS];
         let mut mean = 0.0;
-        for i in 0..count {
-            let b = indices[i];
-            let mut leave_out = [0.0f64; NUM_SHIFTS];
-            for (s, dst) in leave_out.iter_mut().enumerate() {
-                *dst = (self.weighted_costs[s] - self.blocks[b][s]).max(0.0);
+        for (theta, (_, block)) in thetas.iter_mut().zip(completed) {
+            let mut leave_out = self.weighted_costs;
+            for (dst, &value) in leave_out.iter_mut().zip(block) {
+                *dst = (*dst - value).max(0.0);
             }
-            let th = estimate_shift(&leave_out);
-            thetas[i] = th;
-            mean += th;
+            *theta = estimate_shift(&leave_out);
+            mean += *theta;
         }
         mean /= count as f64;
         let mut sq = 0.0;
@@ -335,21 +339,29 @@ impl StreamingResonanceScaleAccumulator {
         }
 
         let shift = estimate_shift(&self.weighted_costs);
-        let col = ((shift.round_ties_even() as i32) + MAX_SHIFT).clamp(0, (NUM_SHIFTS - 1) as i32)
-            as usize;
+        let col = (shift.round_ties_even() as i32 + MAX_SHIFT) as usize;
+        let Some((usage, cost)) = self
+            .weighted_usage
+            .get(col)
+            .zip(self.weighted_costs.get(col))
+        else {
+            return RealtimeResonanceScaleEstimate::unavailable("scale_out_of_range", voiced_s);
+        };
 
         let mut entropy = 0.0;
         let inv_w = 1.0 / self.weight_sum;
-        for &u in &self.weighted_usage[col] {
+        for &u in usage {
             let p = u * inv_w;
             if p > 0.0 {
                 entropy -= p * libm::log(p);
             }
         }
         let variety = python_round(libm::exp(entropy), 2);
-        let shape = curve_shape(&self.weighted_costs);
+        let Some(shape) = curve_shape(&self.weighted_costs) else {
+            return RealtimeResonanceScaleEstimate::unavailable("scale_out_of_range", voiced_s);
+        };
         let margin = python_round(shape.margin, 3);
-        let fit_rms_db = python_round(libm::sqrt((self.weighted_costs[col] * inv_w).max(0.0)), 2);
+        let fit_rms_db = python_round(libm::sqrt((cost * inv_w).max(0.0)), 2);
 
         if variety < self.config.min_template_variety {
             return RealtimeResonanceScaleEstimate {
@@ -415,6 +427,8 @@ pub enum ResonanceScaleRunner {
 }
 
 impl ResonanceScaleRunner {
+    /// # Errors
+    /// Propagates decimator or accumulator initialization errors for supported rates.
     pub fn new(sample_rate_hz: u32) -> Result<Self, InvalidArgument> {
         if sample_rate_hz < RESONANCE_ANALYSIS_RATE_HZ {
             return Ok(Self::Below16k);
@@ -440,6 +454,8 @@ impl ResonanceScaleRunner {
         }
     }
 
+    /// # Errors
+    /// Propagates [`StreamingResonanceScaleAccumulator::add_samples`] errors.
     pub fn step(
         &mut self,
         hop_samples: &[f64],

@@ -13,7 +13,7 @@ type FrameCosts1D<'py> = (Bound<'py, PyArray1<f64>>, Bound<'py, PyArray1<u8>>);
 
 #[pyfunction]
 fn resonance_scale_templates<'py>(py: Python<'py>) -> PyResult<Bound<'py, PyArray2<f32>>> {
-    let flat = decode_packaged_templates();
+    let flat = decode_packaged_templates().map_err(crate::value_error)?;
     let arr = flat.into_pyarray(py);
     arr.reshape([TEMPLATE_COUNT, N_BINS])
 }
@@ -35,7 +35,7 @@ fn resonance_scale_frame_costs<'py>(
             "f0_hz and times_s must have the same length",
         ));
     }
-    let templates = decode_packaged_templates();
+    let templates = decode_packaged_templates().map_err(crate::value_error)?;
     let mut costs = Vec::with_capacity(f0_vec.len() * NUM_SHIFTS);
     let mut best = Vec::with_capacity(f0_vec.len() * NUM_SHIFTS);
     let mut count = 0usize;
@@ -50,7 +50,7 @@ fn resonance_scale_frame_costs<'py>(
         let Some(frame) = extract_harmonic_frame(&samples, rate, center as usize, f0) else {
             continue;
         };
-        let (c, b) = single_frame_costs(&frame, &templates);
+        let (c, b) = single_frame_costs(&frame, &templates).map_err(crate::value_error)?;
         costs.extend_from_slice(&c);
         best.extend_from_slice(&b);
         count += 1;
@@ -65,10 +65,8 @@ fn resonance_scale_curve_shape(
     curve: PyArrayLike1<'_, f64, AllowTypeChange>,
 ) -> PyResult<(f64, f64, Option<usize>)> {
     let values: Vec<f64> = curve.as_array().iter().copied().collect();
-    if values.is_empty() {
-        return Err(PyValueError::new_err("curve must not be empty"));
-    }
-    let shape = curve_shape(&values);
+    let shape =
+        curve_shape(&values).ok_or_else(|| PyValueError::new_err("curve must not be empty"))?;
     Ok((shape.margin, shape.depth, shape.competitor))
 }
 
@@ -84,8 +82,8 @@ fn resonance_scale_single_frame_costs<'py>(
     let Some(frame) = extract_harmonic_frame(&samples, rate, center, f0_hz) else {
         return Ok(None);
     };
-    let templates = decode_packaged_templates();
-    let (costs, best) = single_frame_costs(&frame, &templates);
+    let templates = decode_packaged_templates().map_err(crate::value_error)?;
+    let (costs, best) = single_frame_costs(&frame, &templates).map_err(crate::value_error)?;
     Ok(Some((
         costs.to_vec().into_pyarray(py),
         best.to_vec().into_pyarray(py),

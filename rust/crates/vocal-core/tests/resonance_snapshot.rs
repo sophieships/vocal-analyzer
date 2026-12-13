@@ -38,6 +38,7 @@ fn harmonic_window_requires_a_complete_frame_even_at_an_overflowing_center() {
     assert!(extract_peak_snapped_harmonics(&audio, 16000.0, 400, 80.0).is_some());
     assert!(extract_peak_snapped_harmonics(&audio, 16000.0, 401, 80.0).is_none());
     assert!(extract_peak_snapped_harmonics(&audio, 16000.0, usize::MAX, 80.0).is_none());
+    assert!(extract_peak_snapped_harmonics(&[0.0; 2400], 48000.0, 1200, 80.0).is_none());
 }
 
 #[test]
