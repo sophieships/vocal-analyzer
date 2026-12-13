@@ -5,15 +5,17 @@
 //! conj Z_(m-k)) / 2`, and `X_k = E_k + w^k O_k`, `X_(m-k) = conj(E_k - w^k O_k)` with
 //! `w = exp(-2 pi i / n)`. The inverse runs the same steps backwards.
 
-use super::Complex;
-use super::plan::{forward as complex_forward, radices, root};
+use super::plan::{forward as complex_forward, root, supports_stockham};
+use super::{Complex, EMPTY, InvalidArgument, mirrored};
 use crate::memo::cached;
 use std::sync::Arc;
+
+const BAD_SPLIT: InvalidArgument = InvalidArgument("Missing FFT split twiddles");
 
 /// Whether a real transform of length `n` goes through the split: `n` is even and the
 /// Stockham transform handles `n / 2`.
 pub(super) fn splits(n: usize) -> bool {
-    n.is_multiple_of(2) && radices(n / 2).is_some()
+    n.is_multiple_of(2) && supports_stockham(n / 2)
 }
 
 /// `w^k` for `k = 0..=m/2`.
@@ -26,58 +28,71 @@ fn split_twiddles(n: usize) -> Arc<Vec<Complex>> {
 }
 
 /// The `m + 1` bins of the real samples `sample(0..n)`.
-pub(super) fn forward(sample: impl Fn(usize) -> f64, n: usize) -> Vec<Complex> {
+pub(super) fn forward(
+    sample: impl Fn(usize) -> f64,
+    n: usize,
+) -> Result<Vec<Complex>, InvalidArgument> {
     let m = n / 2;
-    let mut data: Vec<Complex> = (0..m)
-        .map(|index| Complex::new(sample(2 * index), sample(2 * index + 1)))
-        .collect();
-    complex_forward(&mut data);
+    // Each pair can be unpacked in place. Reserve the final slot for Nyquist.
+    let mut data = Vec::with_capacity(m + 1);
+    data.extend((0..m).map(|i| Complex::new(sample(2 * i), sample(2 * i + 1))));
+    complex_forward(&mut data)?;
+    let (first, rest) = data.split_first_mut().ok_or(EMPTY)?;
+    let nyquist = Complex::new(first.re - first.im, 0.0);
+    *first = Complex::new(first.re + first.im, 0.0);
+    let (pairs, center) = mirrored(rest);
     let twiddles = split_twiddles(n);
-    let mut bins = vec![Complex::default(); m + 1];
-    bins[0] = Complex::new(data[0].re + data[0].im, 0.0);
-    bins[m] = Complex::new(data[0].re - data[0].im, 0.0);
-    for k in 1..m.div_ceil(2) {
-        let (low, high) = (data[k], data[m - k].conj());
-        let even = (low + high).scale(0.5);
-        let odd = (low - high).scale(0.5).times_minus_i();
-        let twisted = twiddles[k] * odd;
-        bins[k] = even + twisted;
-        bins[m - k] = (even - twisted).conj();
+    let weights = twiddles.get(1..=pairs.len()).ok_or(BAD_SPLIT)?;
+    for ((low, high), &twiddle) in pairs.zip(weights) {
+        let reflected = high.conj();
+        let even = (*low + reflected).scale(0.5);
+        let odd = (*low - reflected).scale(0.5).times_minus_i();
+        let twisted = twiddle * odd;
+        *low = even + twisted;
+        *high = (even - twisted).conj();
     }
-    if m.is_multiple_of(2) && m > 0 {
+    if let Some(mid) = center {
         // E and O are real and imaginary parts of Z there, and w^(m/2) = -i.
-        bins[m / 2] = data[m / 2].conj();
+        *mid = mid.conj();
     }
-    bins
+    data.push(nyquist);
+    Ok(data)
 }
 
 /// The `n` samples whose spectrum's first `m + 1` bins are `bin(0..=m)`, scaled by `1 / n`.
 /// It forms `2 Z` from the bins, with `2 E_k = X_k + conj X_(m-k)` and `2 O_k = conj(w^k)
 /// (X_k - conj X_(m-k))`, and transforms its conjugate forwards.
-pub(super) fn inverse(bin: impl Fn(usize) -> Complex, n: usize) -> Vec<f64> {
+pub(super) fn inverse(
+    bin: impl Fn(usize) -> Complex,
+    n: usize,
+) -> Result<Vec<f64>, InvalidArgument> {
     let m = n / 2;
-    let twiddles = split_twiddles(n);
     let (first, last) = (bin(0).re, bin(m).re);
     let mut data = vec![Complex::default(); m];
-    data[0] = Complex::new(first + last, first - last).conj();
-    for k in 1..m.div_ceil(2) {
+    let (dc, rest) = data.split_first_mut().ok_or(EMPTY)?;
+    *dc = Complex::new(first + last, first - last).conj();
+    let (pairs, center) = mirrored(rest);
+    let twiddles = split_twiddles(n);
+    let weights = twiddles.get(1..=pairs.len()).ok_or(BAD_SPLIT)?;
+    for (i, ((a, b), &twiddle)) in pairs.zip(weights).enumerate() {
+        let k = i + 1;
         let (low, high) = (bin(k), bin(m - k).conj());
         let even = low + high;
-        let odd = twiddles[k].conj() * (low - high);
+        let odd = twiddle.conj() * (low - high);
         // i * odd
         let turned = Complex::new(-odd.im, odd.re);
-        data[k] = (even + turned).conj();
-        data[m - k] = even - turned;
+        *a = (even + turned).conj();
+        *b = even - turned;
     }
-    if m.is_multiple_of(2) && m > 0 {
-        data[m / 2] = bin(m / 2).scale(2.0);
+    if let Some(mid) = center {
+        *mid = bin(m / 2).scale(2.0);
     }
-    complex_forward(&mut data);
+    complex_forward(&mut data)?;
     let scale = 1.0 / n as f64;
     let mut samples = Vec::with_capacity(n);
     for value in &data {
         samples.push(value.re * scale);
         samples.push(-value.im * scale);
     }
-    samples
+    Ok(samples)
 }
