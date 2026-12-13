@@ -13,7 +13,7 @@ import vocal_analyzer_core as vc
 from parselmouth.praat import call
 
 from tests.test_rust_core.replay import REPO
-from tests.test_rust_core.test_wasm_bit_identity import WASM, _node
+from tests.test_rust_core.wasm import WASM, wasm_node
 from vocal_analyzer.engine.audio import load_audio, preprocess_audio
 from vocal_analyzer.engine.saved_stage2 import stage2
 
@@ -154,12 +154,14 @@ assert.equal(result.jitter_local_percent, null);
 assert.deepEqual(core.liveAllocations(), {count: 0, bytes: 0});
 """
     )
-    subprocess.run([_node(), "--input-type=module", "-e", script, str(WASM)], cwd=REPO, check=True)
+    subprocess.run(
+        [wasm_node(), "--input-type=module", "-e", script, str(WASM)], cwd=REPO, check=True
+    )
 
 
 @pytest.mark.requires_node
 def test_batch_wasm_bit_identity_and_release() -> None:
-    node = _node()
+    node = wasm_node()
     voice, narrow, source = _voiced(), _frication(16000), _frication(44100)
     native = {
         "p": vc.perturbation(voice, 16000, np.full(100, 175.0), 0.005, 0.01),

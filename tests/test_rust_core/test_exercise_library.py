@@ -2,15 +2,14 @@
 
 import json
 import lzma
-import os
 import subprocess
 
 import pytest
 from vocal_analyzer_core import exercise_library_json
 
 from tests.test_rust_core.replay import REPO
+from tests.test_rust_core.wasm import WASM, wasm_node
 
-WASM = os.environ.get("VOCAL_CORE_WASM", REPO / "web/vocal-core/vocal_core_wasm.wasm")
 RUNNER = """
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -58,7 +57,7 @@ def test_exercise_library_against_python_and_wasm():
         native.append(str(exc.value))
 
     wasm = subprocess.run(
-        ["node", "--input-type=module", "-e", RUNNER, WASM],
+        [wasm_node(), "--input-type=module", "-e", RUNNER, WASM],
         input=json.dumps(requests),
         cwd=REPO,
         capture_output=True,

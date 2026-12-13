@@ -2,7 +2,6 @@
 
 import json
 import math
-import os
 import re
 import subprocess
 from pathlib import Path
@@ -11,9 +10,9 @@ import pytest
 from vocal_analyzer_core import goal_profile_json
 
 from tests.test_rust_core.replay import REPO
+from tests.test_rust_core.wasm import WASM, wasm_node
 
 REFERENCE = json.loads(Path(__file__).with_name("goal_profiles.json").read_text())
-WASM = os.environ.get("VOCAL_CORE_WASM", REPO / "web/vocal-core/vocal_core_wasm.wasm")
 RUNNER = """
 import { readFileSync } from 'node:fs';
 import { loadVocalCore } from './web/vocal-core/vocal-core.ts';
@@ -74,7 +73,7 @@ def test_profile_rules_against_python_and_wasm():
     )
 
     result = subprocess.run(
-        ["node", "--input-type=module", "-e", RUNNER, WASM],
+        [wasm_node(), "--input-type=module", "-e", RUNNER, WASM],
         input=json.dumps(requests),
         cwd=REPO,
         capture_output=True,

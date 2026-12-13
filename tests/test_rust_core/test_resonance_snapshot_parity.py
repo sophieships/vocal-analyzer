@@ -11,7 +11,7 @@ import pytest
 import vocal_analyzer_core
 
 from tests.test_rust_core.replay import REPO
-from tests.test_rust_core.test_wasm_bit_identity import WASM, _node
+from tests.test_rust_core.wasm import WASM, wasm_node
 
 pytestmark = pytest.mark.xdist_group("rust-core-wasm")
 
@@ -92,7 +92,7 @@ def test_snapshot_rejects_low_sample_rate() -> None:
 def test_snapshot_session_is_bit_identical_in_wasm_and_frees_cleanly(
     tmp_path: Path, sr: int
 ) -> None:
-    node = _node()
+    node = wasm_node()
     hop = round(sr * 0.020)
     cal = _synth_vowel(130.0, 175.0, 1.0, 1.2, sr)
     query = _synth_vowel(240.0, 240.0, 1.10, 0.24, sr)

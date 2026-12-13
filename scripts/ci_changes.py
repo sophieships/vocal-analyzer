@@ -19,6 +19,7 @@ FRONTEND_PATHS = (
 # Dockerfile, compose.yml, scripts/**, and docs/user/** all trigger the
 # workflow; docs-only and unrelated changes need only its lightweight job.
 FULL_PATHS = (
+    ".python-version",
     "src/**",
     "tests/**",
     "benchmarks/**",
@@ -173,27 +174,19 @@ RUST_CORE_PATHS = (
     "src/vocal_analyzer/realtime/**",
     "src/vocal_analyzer/web/realtime_sessions.py",
     "src/vocal_analyzer/__init__.py",
-    "src/vocal_analyzer/engine/__init__.py",
-    "src/vocal_analyzer/engine/analyzer.py",
-    "src/vocal_analyzer/engine/audio.py",
-    "src/vocal_analyzer/engine/coherence.py",
-    "src/vocal_analyzer/engine/mp3_probe.py",
-    "src/vocal_analyzer/engine/pitch.py",
-    "src/vocal_analyzer/engine/saved_stage2.py",
-    "src/vocal_analyzer/engine/sibilants.py",
-    "src/vocal_analyzer/engine/timeline.py",
-    "src/vocal_analyzer/engine/voicing.py",
+    "src/vocal_analyzer/engine/**",
     "src/vocal_analyzer/exercises/**",
-    "src/vocal_analyzer/models/__init__.py",
-    "src/vocal_analyzer/models/acoustics.py",
-    "src/vocal_analyzer/models/coercion.py",
-    "src/vocal_analyzer/models/profiles.py",
-    "src/vocal_analyzer/models/ranges.py",
-    "src/vocal_analyzer/models/resonance_scale.py",
-    "src/vocal_analyzer/models/results.py",
-    "src/vocal_analyzer/models/sibilant_moments.py",
-    "src/vocal_analyzer/perception/features.py",
-    "src/vocal_analyzer/perception/pvqd_voice_quality.py",
+    "src/vocal_analyzer/models/**",
+    "src/vocal_analyzer/perception/**",
+    ".python-version",
+    "scripts/generate_resonance_scale_templates_rust.py",
+    "benchmarks/praat_cpps.py",
+    "benchmarks/sibilants.py",
+    "benchmarks/resonance_scale/**",
+    "web/app/sample/sample.wav",
+    "tests/fixtures/perception_analysis_result.json",
+    "tests/helpers/exercises.py",
+    "tests/helpers/interpreter.py",
     "tests/helpers/streaming_audio.py",
     "tests/__init__.py",
     "tests/helpers/__init__.py",
@@ -203,6 +196,8 @@ RUST_CORE_PATHS = (
     "package.json",
     "Makefile",
     "scripts/ci_rust_toolchain.sh",
+    "scripts/rust_lints.py",
+    "tests/test_rust_lints.py",
     "scripts/install_rustup.sh",
     "scripts/ci_changes.py",
     ".github/workflows/ci.yml",
@@ -234,12 +229,13 @@ def changed_paths(base, head):
     def git(*args):
         return subprocess.check_output(["git", *args], text=True).splitlines()
 
+    # Moving a file out of a selected directory must still check the original path.
     if head:
         # Three dots compare the head with its merge base, so commits that landed
         # on the base branch after the PR branched do not count as its changes.
-        return git("diff", "--name-only", f"{base}...{head}")
+        return git("diff", "--no-renames", "--name-only", f"{base}...{head}")
     merge_base = git("merge-base", base, "HEAD")[0]
-    return git("diff", "--name-only", merge_base) + git(
+    return git("diff", "--no-renames", "--name-only", merge_base) + git(
         "ls-files", "--others", "--exclude-standard"
     )
 

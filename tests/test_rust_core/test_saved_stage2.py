@@ -2,9 +2,7 @@
 
 import base64
 import json
-import os
 import subprocess
-from pathlib import Path
 
 import numpy as np
 import parselmouth
@@ -13,6 +11,7 @@ import vocal_analyzer_core as core
 
 from tests.helpers.streaming_audio import vowel_like_harmonic
 from tests.test_rust_core.replay import REPO
+from tests.test_rust_core.wasm import WASM, wasm_node
 from vocal_analyzer.engine.analyzer import (
     AnalysisConfig,
     analyze_workspace,
@@ -30,7 +29,6 @@ from vocal_analyzer.perception.pvqd_voice_quality import (
 )
 
 MODEL = REPO / "src/vocal_analyzer/perception" / PVQD_VOICE_QUALITY_ARTIFACT_RESOURCE
-WASM = Path(os.environ.get("VOCAL_CORE_WASM", REPO / "web/vocal-core/vocal_core_wasm.wasm"))
 NODE = """
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -84,7 +82,7 @@ def replay(monkeypatch):
     yield requests
     # Compare round-tripping decimal strings, including the sign of zero and all nulls.
     wasm = subprocess.run(
-        ["node", "--input-type=module", "-e", NODE, WASM],
+        [wasm_node(), "--input-type=module", "-e", NODE, WASM],
         cwd=REPO,
         input=json.dumps(requests),
         stdout=subprocess.PIPE,

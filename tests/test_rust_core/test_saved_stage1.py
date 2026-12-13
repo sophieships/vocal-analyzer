@@ -1,8 +1,6 @@
 """Replay the saved numeric ABI in Node, including all candidate decisions."""
 
 import json
-import os
-import shutil
 import subprocess
 from pathlib import Path
 
@@ -13,6 +11,7 @@ import vocal_analyzer_core as core
 
 from tests.helpers.streaming_audio import vowel_like_harmonic
 from tests.test_rust_core.replay import REPO
+from tests.test_rust_core.wasm import WASM, wasm_node
 from vocal_analyzer.engine.pitch import extract_pitch_frame_track
 from vocal_analyzer.engine.saved import burg, measure
 
@@ -73,12 +72,7 @@ def test_score_only_matches_materialized_fit_across_block_edges():
 
 @pytest.mark.requires_node
 def test_saved_stage1_bit_identity_and_memory(tmp_path: Path):
-    node = shutil.which("node")
-    wasm = Path(os.environ.get("VOCAL_CORE_WASM", REPO / "web/vocal-core/vocal_core_wasm.wasm"))
-    if not node or not wasm.is_file():
-        if os.environ.get("VOCAL_REQUIRE_RUST_CORE") == "1":
-            pytest.fail("Node and VOCAL_CORE_WASM are required")
-        pytest.skip("Missing Node or WASM module")
+    node = wasm_node()
     sample = parselmouth.Sound(str(REPO / "web/app/sample/sample.wav"))
     vowel = vowel_like_harmonic(f0_hz=160, duration_s=1).samples
     high = vowel_like_harmonic(f0_hz=430, duration_s=1).samples
@@ -160,7 +154,7 @@ def test_saved_stage1_bit_identity_and_memory(tmp_path: Path):
 import assert from 'node:assert/strict';
 import {{readFileSync, writeFileSync}} from 'node:fs';
 import {{loadVocalCore}} from '{REPO / "web/vocal-core/vocal-core.ts"}';
-const mod = await WebAssembly.compile(readFileSync('{wasm.resolve()}'));
+const mod = await WebAssembly.compile(readFileSync('{WASM}'));
 const core = await loadVocalCore(mod);
 const clean = c => assert.deepEqual(c.liveAllocations(), {{count: 0, bytes: 0}});
 for (const pcm of [[], [0], [NaN]]) {{

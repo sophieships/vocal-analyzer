@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import os
-import shutil
 import subprocess
 from pathlib import Path
 
@@ -13,9 +12,10 @@ import pytest
 import vocal_analyzer_core as core
 from parselmouth import praat
 
+from tests.test_rust_core.wasm import WASM, wasm_node
+
 REPO = Path(__file__).resolve().parents[2]
 SAMPLE = REPO / "web/app/sample/sample.wav"
-WASM = Path(os.environ.get("VOCAL_CORE_WASM", REPO / "web/vocal-core/vocal_core_wasm.wasm"))
 
 
 def _praat_hnr(sound):
@@ -110,11 +110,7 @@ for (let i = 0; i < 2; i++) {
 
 @pytest.mark.requires_node
 def test_native_and_wasm_match_every_bit_and_release_buffers() -> None:
-    node = shutil.which("node")
-    if node is None or not WASM.is_file():
-        if os.environ.get("VOCAL_REQUIRE_RUST_CORE") == "1":
-            pytest.fail("Node and the built WASM module are required")
-        pytest.skip("Node or the WASM build is missing")
+    node = wasm_node()
     speech = parselmouth.Sound(str(SAMPLE)).convert_to_mono().values[0]
     for rate, samples in [
         (16000, np.zeros(0)),
