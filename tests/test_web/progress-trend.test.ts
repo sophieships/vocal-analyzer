@@ -1,8 +1,9 @@
 // The trend's value axis (web/app/progress/trend.ts trendDomain), worked by hand on the demo profile:
 // 165-255 Hz, 1175-1300 Hz and 3.0-6.0 ST.
 import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
 import test from 'node:test';
-import { trendDomain } from '../../web/app/progress/trend';
+import { trendDomain, trendSection, type TrendInput } from '../../web/app/progress/trend';
 import { compareEligible, uncertainty } from '../../web/app/progress/trend-math';
 import context from '../fixtures/web/take_context.json';
 import { validate } from '../../web/app/application/contracts';
@@ -80,6 +81,47 @@ test('the shortcut selects the widest pair without a setup mismatch', () => {
   ];
   assert.deepEqual(compareEligible(sessions), { aId: 'a', bId: 'b' });
   assert.equal(compareEligible(sessions.slice(1)), null);
+});
+
+test('an uncertain pitch stands alone between readings without breaking the resonance line', (t) => {
+  const { JSDOM } = createRequire(new URL('../web_golden/package.json', import.meta.url))('jsdom');
+  const { window } = new JSDOM('<body></body>');
+  const previous = globalThis.document;
+  globalThis.document = window.document;
+  t.after(() => {
+    globalThis.document = previous;
+    window.close();
+  });
+  const sessions: TrendInput['sessions'] = [30, 20, 10, 1].map((day) => ({
+    id: String(day),
+    timestamp: new Date(2026, 0, day, 12).toISOString(),
+    headlines: { f0: 150 + day, formant_dispersion: 980 + day },
+    audio_info: { sample_rate: 16000, setup_fingerprint: 'a'.repeat(32) },
+    pitch_confidence: day === 20 ? 'low' : 'moderate',
+  }));
+  const draw = (field: string) =>
+    trendSection({
+      sessions,
+      field,
+      practiceRecords: [],
+      targets: {},
+      nearMargins: {},
+      resonanceUnit: 'hz',
+      similarity: null,
+      range: 'all',
+      now: Date.now(),
+      onField() {},
+      onRange() {},
+    })!.chart;
+  const path = (chart: Element) =>
+    chart.querySelector('.va-trend-chart__line--recordings')!.getAttribute('d')!.match(/[LM]/g);
+  const pitch = draw('f0');
+  assert.deepEqual(path(pitch), ['M', 'L', 'M', 'M']);
+  assert.equal(pitch.querySelectorAll('.va-trend-chart__dot').length, 4);
+  assert.match(pitch.textContent, /Pitch over time.*low confidence/);
+  assert.doesNotMatch(pitch.textContent, /Recording setup|measurement variation/);
+  assert.equal(pitch.querySelector('a')?.getAttribute('href'), '#recordings/1/vs/30');
+  assert.deepEqual(path(draw('formant_dispersion')), ['M', 'L', 'L', 'L']);
 });
 
 test('variation uses only the latest two visible recordings and their shorter duration', () => {

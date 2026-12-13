@@ -6,7 +6,7 @@ import type { Contracts } from '../application/contracts';
 import type {
   SnapshotCalibrationSummary,
   SnapshotMatchReading,
-} from '../resonance-snapshot-engine';
+} from '../application/vowel-snapshot';
 import { sameTask, taskText, type Task } from './snapshot-reference';
 
 type LiveResonanceScale = NonNullable<Contracts['RealtimePacket']['resonance_scale']>;

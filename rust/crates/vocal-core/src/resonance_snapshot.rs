@@ -9,7 +9,7 @@
 use crate::fft::rfft;
 use crate::json::{Json, object};
 use crate::resonance_scale::{
-    FLOOR_DB, MAX_HARMONICS, MAX_SHIFT, N_BINS, N_FFT, NUM_SHIFTS, du, u0,
+    FLOOR_DB, MAX_HARMONICS, MAX_SHIFT, N_BINS, N_FFT, NUM_SHIFTS, argmin, curve_shape, du, u0,
 };
 use crate::rounding::python_round;
 
@@ -26,6 +26,13 @@ pub const SNAPSHOT_MIN_CALIBRATION_FRAMES: usize = 5;
 pub const SNAPSHOT_HOP_S: f64 = 0.020;
 
 const MAX_CALIBRATION_OBS: usize = 12_000;
+
+/// Rust replay controls. The live bindings retain per-shift support and unweighted calibration.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub struct SnapshotAblation {
+    pub common_support: bool,
+    pub weighted_tilt: bool,
+}
 
 /// Peak-snapped harmonic frequencies and relative levels for one voiced frame.
 #[derive(Debug, Clone, PartialEq)]
@@ -162,6 +169,34 @@ fn project_gain_tilt(u: &[f64], y: &[f64], out: &mut [f64]) {
     }
 }
 
+/// Replace levels with residuals and return their weighted mean square.
+fn weighted_residuals(u: &[f64], y: &mut [f64], weights: &[f64], total: f64) -> f64 {
+    let inv_w = 1.0 / total;
+    let mut mean_u = 0.0;
+    let mut mean_y = 0.0;
+    for i in 0..u.len() {
+        let wn = weights[i] * inv_w;
+        mean_u += wn * u[i];
+        mean_y += wn * y[i];
+    }
+    let mut var_u = 0.0;
+    let mut cov = 0.0;
+    for i in 0..u.len() {
+        let wn = weights[i] * inv_w;
+        let du_i = u[i] - mean_u;
+        var_u += wn * du_i * du_i;
+        cov += wn * du_i * (y[i] - mean_y);
+    }
+    let slope = if var_u > 1e-12 { cov / var_u } else { 0.0 };
+    let mut mse = 0.0;
+    for i in 0..u.len() {
+        let wn = weights[i] * inv_w;
+        y[i] = (y[i] - mean_y) - slope * (u[i] - mean_u);
+        mse += wn * y[i] * y[i];
+    }
+    mse
+}
+
 /// Calibrated personal vowel envelope on the 48-bin/octave log-frequency grid.
 #[derive(Debug, Clone, PartialEq)]
 pub struct PersonalSnapshot {
@@ -174,6 +209,19 @@ pub struct PersonalSnapshot {
 }
 
 impl PersonalSnapshot {
+    fn supported_level(&self, q: f64) -> Option<f64> {
+        if !(0.0..=(N_BINS - 2) as f64).contains(&q) {
+            return None;
+        }
+        let base = libm::floor(q) as usize;
+        let frac = q - base as f64;
+        let dist = self.dist_bins[base] * (1.0 - frac) + self.dist_bins[base + 1] * frac;
+        if dist > SNAPSHOT_MAX_SUPPORT_DIST_BINS {
+            return None;
+        }
+        Some(self.grid_db[base] * (1.0 - frac) + self.grid_db[base + 1] * frac)
+    }
+
     pub fn glide_semitones(&self) -> f64 {
         if self.f0_min_hz > 0.0 && self.f0_max_hz >= self.f0_min_hz {
             12.0 * libm::log2(self.f0_max_hz / self.f0_min_hz)
@@ -225,16 +273,36 @@ impl SnapshotCalibrator {
     }
 
     pub fn add_harmonics(&mut self, obs: &PeakHarmonics) {
+        self.add_harmonics_with(obs, SnapshotAblation::default());
+    }
+
+    pub fn add_harmonics_with(&mut self, obs: &PeakHarmonics, ablation: SnapshotAblation) {
         if self.obs_u.len() + obs.count > MAX_CALIBRATION_OBS {
             return;
         }
         let mut res = [0.0f64; MAX_HARMONICS];
-        project_gain_tilt(
-            &obs.u_log_hz[..obs.count],
-            &obs.level_db[..obs.count],
-            &mut res[..obs.count],
-        );
-        self.obs_u.extend_from_slice(&obs.u_log_hz[..obs.count]);
+        let u = &obs.u_log_hz[..obs.count];
+        let y = &obs.level_db[..obs.count];
+        if ablation.weighted_tilt {
+            // Fit on the matching band. Keep the outer peaks for shifted queries.
+            let mut weights = [0.0; MAX_HARMONICS];
+            let mut total = 0.0;
+            let hi = libm::log(SNAPSHOT_F_HI_MATCH_HZ);
+            for (i, &freq) in u.iter().enumerate() {
+                if freq <= hi {
+                    weights[i] = libm::exp(-freq);
+                    total += weights[i];
+                }
+            }
+            if total == 0.0 {
+                return;
+            }
+            res[..obs.count].copy_from_slice(y);
+            weighted_residuals(u, &mut res, &weights, total);
+        } else {
+            project_gain_tilt(u, y, &mut res);
+        }
+        self.obs_u.extend_from_slice(u);
         self.obs_res.extend_from_slice(&res[..obs.count]);
         if obs.f0_hz < self.f0_min_hz {
             self.f0_min_hz = obs.f0_hz;
@@ -354,6 +422,30 @@ impl SnapshotMatch {
 
 /// Match one frame's peak-snapped harmonics against `snapshot` using `1/f_k` weighting <= 4.2 kHz.
 pub fn match_harmonics(obs: &PeakHarmonics, snapshot: &PersonalSnapshot) -> SnapshotMatch {
+    match_on_grid(obs, snapshot, false, &mut [f64::INFINITY; NUM_SHIFTS])
+}
+
+/// Also report the RMS gap in dB to the best distinct local minimum on the shift grid.
+pub fn match_harmonics_with(
+    obs: &PeakHarmonics,
+    snapshot: &PersonalSnapshot,
+    ablation: SnapshotAblation,
+) -> (SnapshotMatch, Option<f64>) {
+    let mut costs = [f64::INFINITY; NUM_SHIFTS];
+    let result = match_on_grid(obs, snapshot, ablation.common_support, &mut costs);
+    let gap = result
+        .shift_pct
+        .and_then(|_| curve_shape(&costs).competitor)
+        .map(|i| libm::sqrt(costs[i]) - libm::sqrt(costs[argmin(&costs)]));
+    (result, gap)
+}
+
+fn match_on_grid(
+    obs: &PeakHarmonics,
+    snapshot: &PersonalSnapshot,
+    common_support: bool,
+    costs: &mut [f64; NUM_SHIFTS],
+) -> SnapshotMatch {
     let u_hi = libm::log(SNAPSHOT_F_HI_MATCH_HZ);
     let u_low = libm::log(SNAPSHOT_LOW_BAND_HZ);
     let u0_val = u0();
@@ -382,10 +474,18 @@ pub fn match_harmonics(obs: &PeakHarmonics, snapshot: &PersonalSnapshot) -> Snap
         return SnapshotMatch::withheld("too_few_in_band", m, 0);
     }
 
-    let mut costs = [f64::INFINITY; NUM_SHIFTS];
+    let mut eligible = [true; MAX_HARMONICS];
+    if common_support {
+        for j in 0..m {
+            eligible[j] = (-MAX_SHIFT..=MAX_SHIFT).all(|s| {
+                snapshot
+                    .supported_level(obs_bins[j] - f64::from(s))
+                    .is_some()
+            });
+        }
+    }
     let mut sup_counts = [0usize; NUM_SHIFTS];
     let mut low_counts = [0usize; NUM_SHIFTS];
-    let max_q = (N_BINS - 2) as f64;
 
     let mut sup_u = [0.0f64; MAX_HARMONICS];
     let mut sup_d = [0.0f64; MAX_HARMONICS];
@@ -398,18 +498,12 @@ pub fn match_harmonics(obs: &PeakHarmonics, snapshot: &PersonalSnapshot) -> Snap
         let mut w_tot = 0.0;
 
         for j in 0..m {
-            let q = obs_bins[j] - sb;
-            if q < 0.0 || q > max_q {
+            if !eligible[j] {
                 continue;
             }
-            let base = libm::floor(q) as usize;
-            let frac = q - base as f64;
-            let dist =
-                snapshot.dist_bins[base] * (1.0 - frac) + snapshot.dist_bins[base + 1] * frac;
-            if dist > SNAPSHOT_MAX_SUPPORT_DIST_BINS {
+            let Some(t_db) = snapshot.supported_level(obs_bins[j] - sb) else {
                 continue;
-            }
-            let t_db = snapshot.grid_db[base] * (1.0 - frac) + snapshot.grid_db[base + 1] * frac;
+            };
             sup_u[n_sup] = u_in[j];
             sup_d[n_sup] = y_in[j] - t_db;
             sup_w[n_sup] = w_in[j];
@@ -426,30 +520,7 @@ pub fn match_harmonics(obs: &PeakHarmonics, snapshot: &PersonalSnapshot) -> Snap
             continue;
         }
 
-        let inv_w = 1.0 / w_tot;
-        let mut mean_u = 0.0;
-        let mut mean_d = 0.0;
-        for i in 0..n_sup {
-            let wn = sup_w[i] * inv_w;
-            mean_u += wn * sup_u[i];
-            mean_d += wn * sup_d[i];
-        }
-        let mut var_u = 0.0;
-        let mut cov_ud = 0.0;
-        for i in 0..n_sup {
-            let wn = sup_w[i] * inv_w;
-            let du_i = sup_u[i] - mean_u;
-            var_u += wn * du_i * du_i;
-            cov_ud += wn * du_i * (sup_d[i] - mean_d);
-        }
-        let slope = if var_u > 1e-12 { cov_ud / var_u } else { 0.0 };
-        let mut mse = 0.0;
-        for i in 0..n_sup {
-            let wn = sup_w[i] * inv_w;
-            let resid = (sup_d[i] - mean_d) - slope * (sup_u[i] - mean_u);
-            mse += wn * resid * resid;
-        }
-        costs[si] = mse;
+        costs[si] = weighted_residuals(&sup_u[..n_sup], &mut sup_d, &sup_w, w_tot);
     }
 
     let mut best_i = None;

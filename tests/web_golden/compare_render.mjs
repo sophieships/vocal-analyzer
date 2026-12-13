@@ -1,14 +1,4 @@
-// jsdom harness for Studio's Compare (web/app/studio/compare.ts).
-//
-// Usage: node compare_render.mjs
-// Renders the compare view directly (no full app boot) into a minimal DOM and asserts its
-// header, transport, overlay and "What moved" rows. Prints "OK" on success; throws (non-zero
-// exit) on the first failed assertion.
-//
-// Run under `node --import tsx --import ./worker-url.mjs`, it points the global window and
-// document at a fresh jsdom window, requires compare.ts and drives compare.render(model) with a
-// canned model. Each take's audio is captured as it is made, so the harness can report its
-// metadata and playback state.
+// test_compare_dom.py runs Compare in jsdom with the worker URL hook and tsx.
 
 import assert from 'node:assert';
 import { createRequire } from 'node:module';
@@ -443,26 +433,30 @@ rangeNote.querySelector('button').click();
 assert.strictEqual(model._reanalyzed, 'older-range');
 Compare.clear();
 
-// Resonance scale: steady below voiced-duration MDC95, relative % delta above it, and explicit withheld note.
-Compare.render({
-  ...model,
-  a: {
-    ...model.a,
-    headlines: { ...model.a.headlines, resonance_scale: 1.0 },
-    metrics: [
-      ...model.a.metrics,
-      { key: 'resonance_scale', value: 1.0, extras: { voiced_s: 7.6 } },
-    ],
-  },
-  b: {
-    ...model.b,
-    headlines: { ...model.b.headlines, resonance_scale: 1.05 },
-    metrics: [
-      ...model.b.metrics,
-      { key: 'resonance_scale', value: 1.05, extras: { voiced_s: 7.6 } },
-    ],
-  },
+for (const side of ['a', 'b']) {
+  Compare.render({ ...model, [side]: { ...model[side], pitch_confidence: 'low' } });
+  loaded(made.at(-2), 30);
+  loaded(made.at(-1), 31);
+  await flush();
+  assert.equal(doc.querySelector('.va-player__play').disabled, false);
+  const pitch = doc.querySelector('.va-compare__row[data-metric="pitch"]');
+  assert.equal(pitch.querySelector('.va-delta'), null);
+  assert.equal(pitch.querySelectorAll('.bs-dot').length, 2);
+  assert.match(pitch.textContent, /160 Hz.*Jun 24, 140 Hz/);
+  assert.match(
+    pitch.textContent,
+    side === 'a' ? /140 Hz \(lower confidence\)/ : /Lower confidence/
+  );
+  assert.match(doc.querySelector('.va-delta').textContent, /steady since Jun 24/);
+  Compare.clear();
+}
+
+const scaled = (take, value, voiced_s) => ({
+  ...take,
+  headlines: { ...take.headlines, resonance_scale: value },
+  metrics: [...take.metrics, { key: 'resonance_scale', value, extras: { voiced_s } }],
 });
+Compare.render({ ...model, a: scaled(model.a, 1, 7.6), b: scaled(model.b, 1.05, 7.6) });
 const rsSteady = doc.querySelector(
   '#studio-compare .va-compare__row[data-metric="resonance_scale"]'
 );
@@ -470,22 +464,7 @@ assert.strictEqual(rsSteady.querySelector('.bs-label').textContent, 'Resonance s
 assert.strictEqual(rsSteady.querySelector('.bs-value').textContent, '1.05×');
 assert.match(rsSteady.querySelector('.va-delta').textContent, /steady since Jun 24/);
 
-Compare.render({
-  ...model,
-  a: {
-    ...model.a,
-    headlines: { ...model.a.headlines, resonance_scale: 1.0 },
-    metrics: [...model.a.metrics, { key: 'resonance_scale', value: 1.0, extras: { voiced_s: 32 } }],
-  },
-  b: {
-    ...model.b,
-    headlines: { ...model.b.headlines, resonance_scale: 1.05 },
-    metrics: [
-      ...model.b.metrics,
-      { key: 'resonance_scale', value: 1.05, extras: { voiced_s: 32 } },
-    ],
-  },
-});
+Compare.render({ ...model, a: scaled(model.a, 1, 32), b: scaled(model.b, 1.05, 32) });
 const rsRow = doc.querySelector('#studio-compare .va-compare__row[data-metric="resonance_scale"]');
 assert.match(rsRow.querySelector('.va-delta').textContent, /\+5\.0% brighter than Jun 24/);
 Compare.render({
@@ -530,6 +509,7 @@ for (const [change, reason, kind = 'changed'] of [
     b: {
       ...model.b,
       audio_info: change && { ...baseline, ...change },
+      pitch_confidence: change === null ? 'low' : 'moderate',
       headlines: { f0: 190, formant_dispersion: 1220, resonance_scale: 0.92 },
     },
   });

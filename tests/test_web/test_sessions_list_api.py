@@ -91,6 +91,9 @@ def test_sessions_endpoint_includes_methods_with_denormalized_headlines(client):
         result={
             "analysis": {
                 "pitch": {"median": 187.5, "iqr_hz": 24},
+                "metric_evidence": {
+                    "pitch": {"confidence": "low", "reasons": ["low_snr", "clipping_detected"]}
+                },
                 "sibilants": {"center_of_gravity_hz": 5900, "total_duration_s": 0.31},
                 "audio_info": {
                     "sample_rate": 16000,
@@ -126,6 +129,7 @@ def test_sessions_endpoint_includes_methods_with_denormalized_headlines(client):
     }
     assert item["resonance_scale_voiced_s"] == 8
     assert item["pitch_iqr_hz"] == 24
+    assert item["pitch_confidence"] == "low"
     assert item["sibilant_cog_hz"] == 5900
     assert item["sibilant_duration_s"] == 0.31
     assert item["headlines"] == {

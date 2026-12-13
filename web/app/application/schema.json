@@ -7085,6 +7085,16 @@
         "method_versions": {
           "$ref": "#/$defs/HeadlineMethodVersions"
         },
+        "pitch_confidence": {
+          "enum": [
+            "high",
+            "moderate",
+            "low",
+            "unavailable"
+          ],
+          "title": "Confidence",
+          "type": "string"
+        },
         "pitch_iqr_hz": {
           "type": "number"
         },

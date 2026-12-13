@@ -98,6 +98,8 @@ export class BrowserAnalysisRuntime {
   private queue: Pending[] = [];
   private active?: Pending;
   private worker?: WorkerPort;
+  private workerLifetime = new AbortController();
+  private vowelSnapshot?: AbortSignal;
   private epoch = 0;
   private closed = false;
   private live: LivePending[] = [];
@@ -108,6 +110,9 @@ export class BrowserAnalysisRuntime {
 
   private prepared?: { id: string; result: Promise<AnalysisResult> };
   prepare(task: AnalysisTask) {
+    // Discard terminates a running preparation. With a vowel baseline on the same
+    // worker, wait for Save so Discard can leave the calibration in place.
+    if (this.vowelSnapshot) return;
     const result = this.analyze(task);
     // A discarded take may never get a subscriber.
     void result.catch(() => {
@@ -231,6 +236,32 @@ export class BrowserAnalysisRuntime {
     ++this.epoch;
     this.worker?.terminate();
     this.worker = undefined;
+    this.vowelSnapshot = undefined;
+    this.workerLifetime.abort();
+    this.workerLifetime = new AbortController();
+  }
+
+  /** A calibration spans live leases. Its own port keeps replies out of the current job. */
+  openVowelSnapshot(signal: AbortSignal, lost: () => void): MessagePort {
+    if (this.closed) throw new ApplicationError('WORKER_CLOSED', 'Runtime is closed.');
+    const worker = this.getWorker();
+    this.workerLifetime.signal.addEventListener('abort', lost, { signal });
+    // In installed mode the WebSocket owns capture. Calibration alone needs this worker.
+    const standalone = !this.liveActive && !this.active;
+    if (standalone) this.idle(worker);
+    const { port1, port2 } = new MessageChannel();
+    worker.postMessage({ kind: 'vowel-snapshot', port: port2 }, [port2]);
+    this.vowelSnapshot = signal;
+    signal.addEventListener(
+      'abort',
+      () => {
+        if (this.vowelSnapshot !== signal) return;
+        this.vowelSnapshot = undefined;
+        if (standalone && !this.liveActive && !this.active) this.resetWorker();
+      },
+      { signal: this.workerLifetime.signal, once: true }
+    );
+    return port1;
   }
 
   private getWorker(): WorkerPort {

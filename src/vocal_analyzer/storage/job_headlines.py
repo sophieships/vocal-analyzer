@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any, Final
 
+from vocal_analyzer.models.results import VALID_CONFIDENCE_LEVELS
 from vocal_analyzer.models.session import CAPTURE_FIELDS, SESSION_HEADLINE_KEYS
 
 # Denormalized session-listing headline scalars, cached on each row so the web
@@ -65,6 +66,10 @@ def capture_summary(result: dict[str, Any] | None) -> dict[str, Any]:
         summary["audio_info"] = {key: audio[key] for key in CAPTURE_FIELDS if key in audio}
     if isinstance(scale, dict) and "voiced_s" in scale:
         summary["resonance_scale_voiced_s"] = scale["voiced_s"]
+    evidence = analysis.get("metric_evidence")
+    pitch = evidence.get("pitch") if isinstance(evidence, dict) else None
+    if isinstance(pitch, dict) and pitch.get("confidence") in VALID_CONFIDENCE_LEVELS:
+        summary["pitch_confidence"] = pitch["confidence"]
     for block, field, name in (
         ("pitch", "iqr_hz", "pitch_iqr_hz"),
         ("sibilants", "center_of_gravity_hz", "sibilant_cog_hz"),

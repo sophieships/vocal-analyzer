@@ -18,14 +18,12 @@ export function goalServer(edit = {}) {
     feminine_reference: library('Keep it bright.', {
       plan_id: 'guided-lift',
       title: 'Higher pitch',
-      rationale:
-        'A starter session that works on raising pitch toward your band. It changes as you save takes.',
+      rationale: 'Practice raising pitch smoothly. The opening hum uses the default anchor.',
     }),
     masculine_reference: library('Let it go warm and dark.', {
       plan_id: 'guided-settle',
       title: 'Lower pitch',
-      rationale:
-        'A starter session that works on lowering pitch toward your band. It changes as you save takes.',
+      rationale: 'Practice lowering pitch smoothly. The opening hum uses the default anchor.',
     }),
   };
   for (const [goal, change] of Object.entries(edit)) change(libraries[goal]);

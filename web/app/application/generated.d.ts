@@ -891,6 +891,7 @@ export type EstimatedSnrDb1 = number | null;
 export type NoiseFloorDbfs1 = number | null;
 export type SampleRate1 = number;
 export type SetupFingerprint3 = string | null;
+export type Confidence9 = "high" | "moderate" | "low" | "unavailable";
 export type Label5 = string;
 export type SessionId3 = string;
 export type Similarity = number;
@@ -3109,6 +3110,7 @@ export interface SessionSummary {
   id: string;
   label?: string | null;
   method_versions?: HeadlineMethodVersions;
+  pitch_confidence?: Confidence9;
   pitch_iqr_hz?: number;
   record_id?: string | null;
   resonance_scale_voiced_s?: number;

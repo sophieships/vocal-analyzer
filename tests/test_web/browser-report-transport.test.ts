@@ -66,6 +66,7 @@ test('a three-minute report crosses the worker boundary and commits without read
   assert.equal(status, 'done', (await store.getJob(id, false)).error?.message);
   const [summary] = (await app.listSessions()).items;
   assert.equal(summary.duration_seconds, 180);
+  assert.equal(summary.pitch_confidence, 'high');
   assert.equal(summary.headlines?.f0, speech.metrics?.find((metric) => metric.key === 'f0')?.value);
   await app.getExercises();
   await store.sessionAudio(id);
