@@ -70,6 +70,66 @@ for (const phone of [true, false]) {
   );
 }
 
+test('B checks the note from A even when both notes fit the pitch band', async (t) => {
+  const c = await contrast(t, false);
+  const { ui } = c.hooks;
+  await c.start();
+  await c.sound(180, 940, 20);
+  await c.click(ui.contrast.next);
+  await c.sound(210, 1000, 7);
+  assert.equal(ui.guardrail.hidden, true);
+  await c.sound(210, 1000);
+  assert.equal(ui.guardrail.hidden, false);
+  assert.equal(ui.guardrail.textContent, 'Match the note from A');
+  await c.sound(180, 1000);
+  assert.equal(ui.guardrail.hidden, true);
+  await c.sound(210, 1000, 16);
+  await c.stop('two-notes');
+  assert.ok(ui.recapPanel.querySelector('[aria-label="Play the take"]'));
+  assert.doesNotMatch(ui.recapPanel.textContent, /Repeat both sounds/);
+  await c.click(ui.skipRatingBtn);
+  assert.match(ui.recapPanel.textContent, /Repeat both sounds on the same note/);
+  await c.discard();
+});
+
+test('a late A packet can complete the reference without carrying its warning into B', async (t) => {
+  const c = await contrast(t, true);
+  const { ui } = c.hooks;
+  await c.start();
+  await c.sound(140, 940, 12);
+  assert.equal(ui.guardrail.hidden, false);
+  c.clock.capture += 0.1;
+  await c.click(ui.contrast.next);
+  assert.equal(ui.guardrail.hidden, true);
+  c.clock.capture -= 0.1;
+  await c.sound(140, 940, 5);
+  assert.equal(ui.guardrail.hidden, true);
+  await c.sound(140, 1000, 20);
+  assert.equal(ui.guardrail.hidden, true, 'B can match A outside the profile band');
+  await c.sound(180, 1000, 8);
+  assert.equal(ui.guardrail.hidden, false);
+  await c.stop('delayed');
+  await c.click(ui.skipRatingBtn);
+  assert.doesNotMatch(ui.recapPanel.textContent, /Hold each|Repeat both sounds/);
+  await c.discard();
+});
+
+test('Tracking only needs a clear A before B can show a pitch warning', async (t) => {
+  const c = await contrast(t, false);
+  const { ui, state } = c.hooks;
+  state.target = null;
+  for (const frames of [10, 20]) {
+    await c.start();
+    await c.sound(140, 940, frames);
+    assert.equal(ui.guardrail.hidden, true);
+    await c.click(ui.contrast.next);
+    await c.sound(180, 1000, 20);
+    assert.equal(ui.guardrail.hidden, frames === 10);
+    await c.stop('tracking-' + frames);
+    await c.discard();
+  }
+});
+
 test('Blind keeps both parts behind the rating write and starts the next take at A', async (t) => {
   const c = await contrast(t, false);
   const { ui, state } = c.hooks;
@@ -82,20 +142,22 @@ test('Blind keeps both parts behind the rating write and starts the next take at
   await c.click(ui.contrast.next);
   assert.match(ui.contrast.root.textContent, /B · Brighter/);
   // The first 300 ms of B still include A in the trailing resonance window.
-  await c.sound(146, 920, 15);
-  await c.sound(150, 1150, 1);
+  await c.sound(170, 920, 15);
+  await c.sound(175, 1150, 1);
+  assert.equal(ui.guardrail.hidden, true);
   await c.stop('blind');
   assert.ok(ui.recapPanel.querySelector('[aria-label="Play the take"]'));
   assert.equal(ui.numbersBlock.isConnected, false);
-  assert.doesNotMatch(ui.recapPanel.textContent, /Hz|%/);
+  assert.doesNotMatch(ui.recapPanel.textContent, /Hz|%|Repeat both sounds/);
   await c.click(ui.ratingRadios[3]);
   assert.equal((await storedTake(c.window, state.take.record_id)).practice.self_rating, 4);
   assert.ok(ui.numbersBlock.isConnected);
   assert.match(ui.numbersBlock.textContent, /Resonance \(F1–F3\)/);
   assert.match(
     ui.summaryStats.textContent,
-    /A · Darker920 HzPitch 140 HzB · Brighter1150 HzPitch 146 Hz/
+    /A · Darker920 HzPitch 140 HzB · Brighter1150 HzPitch 170 Hz/
   );
+  assert.match(ui.recapPanel.textContent, /Repeat both sounds on the same note/);
   await c.click(ui.ratingRadios[0]);
   await c.click(ui.saveBtn);
   assert.equal(c.creates[0].self_rating, 4);
@@ -113,5 +175,6 @@ test('Blind keeps both parts behind the rating write and starts the next take at
   await c.click(ui.ratingRadios[1]);
   assert.equal(state.selfRating, null);
   assert.match(ui.summaryStats.textContent, /B · Brighter—Pitch unavailable/);
+  assert.match(ui.recapPanel.textContent, /Hold each “ah” a little longer/);
   await c.discard();
 });

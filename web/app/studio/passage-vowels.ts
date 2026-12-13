@@ -35,7 +35,11 @@ export function passageSummary(report: AnalysisReport): HTMLElement[] {
   if (!baseline && !report.reading_vowels) return [];
   const count = baseline?.count ?? 0;
   const messages = {
-    unavailable: `No verified vowels available. This reading needs matching speech, a transcript and phone alignment. Baseline stays at ${count} of 3.`,
+    unavailable:
+      report.provenance?.runtime.kind === 'browser' &&
+      report.alignment?.vowel_status.state === 'unavailable'
+        ? `The browser can’t match vowels to the passage. Use the installed app to build your baseline. Baseline stays at ${count} of 3.`
+        : `No verified vowels available. This reading needs matching speech, a transcript and phone alignment. Baseline stays at ${count} of 3.`,
     sparse: `A baseline reading needs at least five measured vowels across three distinct vowel and stress labels. Baseline stays at ${count} of 3.`,
     incompatible: `Formant settings or measurement methods differ. Only compatible readings count (${count} of 3).`,
     set_goal: 'Choose a goal to start your vowel baseline.',

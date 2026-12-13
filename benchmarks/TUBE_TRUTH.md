@@ -42,53 +42,49 @@ of a rendered vowel equal source spectrum times transfer function within 0.1 dB.
 
 No nasal tract, no side branches (piriform sinuses), no consonants or frication, no
 source-tract interaction beyond the fixed glottal opening, and plane waves only, which
-holds below about 5 kHz. Errors measured here are a lower bound on errors on recorded
-speech: every difficulty in the corpus exists in real voices, and real voices add more.
+holds below about 5 kHz. The error rates below apply to these synthetic sounds.
+Recorded speech introduces additional sources of variation.
 
-## Result at `fa5f8bca6` (one deterministic run, macOS arm64, parselmouth 0.4.7)
+## Saved analysis on December 12, 2026
 
-Static vowels, error against the tract's true resonances. Formant cells are median
-absolute error in percent (95th percentile); dispersion is median signed error in percent
-(95th percentile of absolute error), against the shipped dispersion formula applied to the
-true resonances.
+**Run** — `make bench-tube-truth` on the saved engine at `c65fcd9ab` (macOS arm64,
+Python 3.11.14). All 760 renders completed. One breathy “ah” at 600 Hz on the 15.5 cm
+tract lacked a dispersion reading. The dispersion count excludes it.
 
-**Run** — `make bench-tube-truth` (synthetic acoustic tube corpus) at `fa5f8bca6` (run date unknown). Numbers last changed on 2026-11-14 in `8d8133ed`.
+## Static vowel errors against known resonances
 
-| Quality | F0 band (Hz) | Renders | F1 | F2 | F3 | F4 | Dispersion |
-|---|---|---|---|---|---|---|---|
-| modal | 90-160 | 90 | 1.9 (6.7) | 0.4 (4.3) | 0.4 (2.3) | 0.4 (2.4) | +0.2 (4.4) |
-| modal | 200-300 | 90 | 4.4 (18.1) | 1.4 (6.1) | 1.1 (3.7) | 0.7 (2.7) | +0.3 (3.4) |
-| modal | 350-600 | 120 | 11.5 (88.9) | 3.5 (36.3) | 2.3 (40.1) | 1.7 (35.0) | -1.2 (32.8) |
-| breathy | 90-160 | 90 | 4.0 (35.0) | 1.8 (29.8) | 0.8 (37.6) | 0.9 (28.8) | -0.4 (32.4) |
-| breathy | 200-300 | 90 | 5.0 (23.6) | 1.7 (19.8) | 0.8 (4.9) | 0.4 (16.3) | +1.1 (27.3) |
-| breathy | 350-600 | 120 | 18.4 (75.2) | 4.9 (39.3) | 1.3 (41.2) | 1.0 (37.9) | +0.5 (41.6) |
+| Quality | F0 band (Hz) | Renders | Failed | F1 | F2 | F3 | F4 | Dispersion n | Dispersion |
+|---|---|---|---|---|---|---|---|---|---|
+| breathy | 90-160 | 90 | 0 | 3.9 (33.2) | 1.7 (30.5) | 0.8 (37.5) | 1.1 (28.8) | 90 | -0.6 (29.8) |
+| breathy | 200-300 | 90 | 0 | 5.2 (21.4) | 1.5 (13.3) | 0.5 (3.5) | 0.6 (10.9) | 90 | +1.1 (20.1) |
+| breathy | 350-600 | 120 | 0 | 17.9 (74.5) | 4.9 (36.8) | 1.2 (45.8) | 1.1 (38.2) | 119 | +0.1 (42.8) |
+| modal | 90-160 | 90 | 0 | 2.1 (7.4) | 0.4 (4.0) | 0.5 (2.9) | 0.3 (6.3) | 90 | +0.1 (8.7) |
+| modal | 200-300 | 90 | 0 | 5.2 (16.5) | 1.6 (5.9) | 1.0 (3.1) | 0.8 (3.8) | 90 | +0.1 (4.7) |
+| modal | 350-600 | 120 | 0 | 12.6 (91.5) | 3.4 (35.0) | 2.3 (41.9) | 1.8 (34.8) | 120 | -0.8 (37.2) |
 
-Sentences. Scale slope is the regression of log dispersion on log(17.5 cm / tract length)
-across the five speakers of a row; 1.00 means a 10 % shorter tract reads 10 % higher.
+Formant cells show median absolute error in percent (95th percentile). Dispersion shows the median signed error in percent (95th percentile of absolute error), against the shipped dispersion formula applied to the true resonances.
 
-**Run** — `make bench-tube-truth` (synthetic acoustic tube corpus) at `fa5f8bca6` (run date unknown). Numbers last changed on 2026-11-14 in `8d8133ed`.
+## Sentence dispersion and tract scale
 
-| Quality | F0 (Hz) | Scale slope | Within-speaker SD (%) | VTL minus true length (cm) |
-|---|---|---|---|---|
-| modal | 110 | 0.95 | 2.0 | -1.37 |
-| modal | 165 | 0.96 | 1.9 | -1.48 |
-| modal | 220 | 0.99 | 1.8 | -1.34 |
-| modal | 300 | 1.04 | 1.9 | -1.04 |
-| breathy | 110 | 0.18 | 7.8 | -0.60 |
-| breathy | 165 | 0.75 | 3.0 | -0.90 |
-| breathy | 220 | 0.83 | 2.1 | -1.17 |
-| breathy | 300 | 0.87 | 2.2 | -1.37 |
+| Quality | F0 (Hz) | Speakers | Sentences | Scale slope | Within-speaker SD (%) | VTL minus true length (cm) |
+|---|---|---|---|---|---|---|
+| breathy | 110 | 5 | 20 | 0.34 | 2.7 | -0.60 |
+| breathy | 165 | 5 | 20 | 0.65 | 5.3 | -0.96 |
+| breathy | 220 | 5 | 20 | 0.76 | 4.7 | -1.12 |
+| breathy | 300 | 5 | 20 | 0.88 | 2.5 | -1.36 |
+| modal | 110 | 5 | 20 | 0.96 | 1.8 | -1.38 |
+| modal | 165 | 5 | 20 | 0.97 | 2.1 | -1.34 |
+| modal | 220 | 5 | 20 | 0.99 | 2.0 | -1.27 |
+| modal | 300 | 5 | 20 | 1.02 | 2.0 | -1.17 |
 
-What the rows show:
+Scale slope is the regression of log dispersion on log(17.5 cm / tract length) across speakers. A slope of 1.00 means that measured dispersion scales inversely with tract length.
 
-- The typical error is small and the tail is large. 79 of 600 static renders read
-  dispersion more than 10 % from truth. In 50 of them the selected formant ceiling sits
-  within 8 % of the true F4 or below it, which pulls F4 down; in 15 a formant is skipped
-  and F3 reads more than 25 % high. 39 of the 79 are on the 12.5 cm tract.
-- When F0 is above F1 (106 renders), reported F1 sits a median 1.2 % from F0 and a median
-  32.7 % from the true F1: it reports the first harmonic.
-- The breathy 110 Hz sentence row fails as a scale: the ceiling stays at 4,500–5,250 Hz
-  for the two shortest tracts, whose true F4 is 4,600–5,200 Hz, so their dispersion reads
-  10–18 % low, and one 18.5 cm sentence selects a 6,500 Hz ceiling and reads 53 % high.
-- VTL reads 0.6–1.5 cm below the tract's physical length. Part of that is expected: the
-  dispersion formula assumes a uniform tube and these tracts are not uniform.
+- Of 599 measured static vowels, 87 had dispersion errors above 10%. In 56 of those
+  cases the selected ceiling was at most 8% above the true F4. In 15 cases the measured
+  F3 exceeded the true F3 by more than 25%. The shortest tract accounted for 40 of the 87.
+- In the 106 renders with F0 above F1, the reported F1 was a median absolute 1.0% from F0
+  and 32.4% from the true F1. The estimate often followed the first harmonic.
+- The breathy 110 Hz sentences show the weakest response to tract length. Dispersion
+  read 13–18% low at 12.5 cm and 4–20% high at 18.5 cm.
+- Across sentence groups, median apparent tract length was 0.6–1.4 cm below physical
+  length. The conversion assumes a uniform tube. These tracts vary in cross section.

@@ -11,6 +11,10 @@ The maintainer's decisions A5 and A6 of 5 Nov 2026 (the resonance plan after the
 
 Practice requests `resonance_scale` alongside `resonance` in its live session config. While the resonance gauge is shown and no personal vowel envelope snapshot is active, the **Your mark** panel displays the live connected-speech scale readout as a neutral relative percentage (`0%` = population reference, `+` = brighter, `−` = darker) with its jackknife uncertainty, without a band or score. When the estimate is unavailable it explains why in plain words: warming up (`warming_up`), too little vowel variety (`too_little_sound_variety` — suggesting varied words or a personal vowel snapshot), competing minimum (`competing_scale_minimum`), or sample rate below 16 kHz (`sample_rate_below_16khz`).
 
+During warmup the analyzer can return a number with low confidence. Show
+“Keep speaking. The resonance estimate is still settling.” until confidence
+reaches moderate or high. Omit the early number and direction.
+
 ## Personal vowel envelope snapshot (Your mark)
 
 For sustained vowels and vowel chains (where connected-speech templates withhold on single vowels), **Your mark** in **Take settings** adds a page-load-only personal vowel calibration flow backed by the local WebAssembly `SnapshotSession`:

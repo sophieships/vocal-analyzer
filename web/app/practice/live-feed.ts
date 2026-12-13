@@ -146,20 +146,7 @@ export function handlePacket(surface: PracticeSurface, packet: Contracts['Realti
   if (packet && packet.exercise)
     ingestExerciseScore(state.contour, packet.exercise, scoredPitchF0 != null);
 
-  // Snapshot the per-packet render inputs; renderLive paints from this plus the
-  // accumulated session state. The realtime frame carries rms_dbfs (level_dbfs
-  // never existed — the old fallback chain read a phantom field first).
-  state.live = {
-    driftS: state.takeDefinition?.guardrail
-      ? pitchDrift(state.live?.driftS ?? 0, frameS, scoredPitchF0, scoringBands.target)
-      : 0,
-    pitchView: pitchView,
-    centerView: centerView,
-    dispView: dispShown,
-    resonanceScale: packet.resonance_scale ?? null,
-    level: L.levelFraction(frame.rms_dbfs ?? null),
-  };
-  state.levels.push(state.live.level);
+  let guardrail = state.takeDefinition?.guardrail ? scoringBands.target : null;
   let segmentIndex: number | null = null;
   if (run.takeSegmentMachine) {
     const before = JSON.stringify(run.takeSegmentMachine.intervals());
@@ -174,11 +161,25 @@ export function handlePacket(surface: PracticeSurface, packet: Contracts['Realti
       // starts another exposure interval, but leaves the segment boundary intact.
       const overlapsA =
         segmentIndex === 1 && frame.timestamp_s < run.takeSegmentMachine.visitStart() + 0.3 - 1e-9;
-      state.contrast?.add(segmentIndex, scoredPitchF0, overlapsA ? null : disp);
+      state.contrast?.add(segmentIndex, scoredPitchF0, overlapsA ? null : disp, frameS);
+    }
+    if (state.contrast) {
+      // Delayed A frames still count toward A, but must not light its warning during B.
+      if (interval?.segment_id !== run.takeSegmentMachine.current().id) guardrail = null;
+      else if (segmentIndex === 1) guardrail = state.contrast.note();
     }
     if (state.take) copyExposure(state.take, run.takeSegmentMachine);
     if (before !== JSON.stringify(run.takeSegmentMachine.intervals())) persistExposure(surface);
   }
+  state.live = {
+    driftS: pitchDrift(state.live?.driftS ?? 0, frameS, scoredPitchF0, guardrail),
+    pitchView,
+    centerView,
+    dispView: dispShown,
+    resonanceScale: packet.resonance_scale ?? null,
+    level: L.levelFraction(frame.rms_dbfs ?? null),
+  };
+  state.levels.push(state.live.level);
   registry.call(
     'onPacket',
     packet.exercise,

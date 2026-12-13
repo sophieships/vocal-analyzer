@@ -48,7 +48,9 @@ With **Formant mode** set to **Both** in Settings, the app also finds vowels in 
 
 [aligner]: {{ phone_aligner_setup }}
 
-In the installed app, [set up the optional phone aligner][aligner] and choose a goal. Read an English passage in **Phrase, read a line** and save the take. Only words that Whisper heard and that match the passage count. The browser version can compare readings restored from a backup.
+In the installed app, [set up the optional phone aligner][aligner] and choose a goal. Read an English passage in **Phrase, read a line** and save the take. Only words that Whisper heard and that match the passage count.
+
+The browser version can compare readings restored from a backup. It can’t match vowels to the passage in a new recording, so recording the passage there won’t add to your baseline.
 
 Open **All measurements** → **Vowels**. The first three usable readings of the same passage for your goal form your baseline. Each needs at least five measured vowel sounds across three different vowel and stress labels. Use the same formant settings and measurement methods each time. Changing goals starts a new baseline.
 

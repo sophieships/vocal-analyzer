@@ -13,6 +13,7 @@ import {
 } from './browser-store-fixture';
 import { validate, type AnalysisReport } from '../../web/app/application/contracts';
 import { BrowserSpeakerHistory } from '../../web/app/inference/speaker-history';
+import { request, transaction } from '../../web/app/storage/database';
 import { restoreArchive } from '../../web/app/storage/restore';
 import catalogs from '../../web/app/application/catalog.json';
 
@@ -124,6 +125,61 @@ test('a backup whose reports total more than 16 MiB exports and imports every se
   await target.store.recover();
   assert.equal(target.blobs.files.size, 3);
   source.store.close();
+  target.store.close();
+});
+
+test('a finished recording with a null session keeps its audio and practice link in a backup', async () => {
+  const { store } = await setup();
+  await saved(store, 'intact');
+  await saved(store, 'lost', { input: { record_id: 'practice' } });
+  await transaction(store.database, ['sessions'], 'readwrite', (tx) =>
+    request(tx.objectStore('sessions').put(null, 'lost'))
+  );
+
+  const target = await setup();
+  assert.deepEqual(await restoredRecordings(target.store, await store.exportArchive()), {
+    added: 2,
+    skipped: 0,
+  });
+  await target.store.recover();
+  assert.equal(await (await target.store.sessionAudio('lost')).text(), 'recording');
+  assert.equal((await target.store.sessionAudio('lost')).type, 'audio/wav');
+  const restored = await target.store.getSessionRecord('lost');
+  assert.equal(restored.recordId, 'practice');
+  assert.equal(restored.session.timestamp, '2026-09-22T00:00:00Z');
+  assert.equal(restored.session.result, null);
+  assert.equal((await target.store.getSession('intact')).result?.analysis.pitch?.median, 200);
+  store.close();
+  target.store.close();
+});
+
+test('a selective backup keeps a finished job’s only copy of a legacy report', async () => {
+  const { store } = await setup();
+  await saved(store, 'intact');
+  await saved(store, 'legacy');
+  await transaction(
+    store.database,
+    ['jobs', 'sessions', 'session_summaries'],
+    'readwrite',
+    async (tx) => {
+      const jobs = tx.objectStore('jobs');
+      const row = await request(jobs.get('legacy'));
+      assert.ok(row);
+      row.job.result = report;
+      row.job.filename = 'old.wav';
+      await request(jobs.put(row, 'legacy'));
+      await request(tx.objectStore('sessions').delete('legacy'));
+      await request(tx.objectStore('session_summaries').delete('legacy'));
+    }
+  );
+  const target = await setup();
+  await restoreArchive(target.store, await store.exportArchive(['legacy']));
+  assert.deepEqual(await target.store.listSessionIds(), ['legacy']);
+  const restored = await target.store.getSession('legacy');
+  assert.equal(restored.filename, 'old.wav');
+  assert.equal(restored.result?.analysis.pitch?.median, 200);
+  assert.equal(await (await target.store.sessionAudio('legacy')).text(), 'recording');
+  store.close();
   target.store.close();
 });
 

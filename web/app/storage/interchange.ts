@@ -1,24 +1,66 @@
 import { decodeSession } from './session-reports';
 import { isBlob, reportBlob } from '../application/analysis-report-payload';
 import { ApplicationError, validate } from '../application/contracts';
-import { jobRows, request, transaction } from './database';
+import { jobRows, request, transaction, type StoreTransaction } from './database';
 import { sha256 } from './blobs';
 import { EMBEDDINGS_KEY, hasEmbeddingSession } from './import-merge';
 import { currentSessionRow } from './session-provenance';
 import { validateProvenance } from './types';
-import type { BrowserStore, PreferencesSnapshot } from './types';
+import type { BrowserStore, PreferencesSnapshot, SessionRow, StoredJob } from './types';
 import { ARCHIVE_LIMITS, MAGIC, RESULT_MEDIA_TYPE, invalid, validateJson } from './archive-format';
 import type { ArchivedJob, ArchivedSession, Artifact, Manifest } from './archive-format';
+
+/** A finished job can outlive its session. Older jobs may still hold the only report. */
+async function recoverSession(
+  tx: StoreTransaction,
+  { job, sessionId, audioId, audioType, provenance }: StoredJob
+): Promise<SessionRow> {
+  const summary = (await request(tx.objectStore('session_summaries').get(sessionId)))?.summary;
+  const recordId = summary?.record_id ?? job.input?.record_id;
+  return {
+    session: {
+      id: sessionId,
+      filename: summary?.filename ?? job.filename ?? null,
+      label: summary?.label ?? job.label ?? null,
+      timestamp: summary?.timestamp || job.timestamp || job.created_at || '',
+      has_audio: true,
+      result: job.result ?? null,
+    },
+    audioId,
+    audioType,
+    models: provenance.models,
+    ...(typeof recordId === 'string' ? { recordId } : {}),
+    ...(job.result ? { provenance } : {}),
+  };
+}
+
+function missingAudio(row: SessionRow | ArchivedJob): never {
+  const recording = 'session' in row ? row.session : row.job;
+  const name = recording.label || recording.filename || recording.id;
+  throw new ApplicationError('RECORDING_UNREADABLE', `The audio for “${name}” is missing.`);
+}
 
 export async function exportArchive(store: BrowserStore, ids?: string[]): Promise<Blob> {
   const snapshot = await transaction(
     store.database,
-    ['sessions', 'jobs', 'preferences', 'settings'],
+    ['sessions', 'session_summaries', 'jobs', 'preferences', 'settings'],
     'readonly',
     async (tx) => {
       const sessions = (await request(tx.objectStore('sessions').getAll())).filter(
         (row) => row !== null
       );
+      const savedIds = new Set(sessions.map((row) => row.session.id));
+      const storedJobs = ids?.every((id) => savedIds.has(id))
+        ? []
+        : await jobRows(tx.objectStore('jobs'));
+      for (const row of storedJobs) {
+        if (
+          row.job.status === 'done' &&
+          !savedIds.has(row.sessionId) &&
+          (!ids || ids.includes(row.sessionId))
+        )
+          sessions.push(await recoverSession(tx, row));
+      }
       const selected = ids ? sessions.filter((row) => ids.includes(row.session.id)) : sessions;
       if (ids && new Set(ids).size !== selected.length)
         throw new ApplicationError('NOT_FOUND', 'One or more selected recordings were deleted.');
@@ -42,9 +84,7 @@ export async function exportArchive(store: BrowserStore, ids?: string[]): Promis
           settings,
         };
       }
-      // A finished job's recording belongs to its session row; every other job is a recording that
-      // exists only in the jobs store.
-      const jobs: ArchivedJob[] = (await jobRows(tx.objectStore('jobs')))
+      const jobs: ArchivedJob[] = storedJobs
         .filter((row) => row.job.status !== 'done')
         // A stored job can hold properties set to undefined (an error without details), which JSON omits.
         .map(({ job, audioId, audioType, provenance, sessionId }) => ({
@@ -77,8 +117,15 @@ export async function exportArchive(store: BrowserStore, ids?: string[]): Promis
     validateProvenance(row.provenance);
   }
   for (const row of [...snapshot.sessions, ...snapshot.jobs]) {
-    if (!row.audioId || artifacts.some((artifact) => artifact.id === row.audioId)) continue;
-    const blob = await store.blobs.get(row.audioId);
+    if (!row.audioId) {
+      if ('job' in row || row.session.has_audio) missingAudio(row);
+      continue;
+    }
+    if (artifacts.some((artifact) => artifact.id === row.audioId)) continue;
+    const blob = await store.blobs.get(row.audioId).catch((error: unknown) => {
+      if (error instanceof DOMException && error.name === 'NotFoundError') missingAudio(row);
+      throw error;
+    });
     if (blob.size > ARCHIVE_LIMITS.artifactBytes)
       invalid('A recording exceeds the archive artifact limit.');
     artifacts.push({

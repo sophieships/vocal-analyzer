@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { jobFailure } from '../../web/app/application/job-failure';
 import { savedAnalysis } from '../../web/app/worker/saved-analysis';
 import { reportTransport } from '../../web/app/worker/report-transport';
 import { instantiate, request, speech } from './browser-saved-fixture';
@@ -58,8 +59,9 @@ test('a failed memory growth during preprocessing reports a resource limit', asy
   const pcm = { samples: await speech(), sampleRate: 16000 };
   const core = await instantiate();
   for (const error of [
+    new RangeError('Cannot allocate CPPS input.'),
     new RangeError('Insufficient memory for saved analysis'),
-    new WebAssembly.RuntimeError('unreachable'),
+    new WebAssembly.RuntimeError('out of memory'),
     new Error('allocation failed'),
   ]) {
     core.preprocessSavedAudio = () => {
@@ -72,8 +74,26 @@ test('a failed memory growth during preprocessing reports a resource limit', asy
         async () => core,
         () => {}
       ),
-      (err) => mappedError(err).code === 'RESOURCE_EXHAUSTED'
+      (err) => {
+        const failure = mappedError(err);
+        assert.equal(failure.code, 'RESOURCE_EXHAUSTED');
+        const advice = jobFailure(failure);
+        assert.match(advice.text, /Trim it or split it/);
+        return !advice.retryable;
+      }
     );
+  }
+});
+
+test('a trap or an invalid array range alone does not establish a memory shortage', async () => {
+  const { mappedError } = await import('../../web/app/worker/errors');
+  for (const error of [
+    new WebAssembly.RuntimeError('unreachable'),
+    new WebAssembly.RuntimeError('memory access out of bounds'),
+    new RangeError('Pitch arrays must have equal length'),
+    new Error('Invalid allocation index'),
+  ]) {
+    assert.equal(mappedError(error).code, 'ENGINE_ERROR');
   }
 });
 

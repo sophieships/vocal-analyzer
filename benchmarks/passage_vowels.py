@@ -13,11 +13,11 @@ from scipy.signal import find_peaks
 
 from benchmarks.archive_cache import archive_path
 from benchmarks.manifest_public import ARCHIVES
+from benchmarks.resonance_scale.reference import harmonic_frames
 from benchmarks.transfer import verify_digest
 from vocal_analyzer.engine.analyzer import prepare_analysis_workspace
 from vocal_analyzer.engine.audio import load_audio
 from vocal_analyzer.engine.pronunciation import VOWELS
-from vocal_analyzer.engine.resonance_scale import harmonic_frames
 from vocal_analyzer.engine.vowel_segments import measure_aligned_vowel_segments
 from vocal_analyzer.models.timeline import AlignedVowelSegment
 

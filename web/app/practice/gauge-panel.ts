@@ -144,7 +144,6 @@ export function buildGaugePanel(surface: PracticeSurface) {
   ui.contrast = contrastPrompt();
   ui.guardrail = el('p', {
     class: 'va-caption va-guardrail',
-    text: 'Pitch outside your band',
     attrs: { hidden: '' },
   });
   ui.gaugeZone = el('div', {

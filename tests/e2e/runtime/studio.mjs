@@ -41,9 +41,9 @@ export async function upload(page, file) {
   await page.locator('#file-input').setInputFiles(file);
 }
 
-export async function analyze(page, file) {
+export async function analyze(page, file, timeout = 240_000) {
   await upload(page, file);
-  await expect(pitchValue(page)).toHaveText(/^\d+ Hz$/, { timeout: 240_000 });
+  await expect(pitchValue(page)).toHaveText(/^\d+ Hz$/, { timeout });
   return medianPitch(page);
 }
 
@@ -64,12 +64,13 @@ export function expectSpeechMedian(hz) {
 }
 
 // Studio plays audio through an element that is not in the document; this records every media
-// element that starts playing so a test can read its position.
+// element that starts playing so a test can read its position. WebKit lacks a mute launch flag.
 export async function recordPlayback(context) {
   await context.addInitScript(() => {
     const play = HTMLMediaElement.prototype.play;
     window.playedMedia = [];
     HTMLMediaElement.prototype.play = function () {
+      this.muted = true;
       window.playedMedia.push(this);
       return play.call(this);
     };
@@ -96,7 +97,7 @@ export async function removeRuntime(page) {
 }
 
 // Plays the open recording and waits until its playback position has advanced past one second.
-export async function expectPlayback(page) {
+export async function expectPlayback(page, duration = '0:03') {
   const player = page.getByRole('region', { name: 'Player' });
   await player.getByRole('button', { name: 'Play', exact: true }).click();
   await expect
@@ -107,7 +108,7 @@ export async function expectPlayback(page) {
     )
     .toBeGreaterThan(1);
   await expect(player.locator('.va-player__now')).toHaveText(/^0:0[1-3]$/);
-  await expect(player.locator('.va-player__total')).toHaveText('0:03');
+  await expect(player.locator('.va-player__total')).toHaveText(duration);
 }
 
 // Records a Practice take of three seconds from the fake microphone, saves it and waits until its

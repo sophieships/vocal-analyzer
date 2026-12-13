@@ -19,13 +19,14 @@ def _static_row(f1_measured: float, dispersion: float) -> dict[str, object]:
 
 def test_static_summary_reports_percent_error_per_f0_band() -> None:
     rows = [_static_row(510.0, 1050.0), _static_row(490.0, 950.0), _static_row(525.0, 1100.0)]
+    rows.append(_static_row(510.0, 1050.0) | {"dispersion_hz": None})
     rows.append({"quality": "modal", "f0_hz": 120.0, "true": rows[0]["true"], "failure": "x"})
 
     (line,) = summarize_static(rows)
 
     assert line["f0_band_hz"] == "90-160"
-    assert (line["renders"], line["failed"]) == (4, 1)
-    # F1 errors are +2 %, -2 % and +5 %; dispersion errors +5 %, -5 % and +10 %.
+    assert (line["renders"], line["failed"], line["dispersion_count"]) == (5, 1, 3)
+    # The fourth render has a measurable F1 but no dispersion.
     assert line["f1_median_abs_percent"] == pytest.approx(2.0)
     assert line["f2_median_abs_percent"] == pytest.approx(0.0)
     assert line["dispersion_median_percent"] == pytest.approx(5.0)
