@@ -4,9 +4,10 @@ System boundaries, data flow, persistence, and invariants. Domain terms live in 
 
 ## 1. Overview
 
-Vocal Analyzer measures acoustic properties of voice recordings using Rust estimators and Python aggregation, compares measurements against research-derived reference bands and user targets, and presents results through a four-page web UI and a CLI.
-
-The same Python engine runs in two hosts:
+Vocal Analyzer measures pitch, resonance and voice quality during Practice and
+in saved recordings. Both editions use the same TypeScript interface and Rust
+estimators. The host decides how to decode audio, schedule work, assemble a
+report and store the result.
 
 - **Installed app:** CLI and local FastAPI server on the user's machine (optionally reachable from another device on the user's tailnet). Uses SQLite (`jobs.db`), JSON/audio sidecars, `config.toml`, and `preferences.json`.
 - **Browser version:** A static site on Cloudflare Pages runs the TypeScript UI and a Web Worker with the bundled Rust WebAssembly core. The browser caches the app for offline use and stores recordings and settings locally in IndexedDB and OPFS.
@@ -15,24 +16,23 @@ Saved reading presentation, live feedback, Practice exercises and guided plans i
 
 ```mermaid
 flowchart LR
-    User[User] --> CLI[vocal-analyzer CLI]
-    User --> UI[TypeScript UI]
-    UI <-->|installed: HTTP, SSE, WebSocket| Web[FastAPI server]
-    UI <-->|browser: worker messages| Worker[Acoustic Web Worker]
-    CLI --> Engine[Python analysis engine]
-    Web --> Engine
-    Worker --> Core
-    Web --> Realtime[Rust live core via PyO3]
-    Worker --> RealtimeWasm[Rust live core via WASM]
-    Realtime -->|Stop: WAV job| Engine
-    RealtimeWasm -->|Stop: WAV job| Worker
-    Engine --> Praat[Parselmouth audio I/O]
-    Engine --> Core[Saved Rust estimators]
-    Engine --> Result[AnalysisResult]
-    Worker --> Result
-    Result --> Registry[Metric display registry]
-    Result --> Storage[(SQLite + sidecars or IndexedDB + OPFS)]
-    Bench[benchmarks/] --> Engine
+    User[User] --> UI[TypeScript UI]
+    User --> CLI[CLI]
+    UI --> Ops[ApplicationOperations]
+    Ops -->|HTTP, SSE, WebSocket| Web[FastAPI]
+    Ops --> Browser[Browser adapter]
+    CLI --> Installed[Python services]
+    Web --> Installed
+    Installed --> Native[PyO3 binding]
+    Installed --> Disk[(SQLite and files)]
+    Browser --> Worker[Acoustic Web Worker]
+    Browser --> Local[(IndexedDB and OPFS)]
+    Worker --> Wasm[WebAssembly binding]
+    Native --> Core[vocal-core]
+    Wasm --> Core
+    Bench[Public benchmarks] --> Engine[Installed analysis engine]
+    Installed --> Engine
+    Engine --> Native
 ```
 
 **Non-goals:** multi-tenant storage, cloud accounts or sync, a hosted streaming service, clinical certification, or an interactive performance SLA (`benchmarks/perf/` tracks latency and memory).
@@ -46,6 +46,29 @@ A stopped live session never persists its preview packets as an `AnalysisResult`
 The browser worker times transcript edits against stored Whisper words without loading the analyzer. It reads WAV and AIFF samples in chunks. A disposable WebAssembly instance decodes MP3. Web Audio decodes FLAC, M4A and WebM on the page, where the browser exposes its codecs. Saved analysis receives mono PCM and its sample rate, with the original and stored file hashes kept separately.
 
 **Browser limits.** Imports are limited to 30 minutes and 128 MiB of stored audio. Live capture stops at five minutes. Closing the tab can interrupt analysis. One acoustic worker gives live capture priority over queued analysis. The service worker caches assets. Whisper transcription, forced alignment and the CLI require the installed app.
+
+### Trace a reading
+
+| Action | Installed application | Offline browser | First check |
+| --- | --- | --- | --- |
+| Process a live frame | `realtime/core_analyzer.py` passes PCM to PyO3 | `web/app/worker/live-core.ts` feeds WASM | Replay the same chunks in `tests/test_rust_core/test_wasm_bit_identity.py` |
+| Analyze a saved take | `pipeline.py` runs the installed engine | `web/app/worker/saved-analysis.ts` runs the two analysis stages | Compare actual reports in `tests/test_web/test_browser_saved_analysis.py` |
+| Reopen a reading | `web/results_view.py` presents stored data | `web/app/storage/session-reports.ts` decodes the saved report | Check current display bands and preserved analysis settings under [ADR 0010](adr/0010-saved-reports-use-current-bands.md) |
+| Recover a failed Save | `storage/jobs.py` guards the current attempt | `web/app/adapters/browser-analysis.ts` checks claim ownership and generation when committing | Exercise the relevant transition in `tests/test_web/test_rerun_completion.py` or `tests/test_web/browser-analysis-journal.test.ts` |
+
+Python paths above start at `src/vocal_analyzer/`. The [worker guide](../web/app/worker/README.md)
+describes checkpoint reuse and the handoff to storage. A late result cannot claim a newer
+attempt. Model changes to these lifecycles as explicit transitions under
+[ADR 0011](adr/0011-explicit-lifecycles.md). An unsupported browser operation reports
+`CAPABILITY_UNAVAILABLE` through the shared contract.
+
+Keep numerical decisions in their existing owner. For rules still owned by Python,
+follow [ADR 0005](adr/0005-python-owns-acoustic-rules.md). When moving a rule to Rust,
+capture the old behavior, check both bindings and remove the old path when the last
+caller migrates. Use the migration checks in [the agent guide](../AGENTS.md).
+Review changed measurement semantics under [ADR 0013](adr/0013-one-method-version-per-estimator.md).
+Run `make rust-check rust-wasm-check rust-parity` for a core change. Use the
+[validation studies](validation.md) to assess accuracy independently of host agreement.
 
 ## 3. Package layout
 
@@ -75,7 +98,7 @@ Optional Python extras: `web`, `transcribe` (`faster-whisper`; `mlx-whisper` on 
 
 ## 4. Analysis pipeline and data model
 
-Batch analysis runs in two phases: `prepare_analysis_workspace` prepares PCM and reusable Rust pitch and Burg tracks, then `analyze_workspace` runs extractors in sequence.
+The installed pipeline runs in two phases: `prepare_analysis_workspace` prepares PCM and reusable Rust pitch and Burg tracks, then `analyze_workspace` runs extractors in sequence.
 
 ```mermaid
 sequenceDiagram
@@ -86,7 +109,7 @@ sequenceDiagram
     C->>PW: Sound + AnalysisConfig
     Note over PW: validate, clipping, pitch track, SNR, prepare formants
     PW-->>C: AnalysisWorkspace (holds Parselmouth objects)
-    Note over C: resolve speaker similarity (native ONNX or browser-supplied)
+    Note over C: resolve speaker similarity
     C->>AW: workspace, config, speaker outcome
     Note over AW: formants -> voice quality -> sibilants -> HNR -> intensity -> warnings -> coherence -> metric_evidence -> resonance scale -> optional PVQD CAPE-V
     AW-->>C: AnalysisResult
@@ -130,12 +153,12 @@ erDiagram
 
 | Invariant | Reason |
 | --- | --- |
-| `prepare_analysis_workspace()` + `analyze_workspace()` are the computation boundary | Keeps engine testable without I/O and shares computation across CLI, server and benchmarks |
+| `prepare_analysis_workspace()` + `analyze_workspace()` are the installed computation boundary | Keeps engine testable without I/O and shares computation across CLI, server and benchmarks |
 | Whole-recording formants are the continuity baseline; per-vowel formants are additive | Preserves comparability across history, flat payload fields, and benchmark baselines |
 | Benchmark comparisons strip raw `vowel_segments` and `vowel_summaries` | Stability checks evaluate aggregates rather than noisy segment lists |
 | Realtime preview packets are never persisted as `AnalysisResult` | Keeps stored readings anchored on the canonical batch analysis |
 | `vocal-core` and the generated display catalog own report metric presentation | Label, family, category, and profile behavior change in one place |
-| Scalars live in `config.toml`; structured web state lives in `preferences.json` | Separates CLI defaults from catalog-validated web layouts |
+| Installed scalar settings live in `config.toml`; structured web state lives in `preferences.json` | Separates CLI defaults from catalog-validated web layouts |
 | Product data is local only | No accounts, sync, or hosted user storage |
 | Wheel ships `benchmark_reader` and public baselines, never the harness | Installed dashboard reads baselines without pulling downloaders or manifests into product imports |
 
@@ -143,8 +166,8 @@ erDiagram
 
 | Change area | Expected files | Coupling to check |
 | --- | --- | --- |
-| Pitch extraction | `engine/pitch.py`, `models/results.py`, `models/ranges.py`, `summaries/interpreter.py` | Formants consume `VoicedFrameInfo` from pitch extraction |
-| Formant method | `engine/formants.py`, `engine/vowel_segments.py`, `models/results.py`, `benchmarks/` | Keep whole-recording baseline; bump method version ([ADR 0013](adr/0013-one-method-version-per-estimator.md)) |
+| Pitch extraction | `rust/crates/vocal-core/src/prob_pitch.rs`, `engine/pitch.py`, `models/results.py`, `models/ranges.py`, `summaries/interpreter.py` | Formants consume `VoicedFrameInfo` from pitch extraction |
+| Formant method | `rust/crates/vocal-core/src/burg.rs`, `engine/formants.py`, `engine/vowel_segments.py`, `models/results.py`, `benchmarks/` | Keep whole-recording baseline; bump method version ([ADR 0013](adr/0013-one-method-version-per-estimator.md)) |
 | Metric interpretation | `models/ranges.py`, `summaries/interpreter.py`, `cli/display.py` | Benchmarks classify with the same ranges |
 | Storage or history | `storage/jobs.py`, `cli/history_cmd.py`, `web/app/storage/`, web API tests | CLI, server, and browser share stored job semantics |
 | Metric display or new metric | `engine/`, `models/results.py`, `models/ranges.py`, `summaries/metric_registry.py`, `src/vocal_analyzer/web/docs_registry.py`, `benchmarks/` | Follow `.claude/skills/metric-change/SKILL.md`; every report metric requires a user-guide link |
