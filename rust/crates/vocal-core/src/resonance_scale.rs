@@ -3,7 +3,7 @@
 //! Pure scalar `f64`/`f32` + `libm`, zero `unsafe`, so arm64, x86_64 and wasm32 builds
 //! compute the exact same bits.
 
-use crate::fft::rfft;
+use crate::fft::{Complex, rfft};
 
 pub const SAMPLE_RATE_HZ: u32 = 16_000;
 pub const F_LO_HZ: f64 = 150.0;
@@ -167,6 +167,23 @@ pub(crate) fn harmonic_window(
     Some((half, first_k, count))
 }
 
+/// Both resonance estimators use the same four-period Hann window and FFT grid.
+pub(crate) fn harmonic_spectrum(
+    samples: &[f64],
+    center: usize,
+    half: usize,
+) -> Option<Vec<Complex>> {
+    let window = samples.get(center.checked_sub(half)?..center.checked_add(half)?)?;
+    let denom = window.len().checked_sub(1)? as f64;
+    let two_pi = 2.0 * core::f64::consts::PI;
+    let mut windowed = Vec::with_capacity(window.len());
+    for (i, &sample) in window.iter().enumerate() {
+        let w = 0.5 - 0.5 * libm::cos(two_pi * i as f64 / denom);
+        windowed.push(sample * w);
+    }
+    rfft(&windowed, N_FFT).ok()
+}
+
 /// Extract one voiced frame's harmonic levels from `samples_16k` centered at `center`.
 ///
 /// Mirrors `benchmarks/resonance_scale/reference.py::harmonic_frames`: a Hann window of four pitch periods
@@ -190,17 +207,7 @@ pub(crate) fn extract_with_weights(
     mut weights: Option<&mut [f64; MAX_HARMONICS]>,
 ) -> Option<HarmonicFrame> {
     let (half, first_k, count) = harmonic_window(samples_16k.len(), rate, center, f0_hz)?;
-    let win_len = 2 * half;
-    let denom = (win_len - 1) as f64;
-    let two_pi = 2.0 * core::f64::consts::PI;
-    let mut windowed = Vec::with_capacity(win_len);
-    let start = center - half;
-    for i in 0..win_len {
-        let w = 0.5 - 0.5 * libm::cos(two_pi * i as f64 / denom);
-        windowed.push(samples_16k[start + i] * w);
-    }
-
-    let spectrum = rfft(&windowed, N_FFT).ok()?;
+    let spectrum = harmonic_spectrum(samples_16k, center, half)?;
     let n_spec = spectrum.len();
     let step = rate / N_FFT as f64;
     let width = ((0.2 * f0_hz / step).round_ties_even() as isize).max(1);

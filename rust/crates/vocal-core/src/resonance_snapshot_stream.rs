@@ -27,15 +27,16 @@ fn snapshot_pitch_options() -> PitchOptions {
 }
 
 /// Calibrate a [`PersonalSnapshot`] directly from a 16 kHz mono buffer.
+///
+/// # Errors
+/// Returns `insufficient_voiced_frames` when fewer than five voiced frames supply peaks.
 pub fn calibrate_snapshot_buffer(samples_16k: &[f64]) -> Result<PersonalSnapshot, &'static str> {
     let rate = RESONANCE_ANALYSIS_RATE_HZ;
     let frame_len = 640usize;
     let hop = 320usize;
     let opts = snapshot_pitch_options();
     let mut cal = SnapshotCalibrator::new();
-    let mut start = 0usize;
-    while start + frame_len <= samples_16k.len() {
-        let slice = &samples_16k[start..start + frame_len];
+    for (frame, slice) in samples_16k.windows(frame_len).step_by(hop).enumerate() {
         if let Ok(pitch) = estimate_f0(slice, rate, &opts)
             && pitch.voiced
             && pitch.confidence >= SNAPSHOT_MIN_CONFIDENCE
@@ -43,13 +44,12 @@ pub fn calibrate_snapshot_buffer(samples_16k: &[f64]) -> Result<PersonalSnapshot
             && let Some(obs) = extract_peak_snapped_harmonics(
                 samples_16k,
                 f64::from(rate),
-                start + frame_len / 2,
+                frame * hop + frame_len / 2,
                 f0,
             )
         {
             cal.add_harmonics(&obs);
         }
-        start += hop;
     }
     cal.finish()
 }
@@ -67,6 +67,8 @@ pub struct StreamingSnapshotSession {
 }
 
 impl StreamingSnapshotSession {
+    /// # Errors
+    /// Rejects source rates below 16 kHz.
     pub fn new(source_rate_hz: u32) -> Result<Self, InvalidArgument> {
         if source_rate_hz < RESONANCE_ANALYSIS_RATE_HZ {
             return Err(InvalidArgument(
@@ -99,6 +101,9 @@ impl StreamingSnapshotSession {
         self.calibrating = Some(SnapshotCalibrator::new());
     }
 
+    /// # Errors
+    /// Returns `not_calibrating` without an active glide or `insufficient_voiced_frames`
+    /// when the glide supplied too few frames to replace the previous snapshot.
     pub fn finish_calibration(&mut self) -> Result<Json, &'static str> {
         let Some(cal) = self.calibrating.take() else {
             return Err("not_calibrating");
@@ -121,6 +126,9 @@ impl StreamingSnapshotSession {
 
     /// Feed a chunk of mono float32 PCM at `source_rate_hz`; returns the latest frame match JSON
     /// (or calibration progress while calibrating).
+    ///
+    /// # Errors
+    /// Rejects non-finite samples or an invalid sampling clock or pitch window.
     pub fn accept_samples(&mut self, samples: &[f32]) -> Result<Json, InvalidArgument> {
         self.process(samples, None, None)
             .map(|(reading, _)| reading)
@@ -130,6 +138,10 @@ impl StreamingSnapshotSession {
     /// paired with its delayed live pitch (frame center in seconds, optional voiced F0).
     /// Glide and trial use separate pitch clocks. The two trial vowels share one clock.
     /// The extra result is the fit gap in dB to the next distinct match.
+    ///
+    /// # Errors
+    /// In addition to [`Self::accept_samples`] errors, rejects an invalid frame
+    /// center or a voiced pitch that is non-finite or nonpositive.
     pub fn accept_replay(
         &mut self,
         samples: &[f32],
