@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import asyncio
-import threading
 import time
 from pathlib import Path
 from queue import Empty, Queue
@@ -283,51 +282,36 @@ def test_realtime_websocket_stop_without_start_is_graceful() -> None:
             websocket.receive_json()
 
 
-def test_drain_disconnect_cleanup_releases_slot_on_cancellation(monkeypatch) -> None:
-    """Cancelling teardown mid-await must still release the slot via the thread.
+def test_drain_disconnect_cleanup_releases_slot_on_cancellation() -> None:
+    """A cancelled handler keeps ownership of the PCM writer until it closes."""
 
-    Deterministic unit guard for the cancelled-disconnect fix: the end-to-end
-    disconnect test only reproduces the leak probabilistically (it depends on the
-    cancellation landing before ``to_thread`` dispatches). Here ``discard_connection``
-    is patched to block, so cancelling the task always raises ``CancelledError``
-    at the await and exercises the detached-thread fallback.
-    """
+    async def run() -> None:
+        writer_closing, release_writer = asyncio.Event(), asyncio.Event()
+        discarded = []
 
-    async def never_returns(_connection: object) -> None:
-        await asyncio.sleep(3600)
+        async def finish_writer() -> None:
+            writer_closing.set()
+            await release_writer.wait()
 
-    monkeypatch.setattr(realtime_connection, "discard_connection", never_returns)
-
-    writer_cancels: list[bool] = []
-
-    async def run() -> RealtimeSessionManager:
         manager = RealtimeSessionManager(max_active_sessions=1)
-        session = manager.create_session(RealtimeConfig(sample_rate_hz=16_000))
         connection = realtime_connection.RealtimeConnection(
-            session=session,
-            recorder=SimpleNamespace(),  # type: ignore[arg-type]
-            writer=SimpleNamespace(  # type: ignore[arg-type]
-                cancel=lambda: writer_cancels.append(True),
-            ),
+            session=manager.create_session(RealtimeConfig(sample_rate_hz=16_000)),
+            recorder=SimpleNamespace(discard=lambda: discarded.append(True)),  # type: ignore[arg-type]
+            writer=SimpleNamespace(aclose=finish_writer),  # type: ignore[arg-type]
             settings=SimpleNamespace(),  # type: ignore[arg-type]
-            final_audio_submitted=True,
         )
-        task = asyncio.ensure_future(realtime_connection.drain_disconnect_cleanup(connection, None))
-        await asyncio.sleep(0.05)  # let the task park at the patched await
-        task.cancel()
+        task = asyncio.create_task(realtime_connection.drain_disconnect_cleanup(connection, None))
+        try:
+            await asyncio.wait_for(writer_closing.wait(), timeout=1)
+            task.cancel()
+        finally:
+            release_writer.set()
         with pytest.raises(asyncio.CancelledError):
-            await task
-        return manager
+            await asyncio.wait_for(task, timeout=1)
+        assert discarded == [True]
+        open_replacement_session(manager).close()
 
-    manager = asyncio.run(run())
-
-    for thread in threading.enumerate():
-        if thread.name == "realtime-teardown":
-            thread.join(timeout=2.0)
-    open_replacement_session(manager).close()
-    # The loop-owned writer task must be cancelled from the loop thread before
-    # the detached teardown thread takes over (it cannot touch asyncio objects).
-    assert writer_cancels == [True]
+    asyncio.run(run())
 
 
 def test_realtime_disconnect_mid_stream_releases_session_slot(monkeypatch) -> None:

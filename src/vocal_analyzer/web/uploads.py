@@ -13,6 +13,8 @@ from fastapi import Request, UploadFile
 from starlette.requests import ClientDisconnect
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
+from vocal_analyzer.web.thread_work import finish_on_cancel
+
 logger = logging.getLogger(__name__)
 
 upload_dir = Path(tempfile.mkdtemp(prefix="vocal-analyzer-"))
@@ -57,18 +59,9 @@ async def save_bounded_upload(
     own structured API error envelope after the file handle has closed.
     """
     limit = UPLOAD_SIZE_LIMIT_BYTES if limit is None else limit
-    write_task = asyncio.create_task(
+    return await finish_on_cancel(
         asyncio.to_thread(_write_bounded_upload, upload.file, destination, limit)
     )
-    try:
-        return await asyncio.shield(write_task)
-    except asyncio.CancelledError:
-        # Cleanup closes the upload and removes the destination, so it must wait for
-        # the writer thread even when the request is cancelled again meanwhile.
-        while not write_task.done():
-            with suppress(asyncio.CancelledError):
-                await asyncio.wait({write_task})
-        raise
 
 
 class DisconnectRecorder:

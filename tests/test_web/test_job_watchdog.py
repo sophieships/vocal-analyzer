@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-import queue
+import asyncio
 import sqlite3
 from datetime import UTC, datetime
 from pathlib import Path
@@ -238,26 +238,22 @@ def test_watchdog_does_not_overwrite_job_completed_between_scan_and_flip(client,
 
     monkeypatch.setattr(store, "list_active", racing_list_active)
 
-    subscriber = analysis_runtime.job_event_bus().subscribe("racer")
-    try:
-        job_maintenance.watchdog_check(now=now)
-    finally:
-        analysis_runtime.job_event_bus().unsubscribe("racer", subscriber)
+    async def check_for_events():
+        bus = analysis_runtime.job_event_bus()
+        subscriber = bus.subscribe("racer")
+        try:
+            await asyncio.to_thread(job_maintenance.watchdog_check, now=now)
+            # The losing flip stays silent after the worker has completed the job.
+            assert subscriber.empty()
+        finally:
+            bus.unsubscribe("racer", subscriber)
+
+    asyncio.run(check_for_events())
 
     job = store.get("racer")
     assert job is not None
     assert job.status == "done"
     assert job.result == {"ok": True}
-
-    # The losing flip must not emit an error event onto a job the client already
-    # saw resolve to done: the watchdog transition returns None and stays silent.
-    events = []
-    while True:
-        try:
-            events.append(subscriber.get_nowait())
-        except queue.Empty:
-            break
-    assert not any(event.type == "error" for event in events)
 
 
 def test_expire_jobs_throttles_request_triggered_sweeps(client, monkeypatch):

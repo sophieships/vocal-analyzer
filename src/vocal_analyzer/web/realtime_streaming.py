@@ -20,6 +20,30 @@ from vocal_analyzer.web.realtime_sessions import (
 )
 
 logger = logging.getLogger(__name__)
+REALTIME_WRITE_TIMEOUT_S = 2.0
+WEBSOCKET_WRITE_ERRORS = (
+    BrokenResourceError,
+    ClosedResourceError,
+    RuntimeError,
+    WebSocketDisconnect,
+    OSError,
+)
+
+
+async def send_realtime_json(
+    websocket: WebSocket, payload: dict[str, Any], *, wall_deadline_s: float | None = None
+) -> None:
+    timeout_s = REALTIME_WRITE_TIMEOUT_S
+    if wall_deadline_s is not None:
+        timeout_s = min(timeout_s, wall_deadline_s - time.monotonic())
+    async with asyncio.timeout(max(0.0, timeout_s)):
+        await websocket.send_json(payload)
+
+
+async def close_realtime_socket(websocket: WebSocket, *, code: int) -> None:
+    with contextlib.suppress(*WEBSOCKET_WRITE_ERRORS):
+        async with asyncio.timeout(REALTIME_WRITE_TIMEOUT_S):
+            await websocket.close(code=code)
 
 
 class RealtimeReceiveTimeoutError(RuntimeError):
@@ -117,18 +141,16 @@ async def send_session_packets(
             if websocket.application_state != WebSocketState.CONNECTED:
                 return
             try:
-                await websocket.send_json(
+                await send_realtime_json(
+                    websocket,
                     {
                         "type": REALTIME_PACKET_BATCH_TYPE,
                         "packets": [packet.to_dict() for packet in packets],
-                    }
+                    },
                 )
-            except (
-                BrokenResourceError,
-                ClosedResourceError,
-                RuntimeError,
-                WebSocketDisconnect,
-            ):
+            except TimeoutError:
+                raise  # The receive loop will finalize the captured audio.
+            except WEBSOCKET_WRITE_ERRORS:
                 return
         if session.error is not None:
             # The receive loop sees this task end and finalizes the take.

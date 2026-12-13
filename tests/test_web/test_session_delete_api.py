@@ -2,11 +2,15 @@
 
 from __future__ import annotations
 
+import asyncio
 import sqlite3
+import threading
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
+from httpx import ASGITransport, AsyncClient
 
 from tests.helpers.web_api import (
     _corrupt_job_result,
@@ -38,6 +42,50 @@ def test_delete_session_removes_record_and_files(client, tmp_path):
 def test_delete_session_not_found(client):
     resp = client.delete("/api/v1/sessions/nonexistent-id-12345")
     assert resp.status_code == 404
+
+
+def test_sqlite_writer_reservation_does_not_block_health(client, analysis_store, monkeypatch):
+    _seed_job("held", status="held")
+    reserved, deleting, release, released = (threading.Event() for _ in range(4))
+    delete = analysis_store.delete_if_status
+
+    def reserve_writer():
+        conn = sqlite3.connect(analysis_store.db_path)
+        try:
+            conn.execute("BEGIN IMMEDIATE")
+            reserved.set()
+            release.wait(timeout=3)
+        finally:
+            conn.close()
+            released.set()
+
+    def delete_while_reserved(*args, **kwargs):
+        deleting.set()
+        return delete(*args, **kwargs)
+
+    async def exercise():
+        async with AsyncClient(
+            transport=ASGITransport(app=client.app), base_url=client.base_url
+        ) as http:
+            pending = asyncio.create_task(http.delete("/api/v1/sessions/held"))
+            try:
+                assert await asyncio.to_thread(deleting.wait, 1)
+                health = await asyncio.wait_for(http.get("/api/v1/health"), timeout=0.5)
+                assert health.json()["status"] == "ok"
+                assert not released.is_set()
+                assert not pending.done()
+            finally:
+                release.set()
+                response = await pending
+            assert response.status_code == 204
+
+    monkeypatch.setattr(analysis_store, "delete_if_status", delete_while_reserved)
+    with ThreadPoolExecutor(max_workers=1) as executor:
+        writer = executor.submit(reserve_writer)
+        assert reserved.wait(timeout=1)
+        asyncio.run(exercise())
+        writer.result()
+    assert analysis_store.get("held") is None
 
 
 def test_delete_session_wraps_corrupt_result(client):
