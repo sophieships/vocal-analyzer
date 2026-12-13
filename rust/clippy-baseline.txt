@@ -2,10 +2,6 @@ vocal-core/src/analyzer.rs indexing_slicing 9061d8eb2ac3 b4601f105868 b799df2195
 vocal-core/src/analyzer.rs missing_errors_doc 2d5d0650fa0a 32013c9ac23e
 vocal-core/src/config.rs expect_used 56e61ccb3887
 vocal-core/src/config.rs missing_errors_doc 3ba843776a3d c8b0aeae5f7f
-vocal-core/src/cpps.rs expect_used 1de60e39be04 c044182cf619
-vocal-core/src/cpps.rs indexing_slicing 061d813f2761 0951793c2c06 0951793c2c06 0951793c2c06 0b538dd7d0f9 0b538dd7d0f9 0b538dd7d0f9 0b538dd7d0f9 0b538dd7d0f9 22a6f7faa969 29f39014d82b 3eb3e879d949 5385ccd857e6 5385ccd857e6 575c98ab6a1f 598645beeec9 5ce93b6effc5 5ce93b6effc5 5ce93b6effc5 6580db63eab7 66904e82d2cc 80a0ad71fdc7 80a0ad71fdc7 92911c29fd48 a625fb956604 b0f5dd2955a0 b0f5dd2955a0 b5ab4b89df44 c8a30b4806c4 fbb204d39af8 fbb204d39af8
-vocal-core/src/cpps/filter.rs expect_used 666cee9e965c fd02b5f091c6
-vocal-core/src/cpps/filter.rs indexing_slicing 15d01a55169b 15d01a55169b 45c8632e6dbb 45c8632e6dbb 45c8632e6dbb 7dd32fab0d28 83a0bf5ba5c2 94bfccb290fa 94bfccb290fa a244a876476c b3ce24fa2e56 d1fc357ea8e1 fdf5c755c8f0 fdf5c755c8f0
 vocal-core/src/exercise_config.rs missing_errors_doc 3ba843776a3d
 vocal-core/src/exercise_library.rs missing_errors_doc a00907cea1d1
 vocal-core/src/exercise_parsing.rs expect_used 25f0c7f1f5b6 9767297427fa 99891ceadcab b4b65ede4593 bef88f0a7f45 f5adf08850c9
