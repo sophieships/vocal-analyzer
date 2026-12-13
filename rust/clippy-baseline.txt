@@ -38,12 +38,6 @@ vocal-core/src/presentation.rs missing_errors_doc 205ce947c857
 vocal-core/src/presentation.rs unwrap_used 5b202619535b
 vocal-core/src/presentation/summary.rs unwrap_used 1528aa713645 5c1431ffa4c9 98519a362ff5 ab0a011ed2a9 da14492c7277
 vocal-core/src/presentation/timeline.rs indexing_slicing 525956bd885a 525956bd885a d16a79e062b9 d16a79e062b9
-vocal-core/src/prob_pitch.rs expect_used 07a0a321d6de 2ab8f7dd3442 968fd352e7de af7d4482cf13
-vocal-core/src/prob_pitch.rs indexing_slicing 05e861dfd592 0a969eb335dd 0a969eb335dd 0a969eb335dd 0a969eb335dd 1154d6c96b32 18eaff3c73a9 1ee77a6f0e3c 1ee77a6f0e3c 2805fc1ea5c5 35e3bebc0c67 35e3bebc0c67 3e88e7ffae39 45d5323521dc 55cedbfb5b87 5cac2d9c3991 63cdc30d4ecd 64232f63b673 9410285c86d0 9ba4b1326aef 9ba4b1326aef a28470c7a17a b41aaeb0c6c9 b50d6a4bdf0d bc56dec461d7 c46fc3081c1d dd782691ab5e e08e969e17a4 e08e969e17a4 f057f2ffff4f f14d88056b0f f9b0cc126d10 fb6cb4a1d143 fbd2b8f3fb97 fbf07f243047
-vocal-core/src/prob_pitch.rs missing_errors_doc 3e2538d1db6c fef0f8bd462c
-vocal-core/src/prob_pitch/viterbi.rs indexing_slicing 2addbf301973 3b863dddd169 5debafab822d 6dadab4a3373 80b889d6aebe 91df441db0ed 91df441db0ed aaeecf05d060 ab8f4fc1600a ab8f4fc1600a ac7788b7d7eb ac7788b7d7eb d217d363cfdb e417d1423442 ea67a3d1638a f68af87f512b
-vocal-core/src/prob_pitch_stream.rs indexing_slicing 1588b50a7094 2a29d1b61ca7 4d155b1ce5ca 626549cff609 626549cff609 9b554fe8d33c a20f9c470b2b a7debce8160c a7debce8160c a7debce8160c a7debce8160c bf5e783dcc2d d5e03c850735 d5e03c850735 d6a93a14a69f ed42c94f0641 f301838518a3
-vocal-core/src/prob_pitch_stream.rs missing_errors_doc 081f589e083a 7c7ee41cf0f9 f7e786a1835a
 vocal-core/src/quality.rs missing_errors_doc 48496312697d a3b85d9b78ef fca4f5dfe8ee
 vocal-core/src/resampling.rs indexing_slicing 6ef1cee2a384 75d4bd67f924 75d4bd67f924 eeccacd55707
 vocal-core/src/resampling.rs missing_errors_doc e425a7c02e8c

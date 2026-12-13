@@ -4,7 +4,7 @@
 //! Pure scalar `f64` + `libm`, zero `unsafe`, bit-identical across native and WebAssembly.
 
 pub(crate) mod high_pass;
-mod viterbi;
+pub(crate) mod viterbi;
 
 use crate::InvalidArgument;
 use crate::fft::{self, Complex};
@@ -74,6 +74,10 @@ pub struct ProbPitchFrame {
 }
 
 /// Validate sample rate and configuration bounds.
+///
+/// # Errors
+/// Returns an error for a sample rate below 4 kHz, an invalid pitch range,
+/// nonpositive frame timing, or an invalid RMS floor or jump limit.
 pub fn validate_config(
     sample_rate_hz: u32,
     config: &ProbPitchConfig,
@@ -103,7 +107,25 @@ pub fn validate_config(
     if !config.min_rms.is_finite() || config.min_rms < 0.0 {
         return Err(InvalidArgument("min_rms must be non-negative and finite"));
     }
+    if !config.max_jump_semitones.is_finite() || config.max_jump_semitones < 0.0 {
+        return Err(InvalidArgument(
+            "max_jump_semitones must be non-negative and finite",
+        ));
+    }
     Ok(())
+}
+
+#[derive(Debug, Clone)]
+struct PitchBin {
+    hz: f64,
+    lag: f64,
+    oct_from_ref: f64,
+}
+
+struct Observation {
+    nacf: Vec<f64>,
+    mag: Vec<f64>,
+    total_power: f64,
 }
 
 /// Precomputed grid, window, and window autocorrelation shared by offline and streaming paths.
@@ -116,9 +138,7 @@ pub(crate) struct PitchGrid {
     fft_size: usize,
     window: Vec<f64>,
     window_autocorr: Vec<f64>,
-    freqs_hz: Vec<f64>,
-    lags: Vec<f64>,
-    oct_from_ref: Vec<f64>,
+    bins: Vec<PitchBin>,
     max_step_bins: usize,
     jump_costs: Vec<f64>,
 }
@@ -131,44 +151,62 @@ impl PitchGrid {
         validate_config(sample_rate_hz, &config)?;
         let rate = f64::from(sample_rate_hz);
         let win_len = (libm::round(config.window_s * rate) as usize).max(16);
-        let hop_len = (libm::round(config.hop_s * rate) as usize).max(1);
-        let min_needed = (libm::ceil(2.0 * rate / config.pitch_floor_hz) as usize) + 4;
-        if win_len < min_needed {
+        let hop = libm::round(config.hop_s * rate);
+        if hop > isize::MAX as f64 {
+            return Err(InvalidArgument("pitch hop exceeds sample capacity"));
+        }
+        let hop_len = (hop as usize).max(1);
+        let periods = libm::ceil(2.0 * rate / config.pitch_floor_hz);
+        if periods > (win_len - 4) as f64 {
             return Err(InvalidArgument(
                 "window_s is too short for two periods at pitch_floor_hz",
             ));
         }
-        let bits = usize::BITS - (2 * win_len - 1).leading_zeros();
-        let fft_size = 1usize << bits;
+        let fft_size = win_len
+            .checked_mul(2)
+            .and_then(usize::checked_next_power_of_two)
+            .filter(|&n| std::alloc::Layout::array::<Complex>(n).is_ok())
+            .ok_or(InvalidArgument("pitch window exceeds FFT capacity"))?;
         let window = hanning(win_len);
-        let w_spec = fft::rfft(&window, fft_size).expect("positive FFT size");
+        let w_spec = fft::rfft(&window, fft_size)?;
         let w_pow: Vec<Complex> = w_spec.iter().map(|&c| c * c.conj()).collect();
-        let mut w_ac = fft::irfft(&w_pow, fft_size).expect("positive FFT size");
+        let mut w_ac = fft::irfft(&w_pow, fft_size)?;
         w_ac.truncate(win_len);
-        let w0 = if w_ac[0] > 0.0 { w_ac[0] } else { 1.0 };
+        let &zero = w_ac
+            .first()
+            .ok_or(InvalidArgument("empty window autocorrelation"))?;
+        let w0 = if zero > 0.0 { zero } else { 1.0 };
         for value in &mut w_ac {
             *value /= w0;
         }
 
         let octaves = libm::log2(config.pitch_ceiling_hz / config.pitch_floor_hz);
         let n_bins = (libm::floor(octaves * 12.0 * BINS_PER_SEMITONE) as usize) + 1;
-        let mut freqs_hz = Vec::with_capacity(n_bins);
-        let mut lags = Vec::with_capacity(n_bins);
-        let mut oct_from_ref = Vec::with_capacity(n_bins);
+        // Backpointers use state 0 for unvoiced and 1..=n_bins for voiced.
+        if n_bins > usize::from(u16::MAX) {
+            return Err(InvalidArgument(
+                "too many pitch bins for Viterbi backpointers",
+            ));
+        }
+        let mut bins = Vec::with_capacity(n_bins);
         let ref_hz = 150.0;
         for idx in 0..n_bins {
             let oct = (idx as f64) * SEMITONE_STEP / 12.0;
             let f = config.pitch_floor_hz * libm::exp2(oct);
-            freqs_hz.push(f);
-            lags.push(rate / f);
-            oct_from_ref.push(libm::log2(f / ref_hz));
+            bins.push(PitchBin {
+                hz: f,
+                lag: rate / f,
+                oct_from_ref: libm::log2(f / ref_hz),
+            });
         }
 
-        let max_step_bins =
-            (libm::floor(config.max_jump_semitones * BINS_PER_SEMITONE) as usize).max(1);
-        let mut jump_costs = Vec::with_capacity(max_step_bins + 1);
-        for d in 0..=max_step_bins {
-            let st = (d as f64) * SEMITONE_STEP;
+        // The most distant pair of voiced states is n_bins - 1 steps apart.
+        let max_step_bins = (libm::floor(config.max_jump_semitones * BINS_PER_SEMITONE) as usize)
+            .max(1)
+            .min(n_bins - 1);
+        let mut jump_costs = Vec::with_capacity(2 * max_step_bins + 1);
+        for i in 0..=2 * max_step_bins {
+            let st = (i.abs_diff(max_step_bins) as f64) * SEMITONE_STEP;
             jump_costs.push(config.jump_weight_per_st2 * st * st);
         }
 
@@ -180,9 +218,7 @@ impl PitchGrid {
             fft_size,
             window,
             window_autocorr: w_ac,
-            freqs_hz,
-            lags,
-            oct_from_ref,
+            bins,
             max_step_bins,
             jump_costs,
         })
@@ -200,13 +236,12 @@ impl PitchGrid {
         self.hop_len
     }
 
-    pub(crate) fn n_states(&self) -> usize {
-        self.freqs_hz.len() + 1
-    }
-
     /// Compute window-corrected NACF, spectral magnitudes, and total spectral power for one frame.
     /// Returns `None` for silent/degenerate frames.
-    fn frame_nacf_and_mag(&self, frame: &[f64]) -> Option<(Vec<f64>, Vec<f64>, f64)> {
+    fn frame_nacf_and_mag(&self, frame: &[f64]) -> Result<Option<Observation>, InvalidArgument> {
+        if frame.len() != self.win_len {
+            return Err(InvalidArgument("pitch frame length differs from window"));
+        }
         let dc = mean(frame);
         let mut sum_sq = 0.0;
         let mut windowed = Vec::with_capacity(self.win_len);
@@ -217,10 +252,10 @@ impl PitchGrid {
         }
         let rms = (sum_sq / (self.win_len as f64)).sqrt();
         if !rms.is_finite() || rms <= self.config.min_rms {
-            return None;
+            return Ok(None);
         }
 
-        let spectrum = fft::rfft(&windowed, self.fft_size).expect("positive FFT size");
+        let spectrum = fft::rfft(&windowed, self.fft_size)?;
         let n_spec = spectrum.len();
         let mut power = Vec::with_capacity(n_spec);
         let mut mag = Vec::with_capacity(n_spec);
@@ -232,28 +267,36 @@ impl PitchGrid {
             total_power += p;
         }
         if total_power <= 0.0 || !total_power.is_finite() {
-            return None;
+            return Ok(None);
         }
 
         let bins_per_hz = self.fft_size as f64 / f64::from(self.sample_rate_hz);
         // Removing rumble exposes quiet residue close to the default pitch floor.
         let low_bins = (80.0 * bins_per_hz) as usize;
-        if rms < 0.005 && power[..low_bins].iter().map(|p| p.re).sum::<f64>() > 0.5 * total_power {
-            return None;
+        if rms < 0.005 && power.iter().take(low_bins).map(|p| p.re).sum::<f64>() > 0.5 * total_power
+        {
+            return Ok(None);
         }
 
         // Broadband noise and voiced frication dilute periodicity. Apply a second-order
         // Butterworth power response to the NACF only, retaining full harmonic evidence.
         let start = ((4000.0 * bins_per_hz) as usize).min(n_spec);
         let end = ((7500.0 * bins_per_hz) as usize).min(n_spec);
-        let band = &mag[start..end];
+        let band = mag
+            .get(start..end)
+            .ok_or(InvalidArgument("invalid pitch spectrum band"))?;
         let sum = band.iter().sum::<f64>();
-        let band_power = power[start..end].iter().map(|p| p.re).sum::<f64>();
+        let band_power = power
+            .get(start..end)
+            .ok_or(InvalidArgument("invalid pitch power band"))?
+            .iter()
+            .map(|p| p.re)
+            .sum::<f64>();
         let diffuse = sum * sum;
         // Require low-frequency voice energy so an isolated high tone in noise
         // cannot start a new pitch contour solely because of the low-pass.
         let voice_bins = (350.0 * bins_per_hz) as usize;
-        let voice = power[..voice_bins].iter().map(|p| p.re).sum::<f64>();
+        let voice = power.iter().take(voice_bins).map(|p| p.re).sum::<f64>();
         if voice > 0.04 * total_power
             && diffuse > 0.08 * band.len() as f64 * total_power
             && diffuse > 0.70 * band.len() as f64 * band_power
@@ -266,35 +309,46 @@ impl PitchGrid {
             }
         }
 
-        let mut ac = fft::irfft(&power, self.fft_size).expect("positive FFT size");
-        ac.truncate(self.win_len);
-        let ac0 = ac[0];
+        let ac = fft::irfft(&power, self.fft_size)?;
+        let ac = ac
+            .get(..self.win_len)
+            .ok_or(InvalidArgument("short pitch autocorrelation"))?;
+        let &ac0 = ac
+            .first()
+            .ok_or(InvalidArgument("empty pitch autocorrelation"))?;
         if ac0 <= 0.0 || !ac0.is_finite() {
-            return None;
+            return Ok(None);
         }
-        let mut nacf = vec![0.0; self.win_len];
-        nacf[0] = 1.0;
-        for lag in 1..self.win_len {
-            let rw = self.window_autocorr[lag];
-            if rw >= MIN_WINDOW_AUTOCORR {
-                let raw = (ac[lag] / ac0) / rw;
-                nacf[lag] = raw.clamp(-1.0, 1.0);
-            }
+        // Keep only the window lags in the smoother, without the FFT padding.
+        let mut nacf = Vec::with_capacity(self.win_len);
+        nacf.push(1.0);
+        for (&value, &rw) in ac.iter().zip(&self.window_autocorr).skip(1) {
+            nacf.push(if rw >= MIN_WINDOW_AUTOCORR {
+                ((value / ac0) / rw).clamp(-1.0, 1.0)
+            } else {
+                0.0
+            });
         }
-        Some((nacf, mag, total_power))
+        Ok(Some(Observation {
+            nacf,
+            mag,
+            total_power,
+        }))
     }
 
     /// Compute state emission log-scores (state 0 = unvoiced, 1..=N = voiced bins)
     /// and the frame's normalized autocorrelation vector (for parabolic F0 refinement).
-    pub(crate) fn observe_frame(&self, frame: &[f64]) -> (Vec<f64>, Vec<f64>) {
-        let n_voiced = self.freqs_hz.len();
-        let mut emissions = vec![0.0; n_voiced + 1];
-        let Some((nacf, mag, total_power)) = self.frame_nacf_and_mag(frame) else {
-            emissions[0] = self.config.voicing_threshold + 1.0;
-            for item in &mut emissions[1..] {
-                *item = -1.0;
-            }
-            return (emissions, vec![0.0; self.win_len]);
+    fn observe_frame(&self, frame: &[f64]) -> Result<(Vec<f64>, Vec<f64>), InvalidArgument> {
+        let mut emissions = Vec::with_capacity(self.bins.len() + 1);
+        let Some(Observation {
+            nacf,
+            mag,
+            total_power,
+        }) = self.frame_nacf_and_mag(frame)?
+        else {
+            emissions.push(self.config.voicing_threshold + 1.0);
+            emissions.resize(self.bins.len() + 1, -1.0);
+            return Ok((emissions, vec![0.0; self.win_len]));
         };
         let n_spec = mag.len();
         // The positive lobe around zero lag is self-similarity within a cycle.
@@ -308,19 +362,22 @@ impl PitchGrid {
         let bin_per_hz = (self.fft_size as f64) / rate;
         let nyquist = 0.5 * rate;
 
-        emissions[0] = self.config.voicing_threshold;
-        for i in 0..n_voiced {
-            let lag = self.lags[i];
+        emissions.push(self.config.voicing_threshold);
+        for bin in &self.bins {
+            let lag = bin.lag;
             let lag_lo = libm::floor(lag) as usize;
             let frac = lag - (lag_lo as f64);
-            let nacf_val = if lag_lo >= first_crossing && lag_lo + 1 < self.win_len {
-                let interp = nacf[lag_lo] * (1.0 - frac) + nacf[lag_lo + 1] * frac;
+            let nacf_val = if lag_lo >= first_crossing
+                && let Some(&[left, right]) =
+                    nacf.get(lag_lo..).and_then(|tail| tail.first_chunk::<2>())
+            {
+                let interp = left * (1.0 - frac) + right * frac;
                 interp.clamp(0.0, 1.0)
             } else {
                 0.0
             };
 
-            let f0 = self.freqs_hz[i];
+            let f0 = bin.hz;
             let mut sal_sum = 0.0;
             let mut odd_pow = 0.0;
             let mut even_pow = 0.0;
@@ -335,7 +392,10 @@ impl PitchGrid {
                 let lo = center_bin.saturating_sub(1);
                 let hi = (center_bin + 1).min(n_spec - 1);
                 let mut peak = 0.0;
-                for &m in &mag[lo..=hi] {
+                for &m in mag
+                    .get(lo..=hi)
+                    .ok_or(InvalidArgument("harmonic is outside the pitch spectrum"))?
+                {
                     if m > peak {
                         peak = m;
                     }
@@ -373,58 +433,22 @@ impl PitchGrid {
                 0.0
             };
 
-            emissions[i + 1] = nacf_val
-                * (self.config.nacf_weight + self.config.salience_weight * sal)
-                + self.config.octave_cost_per_oct * self.oct_from_ref[i]
-                - subharm_pen;
+            emissions.push(
+                nacf_val * (self.config.nacf_weight + self.config.salience_weight * sal)
+                    + self.config.octave_cost_per_oct * bin.oct_from_ref
+                    - subharm_pen,
+            );
         }
 
-        (emissions, nacf)
-    }
-
-    /// Refine a winning voiced state index (`1..=N`) via local peak + parabolic interpolation.
-    pub(crate) fn decode_state(&self, time_s: f64, state: usize, nacf: &[f64]) -> ProbPitchFrame {
-        if state == 0 {
-            return ProbPitchFrame {
-                time_s,
-                f0_hz: None,
-                voiced: false,
-                confidence: 0.0,
-            };
-        }
-        let bin = state - 1;
-        let nominal_lag = self.lags[bin];
-        let center = (libm::round(nominal_lag) as usize).clamp(1, self.win_len - 2);
-        let lo = center.saturating_sub(2).max(1);
-        let hi = (center + 2).min(self.win_len - 2);
-        let mut best_lag = center;
-        for lag in lo..=hi {
-            if nacf[lag] > nacf[best_lag] {
-                best_lag = lag;
-            }
-        }
-        let before = nacf[best_lag - 1];
-        let at = nacf[best_lag];
-        let after = nacf[best_lag + 1];
-        let denom = before - 2.0 * at + after;
-        let offset = if denom.abs() > 1e-12 && at >= before && at >= after {
-            (0.5 * (before - after) / denom).clamp(-0.5, 0.5)
-        } else {
-            0.0
-        };
-        let refined_lag = (best_lag as f64) + offset;
-        let f0 = (f64::from(self.sample_rate_hz) / refined_lag)
-            .clamp(self.config.pitch_floor_hz, self.config.pitch_ceiling_hz);
-        ProbPitchFrame {
-            time_s,
-            f0_hz: Some(f0),
-            voiced: true,
-            confidence: at.clamp(0.0, 1.0),
-        }
+        Ok((emissions, nacf))
     }
 }
 
 /// Offline exact Viterbi pitch tracking over a full mono recording.
+///
+/// # Errors
+/// Rejects non-finite samples, invalid tracker settings and windows that
+/// cannot hold two pitch-floor periods plus four samples or fit the FFT.
 pub fn track_pitch_viterbi(
     mut samples: Vec<f64>,
     sample_rate_hz: u32,
@@ -441,91 +465,35 @@ pub fn track_pitch_viterbi(
     for sample in &mut samples {
         *sample = hp.filter(*sample);
     }
-    let n_frames = (samples.len() - grid.win_len) / grid.hop_len + 1;
+    let windows = || samples.windows(grid.win_len).step_by(grid.hop_len);
+    let n_frames = windows().len();
     let rate = f64::from(sample_rate_hz);
     let mut backpointers: Vec<Vec<u16>> = Vec::with_capacity(n_frames);
-    let mut dp = Vec::new();
-
-    for f_idx in 0..n_frames {
-        let start = f_idx * grid.hop_len;
-        let frame = &samples[start..start + grid.win_len];
-        let (emissions, _) = grid.observe_frame(frame);
-        if f_idx == 0 {
-            dp = emissions;
-            backpointers.push(vec![0u16; grid.n_states()]);
-        } else {
-            let (next, back) = grid.viterbi_step(&dp, &emissions);
-            dp = next;
-            backpointers.push(back);
-        }
+    let mut path = viterbi::Viterbi::default();
+    for frame in windows() {
+        let (back, _) = path.advance(&grid, frame)?;
+        backpointers.push(back);
     }
-
-    let mut best_last = 0usize;
-    for (s, &val) in dp.iter().enumerate().skip(1) {
-        if val > dp[best_last] {
-            best_last = s;
-        }
-    }
-    let mut states = vec![0usize; n_frames];
-    states[n_frames - 1] = best_last;
-    for t in (1..n_frames).rev() {
-        states[t - 1] = backpointers[t][states[t]] as usize;
-    }
+    let states: Vec<_> = path
+        .trace(backpointers.iter().rev().map(Vec::as_slice))
+        .collect();
 
     // Recompute local NACF on demand for voiced frames only so offline Viterbi
     // avoids retaining O(n_frames * win_len) f64 autocorrelation arrays.
     let mut out = Vec::with_capacity(n_frames);
-    for (t, &state) in states.iter().enumerate() {
+    for (t, (state, frame)) in states.into_iter().rev().zip(windows()).enumerate() {
         let start = t * grid.hop_len;
         let time_s = ((start as f64) + 0.5 * (grid.win_len as f64)) / rate;
-        if state == 0 {
-            out.push(ProbPitchFrame {
-                time_s,
-                f0_hz: None,
-                voiced: false,
-                confidence: 0.0,
-            });
+        let nacf = if state == 0 {
+            Vec::new()
         } else {
-            let frame = &samples[start..start + grid.win_len];
-            let nacf = grid
-                .frame_nacf_and_mag(frame)
-                .map_or_else(|| vec![0.0; grid.win_len], |(n, _, _)| n);
-            out.push(grid.decode_state(time_s, state, &nacf));
-        }
+            grid.frame_nacf_and_mag(frame)?
+                .map_or_else(|| vec![0.0; grid.win_len], |obs| obs.nacf)
+        };
+        out.push(grid.decode_state(time_s, state, &nacf));
     }
     Ok(out)
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn sine_wave(freq_hz: f64, rate: u32, duration_s: f64) -> Vec<f64> {
-        let n = (f64::from(rate) * duration_s) as usize;
-        (0..n)
-            .map(|i| {
-                let t = (i as f64) / f64::from(rate);
-                0.5 * libm::sin(2.0 * core::f64::consts::PI * freq_hz * t)
-            })
-            .collect()
-    }
-
-    #[test]
-    fn sub_floor_drift_does_not_produce_a_voiced_pitch() {
-        let audio = sine_wave(20.0, 16000, 0.3);
-        let frames = track_pitch_viterbi(audio, 16000, &ProbPitchConfig::default()).unwrap();
-        assert!(!frames.is_empty());
-        assert!(frames.iter().all(|frame| !frame.voiced));
-    }
-
-    #[test]
-    fn tracks_high_pitch_without_octave_drop() {
-        let audio = sine_wave(440.0, 16000, 0.3);
-        let frames = track_pitch_viterbi(audio, 16000, &ProbPitchConfig::default()).unwrap();
-        assert!(!frames.is_empty());
-        for frame in &frames {
-            let f0 = frame.f0_hz.expect("voiced");
-            assert!((f0 - 440.0).abs() < 2.0, "got {f0}");
-        }
-    }
-}
+mod tests;
