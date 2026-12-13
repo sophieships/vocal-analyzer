@@ -53,8 +53,4 @@ vocal-core/src/saved_stage2/mod.rs missing_errors_doc fb034141a27b
 vocal-core/src/saved_stage2/perception.rs indexing_slicing a044cb9f1f90 d95f7e7a40eb
 vocal-core/src/saved_stage2/timeline.rs indexing_slicing 42791c230ea9 f8694a0a428c
 vocal-core/src/session.rs missing_errors_doc 7c5aa8852703 bdf6c4374846 c8b0aeae5f7f
-vocal-core/src/sibilant_batch.rs indexing_slicing 49bbe4b769cb 83b9c1e8c185 86b2f981d818 e71b08229a11
-vocal-core/src/sibilant_frames.rs indexing_slicing 11bf29bac78e 11bf29bac78e 1da96f724ccf 607aee27b381 e38c04ba8a85
-vocal-core/src/sibilants.rs indexing_slicing 3f396d9964bc
-vocal-core/src/sibilants.rs missing_errors_doc 159f1556a16b 219d6de68d87 c27daba7332f
 vocal-core/src/transport.rs missing_errors_doc 692435cf50a3

@@ -65,3 +65,27 @@ fn later_voiced_peak_vetoes_early_weak_candidates() {
     let voiced: Vec<_> = (18..40).map(|i| i as f64 / 100.0).collect();
     assert!(sibilant_batch(&pcm, &voiced, &pcm, 16000.0, &[])[0].is_none());
 }
+
+#[test]
+fn sibilant_detection_needs_three_complete_frames_and_paired_window_bounds() {
+    let pcm = tone(6000.0, 16000);
+    let detect = |len, windows: &[f64]| {
+        let [standard, _] = sibilant_batch(&pcm[..len], &[], &[], 16000.0, windows);
+        standard.map(|band| band.frame_count)
+    };
+    // One 400-sample frame and two 160-sample hops just cover a 45 ms segment.
+    assert_eq!(detect(720, &[0.0, 0.1]), Some(3));
+    assert_eq!(detect(719, &[]), None);
+    assert_eq!(detect(720, &[0.0, 0.1, 0.2]), None);
+}
+
+#[test]
+fn rejected_first_block_clears_an_unfinished_recording() {
+    let pcm = tone(6000.0, 16000);
+    let source = tone(9800.0, 48000);
+    let mut detector = vocal_core::sibilant_batch::Detector::default();
+    detector.block([&pcm, &[], &source, &[]], 48000.0, 0, 4800);
+    detector.block([&pcm, &[], &source, &[]], f64::NAN, 0, 4800);
+    let bands = detector.block([&pcm, &[], &source[4800..], &[]], 48000.0, 4800, 0);
+    assert!(bands.iter().all(Option::is_none));
+}

@@ -34,7 +34,10 @@ fn frame_index(frame: &SibilantCandidateFrame) -> usize {
 fn summarize(segments: &[SibilantSegment], peaks: &[f64]) -> Option<Band> {
     Some(Band {
         moments: aggregate_sibilant_segments(segments, "energy")?,
-        peak_freq_hz: python_round(median_of_medians(segments, |f| peaks[frame_index(f)]), 1),
+        peak_freq_hz: python_round(
+            median_of_medians(segments, |f| peaks.get(frame_index(f)).copied())?,
+            1,
+        ),
         frame_count: segments.iter().map(|s| s.frames.len()).sum(),
     })
 }
@@ -43,7 +46,7 @@ fn detect(
     pcm: &[f64],
     voiced: &[f64],
     peaks: &mut Vec<f64>,
-    windows: &[f64],
+    windows: &[[f64; 2]],
 ) -> Vec<SibilantSegment> {
     let mut loudest = 0.0_f64;
     let mut candidates = Vec::new();
@@ -54,10 +57,8 @@ fn detect(
         loudest = loudest.max(view.high_power);
         if !windows.is_empty()
             && !windows
-                .as_chunks::<2>()
-                .0
                 .iter()
-                .any(|w| (w[0]..=w[1]).contains(&view.center_time))
+                .any(|&[start, end]| (start..=end).contains(&view.center_time))
         {
             continue;
         }
@@ -72,8 +73,8 @@ fn detect(
         // Defer the recording-relative gate, retaining only candidate scalars.
         if let Some(candidate) = decide_sibilant_candidate_frame(&view, view.high_power) {
             candidates.push((candidate, view.high_power));
-            peaks.resize(i + 1, 0.0);
-            peaks[i] = peak(&view.freqs, &view.power, MOMENT_BAND_HIGH_HZ);
+            peaks.resize(i, 0.0);
+            peaks.push(peak(&view.freqs, &view.power, MOMENT_BAND_HIGH_HZ));
         }
     }
     let frames: Vec<_> = candidates
@@ -106,8 +107,11 @@ impl Detector {
                     return true;
                 }
                 let start = start - offset;
-                let samples =
-                    &source[start.min(source.len())..start.saturating_add(size).min(source.len())];
+                // The original recording can end inside the last detected frame.
+                let Some(samples) = source.get(start..start.saturating_add(size).min(source.len()))
+                else {
+                    return false;
+                };
                 let Some((hz, power)) = sibilant_frame_frequency_view(samples, rate) else {
                     return false;
                 };
@@ -122,13 +126,18 @@ impl Detector {
                     frame.skewness,
                     frame.kurtosis,
                 ) = moments;
-                peaks[frame_index(frame)] = peak(&hz, &power, 11000.0);
+                let Some(slot) = peaks.get_mut(frame_index(frame)) else {
+                    return false;
+                };
+                *slot = peak(&hz, &power, 11000.0);
                 true
             });
         }
         segments.retain(|s| !s.frames.is_empty());
     }
 
+    /// Start a recording at offset zero. For wide-band analysis, pass overlapping
+    /// source blocks and use end zero to return both bands and finish the recording.
     pub fn block(
         &mut self,
         inputs: [&[f64]; 4],
@@ -138,26 +147,31 @@ impl Detector {
     ) -> [Option<Band>; 2] {
         let [pcm, voiced, source, windows] = inputs;
         with_caches(&mut Caches::default(), || {
-            if !rate.is_finite() || rate < f64::from(MIN_SAMPLE_RATE_HZ) {
+            let (windows, remainder) = windows.as_chunks::<2>();
+            if !rate.is_finite() || rate < f64::from(MIN_SAMPLE_RATE_HZ) || !remainder.is_empty() {
+                *self = Self::default();
                 return [None, None];
             }
             if offset == 0 {
                 self.segments = detect(pcm, voiced, &mut self.peaks, windows);
                 self.standard = summarize(&self.segments, &self.peaks);
             }
-            if rate < 22050.0 {
-                return [self.standard.take(), None];
-            }
-            self.remeasure(source, rate, offset, end);
-            if end != 0 {
-                return [None, None];
-            }
-            [self.standard.take(), summarize(&self.segments, &self.peaks)]
+            let wide = if rate >= 22050.0 {
+                self.remeasure(source, rate, offset, end);
+                if end != 0 {
+                    return [None, None];
+                }
+                summarize(&self.segments, &self.peaks)
+            } else {
+                None
+            };
+            [std::mem::take(self).standard, wide]
         })
     }
 }
 
 /// Optional flattened start/end pairs gate candidate centers before segment formation.
+/// An unpaired endpoint invalidates both bands.
 pub fn sibilant_batch(
     pcm: &[f64],
     voiced: &[f64],
