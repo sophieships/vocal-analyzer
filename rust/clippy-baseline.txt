@@ -1,5 +1,3 @@
-vocal-core/src/analyzer.rs indexing_slicing 9061d8eb2ac3 b4601f105868 b799df219554 cde99b5676f9 cde99b5676f9
-vocal-core/src/analyzer.rs missing_errors_doc 2d5d0650fa0a 32013c9ac23e
 vocal-core/src/config.rs expect_used 56e61ccb3887
 vocal-core/src/config.rs missing_errors_doc 3ba843776a3d c8b0aeae5f7f
 vocal-core/src/exercise_config.rs missing_errors_doc 3ba843776a3d
@@ -16,7 +14,6 @@ vocal-core/src/json.rs expect_used 8dc1da5c8a94 904a64def5bc a5a77905f0bc abdf87
 vocal-core/src/json.rs indexing_slicing 3635e18bb2c5
 vocal-core/src/json.rs missing_errors_doc 303282727eda d8a79c939b81
 vocal-core/src/json.rs missing_panics_doc ce611a70edef
-vocal-core/src/levels.rs missing_errors_doc 87bd26c5e383 d021763d86f5
 vocal-core/src/memo.rs expect_used 9b91b8eedf7d
 vocal-core/src/mp3.rs indexing_slicing 13bc6b111e6c 529ae0dce51e 6c3062b2826b 9e18c9fbe292 dfd34de8560a
 vocal-core/src/mp3.rs missing_errors_doc 6a65fa52b559
@@ -30,11 +27,6 @@ vocal-core/src/presentation/timeline.rs indexing_slicing 525956bd885a 525956bd88
 vocal-core/src/resampling.rs indexing_slicing 6ef1cee2a384 75d4bd67f924 75d4bd67f924 eeccacd55707
 vocal-core/src/resampling.rs missing_errors_doc e425a7c02e8c
 vocal-core/src/resampling/saved.rs indexing_slicing 14742a165b68 3aa459956bfd 7dbc79256f03 809dfc4cb080 80ed3e876e9b b74ff672c119 ee30fa8a177f f80d4f34ff13
-vocal-core/src/ring_buffer.rs indexing_slicing 31de5922d47e 31de5922d47e 3efbeef3ed35 4ffa8aa7f417 7708d48b380c a412a4df53d7 f8c42511a19a f8c42511a19a
-vocal-core/src/ring_buffer.rs missing_errors_doc 0bfae15c4bc9 2a644b4dd79c 450ae372937e 5bdd2baef099 6a0a6860c93d a1b9b6a5b626 b777c6152046
-vocal-core/src/rolling_stats.rs expect_used 794c525e1c0b
-vocal-core/src/rolling_stats.rs missing_errors_doc 4809f9e97b63 ea183f7e7f96
-vocal-core/src/rolling_stats.rs missing_panics_doc dee37e9a26d9
 vocal-core/src/rounding.rs expect_used 512856968bbf 7f91298e4547
 vocal-core/src/rounding.rs missing_errors_doc e0be34b9996a
 vocal-core/src/rounding.rs missing_panics_doc 9284a9260407
@@ -52,5 +44,3 @@ vocal-core/src/saved_stage2/evidence.rs indexing_slicing 63343a6d9d28
 vocal-core/src/saved_stage2/mod.rs missing_errors_doc fb034141a27b
 vocal-core/src/saved_stage2/perception.rs indexing_slicing a044cb9f1f90 d95f7e7a40eb
 vocal-core/src/saved_stage2/timeline.rs indexing_slicing 42791c230ea9 f8694a0a428c
-vocal-core/src/session.rs missing_errors_doc 7c5aa8852703 bdf6c4374846 c8b0aeae5f7f
-vocal-core/src/transport.rs missing_errors_doc 692435cf50a3
