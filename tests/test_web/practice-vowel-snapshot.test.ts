@@ -8,7 +8,26 @@ import {
   formatVowelBaselineCaption,
   formatVowelShiftReadout,
   medianShift,
+  recentShifts,
 } from '../../web/app/practice/vowel-snapshot-logic';
+
+test('a weak match clears the direction until the vowel is supported again', () => {
+  const weak = {
+    shift_pct: 22.99,
+    fit_rms_db: 4.5,
+    supported_harmonics: 5,
+    supported_low_harmonics: 2,
+    confidence: 'low',
+    reason: null,
+  };
+  const held = recentShifts([18, 19], weak);
+  assert.equal(
+    formatVowelShiftReadout(medianShift(held), weak),
+    'Uncertain reading. Recalibrate with a wider glide.'
+  );
+  const next = { ...weak, supported_harmonics: 6, confidence: 'moderate', shift_pct: -4 };
+  assert.equal(medianShift(recentShifts(held, next)), -4);
+});
 
 test('formatScaleReadout formats brighter, darker and near-neutral connected speech', () => {
   assert.equal(

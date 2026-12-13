@@ -16,12 +16,13 @@ export interface SnapshotMatchReading {
 }
 
 export type SnapshotRequest =
-  | { type: 'feed'; samples: Float32Array; sampleRate: number; take: string }
+  | { type: 'feed'; samples: Float32Array; sampleRate: number; take: string; segment: number }
   | { type: 'lock' }
   | { type: 'close' };
 
 export type SnapshotReply =
   | { type: 'progress'; take: string; frames: number }
-  | { type: 'match'; take: string; reading: SnapshotMatchReading | null }
+  | { type: 'match'; take: string; segment: number; reading: SnapshotMatchReading | null }
+  | { type: 'gap' }
   | { type: 'locked'; summary: SnapshotCalibrationSummary }
   | { type: 'error'; reason: 'unavailable' | 'insufficient' | 'rate_changed' };

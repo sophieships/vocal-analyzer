@@ -45,9 +45,8 @@ import {
   formatVowelBaselineCaption,
   formatVowelShiftReadout,
   medianShift,
+  recentShifts,
 } from './vowel-snapshot-logic';
-
-const SHIFT_WINDOW_LEN = 5;
 
 const vowelError = {
   unavailable: 'Vowel snapshot is unavailable in this browser.',
@@ -101,16 +100,14 @@ const vowelMachine = createMachine<VowelState, VowelEvent>({
         return { kind: 'error', message: vowelError[event.reason] };
       case 'match': {
         if (current.kind !== 'locked' || !event.reading) return current;
-        const recent =
-          event.reading.shift_pct != null
-            ? [...current.recent, event.reading.shift_pct].slice(-SHIFT_WINDOW_LEN)
-            : [];
+        const recent = recentShifts(current.recent, event.reading);
         return { ...current, latest: event.reading, recent };
       }
+      case 'gap':
       case 'reset_take':
         if (current.kind === 'locked')
           return current.latest ? { ...current, latest: null, recent: [] } : current;
-        if ('id' in current) return { kind: 'idle' };
+        if (event.type === 'reset_take' && 'id' in current) return { kind: 'idle' };
         return current;
       case 'clear':
         return { kind: 'idle' };
@@ -340,6 +337,7 @@ registerPracticeModule({
     if (!state.take || (vowel.kind !== 'calibrating' && vowel.kind !== 'locked')) return;
     if (sameTask(vowel.task, task()))
       vowelEngine?.feedPcm(samples, sampleRateHz, state.take.record_id);
+    else vowelEngine?.skipPcm();
   },
   onRenderLive: () => sync(),
   onExerciseChange: () => sync(),

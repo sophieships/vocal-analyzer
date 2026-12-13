@@ -88,9 +88,11 @@ def test_snapshot_rejects_low_sample_rate() -> None:
         vocal_analyzer_core.ResonanceSnapshotSession(8_000)
 
 
-def test_snapshot_session_is_bit_identical_in_wasm_and_frees_cleanly(tmp_path: Path) -> None:
+@pytest.mark.parametrize("sr", [16_000, 48_000])
+def test_snapshot_session_is_bit_identical_in_wasm_and_frees_cleanly(
+    tmp_path: Path, sr: int
+) -> None:
     node = _node()
-    sr = 48_000
     hop = round(sr * 0.020)
     cal = _synth_vowel(130.0, 175.0, 1.0, 1.2, sr)
     query = _synth_vowel(240.0, 240.0, 1.10, 0.24, sr)
@@ -100,6 +102,14 @@ def test_snapshot_session_is_bit_identical_in_wasm_and_frees_cleanly(tmp_path: P
     native_cal = [native.accept_samples(cal[i : i + hop]) for i in range(0, len(cal), hop)]
     native_summary = native.finish_calibration()
     native_track = [native.accept_samples(query[i : i + hop]) for i in range(0, len(query), hop)]
+    assert [json.loads(frame)["match"] for frame in native_track[:2]] == [None, None]
+    assert json.loads(native_track[2])["match"]["shift_pct"] is not None
+    # End partway through both a hop and a decimation step before restarting the same vowel.
+    native.accept_samples(query[:101])
+    native.reset_input()
+    assert [
+        native.accept_samples(query[i : i + hop]) for i in range(0, len(query), hop)
+    ] == native_track
 
     cal_path = tmp_path / "cal.f32"
     query_path = tmp_path / "query.f32"
@@ -124,13 +134,16 @@ for (let i = 0; i < cal.length; i += hop) {{
   calOut.push(sess.acceptSamples(cal.subarray(i, Math.min(i + hop, cal.length))));
 }}
 const summary = sess.finishCalibration();
-const trackOut = [];
-for (let i = 0; i < query.length; i += hop) {{
-  trackOut.push(sess.acceptSamples(query.subarray(i, Math.min(i + hop, query.length))));
-}}
+const track = () => Array.from({{ length: query.length / hop }}, (_, i) =>
+  sess.acceptSamples(query.subarray(i * hop, (i + 1) * hop))
+);
+const trackOut = track();
+sess.acceptSamples(query.subarray(0, 101));
+sess.resetInput();
+const restarted = track();
 sess.free();
 const after = core.liveAllocations();
-console.log(JSON.stringify({{ before, after, summary, calOut, trackOut }}));
+console.log(JSON.stringify({{ before, after, summary, calOut, trackOut, restarted }}));
 """
     proc = subprocess.run(
         [node, "--input-type=module", "-e", script],
@@ -146,6 +159,7 @@ console.log(JSON.stringify({{ before, after, summary, calOut, trackOut }}));
     assert wasm_data["summary"] == native_summary
     assert wasm_data["calOut"] == native_cal
     assert wasm_data["trackOut"] == native_track
+    assert wasm_data["restarted"] == native_track
 
 
 def test_snapshot_calibrates_from_single_large_chunk_with_silent_tail() -> None:

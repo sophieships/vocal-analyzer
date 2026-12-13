@@ -50,6 +50,13 @@ impl MonoRingBuffer {
         })
     }
 
+    pub(crate) fn reset(&mut self) {
+        self.write_pos = 0;
+        self.size = 0;
+        self.total_samples_written = 0;
+        self.last_timestamp_s = None;
+    }
+
     pub fn sample_rate_hz(&self) -> u32 {
         self.sample_rate_hz
     }
@@ -218,6 +225,13 @@ impl FrameScheduler {
 
     pub fn sample_rate_hz(&self) -> u32 {
         self.sample_rate_hz
+    }
+
+    pub(crate) fn reset(&mut self) {
+        self.samples_seen = 0;
+        self.next_frame_sample = 0;
+        self.packet_index = 0;
+        self.last_timestamp_s = None;
     }
 
     pub fn hop_samples(&self) -> u64 {

@@ -39,6 +39,10 @@ impl ResonanceSnapshotSession {
         self.inner.clear_snapshot();
     }
 
+    fn reset_input(&mut self) {
+        self.inner.reset_input();
+    }
+
     #[getter]
     fn has_snapshot(&self) -> bool {
         self.inner.has_snapshot()

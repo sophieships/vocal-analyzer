@@ -70,6 +70,12 @@ export function formatVowelBaselineCaption(
     : `${base} · Task changed — recalibrate for ${taskText(currentTask)}.`;
 }
 
+/** An uncertain frame breaks the hold. Older shifts must not survive the next clear reading. */
+export function recentShifts(previous: readonly number[], reading: SnapshotMatchReading) {
+  if (reading.confidence !== 'moderate' && reading.confidence !== 'high') return [];
+  return reading.shift_pct == null ? [] : [...previous, reading.shift_pct].slice(-5);
+}
+
 /** Median of recent shift samples (short ~100 ms window) to steady single-frame jitter. */
 export function medianShift(samples: readonly number[]): number | null {
   if (!samples.length) return null;
@@ -90,6 +96,7 @@ export function formatVowelShiftReadout(
       : `Vowel shift: ${SIGNED(smoothedShiftPct)} darker than baseline`;
   }
   if (!latest) return 'Hold your vowel to read live brightness shift.';
+  if (latest.confidence === 'low') return 'Uncertain reading. Recalibrate with a wider glide.';
   if (latest.reason === 'insufficient_baseline_support') {
     return 'Outside calibrated pitch/harmonic support — recalibrate with a wider glide.';
   }

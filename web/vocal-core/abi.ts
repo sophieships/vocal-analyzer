@@ -101,6 +101,7 @@ export interface CoreExports extends Measurements {
   snapshot_start_calibration(handle: number): void;
   snapshot_finish_calibration(handle: number): number;
   snapshot_clear(handle: number): void;
+  snapshot_reset_input(handle: number): void;
   snapshot_pcm_input(handle: number, length: number): number;
   snapshot_accept_samples(handle: number): number;
   snapshot_output_ptr(handle: number): number;
@@ -186,6 +187,7 @@ export const EXPORTED_FUNCTIONS = [
   'snapshot_start_calibration',
   'snapshot_finish_calibration',
   'snapshot_clear',
+  'snapshot_reset_input',
   'snapshot_pcm_input',
   'snapshot_accept_samples',
   'snapshot_output_ptr',

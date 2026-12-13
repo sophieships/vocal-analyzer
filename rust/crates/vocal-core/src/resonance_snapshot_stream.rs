@@ -62,7 +62,6 @@ pub struct StreamingSnapshotSession {
     rate_16k: u32,
     buffer: MonoRingBuffer,
     scheduler: FrameScheduler,
-    segment_start: u64,
     calibrating: Option<SnapshotCalibrator>,
     snapshot: Option<PersonalSnapshot>,
 }
@@ -82,14 +81,21 @@ impl StreamingSnapshotSession {
             rate_16k,
             buffer: MonoRingBuffer::new(rate_16k, BUFFER_DURATION_S)?,
             scheduler: FrameScheduler::new(rate_16k, SNAPSHOT_HOP_S)?,
-            segment_start: 0,
             calibrating: None,
             snapshot: None,
         })
     }
 
+    /// Start a contiguous span of audio, keeping the baseline and any calibration
+    /// observations. Neither the anti-alias filter nor a frame may span a gap.
+    pub fn reset_input(&mut self) {
+        self.decimator.reset();
+        self.buffer.reset();
+        self.scheduler.reset();
+    }
+
     pub fn start_calibration(&mut self) {
-        self.segment_start = self.buffer.total_samples_written();
+        self.reset_input();
         self.calibrating = Some(SnapshotCalibrator::new());
     }
 
@@ -97,9 +103,9 @@ impl StreamingSnapshotSession {
         let Some(cal) = self.calibrating.take() else {
             return Err("not_calibrating");
         };
+        self.reset_input();
         let snap = cal.finish()?;
         let summary = snap.summary_wire();
-        self.segment_start = self.buffer.total_samples_written();
         self.snapshot = Some(snap);
         Ok(summary)
     }
@@ -185,7 +191,7 @@ impl StreamingSnapshotSession {
             let center = crate::rounding::round_to_int(center_s * rate)?;
             let half = (FULL_WINDOW_SAMPLES / 2) as i64;
             if center >= half {
-                let start = self.segment_start + (center - half) as u64;
+                let start = (center - half) as u64;
                 let raw = self
                     .buffer
                     .samples_range(start, start + FULL_WINDOW_SAMPLES as u64);

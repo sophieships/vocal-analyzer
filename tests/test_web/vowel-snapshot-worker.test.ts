@@ -2,11 +2,69 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { SnapshotReply } from '../../web/app/application/vowel-snapshot';
 import { createVowelSnapshotEngine } from '../../web/app/resonance-snapshot-engine';
+import { MAX_PREVIEW_CHUNKS } from '../../web/app/worker/live-capture';
 import { BrowserAnalysisRuntime } from '../../web/app/worker/scheduler';
 import { attachVowelSnapshot } from '../../web/app/worker/vowel-snapshot';
 import { liveWorker } from './live-worker-fixture';
 
-const pcm = Float32Array.from({ length: 16_000 }, (_, i) => 0.6 * ((i % 80) / 80) - 0.3);
+function vowel(rate: number) {
+  const period = rate / 200;
+  return Float32Array.from({ length: rate }, (_, i) => 0.6 * ((i % period) / period) - 0.3);
+}
+
+const pcm = vowel(16_000);
+
+for (const rate of [16_000, 48_000]) {
+  test(`only fresh audio scores after lock, take changes and dropped previews at ${rate} Hz`, async (t) => {
+    const { core } = await liveWorker();
+    const { port1, port2 } = new MessageChannel();
+    const session = new AbortController();
+    t.after(() => session.abort());
+    const replies: SnapshotReply[] = [];
+    const engine = createVowelSnapshotEngine(
+      () => port1,
+      session.signal,
+      (reply) => replies.push(reply)
+    )!;
+    await attachVowelSnapshot(port2, core());
+    // Wait for worker replies even when the engine discards stale matches.
+    const drain = (count = 1) =>
+      new Promise<void>((resolve) => {
+        const received = () => {
+          if (--count > 0) return;
+          port1.removeEventListener('message', received);
+          resolve();
+        };
+        port1.addEventListener('message', received);
+      });
+    const match = async (samples: Float32Array, take: string) => {
+      engine.feedPcm(samples, rate, take);
+      await drain();
+      const reply = replies.at(-1)!;
+      assert.equal(reply.type, 'match');
+      assert.equal(reply.take, take);
+      return reply.reading;
+    };
+    const tone = vowel(rate);
+    const silence = new Float32Array(rate / 50);
+    engine.feedPcm(tone, rate, 'A');
+    engine.finishCalibration();
+    await drain(2);
+    assert.equal(replies.at(-1)?.type, 'locked');
+    assert.equal(await match(silence, 'A'), null);
+    assert.ok((await match(tone, 'A'))?.shift_pct != null);
+    assert.equal(await match(silence, 'B'), null);
+    assert.ok((await match(tone, 'B'))?.shift_pct != null);
+
+    for (let i = 0; i < MAX_PREVIEW_CHUNKS; i++)
+      engine.feedPcm(tone.subarray(0, silence.length), rate, 'B');
+    engine.feedPcm(silence, rate, 'B');
+    await drain(MAX_PREVIEW_CHUNKS);
+    assert.equal(replies.at(-1)?.type, 'gap');
+    assert.equal(await match(silence, 'B'), null);
+    assert.ok((await match(tone, 'B'))?.shift_pct != null);
+  });
+}
 
 test('one worker can track a locked vowel on the next take and frees it on a rate change', async (t) => {
   const { core } = await liveWorker();

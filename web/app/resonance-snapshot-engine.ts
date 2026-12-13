@@ -18,6 +18,14 @@ export function createVowelSnapshotEngine(
     return;
   }
   let pending = 0;
+  let segment = 0;
+  let inGap = false;
+  const skipPcm = () => {
+    if (inGap) return;
+    inGap = true;
+    segment++;
+    receive({ type: 'gap' });
+  };
   const send = (request: SnapshotRequest) => port.postMessage(request);
   signal.onabort = () => {
     send({ type: 'close' });
@@ -27,14 +35,18 @@ export function createVowelSnapshotEngine(
   port.onmessage = ({ data }: MessageEvent<SnapshotReply>) => {
     if (signal.aborted) return;
     if ('take' in data) pending--;
+    // A late match must not repopulate the rolling median after a gap.
+    if (data.type === 'match' && data.segment !== segment) return;
     receive(data);
   };
   return {
+    skipPcm,
     feedPcm(samples: Float32Array, sampleRate: number, take: string) {
       // Capture still needs the buffer for the recording, so only copy bounded preview audio.
-      if (pending >= MAX_PREVIEW_CHUNKS) return;
+      if (pending >= MAX_PREVIEW_CHUNKS) return skipPcm();
+      inGap = false;
       pending++;
-      send({ type: 'feed', samples, sampleRate, take });
+      send({ type: 'feed', samples, sampleRate, take, segment });
     },
     finishCalibration: () => send({ type: 'lock' }),
   };

@@ -20,6 +20,8 @@ export async function attachVowelSnapshot(
   const reply = (response: SnapshotReply) => port.postMessage(response);
   let session: SnapshotSession | undefined;
   let rate: number;
+  let previousTake: string;
+  let previousSegment: number;
   const close = () => {
     port.close();
     session?.free();
@@ -40,17 +42,19 @@ export async function attachVowelSnapshot(
         reply({ type: 'locked', summary });
         return;
       }
-      const { samples, sampleRate, take } = data;
+      const { samples, sampleRate, take, segment } = data;
       if (!session) {
         session = core.createSnapshotSession(sampleRate);
         rate = sampleRate;
         session.startCalibration();
-      }
-      if (sampleRate !== rate) return fail('rate_changed');
+      } else if (sampleRate !== rate) return fail('rate_changed');
+      else if (take !== previousTake || segment !== previousSegment) session.resetInput();
+      previousTake = take;
+      previousSegment = segment;
       const update = JSON.parse(session.acceptSamples(samples)) as SnapshotUpdate;
       if (update.mode === 'calibrating')
         reply({ type: 'progress', take, frames: update.calibration_frames });
-      else reply({ type: 'match', take, reading: update.match });
+      else reply({ type: 'match', take, segment, reading: update.match });
     } catch (error) {
       // A trap invalidates the shared live instance. Let the scheduler retire the worker.
       if (error instanceof WebAssembly.RuntimeError) throw error;

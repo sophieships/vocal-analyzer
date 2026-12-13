@@ -86,6 +86,14 @@ impl StreamingDecimator {
         self.resampler.is_none()
     }
 
+    pub(crate) fn reset(&mut self) {
+        if let Some(resampler) = &mut self.resampler {
+            resampler.fir_tail.fill(0.0);
+            resampler.carry.clear();
+            resampler.pos = 0.0;
+        }
+    }
+
     /// Decimate one input chunk, continuing seamlessly from the last call.
     pub fn process(&mut self, samples: &[f64]) -> Vec<f32> {
         match &mut self.resampler {
