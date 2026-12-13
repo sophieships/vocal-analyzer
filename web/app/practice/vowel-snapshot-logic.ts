@@ -84,17 +84,12 @@ export function medianShift(samples: readonly number[]): number | null {
   return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
 }
 
-/** Real-time brightness shift line against a locked personal vowel baseline. */
+/** Pitch alone can move this estimate, so the sign describes only the measured shift. */
 export function formatVowelShiftReadout(
   smoothedShiftPct: number | null,
   latest: SnapshotMatchReading | null
 ): string {
-  if (smoothedShiftPct != null) {
-    if (Math.abs(smoothedShiftPct) < 0.5) return `Vowel shift: ${SIGNED(0)} (matching baseline)`;
-    return smoothedShiftPct > 0
-      ? `Vowel shift: ${SIGNED(smoothedShiftPct)} brighter than baseline`
-      : `Vowel shift: ${SIGNED(smoothedShiftPct)} darker than baseline`;
-  }
+  if (smoothedShiftPct != null) return `Vowel shift: ${SIGNED(smoothedShiftPct)} from baseline`;
   if (!latest) return 'Hold your vowel to read live brightness shift.';
   if (latest.confidence === 'low') return 'Uncertain reading. Recalibrate with a wider glide.';
   if (latest.reason === 'insufficient_baseline_support') {

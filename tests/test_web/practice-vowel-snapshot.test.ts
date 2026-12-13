@@ -11,7 +11,7 @@ import {
   recentShifts,
 } from '../../web/app/practice/vowel-snapshot-logic';
 
-test('a weak match clears the direction until the vowel is supported again', () => {
+test('a weak match clears the shift until the vowel is supported again', () => {
   const weak = {
     shift_pct: 22.99,
     fit_rms_db: 4.5,
@@ -26,7 +26,10 @@ test('a weak match clears the direction until the vowel is supported again', () 
     'Uncertain reading. Recalibrate with a wider glide.'
   );
   const next = { ...weak, supported_harmonics: 6, confidence: 'moderate', shift_pct: -4 };
-  assert.equal(medianShift(recentShifts(held, next)), -4);
+  assert.equal(
+    formatVowelShiftReadout(medianShift(recentShifts(held, next)), next),
+    'Vowel shift: −4.0% from baseline'
+  );
 });
 
 test('formatScaleReadout formats brighter, darker and near-neutral connected speech', () => {
@@ -153,9 +156,9 @@ test('medianShift and formatVowelShiftReadout smooth jitter and handle withholdi
   assert.equal(medianShift([9.1, 10.5, 9.8, 25.0, 9.4]), 9.8);
   assert.equal(medianShift([-4.0, -2.0]), -3.0);
 
-  assert.equal(formatVowelShiftReadout(8.4, null), 'Vowel shift: +8.4% brighter than baseline');
-  assert.equal(formatVowelShiftReadout(-4.1, null), 'Vowel shift: −4.1% darker than baseline');
-  assert.equal(formatVowelShiftReadout(0.2, null), 'Vowel shift: +0.0% (matching baseline)');
+  assert.equal(formatVowelShiftReadout(8.4, null), 'Vowel shift: +8.4% from baseline');
+  assert.equal(formatVowelShiftReadout(-0.5, null), 'Vowel shift: −0.5% from baseline');
+  assert.equal(formatVowelShiftReadout(0.2, null), 'Vowel shift: +0.2% from baseline');
   assert.equal(
     formatVowelShiftReadout(null, {
       shift_pct: null,
