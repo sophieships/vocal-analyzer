@@ -23,7 +23,8 @@ workflow tables, and size limits live in `CONTRIBUTING.md`.
   - `make check-exercise-migration`: checks remaining Python Practice rule callers moving to
     Rust (run by `make fitness` and `make metrics-ratchet`).
 - **Science-only diffs:** When every changed path since `BASE_REF` matches `SCIENCE_PATHS`
-  in `scripts/ci_changes.py`, PR CI skips `web-test` and `frontend`-marked tests, and
+  and none is TypeScript, as checked in `scripts/ci_changes.py`, PR CI skips
+  `web-test` and `frontend`-marked tests, and
   `make static` skips `web-typecheck`. Every node test in `tests/test_web` is marked
   `frontend` unless marked `live_python`; mark node tests that check `web/app` against live
   Python output as `live_python` so science-only diffs still run them.

@@ -316,6 +316,7 @@ def test_science_only_changes_leave_out_the_frontend_lane() -> None:
     "path",
     [
         "web/ui-src/input.css",
+        "benchmarks/contrast-vowels.ts",
         "src/vocal_analyzer/web/results_view.py",
         "src/vocal_analyzer/pipeline.py",
         "tests/helpers/streaming_audio.py",

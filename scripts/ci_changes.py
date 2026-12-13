@@ -150,7 +150,9 @@ SCIENCE_PATHS = (
 
 def needs_ui_lane(paths):
     return not paths or not all(
-        any(fnmatch.fnmatch(path, pattern) for pattern in SCIENCE_PATHS) for path in paths
+        not path.endswith((".ts", ".tsx", ".mts", ".cts"))
+        and any(fnmatch.fnmatch(path, pattern) for pattern in SCIENCE_PATHS)
+        for path in paths
     )
 
 
