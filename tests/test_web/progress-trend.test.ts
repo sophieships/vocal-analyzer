@@ -2,7 +2,7 @@
 // 165-255 Hz, 1175-1300 Hz and 3.0-6.0 ST.
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import test from 'node:test';
+import test, { type TestContext } from 'node:test';
 import { trendDomain, trendSection, type TrendInput } from '../../web/app/progress/trend';
 import { compareEligible, uncertainty } from '../../web/app/progress/trend-math';
 import context from '../fixtures/web/take_context.json';
@@ -83,7 +83,11 @@ test('the shortcut selects the widest pair without a setup mismatch', () => {
   assert.equal(compareEligible(sessions.slice(1)), null);
 });
 
-test('an uncertain pitch stands alone between readings without breaking the resonance line', (t) => {
+function renderTrend(
+  t: TestContext,
+  sessions: TrendInput['sessions'],
+  practiceRecords: TrendInput['practiceRecords'] = []
+) {
   const { JSDOM } = createRequire(new URL('../web_golden/package.json', import.meta.url))('jsdom');
   const { window } = new JSDOM('<body></body>');
   const previous = globalThis.document;
@@ -92,18 +96,11 @@ test('an uncertain pitch stands alone between readings without breaking the reso
     globalThis.document = previous;
     window.close();
   });
-  const sessions: TrendInput['sessions'] = [30, 20, 10, 1].map((day) => ({
-    id: String(day),
-    timestamp: new Date(2026, 0, day, 12).toISOString(),
-    headlines: { f0: 150 + day, formant_dispersion: 980 + day },
-    audio_info: { sample_rate: 16000, setup_fingerprint: 'a'.repeat(32) },
-    pitch_confidence: day === 20 ? 'low' : 'moderate',
-  }));
-  const draw = (field: string) =>
+  return (field: string) =>
     trendSection({
       sessions,
       field,
-      practiceRecords: [],
+      practiceRecords,
       targets: {},
       nearMargins: {},
       resonanceUnit: 'hz',
@@ -112,16 +109,51 @@ test('an uncertain pitch stands alone between readings without breaking the reso
       now: Date.now(),
       onField() {},
       onRange() {},
-    })!.chart;
-  const path = (chart: Element) =>
-    chart.querySelector('.va-trend-chart__line--recordings')!.getAttribute('d')!.match(/[LM]/g);
-  const pitch = draw('f0');
+    })!;
+}
+
+const path = (chart: Element) =>
+  chart.querySelector('.va-trend-chart__line--recordings')!.getAttribute('d')!.match(/[LM]/g);
+
+test('an uncertain pitch stands alone between readings without breaking the resonance line', (t) => {
+  const sessions: TrendInput['sessions'] = [30, 20, 10, 1].map((day) => ({
+    id: String(day),
+    timestamp: new Date(2026, 0, day, 12).toISOString(),
+    headlines: { f0: 150 + day, formant_dispersion: 980 + day },
+    audio_info: { sample_rate: 16000, setup_fingerprint: 'a'.repeat(32) },
+    pitch_confidence: day === 1 ? 'high' : day === 20 ? 'low' : 'moderate',
+  }));
+  const draw = renderTrend(t, sessions);
+  const pitch = draw('f0').chart;
   assert.deepEqual(path(pitch), ['M', 'L', 'M', 'M']);
   assert.equal(pitch.querySelectorAll('.va-trend-chart__dot').length, 4);
   assert.match(pitch.textContent, /Pitch over time.*low confidence/);
   assert.doesNotMatch(pitch.textContent, /Recording setup|measurement variation/);
   assert.equal(pitch.querySelector('a')?.getAttribute('href'), '#recordings/1/vs/30');
-  assert.deepEqual(path(draw('formant_dispersion')), ['M', 'L', 'L', 'L']);
+  assert.deepEqual(path(draw('formant_dispersion').chart), ['M', 'L', 'L', 'L']);
+});
+
+test('untagged uploads leave chart gaps but keep Blind takes since the microphone changed', (t) => {
+  const date = (day: number) => new Date(2026, 0, day, 12).toISOString();
+  const sessions = [31, 30, 20, 10, 1].map((day) => ({
+    id: String(day),
+    timestamp: date(day),
+    headlines: { f0: 150 + day },
+    audio_info: {
+      sample_rate: 16000,
+      setup_fingerprint: day >= 30 ? null : (day === 1 ? 'a' : 'b').repeat(32),
+    },
+  }));
+  const records: TrendInput['practiceRecords'] = [4, 11, 25, 31].map((day) => ({
+    id: String(day),
+    timestamp: date(day),
+    feedback_mode: 'blind',
+    stage_kind: 'carryover',
+  }));
+  const { chart, summaries } = renderTrend(t, sessions, records)('f0');
+  assert.deepEqual(path(chart), ['M', 'M', 'L', 'M', 'M']);
+  assert.match(chart.textContent, /Recording setup changed.*Recording setup unknown/);
+  assert.match(summaries[0], /Blind carryover in spontaneous speech · 3 takes/);
 });
 
 test('variation uses only the latest two visible recordings and their shorter duration', () => {
