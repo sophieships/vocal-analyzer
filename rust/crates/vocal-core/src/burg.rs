@@ -2,7 +2,7 @@
 //! (Burg, 1975; Childers, 1978). The Gaussian's 25 ms effective width uses 50 ms of PCM.
 
 use crate::InvalidArgument;
-use crate::formant_peaks::pole_bandwidth_hz;
+use crate::formant_peaks::{pole_bandwidth_hz, reflect_coefficients};
 use crate::resampling::SavedSignal;
 use crate::roots::roots;
 use core::f64::consts::TAU;
@@ -13,6 +13,10 @@ const WINDOW: f64 = 0.05;
 /// Rows are time in seconds, F1–F5 and their bandwidths in Hz. A missing pair is zero.
 pub type Frame = [f64; 11];
 
+/// Estimate formants for an entire recording.
+///
+/// # Errors
+/// Propagates configuration errors from [`Plan::new`] and analysis errors from [`Plan::append`].
 pub fn track(
     samples: &[f64],
     sample_rate: u32,
@@ -41,6 +45,8 @@ pub struct Plan {
 }
 
 impl Plan {
+    /// # Errors
+    /// Requires a sample rate of 8–192 kHz, a ceiling of 1–16 kHz and one to five formants.
     pub fn new(
         total: usize,
         sample_rate: u32,
@@ -79,6 +85,9 @@ impl Plan {
         self.audio.input()
     }
 
+    /// # Errors
+    /// Requires the next complete block of finite PCM from [`Self::input`]. Returns an
+    /// error if frame storage cannot be reserved or the LPC root solver fails.
     pub fn append(
         &mut self,
         samples: &[f64],
@@ -128,14 +137,22 @@ impl Plan {
             let center = ((row[0] - first_sample) / dx) as usize + 1;
             let start = center.saturating_sub(width / 2).min(len - width);
             let x = audio.window(start.saturating_sub(1)..start + width);
-            if !x.iter().all(|&v| v == x[0]) {
-                let mut prev = if start == 0 { 0.0 } else { x[0] };
-                for ((f, &v), w) in forward.iter_mut().zip(&x[x.len() - width..]).zip(&window) {
+            let (&head, tail) = x
+                .split_first()
+                .ok_or(InvalidArgument("empty Burg window"))?;
+            let (mut prev, frame) = if start == 0 { (0.0, x) } else { (head, tail) };
+            if frame.len() != width {
+                return Err(InvalidArgument("incomplete Burg window"));
+            }
+            if !tail.iter().all(|&v| v == head) {
+                for ((f, &v), w) in forward.iter_mut().zip(frame).zip(&window) {
                     *f = (v - emphasis * prev) * w;
                     prev = v;
                 }
                 if let Some(poly) = burg(&mut forward, &mut backward, self.order) {
-                    poles(&mut row, &poly[..=self.order], rate)?;
+                    // Plan::new limits the polynomial to five pole pairs.
+                    let (coeffs, _) = poly.split_at(self.order + 1);
+                    poles(&mut row, coeffs, rate)?;
                 }
             }
             frames.push(row);
@@ -165,7 +182,9 @@ fn burg(f: &mut [f64], b: &mut [f64], order: usize) -> Option<[f64; 11]> {
         // At lag m, pair forward errors ending at i with backward errors starting at i-m.
         let mut cross = 0.0;
         let mut energy = 0.0;
-        for (&x, &y) in f[m..].iter().zip(b.iter()) {
+        let (_, forward) = f.split_at_mut(m);
+        let (backward, _) = b.split_at_mut(forward.len());
+        for (&x, &y) in forward.iter().zip(backward.iter()) {
             cross += x * y;
             energy += x * x + y * y;
         }
@@ -176,11 +195,10 @@ fn burg(f: &mut [f64], b: &mut [f64], order: usize) -> Option<[f64; 11]> {
         if !reflection.is_finite() || reflection.abs() >= 1.0 {
             return None;
         }
-        let old = a;
-        for j in 1..=m {
-            a[j] += reflection * old[m - j];
-        }
-        for (x, y) in f[m..].iter_mut().zip(b.iter_mut()) {
+        let (next, inner) = a.get_mut(1..=m)?.split_last_mut()?;
+        reflect_coefficients(inner, reflection);
+        *next += reflection;
+        for (x, y) in forward.iter_mut().zip(backward) {
             (*x, *y) = (*x + reflection * *y, *y + reflection * *x);
         }
     }
@@ -188,7 +206,8 @@ fn burg(f: &mut [f64], b: &mut [f64], order: usize) -> Option<[f64; 11]> {
 }
 
 fn poles(row: &mut Frame, polynomial: &[f64], rate: u32) -> Result<(), InvalidArgument> {
-    let mut pairs = Vec::with_capacity(5);
+    let mut pairs = [(0.0, 0.0); 5];
+    let mut count = 0;
     for root in roots(polynomial)? {
         if root.im <= 0.0 {
             continue;
@@ -196,13 +215,22 @@ fn poles(row: &mut Frame, polynomial: &[f64], rate: u32) -> Result<(), InvalidAr
         let hz = libm::atan2(root.im, root.re) * f64::from(rate) / TAU;
         let bw = pole_bandwidth_hz(root, rate).abs();
         if (50.0..=f64::from(rate) / 2.0 - 50.0).contains(&hz) && bw.is_finite() {
-            pairs.push((hz, bw));
+            let slot = pairs
+                .get_mut(count)
+                .ok_or(InvalidArgument("too many Burg pole pairs"))?;
+            *slot = (hz, bw);
+            count += 1;
         }
     }
-    pairs.sort_by(|a, b| a.0.total_cmp(&b.0));
-    for (i, (hz, bw)) in pairs.into_iter().enumerate() {
-        row[i + 1] = hz;
-        row[i + 6] = bw;
+    let (found, _) = pairs.split_at_mut(count);
+    found.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let (_, columns) = row.split_at_mut(1);
+    let (frequencies, bandwidths) = columns.split_at_mut(5);
+    for ((frequency, bandwidth), &(hz, bw)) in
+        frequencies.iter_mut().zip(bandwidths).zip(found.iter())
+    {
+        *frequency = hz;
+        *bandwidth = bw;
     }
     Ok(())
 }

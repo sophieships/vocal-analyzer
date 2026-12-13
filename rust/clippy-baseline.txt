@@ -1,7 +1,5 @@
 vocal-core/src/analyzer.rs indexing_slicing 9061d8eb2ac3 b4601f105868 b799df219554 cde99b5676f9 cde99b5676f9
 vocal-core/src/analyzer.rs missing_errors_doc 2d5d0650fa0a 32013c9ac23e
-vocal-core/src/burg.rs indexing_slicing 09261e6011e3 2f5b7d33df9b 3224ade46e20 3bab96f26004 77a3c01e3671 a663b6cf0f5e aa1465fb226c be6a2d2ae808 be6a2d2ae808 e79a880887b8
-vocal-core/src/burg.rs missing_errors_doc 1ad435e73940 326214e60d17 dd216ff89f79
 vocal-core/src/config.rs expect_used 56e61ccb3887
 vocal-core/src/config.rs missing_errors_doc 3ba843776a3d c8b0aeae5f7f
 vocal-core/src/cpps.rs expect_used 1de60e39be04 c044182cf619
@@ -17,8 +15,6 @@ vocal-core/src/exercise_scoring.rs expect_used 64a6c54c8dd8 ea2c70b16ac0
 vocal-core/src/exercise_scoring.rs missing_errors_doc 27b2fdeda6b2 27b2fdeda6b2 27b2fdeda6b2 591c891c2a22
 vocal-core/src/exercise_scoring.rs missing_panics_doc dca13f94070f
 vocal-core/src/exercise_targets.rs missing_errors_doc da4dc3465512
-vocal-core/src/formant_peaks.rs indexing_slicing 1ef4ea328439 2b1e9d599321 2e47cce6a69e 30962ec1b7b3 82e45370549b a5bca89b0446 bc87f93c57c6 c38eea911423 c38eea911423 c38eea911423 fbc6abd281d2 fbc6abd281d2
-vocal-core/src/formant_peaks.rs missing_errors_doc 10a8854bdb52 cd6907543dc5 ef6ad78848dc
 vocal-core/src/goal_profiles.rs missing_errors_doc 59fe215b0978 ccf731fc2ef5 f3d6f304215a
 vocal-core/src/harmonics.rs indexing_slicing 29fa31dee9d1 7549674b2d34 7549674b2d34
 vocal-core/src/harmonics.rs unwrap_used 6ddc5f81b71e b7c6771c93df
@@ -37,8 +33,6 @@ vocal-core/src/ltas.rs missing_panics_doc 30682fc7a3b5
 vocal-core/src/memo.rs expect_used 9b91b8eedf7d
 vocal-core/src/mp3.rs indexing_slicing 13bc6b111e6c 529ae0dce51e 6c3062b2826b 9e18c9fbe292 dfd34de8560a
 vocal-core/src/mp3.rs missing_errors_doc 6a65fa52b559
-vocal-core/src/numeric.rs indexing_slicing 28ac203fd437 5c75c440b673 660d5ffd66f7 8f455a09314c 8f455a09314c 96a00328d9c9 bd70c92d450e e767e8fe18e2 ecd8af528576
-vocal-core/src/numeric.rs missing_errors_doc 32836a6c260f d42e89fe06d5
 vocal-core/src/packet.rs expect_used de76fca60ffc e42adf1e7267
 vocal-core/src/packet.rs missing_errors_doc 328bf9dd3c71
 vocal-core/src/packet.rs missing_panics_doc 7242ca8e3f17
