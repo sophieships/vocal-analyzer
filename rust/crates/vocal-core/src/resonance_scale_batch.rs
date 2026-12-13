@@ -4,9 +4,10 @@ use crate::memo::{Caches, with_caches};
 use crate::numeric::percentile;
 use crate::resampling::SavedSignal;
 use crate::resonance_scale::{
-    HOP_S, HarmonicFrame, MAX_SHIFT, NUM_SHIFTS, SAMPLE_RATE_HZ, TEMPLATE_COUNT, argmin,
-    curve_shape, decode_packaged_templates, estimate_shift, extract_harmonic_frame,
-    harmonic_window, scale_of, single_frame_costs,
+    HOP_S, HarmonicFrame, MAX_HARMONICS, MAX_SHIFT, MIN_HARMONICS, NUM_SHIFTS, SAMPLE_RATE_HZ,
+    TEMPLATE_COUNT, argmin, curve_shape, decode_packaged_templates, estimate_shift,
+    extract_harmonic_frame, extract_with_weights, frame_costs, harmonic_window, scale_of,
+    single_frame_costs,
 };
 use crate::rounding::python_round;
 
@@ -32,6 +33,43 @@ pub fn measure(
         plan.append(&samples[range])?;
     }
     plan.finish()
+}
+
+/// Benchmark the saved fit, prominence weighting and a 3.8 kHz cutoff on the
+/// same selected frames. A low-band fit needs six harmonics on those frames.
+pub fn measure_variants(
+    samples: &[f64],
+    sample_rate: u32,
+    times: &[f64],
+    f0: &[f64],
+) -> Result<[Estimate; 3], InvalidArgument> {
+    let mut plan = Plan::new(samples.len(), sample_rate, times, f0)?;
+    let mut weights = Vec::with_capacity(plan.selected.len());
+    while let Some(range) = plan.input() {
+        plan.append_using(&samples[range], |x, rate, half, hz| {
+            let mut w = [0.0; MAX_HARMONICS];
+            let frame = extract_with_weights(x, rate, half, hz, Some(&mut w))?;
+            weights.push(w);
+            Some(frame)
+        })?;
+    }
+    let baseline = plan.finish()?;
+    let prominence = plan.finish_using(|i, frame, templates| {
+        let w = &weights[i][..frame.count];
+        frame_costs(frame, templates, w.iter().sum(), |j| w[j])
+    })?;
+    for frame in &mut plan.frames {
+        let last = (3800.0 / frame.f0_hz) as usize;
+        frame.count = frame.count.min(last.saturating_sub(frame.first_harmonic));
+        if frame.count < MIN_HARMONICS {
+            return Ok([
+                baseline,
+                prominence,
+                Estimate::Withheld("too_few_low_band_harmonics"),
+            ]);
+        }
+    }
+    Ok([baseline, prominence, plan.finish()?])
 }
 
 #[derive(Debug)]
@@ -100,6 +138,14 @@ impl Plan {
     }
 
     pub fn append(&mut self, pcm: &[f64]) -> Result<(), InvalidArgument> {
+        self.append_using(pcm, extract_harmonic_frame)
+    }
+
+    fn append_using(
+        &mut self,
+        pcm: &[f64],
+        mut extract: impl FnMut(&[f64], f64, usize, f64) -> Option<HarmonicFrame>,
+    ) -> Result<(), InvalidArgument> {
         let mut audio = self.audio.take(pcm)?;
         with_caches(&mut Caches::default(), || {
             for &(center, half, hz) in &self.selected[self.frames.len()..] {
@@ -107,16 +153,21 @@ impl Plan {
                     break;
                 }
                 let x = audio.window(center - half..center + half);
-                self.frames.push(
-                    extract_harmonic_frame(x, f64::from(SAMPLE_RATE_HZ), half, hz)
-                        .expect("usable window"),
-                );
+                self.frames
+                    .push(extract(x, f64::from(SAMPLE_RATE_HZ), half, hz).expect("usable window"));
             }
         });
         Ok(())
     }
 
     pub fn finish(&self) -> Result<Estimate, InvalidArgument> {
+        self.finish_using(|_, frame, templates| single_frame_costs(frame, templates))
+    }
+
+    fn finish_using(
+        &self,
+        costs: impl Fn(usize, &HarmonicFrame, &[f32]) -> (Curve, [u8; NUM_SHIFTS]),
+    ) -> Result<Estimate, InvalidArgument> {
         if self.input().is_some() {
             return Err(InvalidArgument("incomplete PCM"));
         }
@@ -132,7 +183,7 @@ impl Plan {
         let mut counts = [[0usize; TEMPLATE_COUNT]; NUM_SHIFTS];
         let mut blocks = vec![[0.0; NUM_SHIFTS]; n.div_ceil(BLOCK)];
         for (i, frame) in self.frames.iter().enumerate() {
-            let (cost, best) = single_frame_costs(frame, &templates);
+            let (cost, best) = costs(i, frame, &templates);
             for j in 0..NUM_SHIFTS {
                 total[j] += cost[j];
                 blocks[i / BLOCK][j] += cost[j];
