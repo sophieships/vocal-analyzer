@@ -203,15 +203,10 @@ fn estimate_live_resonance(
         return Ok(warming_up());
     }
     let mut rows = Vec::new();
-    for start in (0..=samples.len() - frame).step_by(hop) {
-        let row = resonance::voiced_frame_formants(
-            &samples[start..start + frame],
-            rate,
-            formant_ceiling_hz,
-            min_rms,
-            &filter,
-        )
-        .map_err(value_error)?;
+    for window in samples.windows(frame).step_by(hop) {
+        let row =
+            resonance::voiced_frame_formants(window, rate, formant_ceiling_hz, min_rms, &filter)
+                .map_err(value_error)?;
         rows.extend(row);
     }
     Ok(RealtimeResonanceEstimate {

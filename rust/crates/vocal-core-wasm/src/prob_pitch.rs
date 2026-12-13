@@ -33,6 +33,8 @@ pub extern "C" fn prob_pitch_new(sample_rate_hz: u32, lag_frames: usize) -> *mut
 /// `smoother` came from [`prob_pitch_new`] and is not used again.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn prob_pitch_free(smoother: *mut ProbPitch) {
+    // SAFETY: WasmProbPitchSmoother returns the original prob_pitch_new
+    // Box once after any pending output was copied, then clears its handle.
     drop(unsafe { Box::from_raw(smoother) });
 }
 
@@ -42,6 +44,8 @@ pub unsafe extern "C" fn prob_pitch_free(smoother: *mut ProbPitch) {
 /// `smoother` is a live pointer from [`prob_pitch_new`].
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn prob_pitch_pcm_input(smoother: *mut ProbPitch, len: usize) -> *mut f64 {
+    // SAFETY: pushSamples has sole access to its live smoother while
+    // reserving len aligned f64 slots. No earlier view is reused.
     let instance = unsafe { &mut *smoother };
     instance.pcm.clear();
     instance.pcm.resize(len, 0.0);
@@ -54,6 +58,8 @@ pub unsafe extern "C" fn prob_pitch_pcm_input(smoother: *mut ProbPitch, len: usi
 /// `smoother` is a live pointer from [`prob_pitch_new`].
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn prob_pitch_push(smoother: *mut ProbPitch) -> u32 {
+    // SAFETY: pushSamples has finished the PCM copy. The live smoother
+    // is borrowed exclusively until it returns frames or an error.
     let instance = unsafe { &mut *smoother };
     let result = instance
         .inner
@@ -71,6 +77,8 @@ pub unsafe extern "C" fn prob_pitch_push(smoother: *mut ProbPitch) -> u32 {
 /// `smoother` is a live pointer from [`prob_pitch_new`].
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn prob_pitch_flush(smoother: *mut ProbPitch) -> u32 {
+    // SAFETY: flush runs synchronously on the live smoother between pushes,
+    // after the previous result was copied out of the output buffer.
     let instance = unsafe { &mut *smoother };
     let frames = instance.inner.flush();
     let result = frames_to_json(&frames).map_err(|err| err.0.to_owned());
@@ -85,6 +93,8 @@ pub unsafe extern "C" fn prob_pitch_flush(smoother: *mut ProbPitch) -> u32 {
 /// `smoother` is a live pointer from [`prob_pitch_new`].
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn prob_pitch_reset(smoother: *mut ProbPitch) {
+    // SAFETY: The host owns the live Box exclusively between calls. Reset
+    // mutates the inner stream without transferring ownership of the Box.
     unsafe { &mut *smoother }.inner.reset();
 }
 
@@ -94,6 +104,8 @@ pub unsafe extern "C" fn prob_pitch_reset(smoother: *mut ProbPitch) {
 /// `smoother` is a live pointer from [`prob_pitch_new`].
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn prob_pitch_output_ptr(smoother: *const ProbPitch) -> *const u8 {
+    // SAFETY: push or flush has returned. Its result or error is held in
+    // the live smoother while the host decodes the bytes.
     unsafe { &*smoother }.output.as_ptr()
 }
 
@@ -103,5 +115,7 @@ pub unsafe extern "C" fn prob_pitch_output_ptr(smoother: *const ProbPitch) -> *c
 /// `smoother` is a live pointer from [`prob_pitch_new`].
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn prob_pitch_output_len(smoother: *const ProbPitch) -> usize {
+    // SAFETY: The host reads the byte count from the same live smoother
+    // before another push or flush can replace the returned string.
     unsafe { &*smoother }.output.len()
 }

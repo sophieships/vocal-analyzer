@@ -1,12 +1,3 @@
-vocal-core-py/src/resonance.rs indexing_slicing 932aff6c200e
-vocal-core-py/src/saved.rs indexing_slicing 986674fe7225 bb6251ed0994
-vocal-core-wasm/src/allocations.rs undocumented_unsafe_blocks 84e1bffdfd9c 98cad93fe87c d90d7d94ff36 f39fd18765a3
-vocal-core-wasm/src/analyzer.rs undocumented_unsafe_blocks 292fd083e31e 7023409da904 9189cc0ce102 a5ee4201ed5f a6eb2d96d8db b54cf36bb4c4 bfcc20d2b9ba d7e3a8330228
-vocal-core-wasm/src/batch.rs undocumented_unsafe_blocks 4fed62709169 4fed62709169 4fed62709169 685ff008bc31 9a032429fd67 c52a509f777c
-vocal-core-wasm/src/lib.rs undocumented_unsafe_blocks 26cc4acf7551 6039c0c55cae 6039c0c55cae 6b99a2fafc8d de1cf649fe6a
-vocal-core-wasm/src/prob_pitch.rs undocumented_unsafe_blocks 055bc40ee04b 59aa59ba8607 59aa59ba8607 59aa59ba8607 6bdd795c9f2f a576903bcc37 f107e45e80cc
-vocal-core-wasm/src/saved.rs undocumented_unsafe_blocks 685ff008bc31
-vocal-core-wasm/src/snapshot.rs undocumented_unsafe_blocks 41673b311b9b 4ec9cc9a3b48 4ec9cc9a3b48 4ec9cc9a3b48 6bd30c94f3b0 7e29038e4baa 81c2587240ab d17b0644013c d7401627efa2
 vocal-core/src/analyzer.rs indexing_slicing 9061d8eb2ac3 b4601f105868 b799df219554 cde99b5676f9 cde99b5676f9
 vocal-core/src/analyzer.rs missing_errors_doc 2d5d0650fa0a 32013c9ac23e
 vocal-core/src/burg.rs indexing_slicing 09261e6011e3 2f5b7d33df9b 3224ade46e20 3bab96f26004 77a3c01e3671 a663b6cf0f5e aa1465fb226c be6a2d2ae808 be6a2d2ae808 e79a880887b8

@@ -26,7 +26,8 @@ pub extern "C" fn batch_new() -> *mut Batch {
 /// `handle` is a live pointer from [`batch_new`] and must not be used again.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn batch_free(handle: *mut Batch) {
-    // The one-element boxed slice has the layout of a single Batch.
+    // SAFETY: batch_new boxed exactly one Batch, with its size and alignment.
+    // The host returns that allocation once in finally, after all buffer access.
     drop(unsafe { Box::from_raw(handle) });
 }
 
@@ -34,6 +35,8 @@ pub unsafe extern "C" fn batch_free(handle: *mut Batch) {
 /// `handle` is a live pointer from [`batch_new`].
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn batch_input(handle: *mut Batch, slot: usize, len: usize) -> *mut f64 {
+    // SAFETY: The host owns this live batch exclusively and finishes each
+    // slot's len-element write before requesting another buffer.
     let batch = unsafe { &mut *handle };
     let Some(buffer) = batch.inputs.get_mut(slot) else {
         return ptr::null_mut();
@@ -55,6 +58,8 @@ pub unsafe extern "C" fn batch_perturbation(
     first_s: f64,
     hop_s: f64,
 ) -> *const f64 {
+    // SAFETY: PCM and F0 writes are complete. The host grants sole access
+    // to this batch until it copies the first two output doubles.
     let b = unsafe { &mut *handle };
     let [pcm, f0, ..] = &b.inputs;
     let p = perturbation::perturbation(pcm, rate, f0, first_s, hop_s);
@@ -72,6 +77,8 @@ pub unsafe extern "C" fn batch_sibilants(
     offset: usize,
     end: usize,
 ) -> *const f64 {
+    // SAFETY: The host has finished writing this block and holds the live
+    // batch exclusively across blocks. Only the final 16 doubles are copied.
     let b = unsafe { &mut *handle };
     let bands = b
         .detector
@@ -106,6 +113,8 @@ pub unsafe extern "C" fn batch_pitch(
     hop_s: f64,
     window_s: f64,
 ) -> *const f64 {
+    // SAFETY: The host finished the PCM write and retains no view of slot
+    // zero, so the live batch may consume its Vec and replace it with frames.
     let b = unsafe { &mut *handle };
     let config = prob_pitch::ProbPitchConfig {
         pitch_floor_hz,
@@ -126,9 +135,11 @@ pub unsafe extern "C" fn batch_pitch(
 }
 
 /// # Safety
-/// `handle` is a live pointer from [`batch_new`] after [`batch_pitch`].
+/// `handle` is a live pointer from [`batch_new`] after [`batch_pitch`] or a saved measurement.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn batch_pitch_len(handle: *const Batch) -> usize {
+    // SAFETY: The host reads the same live batch after the result replaces
+    // slot zero and before copying this many f64 values and freeing it.
     unsafe { &*handle }.inputs[0].len()
 }
 
