@@ -42,6 +42,7 @@ case "$1 $2" in
       case "$(cat "$run")" in "$3 "*) echo "$3 completed success" > "$run" ;; esac
     done ;;
   "run download")
+    mkdir -p "$7"
     printf '{"applicationSourceRevision":"%s"}' "$(cat "$STATE/main")" > "$7/release.json" ;;
 esac""",
     # A deployment makes its branch's origin serve the deployed commit.
@@ -125,15 +126,18 @@ def test_package_builds_on_ci_keeps_the_package_and_deploys_the_preview(release:
         "gh workflow run browser-pages.yml --ref main -f package_purpose=release "
         f"-f runtime_run_id=101 -f live_origin={LIVE}",
     ]
-    [download] = release.lines("gh run download")
+    [download, proof] = release.lines("gh run download")
     assert download.startswith(f"gh run download 202 --name browser-pages-{SHA} --dir ")
+    evidence = release.kept / f"{SHA}.evidence"
+    assert proof == f"gh run download 202 --name browser-worker-evidence-{SHA} --dir {evidence}"
     assert (release.kept / SHA / "release.json").is_file()
     [deploy] = release.lines("npx")
     assert f"pages deploy {release.kept / SHA} " in deploy
     assert "--branch browser-preview " in deploy
     assert release.lines("node web/deploy/check.mjs") == [
-        f"node web/deploy/check.mjs --dir {release.kept / SHA}",
-        f"node web/deploy/check.mjs --url {PREVIEW}",
+        f"node web/deploy/check.mjs --dir {release.kept / SHA}"
+        f" --evidence {evidence} --commit {SHA}",
+        f"node web/deploy/check.mjs --url {PREVIEW} --evidence {evidence} --commit {SHA}",
     ]
 
 
@@ -195,7 +199,12 @@ def test_promote_publishes_the_commit_the_preview_serves(release: Release) -> No
     assert f"pages deploy {release.kept / SHA} " in deploy
     assert "--branch main " in deploy
     assert f"--commit-hash {SHA} " in deploy
-    assert release.lines("node web/deploy/check.mjs") == [f"node web/deploy/check.mjs --url {LIVE}"]
+    proof = f"--evidence {release.kept / SHA}.evidence --commit {SHA}"
+    assert release.lines("node web/deploy/check.mjs") == [
+        f"node web/deploy/check.mjs --url {PREVIEW} {proof}",
+        f"node web/deploy/check.mjs --dir {release.kept / SHA} {proof}",
+        f"node web/deploy/check.mjs --url {LIVE} {proof}",
+    ]
 
 
 def test_promote_refuses_a_preview_whose_package_was_not_kept(release: Release) -> None:

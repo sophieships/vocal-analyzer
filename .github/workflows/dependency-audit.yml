@@ -1,9 +1,8 @@
 name: Dependency Audit
 
-# Weekly audit of the locked dependency trees. pip-audit checks the Python
-# lock (every extra plus the dev and docs groups; the anchors group is left out). npm
-# audit checks runtime npm dependencies and fails at high severity or above. Findings
-# from pip-audit also fail the run.
+# pip-audit covers all Python extras and the dev and docs groups. RustSec covers
+# the Cargo workspace. Both fail on known vulnerabilities. The npm audit fails
+# for high or critical findings in runtime dependencies.
 
 on:
   schedule:
@@ -12,7 +11,7 @@ on:
     - cron: "23 9 * * 3"
   workflow_dispatch:
   pull_request:
-    paths: [".github/workflows/dependency-audit.yml"]
+    paths: [".github/workflows/dependency-audit.yml", ".github/dependabot.yml", "rust/Cargo.lock"]
 
 permissions:
   contents: read
@@ -35,7 +34,22 @@ jobs:
           node-version: "24"
       - name: Audit locked Python dependencies
         run: make audit-deps
-      # Runs after a pip-audit failure too, so one run reports both trees.
+      # Keep checking the other trees after a finding.
       - name: Audit locked npm dependencies
         if: ${{ !cancelled() }}
         run: make audit-web-deps
+      - name: Install cargo-audit
+        id: cargo_audit
+        if: ${{ !cancelled() }}
+        uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
+        with:
+          tool: cargo-audit@0.23.0
+          fallback: none
+      - name: Fetch RustSec advisories
+        id: rustsec
+        if: ${{ !cancelled() && steps.cargo_audit.outcome == 'success' }}
+        run: cargo-audit audit update-db --db "$RUNNER_TEMP/advisory-db"
+      - name: Audit locked Cargo dependencies
+        if: ${{ !cancelled() && steps.rustsec.outcome == 'success' }}
+        # The separate crates.io yank check needs Cargo on the runner.
+        run: cargo-audit audit --db "$RUNNER_TEMP/advisory-db" --no-fetch --no-yanked --file rust/Cargo.lock

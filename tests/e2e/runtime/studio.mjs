@@ -2,11 +2,12 @@
 import { expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { SPEECH_WAV_PATH } from '../../../web/deploy/worker-evidence.mjs';
 import { ROOT } from '../release-fixture.mjs';
 import { startPracticeTake, stopAndSaveTake } from '../releases.mjs';
 
 // CMU Arctic SLT utterance a0001, and the same recording as stereo 44.1 kHz MP3 (spikes/fixtures/README.md).
-export const SPEECH_WAV = resolve(ROOT, 'spikes/fixtures/cmu-slt-a0001.wav');
+export const SPEECH_WAV = resolve(ROOT, SPEECH_WAV_PATH);
 export const SPEECH_MP3 = resolve(ROOT, 'spikes/fixtures/cmu-slt-a0001-stereo-44100.mp3');
 // The speaker's median pitch lies in this range whichever file or engine decodes the recording.
 export const SPEECH_MEDIAN_HZ = [170, 210];

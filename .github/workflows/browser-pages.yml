@@ -79,7 +79,7 @@ jobs:
             // GitHub gives its path as the workflow name, so the name cannot be compared.
             assert.equal(run.path, ".github/workflows/browser-runtime.yml");'
           gh run download "$RUNTIME_RUN_ID" --name "browser-runtime-$GITHUB_SHA" --dir "$RUNNER_TEMP/runtime-artifact"
-      - name: Require the passed browser release gate in Chromium and WebKit
+      - name: Require independent runtime parity in Chromium and WebKit
         run: |
           node --input-type=module -e '
             import fs from "node:fs";
@@ -93,7 +93,7 @@ jobs:
             assert.deepEqual(Object.keys(matrix.browsers).sort(), engines);
             assert.equal(matrix.passed, true);
             for (const engine of engines) {
-              const { gate } = JSON.parse(fs.readFileSync(`${artifact}/browser-evidence/${engine}/comparison.json`));
+              const { gate } = JSON.parse(fs.readFileSync(artifact + "/browser-evidence/" + engine + "/comparison.json"));
               assert.deepEqual(gate.failures, [], engine);
               assert.equal(gate.passed, true, engine);
               assert.equal(gate.browser.engine, engine);
@@ -107,7 +107,7 @@ jobs:
           npm ci
           npm run typecheck
           npm run contracts:test
-          node --test tests/test_web/pages-release.test.mjs
+          node --test tests/test_web/pages-release.test.mjs tests/test_web/worker-evidence.test.mjs
           npm run build
           make docs-browser DOCS_OUTPUT="$RUNNER_TEMP/browser-docs"
       # uv builds the Rust binding, a dependency of the package, from rust/.
@@ -138,7 +138,22 @@ jobs:
           revoke=()
           for shell_version in $REVOKE_SHELL_VERSIONS; do revoke+=(--revoke "$shell_version"); done
           node web/deploy/assemble.mjs --app-dir src/vocal_analyzer/web/build --runtime-dir "$RUNNER_TEMP/runtime-artifact/wasm-build/distribution" --docs-dir "$RUNNER_TEMP/browser-docs" --speaker-package-dir "$RUNNER_TEMP/speaker-package" --output "$RUNNER_TEMP/pages-release" "${previous[@]}" "${revoke[@]}"
-          node web/deploy/check.mjs --dir "$RUNNER_TEMP/pages-release"
+      - name: Check the packaged Rust worker against native Save in Chromium and WebKit
+        run: |
+          deps=()
+          if [ "$RUNNER_ENVIRONMENT" = github-hosted ]; then deps=(--with-deps); fi
+          node_modules/.bin/playwright install "${deps[@]}" chromium webkit
+          export WORKER_EVIDENCE="$RUNNER_TEMP/worker-evidence"
+          mkdir "$WORKER_EVIDENCE"
+          scripts/ci_heavy.sh make web-e2e-runtime E2E_RELEASE="$RUNNER_TEMP/pages-release" \
+            E2E_ARGS="packaged-worker.spec.mjs --project=chromium --project=webkit --workers=1"
+          node web/deploy/check.mjs --dir "$RUNNER_TEMP/pages-release" --evidence "$WORKER_EVIDENCE" --commit "$GITHUB_SHA"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: browser-worker-evidence-${{ github.sha }}
+          path: ${{ runner.temp }}/worker-evidence
+          if-no-files-found: error
+          retention-days: ${{ env.PACKAGE_PURPOSE == 'experimental' && 7 || 14 }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: browser-pages${{ env.PACKAGE_PURPOSE == 'experimental' && '-experimental' || '' }}-${{ github.sha }}

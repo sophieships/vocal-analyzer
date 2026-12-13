@@ -12,7 +12,18 @@ export default defineConfig({
   timeout: 300_000,
   expect: { timeout: 120_000 },
   projects: [
-    { name: 'chromium', use: { ...devices['Desktop Chrome'], launchOptions: MUTED.chromium } },
-    { name: 'firefox', use: { ...devices['Desktop Firefox'], launchOptions: MUTED.firefox } },
+    {
+      name: 'webkit',
+      testMatch: 'packaged-worker.spec.mjs',
+      use: { ...devices['Desktop Safari'] },
+    },
+    {
+      name: 'chromium',
+      use: { ...devices['Desktop Chrome'], launchOptions: MUTED.chromium },
+    },
+    {
+      name: 'firefox',
+      use: { ...devices['Desktop Firefox'], launchOptions: MUTED.firefox },
+    },
   ],
 });
