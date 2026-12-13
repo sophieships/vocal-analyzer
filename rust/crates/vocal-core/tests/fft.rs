@@ -275,9 +275,11 @@ fn irfft_ignores_the_imaginary_parts_of_the_dc_and_nyquist_bins() {
 }
 
 #[test]
-fn a_zero_length_transform_is_rejected() {
-    assert!(rfft(&[1.0], 0).is_err());
-    assert!(irfft(&[], 0).is_err());
+fn invalid_transform_lengths_are_rejected_before_allocation() {
+    for n in [0, usize::MAX, 1 << (usize::BITS - 1)] {
+        assert!(rfft(&[1.0], n).is_err());
+        assert!(irfft(&[], n).is_err());
+    }
 }
 
 /// A forward transform and an inverse one, in either order, in one session's caches, give

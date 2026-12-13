@@ -17,11 +17,6 @@ vocal-core/src/exercise_scoring.rs expect_used 64a6c54c8dd8 ea2c70b16ac0
 vocal-core/src/exercise_scoring.rs missing_errors_doc 27b2fdeda6b2 27b2fdeda6b2 27b2fdeda6b2 591c891c2a22
 vocal-core/src/exercise_scoring.rs missing_panics_doc dca13f94070f
 vocal-core/src/exercise_targets.rs missing_errors_doc da4dc3465512
-vocal-core/src/fft/bluestein.rs indexing_slicing 39ade3748693 39ade3748693 af669273d71b af669273d71b db85a9db95f6 db85a9db95f6
-vocal-core/src/fft/mod.rs indexing_slicing 0934c4b7a71e 239eefc83ae4 8bdd713e0dcc e87fa07566ca f2ec420db622 f891e9b057b8
-vocal-core/src/fft/mod.rs missing_errors_doc 592a245f83a6 8966ffeeaba3
-vocal-core/src/fft/real.rs indexing_slicing 11c548f58868 31a660e7938c 3f62d3f9ad40 3f62d3f9ad40 5c706801a47c 5c9388ebcd35 6734030331eb 7d3d6da957ef 879a3aa45b2c 879a3aa45b2c 879a3aa45b2c a51568de8a89 a51568de8a89 a51568de8a89 a848721fafff a848721fafff b3748b1acae5 c6559f03fea0
-vocal-core/src/fft/stockham.rs indexing_slicing 0b1c0cd8bd54 37cc70590c60 37cc70590c60 4307fc2d2982 458378c69adb 458378c69adb 458378c69adb 51ead3981408 53df7220b0ec 6dc147650e1d 81ffcf6f8df8 a318bc8f0e2b a4f8e69846e4 a4f8e69846e4 a4f8e69846e4 a4f8e69846e4 a6dfcdb7f08e ac4e857baba4 afba3fc82989 afba3fc82989 bba83ac67da7 d71f0c66a3c7 dbf4ec4d796e e8dc0f358694 eb100075f177 edbc8384afc2 edbc8384afc2 edbc8384afc2
 vocal-core/src/formant_peaks.rs indexing_slicing 1ef4ea328439 2b1e9d599321 2e47cce6a69e 30962ec1b7b3 82e45370549b a5bca89b0446 bc87f93c57c6 c38eea911423 c38eea911423 c38eea911423 fbc6abd281d2 fbc6abd281d2
 vocal-core/src/formant_peaks.rs missing_errors_doc 10a8854bdb52 cd6907543dc5 ef6ad78848dc
 vocal-core/src/goal_profiles.rs missing_errors_doc 59fe215b0978 ccf731fc2ef5 f3d6f304215a
