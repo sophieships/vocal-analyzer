@@ -30,10 +30,8 @@ from annotated_types import MaxLen, MinLen
 from platformdirs import user_config_dir
 
 from vocal_analyzer.models.profiles import builtin_goal_profiles
-from vocal_analyzer.storage.atomic import (
-    atomic_write_text,
-)
 from vocal_analyzer.storage.paths import config_dir_override
+from vocal_analyzer.storage.preferences import read_preferences, write_preferences
 from vocal_analyzer.web.layout_types import DISPLAY_SURFACES, LAYOUT_SURFACES, LayoutBlock
 from vocal_analyzer.web.ui_catalog import sanitize_layout
 
@@ -422,19 +420,8 @@ def preferences_from_dict(data: dict[str, object]) -> Preferences:
 
 def load_preferences(path: Path | None = None) -> Preferences:
     """Load preferences, returning defaults on a missing or malformed file."""
-    prefs_path = path or get_preferences_path()
-    if not prefs_path.exists():
-        return Preferences()
-    try:
-        with prefs_path.open("r", encoding="utf-8") as handle:
-            data = json.load(handle)
-    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
-        logger.warning("Failed to read preferences file %s (%s); using defaults.", prefs_path, exc)
-        return Preferences()
-    if not isinstance(data, dict):
-        logger.warning("Preferences file %s is not an object; using defaults.", prefs_path)
-        return Preferences()
-    return preferences_from_dict(data)
+    data = read_preferences(path or get_preferences_path())
+    return Preferences() if data is None else preferences_from_dict(data)
 
 
 def preferences_etag(prefs: Preferences) -> str:
@@ -451,19 +438,13 @@ class PreferencesConflictError(Exception):
     """A conditional write named an entity tag that no longer matches the stored preferences."""
 
 
-def save_preferences(prefs: Preferences, path: Path | None = None) -> Path:
-    """Persist preferences as pretty JSON, creating parent dirs as needed."""
-    prefs_path = path or get_preferences_path()
-    # Crash-safe: a kill or full disk mid-save leaves the previous
-    # preferences.json readable rather than a truncated, unparsable file.
-    atomic_write_text(
-        prefs_path,
-        json.dumps(prefs.to_dict(), indent=2, sort_keys=True) + "\n",
+def save_preferences(
+    prefs: Preferences, path: Path | None = None, *, replace_unparseable: bool = False
+) -> Path:
+    """Persist preferences, preserving a malformed original when replacing it after a patch."""
+    return write_preferences(
+        path or get_preferences_path(), prefs.to_dict(), replace_unparseable=replace_unparseable
     )
-    return prefs_path
-
-
-# The SurfaceDisplayPrefs fields a per-field surface_display patch may name.
 
 
 __all__ = [
