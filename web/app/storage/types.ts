@@ -137,6 +137,8 @@ export interface Checkpoint extends CheckpointIdentity {
   updatedAt: number;
 }
 export interface StoredJob {
+  /** Immutable local blob verified at restore. Never taken from an archive. */
+  rerunAudioId?: string;
   job: Contracts['Job'];
   audioId: string;
   audioType: string;

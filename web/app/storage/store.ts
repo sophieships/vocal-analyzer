@@ -12,7 +12,7 @@ import {
   stageBlob,
 } from './blob-staging';
 import { jobRows, openDatabase, request, transaction, type StoreTransaction } from './database';
-import { getPreferences, patchPreferences } from './preference-rows';
+import { getPreferences, patchPreferences, replaceRecordingReferences } from './preference-rows';
 import { missing, summaryOf, validateProvenance } from './types';
 import { listSummaries } from './session-summaries';
 import { putSetting, updateSetting } from './settings';
@@ -316,6 +316,7 @@ export class BrowserStore implements StoreMembers {
   ): Promise<boolean> {
     const { index: session, stored } = prepareSession(completion);
     let deleted: string[] = [];
+    let referencesChanged = false;
     const saved = await transaction(
       this.database,
       [...SESSION_DELETE_STORES],
@@ -341,6 +342,12 @@ export class BrowserStore implements StoreMembers {
         if (models) row.provenance = validateProvenance({ ...row.provenance, models });
         const rerun = await replaceRerunSource(tx, row, this.now());
         ({ deleted } = rerun);
+        if (deleted.length)
+          referencesChanged = await replaceRecordingReferences(
+            tx,
+            deleted,
+            rerun.discarded ? null : row.sessionId
+          );
         if (rerun.discarded) return true;
         await request(tx.objectStore('analysis_journal').delete(id));
         const fields = carriedFields(row.job.input?.record_id, rerun.heir, consumer);
@@ -371,6 +378,7 @@ export class BrowserStore implements StoreMembers {
         return true;
       }
     );
+    if (referencesChanged) this.changed({ kind: 'preferences', id: 'reference_recordings' });
     if (saved) {
       this.changed({ kind: 'sessions', id: session.id });
       this.changed({ kind: 'jobs', id });
@@ -445,9 +453,16 @@ export class BrowserStore implements StoreMembers {
     return new Blob([await this.blobs.get(row.audioId)], { type: row.audioType });
   }
   async deleteSession(id: string): Promise<void> {
-    await transaction(this.database, [...SESSION_DELETE_STORES], 'readwrite', (tx) =>
-      deleteSessionRows(tx, id, this.now())
+    const changed = await transaction(
+      this.database,
+      [...SESSION_DELETE_STORES],
+      'readwrite',
+      async (tx) => {
+        await deleteSessionRows(tx, id, this.now());
+        return replaceRecordingReferences(tx, [id], null);
+      }
     );
+    if (changed) this.changed({ kind: 'preferences', id: 'reference_recordings' });
     this.changed({ kind: 'sessions', id });
     this.changed({ kind: 'jobs' });
     await this.collectGarbage();

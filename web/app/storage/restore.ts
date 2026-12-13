@@ -24,10 +24,12 @@ import { currentSessionRow } from './session-provenance';
 import { SESSION_DELETE_STORES, deleteSessionRows } from './session-delete';
 import { RECORD_KEY_PREFIX, summaryOf, tombstoneKey } from './types';
 import type { BrowserStore, PreferencesSnapshot, StoredJob } from './types';
+import { EXPIRED, JOURNAL_KEY, readJournal, type RestoreJournal } from './restore-journal';
 import { readArchive } from './archive-format';
 import { copySetting, readSetting, same } from './restore-settings';
 import {
   plan,
+  verifyAudio,
   restoredPreferences,
   summary,
   type RestorePlan,
@@ -40,28 +42,6 @@ type AppConfig = Contracts['AppConfig'];
 export interface RestoreUndo {
   removed: { recordings: number; practice_records: number; speaker_references: number };
   kept: string[];
-}
-
-const JOURNAL_KEY = 'last-restore';
-/** How long after a restore its undo is allowed: the 8 s undo bar plus margin for a slow request. */
-const RESTORE_UNDO_WINDOW_S = 60;
-/** Version 1 of the journal. A reader refuses any other version (ADR 0003). */
-interface RestoreJournal {
-  version: 1;
-  created_at: string;
-  /** When the restore's transaction ran; absent on journals written before the undo window. */
-  applied_at?: string;
-  sessions: string[];
-  /** Unfinished analyses, by job id. */
-  jobs: string[];
-  practice_records: string[];
-  references: Array<{ name: string; created_at: string }>;
-  /** `preferences.<section>` and `settings.<name>`, as the summary names them. */
-  replaced: string[];
-  /** The saved preferences row's value before and after the restore. */
-  preferences: { before: Preferences; after: Preferences };
-  /** `stored` is whether this device had saved its config; `before` is the config in effect either way. */
-  config: { stored: boolean; before: AppConfig; after: AppConfig };
 }
 
 const NOT_ANALYZED = {
@@ -115,6 +95,8 @@ async function apply(
   // error, which Studio's library shows as a Couldn't finish row with Try again; take recovery looks for held
   // jobs only at startup, so a held one would stay hidden until a reload.
   for (const row of acceptedJobs) {
+    const sourceId = row.provenance.rerun_of;
+    const source = sourceId ? await request(tx.objectStore('sessions').get(sourceId)) : undefined;
     const job =
       row.job.status === 'error'
         ? row.job
@@ -125,6 +107,7 @@ async function apply(
           ...row,
           job,
           audioId: staged.get(row.audioId)!,
+          rerunAudioId: source?.audioId ?? undefined,
           generation: 0,
           owner: null,
           leaseUntil: 0,
@@ -188,10 +171,10 @@ async function apply(
   await request(prefs.put(journal, JOURNAL_KEY));
 }
 
-function changedEverything(store: BrowserStore) {
+function notifyRestore(store: BrowserStore, preferencesChanged: boolean) {
   store.changed({ kind: 'sessions' });
   store.changed({ kind: 'jobs' });
-  store.changed({ kind: 'preferences' });
+  if (preferencesChanged) store.changed({ kind: 'preferences' });
   store.changed({ kind: 'settings' });
 }
 
@@ -207,9 +190,10 @@ export async function restoreArchive(
 ): Promise<RestoreSummary> {
   const { manifest, artifacts } = await readArchive(blob);
   const duplicates = options.duplicates ?? 'error';
+  const audio = await verifyAudio(store, manifest, duplicates);
   if (options.dryRun) {
     return transaction(store.database, [...RESTORE_STORES], 'readonly', async (tx) =>
-      summary(await plan(tx, manifest, duplicates), true, manifest)
+      summary(await plan(tx, manifest, duplicates, audio), true, manifest)
     );
   }
   const staged = new Map<string, string>();
@@ -221,38 +205,21 @@ export async function restoreArchive(
       [...RESTORE_STORES],
       'readwrite',
       async (tx) => {
-        const planned = await plan(tx, manifest, duplicates);
+        const planned = await plan(tx, manifest, duplicates, audio);
         await apply(tx, store, planned, staged);
         return summary(planned, false, manifest);
       }
     );
     published = true;
-    changedEverything(store);
+    notifyRestore(
+      store,
+      result.replaced.some((name) => name.startsWith('preferences.'))
+    );
     return result;
   } catch (error) {
     if (!published) await store.discardStaged([...staged.values()]);
     throw error;
   }
-}
-
-const EXPIRED = 'expired';
-
-/** The journal to undo, or EXPIRED when its undo window has passed at `now`. */
-function readJournal(value: unknown, now: number): RestoreJournal | typeof EXPIRED {
-  if (value === undefined)
-    throw new ApplicationError('RESTORE_UNDO_UNAVAILABLE', 'There is no restore to undo.', 404);
-  if ((value as { version?: unknown }).version !== 1) {
-    throw new ApplicationError(
-      'RESTORE_UNDO_UNAVAILABLE',
-      'This restore was made by a newer version of the app, so it cannot be undone here.',
-      409
-    );
-  }
-  const journal = value as RestoreJournal;
-  const appliedAt = journal.applied_at === undefined ? NaN : Date.parse(journal.applied_at);
-  return Number.isNaN(appliedAt) || now - appliedAt > RESTORE_UNDO_WINDOW_S * 1000
-    ? EXPIRED
-    : journal;
 }
 
 /** Undoes the last restore: removes what it added and puts back the preferences and settings it replaced, except one changed since. */
@@ -330,7 +297,8 @@ export async function undoRestore(store: BrowserStore): Promise<RestoreUndo> {
         }
       }
       const restored = await restoredPreferences(tx, validatePreferences(value));
-      if (!same(restored, preferences)) {
+      const preferencesChanged = !same(restored, preferences);
+      if (preferencesChanged) {
         await request(
           prefs.put(
             {
@@ -345,7 +313,7 @@ export async function undoRestore(store: BrowserStore): Promise<RestoreUndo> {
         await request(settings.delete('app-config'));
       else if (!same(config, stored)) await request(settings.put(config, 'app-config'));
       await request(prefs.delete(JOURNAL_KEY));
-      return { removed, kept };
+      return { removed, kept, preferencesChanged };
     }
   );
   if (result === EXPIRED)
@@ -354,7 +322,7 @@ export async function undoRestore(store: BrowserStore): Promise<RestoreUndo> {
       'This restore is kept and can no longer be undone.',
       409
     );
-  changedEverything(store);
+  notifyRestore(store, result.preferencesChanged);
   await store.collectGarbage();
-  return result;
+  return { removed: result.removed, kept: result.kept };
 }

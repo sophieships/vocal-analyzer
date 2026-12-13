@@ -66,7 +66,7 @@ export function createBrowserAnalysis(
         );
       }, 20_000);
       let task = analysisTask(id, claim, ctx.identity);
-      const edited = await editToAnalyze(store, claim.job, claim.provenance.rerun_of);
+      const edited = await editToAnalyze(store, claim.job, claim.sourceId);
       const takenAt = new Date(store.now()).toISOString();
       if (edited) task.editedTranscript = edited;
       {
@@ -96,7 +96,7 @@ export function createBrowserAnalysis(
           );
         if (journal && !task.checkpoint) task.persist = (blob) => journal.save('stage1', blob);
       }
-      const sourceId = claim.provenance.rerun_of;
+      const sourceId = claim.sourceId;
       if (sourceId) {
         const summary = await store.read<StoredSessionSummary>('session_summaries', sourceId);
         if (summary) task.previousReading = summary.reading;

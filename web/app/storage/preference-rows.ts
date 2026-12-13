@@ -7,6 +7,7 @@ import { ApplicationError } from '../application/contracts';
 import type { Contracts } from '../application/contracts';
 import { request, transaction, type StoreTransaction } from './database';
 import { validateJson } from './archive-format';
+import { same } from './restore-settings';
 import {
   applyPreferencesPatch,
   validatePreferences,
@@ -24,19 +25,20 @@ export async function getPreferences(store: BrowserStore): Promise<PreferencesSn
 /** Keep the recording selected when re-analysis replaces its session, or remove all its links. */
 export async function replaceRecordingReferences(
   tx: StoreTransaction,
-  id: string,
+  ids: string[],
   replacement: string | null
-): Promise<void> {
+): Promise<boolean> {
   const prefs = tx.objectStore('preferences');
   const current = await request(prefs.get('current'));
-  if (!current?.value.reference_recordings) return;
+  if (!current?.value.reference_recordings) return false;
   const references = current.value.reference_recordings;
-  const changes = Object.keys(references).filter((goal) => references[goal] === id);
-  if (!changes.length) return;
+  const changes = Object.keys(references).filter((goal) => ids.includes(references[goal]));
+  if (!changes.length) return false;
   const value = applyPreferencesPatch(current.value, {
     reference_recordings: Object.fromEntries(changes.map((goal) => [goal, replacement])),
   });
   await request(prefs.put({ revision: current.revision + 1, value }, 'current'));
+  return true;
 }
 
 export async function patchPreferences(
@@ -68,11 +70,12 @@ export async function patchPreferences(
           );
       }
       const value = validatePreferences(applyPreferencesPatch(snapshot.value, patch));
+      if (same(value, snapshot.value)) return snapshot;
       const next = { revision: snapshot.revision + 1, value };
       await request(prefs.put(next, 'current'));
       return next;
     }
   );
-  store.changed({ kind: 'preferences' });
+  if (result.revision !== expectedRevision) store.changed({ kind: 'preferences' });
   return result;
 }

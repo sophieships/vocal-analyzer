@@ -27,7 +27,10 @@ export interface Artifact {
 export type ArchivedJob = Pick<
   StoredJob,
   'job' | 'audioId' | 'audioType' | 'provenance' | 'sessionId'
->;
+> & {
+  /** UTC rerun request time. Older installed archives kept only the take date. */
+  requested_at?: string;
+};
 export const RESULT_MEDIA_TYPE = 'application/json';
 /** A version-4 session row: the report is the artifact `resultId` names, not `session.result`; a session saved without an analysis names none. */
 export type ArchivedSession = Omit<LegacySessionRow, 'session'> & {
@@ -209,6 +212,22 @@ export async function readArchive(
     if (!row || typeof row !== 'object') invalid('Backup recording metadata is invalid.');
     validate('Job', row.job);
     validateProvenance(row.provenance);
+    if (row.provenance.rerun_of) {
+      // Only the browser used created_at for the request in older backups.
+      if (row.requested_at === undefined && row.provenance.runtime.id !== 'installed')
+        row.requested_at = row.job.created_at;
+      if (row.requested_at !== undefined) {
+        const date = row.requested_at;
+        if (
+          typeof date !== 'string' ||
+          !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:[.]\d{1,6})?(?:Z|[+]00:00)$/.test(date) ||
+          date.startsWith('0000') ||
+          !Number.isFinite(Date.parse(date)) ||
+          new Date(date).toISOString().slice(0, 19) !== date.slice(0, 19)
+        )
+          invalid('Invalid rerun request date.');
+      }
+    }
     // A retry analyzes with the job's saved config and preferences (application/browser.ts).
     validate('AppConfig', row.provenance.config);
     validate('Preferences', row.provenance.profile.preferences);

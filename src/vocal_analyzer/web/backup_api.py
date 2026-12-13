@@ -19,7 +19,6 @@ import asyncio
 import json
 import logging
 import sqlite3
-import threading
 from collections.abc import AsyncIterator, Callable
 from datetime import UTC, datetime
 from pathlib import Path
@@ -50,6 +49,7 @@ from vocal_analyzer.storage.enrollments import list_enrollments
 from vocal_analyzer.storage.job_rows import Job, JobReadError, JobStatus
 from vocal_analyzer.storage.jobs import JobStore
 from vocal_analyzer.storage.practice_db import PracticeHistoryUnreadableError
+from vocal_analyzer.storage.restore_journal import backup_lock
 from vocal_analyzer.storage.saved_report import read_report
 from vocal_analyzer.storage.session_embeddings import load_session_embedding
 from vocal_analyzer.web import analysis_runtime, transcript_api
@@ -93,8 +93,6 @@ EMBEDDINGS_KEY = "speaker-embeddings"
 REFERENCES_KEY = "speaker-references"
 _PAGE = 200
 _CHUNK = 1024 * 1024
-# Held from the start of an export until its response ends; restore takes it too.
-backup_lock = threading.Lock()
 _UNFINISHED: tuple[JobStatus, ...] = ("held", "queued", "analyzing", "transcribing", "error")
 
 
@@ -122,7 +120,11 @@ def _job_row(
 ) -> dict[str, Any]:
     """An unfinished analysis as the browser keeps it: the job and what a retry analyzes with."""
     settings = {k: v for k, v in job.input.items() if k not in JOB_CONTEXT_KEYS}
-    record_id = job.input.get("record_id")
+    job_input: dict[str, Any] = {"settings": settings}
+    if record_id := job.input.get("record_id"):
+        job_input["record_id"] = record_id
+    if job.input.get("rerun_of") and job.input.get("transcript_source") in ("edited", "whisper"):
+        job_input["transcript_source"] = job.input["transcript_source"]
     profile = profile_view(profile_for(settings.get("goal_profile") or config["goal_profile"]))
     hashes = {k: job.input[k] for k in ("input_sha256", "rerun_of") if k in job.input}
     return {
@@ -136,9 +138,10 @@ def _job_row(
             "timestamp": job.created_at,
             "filename": job.filename,
             "label": job.label,
-            "input": {"settings": settings, **({"record_id": record_id} if record_id else {})},
+            "input": job_input,
             "error": _error(job),
         },
+        **({"requested_at": job.input["requested_at"]} if "requested_at" in job.input else {}),
         "audioId": recording[0],
         "audioType": recording[1],
         "sessionId": job.id,

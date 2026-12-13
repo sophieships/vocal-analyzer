@@ -8,6 +8,7 @@ import type { Contracts, ErrorInfo } from '../application/contracts';
 import { APP_CANCELED } from '../shared/cancellation';
 import { validateProvenance } from './types';
 import { jobRows, request, transaction } from './database';
+import { checkRerunSource } from './session-delete';
 import { holdLock } from '../shared/web-locks';
 import type { AnalysisProvenance, BrowserStore, StoredJob } from './types';
 
@@ -31,6 +32,7 @@ export async function claimJob(
   leaseMs = 60_000
 ): Promise<{
   job: Contracts['Job'];
+  sourceId?: string;
   generation: number;
   audio: Blob;
   provenance: AnalysisProvenance;
@@ -46,24 +48,31 @@ export async function claimJob(
     : async () => {};
   if (!release) return null;
   let row: StoredJob | null;
+  let sourceId: string | undefined;
   try {
-    row = await transaction(store.database, ['jobs', 'tombstones'], 'readwrite', async (tx) => {
-      const jobs = tx.objectStore('jobs');
-      const current = await request(jobs.get(id));
-      if (
-        !current ||
-        !['queued', 'analyzing', 'transcribing'].includes(current.job.status) ||
-        (current.owner && current.leaseUntil > store.now()) ||
-        (await request(tx.objectStore('tombstones').get(current.sessionId)))
-      )
-        return null;
-      current.generation += 1;
-      current.owner = owner;
-      current.leaseUntil = store.now() + leaseMs;
-      current.job.status = 'analyzing';
-      await request(jobs.put(current, id));
-      return current;
-    });
+    row = await transaction(
+      store.database,
+      ['jobs', 'tombstones', 'sessions'],
+      'readwrite',
+      async (tx) => {
+        const jobs = tx.objectStore('jobs');
+        const current = await request(jobs.get(id));
+        if (
+          !current ||
+          !['queued', 'analyzing', 'transcribing'].includes(current.job.status) ||
+          (current.owner && current.leaseUntil > store.now()) ||
+          (await request(tx.objectStore('tombstones').get(current.sessionId)))
+        )
+          return null;
+        sourceId = (await checkRerunSource(tx, current)).ownerId;
+        current.generation += 1;
+        current.owner = owner;
+        current.leaseUntil = store.now() + leaseMs;
+        current.job.status = 'analyzing';
+        await request(jobs.put(current, id));
+        return current;
+      }
+    );
   } catch (error) {
     await release();
     throw error;
@@ -76,6 +85,7 @@ export async function claimJob(
   try {
     return {
       job: validate('Job', row.job),
+      sourceId,
       generation: row.generation,
       audio: new Blob([await store.blobs.get(row.audioId)], { type: row.audioType }),
       provenance: validateProvenance(row.provenance),

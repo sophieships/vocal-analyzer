@@ -194,13 +194,13 @@ class JobStore(JobStorage):
         )
         return {row["record_id"]: row["id"] for row in rows}
 
-    def reruns_with_saved_source(self) -> builtins.list[str]:
-        """The done re-runs whose source session is still saved (done and labeled), oldest
-        finish first: each still owes the replacement of ADR 0004."""
+    def pending_rerun_groups(self) -> builtins.list[str]:
+        """One job per unresolved group. The worker compares all their request times."""
         rows = self._connect().execute(
-            "SELECT rerun.id FROM jobs AS rerun JOIN jobs AS source ON source.id = rerun.rerun_of "
-            "WHERE rerun.status = 'done' AND source.status = 'done' "
-            "AND source.label IS NOT NULL ORDER BY rerun.updated_at, rerun.id"
+            "SELECT min(r.id) AS id FROM jobs r LEFT JOIN jobs s ON s.id = r.rerun_of "
+            "AND s.status = 'done' AND s.label IS NOT NULL "
+            "WHERE r.status = 'done' AND r.rerun_of IS NOT NULL GROUP BY r.rerun_of "
+            "HAVING count(s.id) > 0 OR count(*) > 1"
         )
         return [row["id"] for row in rows]
 

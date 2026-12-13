@@ -8,7 +8,11 @@ from datetime import UTC, datetime
 import pytest
 
 from tests.helpers.web_api import _enter_analysis_patches, _session_items
+from tests.test_web.conftest import AnalysisExecutor, analysis_client
+from tests.test_web.installed_backup_fixture import browser_import, isolate, restore, seed
+from tests.test_web.test_backup_restore import _rewrite
 from vocal_analyzer.storage.backup_archive import read_archive
+from vocal_analyzer.storage.edited_transcripts import load_edited_transcript
 from vocal_analyzer.storage.job_rows import Job
 from vocal_analyzer.web import analysis_runtime, job_maintenance
 from vocal_analyzer.web.practice_records import append_practice_record
@@ -139,3 +143,76 @@ def test_a_records_newest_analysis_of_one_recording_date_is_the_one_analysed_lat
         store.create(job)
 
     assert store.analyses_by_record() == {"rec": "a-rerun"}
+
+
+@pytest.mark.requires_node
+@pytest.mark.live_python
+@pytest.mark.parametrize("newer_first", [True, False])
+def test_pending_requests_round_trip_through_browser_and_installed(
+    tmp_path, monkeypatch, newer_first
+):
+    source = isolate(monkeypatch, tmp_path / "source")
+    seed(source)
+    source.store.update("session1", created_at=TAKEN)
+    archive = tmp_path / "installed.vab"
+    with analysis_client(source.store, AnalysisExecutor()) as client:
+        ids = []
+        for fraction in ("123451", "123452"):
+            moment = f"2026-10-30T19:53:00.{fraction}+00:00"
+            monkeypatch.setattr("vocal_analyzer.web.sessions_api.utc_now", lambda t=moment: t)
+            response = client.post(
+                "/api/v1/sessions/session1/jobs", data={"transcript_source": "edited"}
+            )
+            assert response.status_code == 200, response.text
+            ids.append(response.json()["job_id"])
+        archive.write_bytes(client.get("/api/v1/backup").content)
+
+    older, newer = ids
+    order = (newer, older) if newer_first else (older, newer)
+    exported = tmp_path / "browser.vab"
+    browser = browser_import(archive, replay=(exported, *order))
+    (kept,) = browser["sessions"]
+    assert (kept["id"], kept["timestamp"], kept["audio"]) == (newer, TAKEN, 1000)
+    assert kept["recordId"] == "rec-1"
+    assert [word[0] for word in kept["edited"]] == ["hi", "there"]
+
+    target = isolate(monkeypatch, tmp_path / "target")
+    with analysis_client(target.store) as client, ExitStack() as stack:
+        assert restore(client, exported.read_bytes()).status_code == 200
+        _enter_analysis_patches(stack)
+        for job_id in order:
+            response = client.post(f"/api/v1/jobs/{job_id}/analyze")
+            assert response.status_code == 202, response.text
+    winner = target.store.get(newer)
+    assert winner is not None and winner.created_at == TAKEN
+    assert target.store.get(older) is None
+    assert target.store.analyses_by_record() == {"rec-1": newer}
+    assert target.store.resolve_audio_path(newer, winner.audio_path).read_bytes() == b"\x01" * 1000
+    assert [word.text for word in load_edited_transcript(target.store, newer).words] == [
+        "hi",
+        "there",
+    ]
+
+
+def test_legacy_installed_request_has_no_request_time_and_invalid_time_is_rejected(
+    tmp_path, monkeypatch
+):
+    source = isolate(monkeypatch, tmp_path / "source")
+    seed(source)
+    with analysis_client(source.store, AnalysisExecutor()) as client:
+        retry = client.post("/api/v1/sessions/session1/jobs").json()["job_id"]
+        backup = client.get("/api/v1/backup").content
+
+    def legacy(manifest):
+        row = next(row for row in manifest["jobs"] if row["job"]["id"] == retry)
+        del row["requested_at"]
+        return row
+
+    def invalid(manifest):
+        legacy(manifest)["requested_at"] = "2026-02-31T00:00:00Z"
+
+    target = isolate(monkeypatch, tmp_path / "target")
+    with analysis_client(target.store) as client:
+        assert restore(client, _rewrite(backup, invalid)).status_code == 422
+        assert restore(client, _rewrite(backup, legacy)).status_code == 200
+        assert "requested_at" not in target.store.get(retry).input
