@@ -1,8 +1,10 @@
 // Restores the backup file named by argv[2] into a fresh browser store and prints what the restore
 // reported and what the store then holds as JSON. tests/test_web/test_backup_export.py runs it on a backup the installed app
 // exported, so the browser version's own reader (web/app/storage/archive-format.ts) judges the file.
-import { readFileSync } from 'node:fs';
-import { setup } from './browser-store-fixture';
+import assert from 'node:assert/strict';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { editToAnalyze } from '../../web/app/application/browser-transcript';
+import { setup, session } from './browser-store-fixture';
 import { restoreArchive } from '../../web/app/storage/restore';
 
 async function main(): Promise<void> {
@@ -11,6 +13,29 @@ async function main(): Promise<void> {
     target.store,
     new Blob([readFileSync(process.argv[2])])
   );
+  if (process.argv[3]) {
+    const { store } = target;
+    writeFileSync(
+      process.argv[3],
+      new Uint8Array(await (await store.exportArchive()).arrayBuffer())
+    );
+    for (const id of process.argv.slice(4)) {
+      await store.submitHeldJob(id);
+      const claim = await store.claimJob(id, 'tab');
+      assert.ok(claim);
+      const edit = await editToAnalyze(store, claim.job, claim.sourceId);
+      assert.deepEqual(
+        edit?.words.map((word) => word.text),
+        ['hi', 'there']
+      );
+      assert.ok(claim.job.timestamp);
+      await store.completeJob(id, claim.generation, 'tab', {
+        ...session(id),
+        timestamp: claim.job.timestamp,
+      });
+      await claim.release();
+    }
+  }
   const sessions = [];
   const summaries = new Map(
     (await target.store.listSessionSummaries()).map(({ summary }) => [summary.id, summary])
@@ -20,6 +45,7 @@ async function main(): Promise<void> {
     sessions.push({
       id,
       label: row.session.label,
+      ...(process.argv[3] ? { timestamp: row.session.timestamp } : {}),
       has_audio: row.session.has_audio,
       has_analysis: summaries.get(id)?.has_analysis ?? null,
       recordId: row.recordId ?? null,

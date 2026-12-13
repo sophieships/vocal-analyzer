@@ -5,8 +5,10 @@ from __future__ import annotations
 import sqlite3
 from collections.abc import Callable
 from pathlib import Path
+from unittest.mock import patch
 
 import pytest
+from fastapi.testclient import TestClient
 
 from tests.helpers.web_api import (
     _corrupt_job_result,
@@ -16,6 +18,7 @@ from tests.helpers.web_api import (
 )
 from vocal_analyzer.storage import deleted_jobs
 from vocal_analyzer.web import analysis_runtime, sessions_api
+from vocal_analyzer.web.app import create_app
 
 
 def test_delete_session_removes_record_and_files(client, tmp_path):
@@ -59,6 +62,30 @@ def test_deleting_a_reference_clears_every_link_to_it_across_goals(client):
     assert client.get(route).json()["reference_recordings"] == {}
 
 
+def test_startup_retries_a_failed_reference_clear_only_for_confirmed_deletes(client):
+    store = analysis_runtime._get_job_store()
+    route = "/api/v1/preferences"
+    links = {
+        "custom_tracking_only": "deleted",
+        "feminine_reference": "kept",
+        "androgynous_reference": "missing",
+    }
+    for session in links.values():
+        _seed_job(session, status="done")
+    assert client.patch(route, json={"reference_recordings": links}).status_code == 200
+    store.delete("missing", remember=False)
+    with patch("vocal_analyzer.web.preferences_patch.save_preferences", side_effect=OSError):
+        assert client.delete("/api/v1/sessions/deleted").status_code == 204
+
+    assert store.get("deleted") is None
+    assert client.get(route).json()["reference_recordings"] == links
+    with TestClient(create_app(job_store=store)) as restarted:
+        assert restarted.get(route).json()["reference_recordings"] == {
+            "feminine_reference": "kept",
+            "androgynous_reference": "missing",
+        }
+
+
 def test_delete_session_wraps_corrupt_result(client):
     _seed_job("session-1", status="done", result={"analysis": {}})
     _corrupt_job_result("session-1")
@@ -83,7 +110,7 @@ def test_delete_session_retains_row_when_the_database_write_fails(
 
     store = analysis_runtime._get_job_store()
 
-    def failing_delete(job_id: str, status: str, *, remember: bool = False) -> bool:
+    def failing_delete(job_id: str, status: str, *, by_user: bool = False) -> bool:
         raise sqlite3.OperationalError("simulated locked database")
 
     monkeypatch.setattr(store, "delete_if_status", failing_delete)

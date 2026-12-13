@@ -50,6 +50,7 @@ export interface BrowserContext extends BrowserAnalysisContext {
   dispose?(): void;
 }
 export interface BrowserApplication extends ApplicationOperations {
+  watchRecordingReferences(listener: () => void): () => void;
   dispose(): void;
 }
 const unavailable = (feature: string) =>
@@ -108,6 +109,7 @@ export function createBrowserApplication(
     publish,
     emit
   );
+  const referenceListeners = new Set<() => void>();
   let unsubscribe: (() => void) | undefined;
   // Operations reject with the same context error; this reports failures of the startup work itself.
   ready
@@ -120,6 +122,8 @@ export function createBrowserApplication(
           (change.kind === 'settings' && change.id === 'app-config')
         )
           exercises.clear();
+        if (change.kind === 'preferences' && change.id === 'reference_recordings')
+          for (const listener of referenceListeners) listener();
         if (change.kind === 'jobs') {
           for (const id of change.id ? [change.id] : listeners.keys()) void publish(id);
         }
@@ -230,6 +234,10 @@ export function createBrowserApplication(
         liveMaxSeconds: LIVE_MAX_SECONDS,
         optional: (await operations.getConfig()).capabilities,
       };
+    },
+    watchRecordingReferences(listener) {
+      referenceListeners.add(listener);
+      return () => referenceListeners.delete(listener);
     },
     async getPreferences() {
       const { snapshot, value } = await readPreferences();
@@ -479,6 +487,7 @@ export function createBrowserApplication(
       for (const controller of active.values()) controller.abort(APP_CANCELED);
       current?.runtime.dispose();
       current?.dispose?.();
+      referenceListeners.clear();
       listeners.clear();
     },
   };

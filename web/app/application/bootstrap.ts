@@ -32,5 +32,7 @@ export function installDevice(
 ): void {
   device = operations ? async () => operations : null;
 }
-export let application: ApplicationOperations & Partial<Pick<BrowserApplication, 'dispose'>> =
-  withSampleRecording(browserApplication ?? createHttpApplication());
+export let application: ApplicationOperations &
+  Partial<Pick<BrowserApplication, 'dispose' | 'watchRecordingReferences'>> = withSampleRecording(
+  browserApplication ?? createHttpApplication()
+);

@@ -94,10 +94,6 @@ WRITERS_UNDER_DATA_DIR: dict[tuple[str, str, str], tuple[int, str]] = {
         1,
         "uploads write into the job store's staging path (jobs_api passes a job's audio path)",
     ),
-    ("web/sessions_api.py", "rerun_session", "shutil.copy2"): (
-        1,
-        "copying a session's audio into a rerun job moves into the job store",
-    ),
     ("web/analysis_runtime.py", "submit_analysis_job_from_audio", "locked_file"): (
         1,
         "the take-finalization lock under the data root moves into the job store",

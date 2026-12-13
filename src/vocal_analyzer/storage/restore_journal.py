@@ -21,9 +21,10 @@ is undone by writing each file's text back (``legacy_files``).
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from threading import Lock
 from typing import Any, Literal
 
 from vocal_analyzer.storage.atomic import atomic_write_text
@@ -32,6 +33,9 @@ JOURNAL_NAME = "last-restore.json"
 JournalStatus = Literal["applying", "applied"]
 JOURNAL_VERSION = 2
 RESTORE_UNDO_WINDOW_S = 60
+# Held throughout export, restore and Undo. A replacement takes it before the
+# preferences lock so Undo cannot act on a stale list of imported recordings.
+backup_lock = Lock()
 
 
 def clock() -> datetime:
@@ -175,3 +179,24 @@ def read_journal(data_root: Path) -> RestoreJournal | None:
 
 def clear_journal(data_root: Path) -> None:
     journal_path(data_root).unlink(missing_ok=True)
+
+
+def protect_replacement(data_root: Path, retired: set[str], winner: str) -> None:
+    """A retry inherits local ownership before any local recording is retired."""
+    journal = read_journal(data_root)
+    if journal is None or journal.undo_expired(clock()):
+        return
+    if journal.status == "applying":
+        raise ValueError("An interrupted restore must be rolled back first.")
+    jobs = journal.jobs
+    if winner in jobs and retired.difference(jobs):
+        jobs = tuple(job for job in jobs if job != winner)
+    changed = jobs != journal.jobs
+    for snapshot in (journal.preferences_before, journal.preferences_after):
+        references = snapshot.get("reference_recordings", {})
+        for goal, recording in references.items():
+            if recording in retired:
+                references[goal] = winner
+                changed = True
+    if changed:
+        write_journal(data_root, replace(journal, jobs=jobs))

@@ -20,10 +20,8 @@ from tests.helpers.web_api import (
     _session_items,
     _upload_with_analysis,
 )
-from vocal_analyzer.web import (
-    analysis_runtime,
-    sessions_api,
-)
+from vocal_analyzer.storage import job_storage
+from vocal_analyzer.web import analysis_runtime
 
 RECORD_ID = "5e3a1c2d-0000-4000-8000-000000000001"
 
@@ -117,7 +115,7 @@ def test_rerun_session_copy_failure_returns_envelope(client, monkeypatch):
     def _fail_copy(*args, **kwargs):
         raise OSError("disk full")
 
-    monkeypatch.setattr(sessions_api.shutil, "copy2", _fail_copy)
+    monkeypatch.setattr(job_storage.shutil, "copy2", _fail_copy)
 
     resp = client.post(
         f"/api/v1/sessions/{session_id}/jobs",
@@ -433,7 +431,7 @@ def test_rerun_reserves_full_id_before_copying_audio(client, monkeypatch):
         seen.append(job_id)
         raise OSError("disk full")
 
-    monkeypatch.setattr(sessions_api.shutil, "copy2", inspect_copy)
+    monkeypatch.setattr(job_storage.shutil, "copy2", inspect_copy)
     response = client.post("/api/v1/sessions/rerun-source/jobs")
     assert response.status_code == 500
     assert len(seen) == 1

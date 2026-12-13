@@ -52,6 +52,7 @@ from vocal_analyzer.web.errors import (
     format_pydantic_message,
 )
 from vocal_analyzer.web.realtime_start import take_label
+from vocal_analyzer.web.rerun_completion import restored_retry
 
 jobs_router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -398,21 +399,16 @@ async def get_audio(job_id: str) -> Response:
     return audio_response(job, audio_path)
 
 
-# Statuses this endpoint may submit for analysis: a held realtime take (the
-# Save decision) or an errored analysis the user asks to retry. Both
-# have a finalized WAV and stored settings and no worker touching the job, so
-# the flip to ``queued`` is safe. Everything else (queued/analyzing/done) is
-# already past this gate.
 _SUBMITTABLE_STATUSES: frozenset[str] = frozenset({"held", "error"})
 
-#: Keys a job's ``input`` carries beside its analysis settings: the practice
-#: record a take belongs to, and for a rerun the original session, its input
-#: hash and whether it analyses Whisper's words or the edited ones, which a
-#: retried rerun keeps (ADR 0004), and when it took the edited words.
+#: Practice and rerun ownership travel separately from analysis settings (ADR 0004).
 JOB_CONTEXT_KEYS: frozenset[str] = frozenset(
     {
         "record_id",
         "rerun_of",
+        "rerun_sha256",
+        "rerun_state",
+        "replaced_source",
         "input_sha256",
         "transcript_source",
         "transcript_taken_at",
@@ -476,6 +472,12 @@ async def analyze_held_job(job_id: str) -> JSONResponse:
 
     require_audio_suffix(audio_path)
 
+    edit_source = job.input.get("rerun_of")
+    if "rerun_sha256" in job.input:
+        job, edit_source = await asyncio.to_thread(
+            restored_retry, analysis_runtime._get_job_store(), job
+        )
+
     try:
         settings = AnalysisSettings(
             **{key: value for key, value in job.input.items() if key not in JOB_CONTEXT_KEYS}
@@ -486,12 +488,12 @@ async def analyze_held_job(job_id: str) -> JSONResponse:
                 plan, rerun_of=job.input["rerun_of"], input_sha256=job.input["input_sha256"]
             )
         retried_input = job.input
-        if job.input.get("transcript_source") == "edited":
+        if edit_source and job.input.get("transcript_source") == "edited":
             # The source session keeps its edited transcript until a rerun completes, and
             # the retry takes its words again now.
             plan = replace(
                 plan,
-                edited_transcript=transcript_api.rerun_transcript_edit(job.input["rerun_of"]),
+                edited_transcript=transcript_api.rerun_transcript_edit(edit_source),
             )
             retried_input = {**job.input, "transcript_taken_at": utc_now()}
     except (TypeError, ValueError, ValidationError) as exc:

@@ -57,6 +57,7 @@ from vocal_analyzer.web.job_maintenance import (
 )
 from vocal_analyzer.web.jobs_api import jobs_router
 from vocal_analyzer.web.practice_api import practice_router
+from vocal_analyzer.web.preferences_patch import clear_deleted_references
 from vocal_analyzer.web.realtime_api import REALTIME_WS_PATH, realtime_router
 from vocal_analyzer.web.references_api import references_router
 from vocal_analyzer.web.restore_recovery import settle_restore_journal
@@ -395,6 +396,7 @@ def create_app(
         await asyncio.to_thread(settle_goal_profile)
         await asyncio.to_thread(reconcile_abandoned_jobs)
         await asyncio.to_thread(finish_rerun_replacements, analysis_runtime._get_job_store())
+        await asyncio.to_thread(clear_deleted_references, analysis_runtime._get_job_store())
         await asyncio.to_thread(prune_errored_jobs)
         await asyncio.to_thread(date_reruns_by_their_takes)
 

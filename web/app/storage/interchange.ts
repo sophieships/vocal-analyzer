@@ -107,7 +107,10 @@ export async function exportArchive(store: BrowserStore, ids?: string[]): Promis
         .filter((row) => row.job.status !== 'done')
         // A stored job can hold properties set to undefined (an error without details), which JSON omits.
         .map(({ job, audioId, audioType, provenance, sessionId }) => ({
-          job: JSON.parse(JSON.stringify(job)) as ArchivedJob['job'],
+          job: JSON.parse(
+            JSON.stringify({ ...job, created_at: job.created_at ?? job.timestamp })
+          ) as ArchivedJob['job'],
+          ...(provenance.rerun_of && job.created_at ? { requested_at: job.created_at } : {}),
           audioId,
           audioType,
           provenance,

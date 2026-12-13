@@ -21,7 +21,7 @@ logger = logging.getLogger(__name__)
 def read_preferences(path: Path) -> dict[str, object] | None:
     """An ordinary read can use defaults even when an update must fail."""
     try:
-        stored, unparseable = read_json_for_rewrite(path, dict)
+        stored, unparseable = read_preferences_for_write(path)
     except OSError as exc:
         logger.warning("Failed to read preferences file %s (%s). Using defaults.", path, exc)
         return None
@@ -31,10 +31,15 @@ def read_preferences(path: Path) -> dict[str, object] | None:
 
 
 @contextmanager
-def locked_preferences(path: Path) -> Iterator[tuple[dict[str, object] | None, bool]]:
+def locked_preferences(path: Path) -> Iterator[None]:
     """Keep the strict read, any write and retirement of a replaced recording together."""
     with locked_file(path):
-        yield read_json_for_rewrite(path, dict)
+        yield
+
+
+def read_preferences_for_write(path: Path) -> tuple[dict[str, object] | None, bool]:
+    """Propagate read errors before a rewrite under the preferences lock."""
+    return read_json_for_rewrite(path, dict)
 
 
 def write_preferences(path: Path, data: dict[str, object], *, replace_unparseable: bool) -> Path:

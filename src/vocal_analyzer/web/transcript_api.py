@@ -26,7 +26,8 @@ from vocal_analyzer.storage.edited_transcripts import (
     save_edited_transcript,
 )
 from vocal_analyzer.storage.jobs import JobStore
-from vocal_analyzer.web import analysis_runtime, job_records
+from vocal_analyzer.storage.preferences import locked_preferences
+from vocal_analyzer.web import analysis_runtime, job_records, preferences
 from vocal_analyzer.web.errors import (
     CODE_VALIDATION_FAILED,
     WRITE_GUARD_RESPONSES,
@@ -92,19 +93,20 @@ def _invalid(message: str) -> RaisedApiError:
 
 
 def _put_transcript_sync(session_id: str, typed: list[TypedWord]) -> EditedTranscript:
-    session = job_records.load_saved_session(session_id)
-    store = analysis_runtime._get_job_store()
-    try:
-        edited = apply_transcript_edit(
-            stored_edited_transcript(store, session_id),
-            session.result,
-            [PlacedWord(word.text, word.start, word.end) for word in typed],
-            edited_at=utc_now(),
-        )
-    except ValueError as exc:
-        raise _invalid(str(exc)) from exc
-    save_edited_transcript(store, session_id, edited)
-    return edited
+    with locked_preferences(preferences.get_preferences_path()):
+        session = job_records.load_saved_session(session_id)
+        store = analysis_runtime._get_job_store()
+        try:
+            edited = apply_transcript_edit(
+                stored_edited_transcript(store, session_id),
+                session.result,
+                [PlacedWord(word.text, word.start, word.end) for word in typed],
+                edited_at=utc_now(),
+            )
+        except ValueError as exc:
+            raise _invalid(str(exc)) from exc
+        save_edited_transcript(store, session_id, edited)
+        return edited
 
 
 @transcript_router.put(

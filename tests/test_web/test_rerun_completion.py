@@ -96,9 +96,11 @@ def test_a_failed_reference_write_leaves_the_source_for_the_next_boot(client):
 
     assert {s["id"] for s in _session_items(client)} == {source, rerun}
     assert client.get(route).json()["reference_recordings"] == link
+    _edit(client, source, ["newer", "words"])
     _boot(store)
     assert [s["id"] for s in _session_items(client)] == [rerun]
     assert client.get(route).json()["reference_recordings"] == {"custom_tracking_only": rerun}
+    assert _words(client, rerun) == ["newer", "words"]
 
 
 def test_a_second_boot_changes_nothing(client):
@@ -194,6 +196,104 @@ def _words(client: TestClient, session_id: str) -> list[str]:
     return [w["text"] for w in edited["words"]]
 
 
+def test_boot_preserves_unmarked_legacy_siblings_of_a_missing_source(client, analysis_executor):
+    source = _practice_take(client)
+    first, finish_first = _request_rerun(client, source, analysis_executor)
+    second, finish_second = _request_rerun(client, source, analysis_executor)
+    store = analysis_runtime._get_job_store()
+    with patch.object(analysis_runtime, "replace_rerun_source"):
+        _finish(finish_first)
+        _finish(finish_second)
+    for sibling in (first, second):
+        store.update(sibling, input={"rerun_of": source})
+    store.delete(source, remember=True)
+
+    for _ in range(2):
+        _boot(store)
+        assert {s["id"] for s in _session_items(client)} == {first, second}
+        for sibling in (first, second):
+            assert client.get(f"/api/v1/sessions/{sibling}/audio").status_code == 200
+        assert _deleted() == [source]
+
+
+def test_user_deletion_after_done_cancels_the_pending_replacement(client):
+    source, rerun = _crashed_rerun(client)
+    store = analysis_runtime._get_job_store()
+    with patch(
+        "vocal_analyzer.storage.job_storage.mark_delete_intent", side_effect=[None, OSError]
+    ):
+        assert client.delete(f"/api/v1/sessions/{source}").status_code == 500
+    assert {s["id"] for s in _session_items(client)} == {source, rerun}
+    assert _deleted() == []
+    assert not store.deletion_receipt(source).exists()
+
+    assert client.delete(f"/api/v1/sessions/{source}").status_code == 204
+    for _ in range(2):
+        _boot(store)
+        assert _session_items(client) == []
+        assert _deleted() == sorted([source, rerun])
+
+
+def test_a_restored_request_cannot_retire_a_source_that_changed_before_completion(client):
+    source, rerun = _crashed_rerun(client)
+    store = analysis_runtime._get_job_store()
+    pending = store.get(rerun)
+    owner = store.get(source)
+    digest = store.audio_sha256(pending)
+    assert digest is not None
+    store.update(rerun, input={**pending.input, "rerun_sha256": digest})
+    store.resolve_audio_path(source, owner.audio_path).write_bytes(b"different audio")
+
+    _boot(store)
+    _boot(store)
+
+    assert {s["id"] for s in _session_items(client)} == {source, rerun}
+    assert store.analyses_by_record() == {RECORD_ID: source}
+    assert client.get(f"/api/v1/sessions/{source}/audio").content == b"different audio"
+    assert _words(client, source) == ["hello", "there"]
+    assert _deleted() == []
+
+
+def test_deleting_a_successor_cancels_an_outstanding_sibling(client, analysis_executor):
+    source = _practice_take(client)
+    first, finish_first = _request_rerun(client, source, analysis_executor)
+    second, finish_second = _request_rerun(client, source, analysis_executor)
+    _finish(finish_first)
+    assert client.delete(f"/api/v1/sessions/{first}").status_code == 204
+    _finish(finish_second)
+    _boot(analysis_runtime._get_job_store())
+    assert _session_items(client) == []
+    assert _deleted() == sorted([source, first, second])
+
+
+def test_boot_recovers_from_the_last_intact_owner_after_a_failed_link(client, analysis_executor):
+    source = _practice_take(client)
+    original = client.get(f"/api/v1/sessions/{source}/audio")
+    assert original.status_code == 200
+    route = "/api/v1/preferences"
+    link = {"custom_tracking_only": source}
+    assert client.patch(route, json={"reference_recordings": link}).status_code == 200
+    first, finish_first = _request_rerun(client, source, analysis_executor)
+    second, finish_second = _request_rerun(client, source, analysis_executor)
+    third, finish_third = _request_rerun(client, source, analysis_executor)
+    store = analysis_runtime._get_job_store()
+    _finish(finish_first)
+    with patch.object(store, "link_record", side_effect=OSError):
+        _finish(finish_second)
+    assert _words(client, first) == ["hello", "there"]
+    with patch.object(analysis_runtime, "replace_rerun_source"):
+        _finish(finish_third)
+
+    for _ in range(2):
+        _boot(store)
+        assert [s["id"] for s in _session_items(client)] == [third]
+        assert _deleted() == sorted([source, first, second])
+        assert store.analyses_by_record() == {RECORD_ID: third}
+        assert _words(client, third) == ["hello", "there"]
+        assert client.get(f"/api/v1/sessions/{third}/audio").content == original.content
+        assert client.get(route).json()["reference_recordings"] == {"custom_tracking_only": third}
+
+
 def test_two_reruns_finishing_in_request_order_leave_the_later_request(client, analysis_executor):
     source = _practice_take(client)
     first, first_analysis = _request_rerun(client, source, analysis_executor)
@@ -206,6 +306,32 @@ def test_two_reruns_finishing_in_request_order_leave_the_later_request(client, a
     job = analysis_runtime._get_job_store().get(second)
     assert job is not None
     assert job.input["record_id"] == RECORD_ID
+    assert _words(client, second) == ["hello", "there"]
+    assert _deleted() == sorted([source, first])
+
+
+def test_boot_retries_a_failed_reference_move_after_an_earlier_rerun_replaced_the_source(
+    client, analysis_executor
+):
+    source = _practice_take(client)
+    route = "/api/v1/preferences"
+    link = {"custom_tracking_only": source}
+    assert client.patch(route, json={"reference_recordings": link}).status_code == 200
+    first, finish_first = _request_rerun(client, source, analysis_executor)
+    second, finish_second = _request_rerun(client, source, analysis_executor)
+    store = analysis_runtime._get_job_store()
+    _finish(finish_first)
+    assert [s["id"] for s in _session_items(client)] == [first]
+    with patch("vocal_analyzer.web.preferences_patch.save_preferences", side_effect=OSError):
+        _finish(finish_second)
+        _boot(store)
+
+    assert {s["id"] for s in _session_items(client)} == {first, second}
+    assert client.get(route).json()["reference_recordings"] == {"custom_tracking_only": first}
+    _boot(store)
+    assert [s["id"] for s in _session_items(client)] == [second]
+    assert client.get(route).json()["reference_recordings"] == {"custom_tracking_only": second}
+    assert store.get(second).input["record_id"] == RECORD_ID
     assert _words(client, second) == ["hello", "there"]
     assert _deleted() == sorted([source, first])
 
