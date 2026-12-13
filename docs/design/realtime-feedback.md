@@ -105,11 +105,25 @@ comparisons and saved reports.
 
 ### Live snapshot reference
 
-Practice can freeze one live resonance value as a reference on the resonance gauge: a gray tick at
-the value and, for a value taken from the gauge, a gray arc over how much the reading varied in its
-3-second window. It is neutral: no in-band color, no goal band, no score. The reference holds for
-the page load and is never stored. Its caption starts "Live snapshot reference" and names the vowel
-chain step and, for a value taken from the gauge, the pitch it was read at.
+Practice can mark one resonance value from a live snapshot or a saved take on the gauge. A gray
+line marks the value. A gray strip shows how much a live reading varied in its 3-second window.
+The mark has no in-band color, goal band or score. It lasts until the page reloads.
+
+The gauge label gives the value, source and task. Outside a chain it says “outside a vowel chain”.
+Place the gauge caption to the left of the live marker, on the side of the line with more room.
+Both the gauge and **Your mark** in Take settings say “without audio” when a saved take has no
+recording. A matching saved take with audio looks like this on the gauge.
+
+> 1100 Hz from a saved take on “ee” step 1.
+
+**Your mark** adds the live pitch or saved recording date when available, then names the
+measurement method. A locked vowel baseline appears after the mark. A live snapshot might read
+as follows.
+
+> Your mark is 1180 Hz from a live snapshot on “ee” step 1, pitch near 180 Hz. Measured with live_lpc_f1_f3_v1.
+
+The screen reader announcement uses the first sentence. If a live range is available it adds
+“The reading varied over 1120–1240 Hz.” Clear announces “Your mark was cleared.”
 
 Two readings from the same live estimator do not share one bias. The live estimate is
 (F3 - F1) / 2 from a short LPC window, and its error depends on pitch. With the formants held fixed, the reading falls from about
@@ -125,9 +139,9 @@ it matches the current task:
   canonical Hz; the display unit (Hz or cm) does not change it.
 - **Pin matching take** uses the newest eligible take whose `chain_vowel` and `chain_step` equal the
   current ones (both null outside a chain). Without one, Pin is disabled and says what it needs.
-- **Pin another take (exploration)** uses the newest eligible take of another task and labels it
-  "Exploration, not your current task". Only a matching pin is written to the take context as
-  `snapshot_source_record_id`.
+- **Pin another take (exploration)** uses the newest eligible take of another task. Both labels
+  append “, not your current task” after the task and any recording date. Only a matching pin
+  is written to the take context as `snapshot_source_record_id`.
 
 Studio, history and assessment keep whole-recording formant dispersion; the snapshot never feeds
 them, the recap's progress figures or the session plan.

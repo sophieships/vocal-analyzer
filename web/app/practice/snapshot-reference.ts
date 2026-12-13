@@ -71,7 +71,30 @@ export function pinChoices(records: readonly SavedTake[], estimator: string, tas
   return { matched, other, reason };
 }
 
-const value = (median: number, format: ValueFormat) => format.numeral(median) + ' ' + format.unit();
+type ActiveReference = Exclude<Reference, { source: 'none' }>;
+
+function sourceText(reference: ActiveReference, surface: 'panel' | 'gauge') {
+  const { vowel, step } = reference.task;
+  const task = vowel
+    ? `on “${vowel}”${step === null ? '' : ` step ${step}`}`
+    : 'outside a vowel chain';
+  if (reference.source === 'live') {
+    const pitch =
+      surface === 'panel' && reference.pitchHz !== null
+        ? `, pitch near ${Math.round(reference.pitchHz)} Hz`
+        : '';
+    return `a live snapshot ${task}${pitch}`;
+  }
+  const audio = reference.audio ? '' : ' without audio';
+  const date = surface === 'panel' && reference.takenAt ? `, recorded ${reference.takenAt}` : '';
+  const other = reference.source === 'exploration' ? ', not your current task' : '';
+  return `a saved take${audio} ${task}${date}${other}`;
+}
+
+function markSentence(reference: ActiveReference, format: ValueFormat) {
+  const value = `${format.numeral(reference.median)} ${format.unit()}`;
+  return `Your mark is ${value} from ${sourceText(reference, 'panel')}.`;
+}
 
 function spread(lo: number, hi: number, format: ValueFormat) {
   const ends = [format.numeral(lo), format.numeral(hi)].sort(
@@ -80,51 +103,29 @@ function spread(lo: number, hi: number, format: ValueFormat) {
   return ends.join('–') + ' ' + format.unit();
 }
 
-export function caption(reference: Reference, format: ValueFormat): string {
+export function caption(reference: Reference, format: ValueFormat, estimator: string): string {
   if (reference.source === 'none') return '';
-  const parts =
-    reference.source === 'exploration'
-      ? ['Exploration, not your current task', 'saved take']
-      : [
-          'Live snapshot reference',
-          reference.source === 'live'
-            ? null
-            : 'saved take' + (reference.takenAt ? ' from ' + reference.takenAt : ''),
-        ];
-  parts.push(taskText(reference.task));
-  if (reference.source === 'live' && reference.pitchHz !== null)
-    parts.push('pitch near ' + Math.round(reference.pitchHz) + ' Hz');
-  return [...parts, value(reference.median, format)].filter(Boolean).join(' · ');
+  return `${markSentence(reference, format)} Measured with ${estimator}.`;
 }
 
 export function announcement(reference: Reference, format: ValueFormat): string {
-  if (reference.source === 'none') return 'Snapshot reference cleared';
+  if (reference.source === 'none') return 'Your mark was cleared.';
   const varied =
     reference.source === 'live' && reference.lo !== null && reference.hi !== null
-      ? '; the reading varied over ' + spread(reference.lo, reference.hi, format)
+      ? ` The reading varied over ${spread(reference.lo, reference.hi, format)}.`
       : '';
-  return (reference.source === 'live' ? 'Set ' : 'Pinned ') + caption(reference, format) + varied;
+  return markSentence(reference, format) + varied;
 }
 
-/** The reference as the live gauge draws it on its value axis, naming its source, task and `estimator`. */
-export function mark(reference: Reference, estimator: string): ReferenceMark {
+export function mark(reference: Reference): ReferenceMark {
   if (reference.source === 'none') return { variant: 'none' };
-  const labels = { task: taskText(reference.task), estimator: 'read by ' + estimator };
-  if (reference.source === 'live') {
-    const spread =
-      reference.lo !== null && reference.hi !== null
+  return {
+    variant: reference.source === 'live' ? 'live' : reference.audio ? 'saved' : 'unavailable',
+    value: reference.median,
+    spread:
+      reference.source === 'live' && reference.lo !== null && reference.hi !== null
         ? { low: reference.lo, high: reference.hi }
-        : null;
-    return { variant: 'live', value: reference.median, spread, source: 'snapshot', ...labels };
-  }
-  const source = reference.source === 'exploration' ? 'exploration' : 'saved take';
-  return reference.audio
-    ? { variant: 'saved', value: reference.median, spread: null, source, ...labels }
-    : {
-        variant: 'unavailable',
-        value: reference.median,
-        spread: null,
-        source: source + ', audio unavailable',
-        ...labels,
-      };
+        : null,
+    source: sourceText(reference, 'gauge'),
+  };
 }

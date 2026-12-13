@@ -256,9 +256,7 @@ function sync() {
   const hideLiveNumbers = running && (feedbackMode === 'blind' || feedbackMode === 'glance');
   const engineUnavailable = vowelEngine.isUnavailable();
   gauge.view.setReference(
-    state.exercisesById[state.exercise]?.guardrail
-      ? { variant: 'none' }
-      : mark(reference, live_resonance_estimator)
+    state.exercisesById[state.exercise]?.guardrail ? { variant: 'none' } : mark(reference)
   );
   setText(calibrateBtn, vowel.kind === 'calibrating' ? 'Lock vowel baseline' : 'Calibrate vowel');
 
@@ -284,19 +282,18 @@ function sync() {
     setText(liveReadoutText, '');
   }
 
-  if (vowel.kind === 'locked') {
-    setText(captionText, formatVowelBaselineCaption(vowel.summary, vowel.task, nowTask));
-  } else {
-    setText(captionText, caption(reference, gauge.format));
-  }
+  const markCaption = caption(reference, gauge.format, live_resonance_estimator);
+  const baseline =
+    vowel.kind === 'locked' ? formatVowelBaselineCaption(vowel.summary, vowel.task, nowTask) : '';
+  setText(captionText, [markCaption, baseline].filter(Boolean).join(' '));
 
   const { matched, other, reason } = choices();
   // sync runs on every live repaint, so each property is written only when it changes.
   (
     [
-      [calibrateBtn, !running || engineUnavailable],
+      [calibrateBtn, !running || hideLiveNumbers || engineUnavailable],
       [clearVowelBtn, !vowelActive],
-      [takeBtn, !live()],
+      [takeBtn, hideLiveNumbers || !live()],
       [pinBtn, !matched || vowelActive],
       [exploreBtn, !other || vowelActive],
       [clearBtn, reference.source === 'none'],
