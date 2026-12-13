@@ -16,10 +16,7 @@ export function buildSettingsShell(
   refreshSummaries: () => void,
   reload: () => Promise<void>
 ) {
-  // Hidden until the first load has filled in the targets, the environment's sections and the
-  // packages, so the page lays out once and a control does not move while it is being pressed.
-  // The Skeleton stands in for it meanwhile.
-  const main = el('main', { class: 'va-settings', attrs: { hidden: true } });
+  const main = el('main', { class: 'va-settings' });
   const outline = el('div', {
     class: 'va-settings',
     children: [
@@ -78,8 +75,9 @@ export function buildSettingsShell(
   window.addEventListener('online', refreshSummaries);
   window.addEventListener('offline', refreshSummaries);
 
-  view.append(outline, main);
+  view.append(main);
   return {
+    main,
     outline,
     buildChip,
     loadNotice,
