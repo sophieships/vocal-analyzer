@@ -46,6 +46,18 @@ import {
 } from './session-delete';
 import { putEditedTranscript } from './edited-transcripts';
 
+const unreadable = () =>
+  new ApplicationError('RECORDING_UNREADABLE', 'The saved recording could not be read.');
+
+function recordingAudioId(row: StoredJob | SessionRow, id: string) {
+  if (
+    !row.audioId ||
+    ('job' in row ? row.job?.id !== id : row.session?.id !== id || !row.session.has_audio)
+  )
+    throw unreadable();
+  return row.audioId;
+}
+
 export interface StoreOptions {
   name?: string;
   indexedDB?: IDBFactory;
@@ -144,20 +156,36 @@ export class BrowserStore implements StoreMembers {
     validateJson(snapshot);
     if (!['queued', 'held'].includes(job.status))
       throw new ApplicationError('JOB_STATE', 'New jobs must be queued or held.');
+    const recordId = job.input?.record_id;
+    const existingTake = async (tx: StoreTransaction) => {
+      if (await request(tx.objectStore('tombstones').get(sessionId)))
+        throw new ApplicationError('SESSION_DELETED', 'This session was deleted.');
+      if (typeof recordId !== 'string' || !recordId) return;
+      const id = await request(tx.objectStore('jobs').index('record_id').getKey(recordId));
+      if (typeof id === 'string') return id;
+    };
+    // A recovered take can already be stored even when there is no room for a second copy.
+    // Check again in the publishing transaction in case another tab saved it meanwhile.
+    if (recordId) {
+      const previous = await transaction(
+        this.database,
+        ['jobs', 'tombstones'],
+        'readonly',
+        existingTake
+      );
+      if (previous !== undefined) return previous;
+    }
     const audioId = await this.stageBlob(audio);
+    let previous: string | undefined;
     try {
-      const accepted = await transaction(
+      previous = await transaction(
         this.database,
         ['jobs', 'sessions', 'tombstones', 'staging'],
         'readwrite',
         async (tx) => {
-          if (await request(tx.objectStore('tombstones').get(sessionId)))
-            throw new ApplicationError('SESSION_DELETED', 'This session was deleted.');
+          const sameTake = await existingTake(tx);
+          if (sameTake !== undefined) return sameTake;
           const existing = await jobRows(tx.objectStore('jobs'));
-          const sameTake = job.input?.record_id
-            ? existing.find((row) => row.job.input?.record_id === job.input!.record_id)
-            : undefined;
-          if (sameTake) return sameTake.job.id;
           if (
             existing.some((row) => row.sessionId === sessionId) ||
             (await request(tx.objectStore('sessions').get(sessionId)))
@@ -183,28 +211,34 @@ export class BrowserStore implements StoreMembers {
               job.id
             )
           );
-          return job.id;
         }
       );
-      if (accepted !== job.id) await this.discardStaged([audioId]);
-      else this.changed({ kind: 'jobs', id: job.id });
-      return accepted;
     } catch (error) {
       await this.discardStaged([audioId]);
       throw error;
     }
+    if (previous !== undefined) {
+      await this.discardStaged([audioId]);
+      return previous;
+    }
+    this.changed({ kind: 'jobs', id: job.id });
+    return job.id;
   }
+  // A restored analysis may have only a session. Check its file outside the IndexedDB
+  // transaction so a missing or unreadable recording never releases the take log.
   async hasAnalysis(id: string): Promise<boolean> {
-    return transaction(
-      this.database,
-      ['jobs', 'sessions'],
-      'readonly',
-      async (tx) =>
-        !!(
-          (await request(tx.objectStore('jobs').get(id))) ||
-          (await request(tx.objectStore('sessions').get(id)))
-        )
-    );
+    const row =
+      (await this.read<StoredJob>('jobs', id)) ?? (await this.read<SessionRow>('sessions', id));
+    if (!row) return false;
+    try {
+      const audio = await this.blobs.get(recordingAudioId(row, id));
+      if (!audio?.size) throw unreadable();
+      await audio.slice(0, 1).arrayBuffer();
+    } catch (error) {
+      if (error instanceof DOMException && error.name === 'NotFoundError') throw unreadable();
+      throw error;
+    }
+    return true;
   }
   async getJob(id: string, includeResult = true): Promise<Contracts['Job']> {
     const row = await this.read<StoredJob>('jobs', id);
@@ -225,23 +259,37 @@ export class BrowserStore implements StoreMembers {
     for (const row of rows) if (claimed(row)) this.claims.watch(row.job.id);
     return rows.map((row) => validate('Job', row.job));
   }
-  async retryJob(id: string): Promise<void> {
-    await transaction(this.database, ['jobs', 'tombstones'], 'readwrite', async (tx) => {
-      const jobs = tx.objectStore('jobs');
-      const row: StoredJob = (await request(jobs.get(id))) ?? missing('Job', id);
-      if (!['held', 'error'].includes(row.job.status))
-        throw new ApplicationError('JOB_STATE', 'This recording was already submitted.', 409, {
-          status: row.job.status,
-        });
-      if (await request(tx.objectStore('tombstones').get(row.sessionId)))
-        throw new ApplicationError('SESSION_DELETED', 'This session was deleted.');
-      row.generation += 1;
-      row.owner = null;
-      row.leaseUntil = 0;
-      const { error: _error, ...job } = row.job;
-      row.job = { ...job, status: 'queued' };
-      await request(jobs.put(row, id));
-    });
+  async submitHeldJob(id: string): Promise<void> {
+    await transaction(
+      this.database,
+      ['jobs', 'sessions', 'tombstones'],
+      'readwrite',
+      async (tx) => {
+        const jobs = tx.objectStore('jobs');
+        const row = await request(jobs.get(id));
+        if (row && claimed(row)) this.claims.watch(id);
+        // A finished analysis restored from a backup has only its session.
+        if (!row) {
+          const saved = await request(tx.objectStore('sessions').get(id));
+          if (!saved) return missing('Job', id);
+          recordingAudioId(saved, id);
+        }
+        if (!row || !['held', 'error'].includes(validate('Job', row.job).status))
+          throw new ApplicationError('JOB_STATE', 'This recording was already submitted.', 409, {
+            status: row?.job.status ?? 'done',
+          });
+        if (row.job.status === 'error') {
+          if (await request(tx.objectStore('tombstones').get(row.sessionId)))
+            throw new ApplicationError('SESSION_DELETED', 'This session was deleted.');
+          row.generation += 1;
+          row.owner = null;
+          row.leaseUntil = 0;
+        }
+        const { error: _error, ...job } = row.job;
+        row.job = { ...job, status: 'queued' };
+        await request(jobs.put(row, id));
+      }
+    );
     this.changed({ kind: 'jobs', id });
   }
   async getJobRecord(id: string): Promise<StoredJob> {
@@ -249,19 +297,6 @@ export class BrowserStore implements StoreMembers {
     validate('Job', row.job);
     validateProvenance(row.provenance);
     return row;
-  }
-  async submitHeldJob(id: string): Promise<void> {
-    await transaction(this.database, ['jobs'], 'readwrite', async (tx) => {
-      const jobs = tx.objectStore('jobs');
-      const row: StoredJob = (await request(jobs.get(id))) ?? missing('Job', id);
-      if (row.job.status !== 'held')
-        throw new ApplicationError('JOB_STATE', 'This recording was already submitted.', 409, {
-          status: row.job.status,
-        });
-      row.job.status = 'queued';
-      await request(jobs.put(row, id));
-    });
-    this.changed({ kind: 'jobs', id });
   }
   claimJob(id: string, owner: string, leaseMs?: number): ReturnType<typeof claimJob> {
     return claimJob(this, this.locks, id, owner, leaseMs);

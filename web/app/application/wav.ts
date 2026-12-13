@@ -12,15 +12,14 @@ function roundHalfEven(value: number): number {
   return floor % 2 === 0 ? floor : floor + 1;
 }
 
-export function pcm16(samples: Float32Array): Int16Array<ArrayBuffer> {
-  const out = new Int16Array(samples.length);
+export function pcm16(samples: Float32Array, out = new Int16Array(samples.length)) {
   for (let i = 0; i < samples.length; i++)
     out[i] = roundHalfEven(Math.fround(Math.min(1, Math.max(-1, samples[i])) * INT16_MAX));
   return out;
 }
 
 export function recordingFile(
-  chunks: ArrayBuffer[],
+  chunks: (ArrayBuffer | Float32Array<ArrayBuffer> | Int16Array<ArrayBuffer>)[],
   sampleCount: number,
   sampleRate: number,
   name: string,

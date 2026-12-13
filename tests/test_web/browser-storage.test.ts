@@ -59,7 +59,7 @@ test('two connections claim once, fence old generations, cancel, and prevent del
   assert.equal(await other.completeJob('one', newer.generation, 'new', session('one')), false);
   assert.equal((await other.getJob('one')).error?.code, 'CANCELLED');
   await newer.release();
-  await other.retryJob('one');
+  await other.submitHeldJob('one');
   assert.equal((await other.getJob('one')).status, 'queued');
   assert.equal((await other.listJobs()).length, 1);
   const retried = await store.claimJob('one', 'retry');

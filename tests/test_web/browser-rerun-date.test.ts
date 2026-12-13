@@ -66,7 +66,10 @@ test('a record links the analysis made later when two analyses of it share a rec
     }
   });
 
-  await store.createPracticeRecord(validate('PracticeRecord', practiceRecord('take')));
+  const created = await store.createPracticeRecord(
+    validate('PracticeRecord', practiceRecord('take'))
+  );
+  assert.equal(created.session_id, 'a-rerun');
 
   assert.deepEqual(
     (await store.listPracticeRecords()).map((row) => [row.id, row.session_id]),

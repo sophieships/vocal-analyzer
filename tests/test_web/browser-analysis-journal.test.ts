@@ -39,7 +39,7 @@ test('the latest stage survives an interrupted claim, a reopen and a retryable f
   t.after(() => reopened.close());
   assert.equal((await reopened.getJob('job')).error?.code, 'INTERRUPTED');
   for (const outcome of ['retry', 'complete']) {
-    await reopened.retryJob('job');
+    await reopened.submitHeldJob('job');
     const next = await reopened.claimJob('job', 'other');
     assert.ok(next);
     const resumed = analysisJournal(reopened, 'job', next.generation, 'other', identity);
@@ -238,7 +238,7 @@ test('a reopened job skips pitch and formants and produces the uninterrupted rep
   advance(101);
   const reopened = await openBrowserStore(options);
   t.after(() => reopened.close());
-  await reopened.retryJob('job');
+  await reopened.submitHeldJob('job');
   const next = await reopened.claimJob('job', 'other');
   assert.ok(next);
   const checkpoint = await analysisJournal(
@@ -262,11 +262,13 @@ test('a reopened job skips pitch and formants and produces the uninterrupted rep
   );
   const fresh = await savedAnalysis(req, pcm, instantiate, () => {});
   resume.report.analysis.timestamp = fresh.report.analysis.timestamp;
+  const recovered = { ...session('job'), result: resume.report };
+  assert.ok(await reopened.completeJob('job', next.generation, 'other', recovered));
+  const stored = await reopened.getSession('job');
   assert.deepEqual(
-    JSON.parse(JSON.stringify(resume.report)),
+    JSON.parse(JSON.stringify(stored.result)),
     JSON.parse(JSON.stringify(fresh.report))
   );
-  assert.ok(await reopened.completeJob('job', next.generation, 'other', session('job')));
   await next.release();
   assert.deepEqual(await reopened.all('analysis_journal'), []);
 });

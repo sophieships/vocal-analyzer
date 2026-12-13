@@ -1,7 +1,7 @@
 import { APP_CANCELED } from '../shared/cancellation';
 import { captureSummary } from './headlines';
 import catalogData from './catalog.json';
-import { ANALYSIS_MAX_SECONDS, LIVE_MAX_SECONDS, checkAnalysisLength } from './audio-length';
+import { ANALYSIS_MAX_SECONDS, LIVE_MAX_SECONDS, analyzableFile } from './audio-length';
 import { ApplicationError, validate, validateSettings } from './contracts';
 import { catalogDefaults as defaults } from './catalog-defaults';
 import type { AnalysisSettings, Contracts } from './contracts';
@@ -14,7 +14,6 @@ import { presentReport } from './presentation';
 import { resolveTargets } from './targets';
 import type { VocalCore } from '../../vocal-core/vocal-core';
 import { audioArtifact } from './operations';
-import { analyzableFile } from './upload-formats';
 import { browserPracticeRecords } from '../adapters/browser-practice-records';
 import type { ApplicationOperations, JobEvent, LiveCapture, TranscriptSource } from './operations';
 import { validatePreferencesPatch } from '../storage/preferences';
@@ -143,8 +142,7 @@ export function createBrowserApplication(
     validateSettings(settings);
     if (recordId !== undefined) validate('RecordId', recordId);
     const { store, identity, models, requestPersistence } = await contextForUse();
-    const file = await analyzableFile(upload);
-    await checkAnalysisLength(file, ARCHIVE_LIMITS.artifactBytes);
+    const file = await analyzableFile(upload, ARCHIVE_LIMITS.artifactBytes);
     const provenance = jobProvenance(
       defaults.profiles,
       settings,
@@ -389,16 +387,7 @@ export function createBrowserApplication(
     },
     async submitHeldJob(id) {
       const { store } = await contextForUse();
-      // A completed analysis restored from a backup keeps only its session; it answers as the server's done job does.
-      const job = await store.getJob(id).catch(async (error: unknown) => {
-        if (await store.hasAnalysis(id))
-          throw new ApplicationError('JOB_STATE', 'This recording was already submitted.', 409, {
-            status: 'done',
-          });
-        throw error;
-      });
-      if (job.status === 'error') await store.retryJob(id);
-      else await store.submitHeldJob(id);
+      await store.submitHeldJob(id);
       void run(id);
       return { job_id: id };
     },

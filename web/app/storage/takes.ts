@@ -21,7 +21,7 @@ export interface LoggedTake {
 /** The take log's operations that do not depend on IndexedDB, which the memory take log also has. */
 export type TakeLogOperations = Pick<
   TakeLog,
-  'open' | 'list' | 'read' | 'update' | 'withLock' | 'remove' | 'forget'
+  'open' | 'list' | 'metadata' | 'read' | 'update' | 'withLock' | 'remove' | 'forget'
 >;
 
 /**
@@ -145,6 +145,18 @@ function readable(value: unknown): TakeLogRecord | null {
   return row as TakeLogRecord;
 }
 const chunkRange = (id: string) => IDBKeyRange.bound([id], [id, []]);
+
+async function readMetadata(tx: StoreTransaction, id: string) {
+  const stored: unknown = await request(tx.objectStore('takes').get(id));
+  // A log with chunks but no header can still be downloaded or discarded.
+  if (stored === undefined && !(await request(tx.objectStore('chunks').count(chunkRange(id)))))
+    throw new ApplicationError(
+      'NOT_FOUND',
+      'This unsaved recording was already saved or discarded.',
+      404
+    );
+  return readable(stored);
+}
 
 /**
  * Append-only copies of live takes while they are recorded, so a take survives a closed,
@@ -393,17 +405,17 @@ export class TakeLog {
       .sort((a, b) => (a.record?.startedAt ?? '').localeCompare(b.record?.startedAt ?? ''));
   }
 
+  metadata(id: string) {
+    return this.run('readonly', (tx) => readMetadata(tx, id));
+  }
+
   async read(id: string): Promise<{ record: TakeLogRecord | null; chunks: ArrayBuffer[] }> {
     return this.run('readonly', async (tx) => {
-      const chunks: ArrayBuffer[] = await request(tx.objectStore('chunks').getAll(chunkRange(id)));
-      const stored: unknown = await request(tx.objectStore('takes').get(id));
-      if (stored === undefined && !chunks.length)
-        throw new ApplicationError(
-          'NOT_FOUND',
-          'This unsaved recording was already saved or discarded.',
-          404
-        );
-      return { record: readable(stored), chunks };
+      const [record, chunks] = await Promise.all([
+        readMetadata(tx, id),
+        request(tx.objectStore('chunks').getAll(chunkRange(id))),
+      ]);
+      return { record, chunks };
     });
   }
 

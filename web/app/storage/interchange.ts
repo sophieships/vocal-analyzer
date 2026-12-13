@@ -49,17 +49,36 @@ export async function exportArchive(store: BrowserStore, ids?: string[]): Promis
       const sessions = (await request(tx.objectStore('sessions').getAll())).filter(
         (row) => row !== null
       );
-      const savedIds = new Set(sessions.map((row) => row.session.id));
-      const storedJobs = ids?.every((id) => savedIds.has(id))
+      const saved = new Map(sessions.map((row) => [row.session.id, row]));
+      const storedJobs = ids?.every((id) => saved.get(id)?.session.result != null)
         ? []
         : await jobRows(tx.objectStore('jobs'));
+      const recovered = new Set<string>();
       for (const row of storedJobs) {
+        const id = row.sessionId;
+        if (row.job.status !== 'done' || (ids && !ids.includes(id))) continue;
+        const existing = saved.get(id);
         if (
-          row.job.status === 'done' &&
-          !savedIds.has(row.sessionId) &&
-          (!ids || ids.includes(row.sessionId))
-        )
-          sessions.push(await recoverSession(tx, row));
+          recovered.has(id) ||
+          (existing && existing.session.result == null && existing.audioId !== row.audioId)
+        ) {
+          const name = existing?.session.label || existing?.session.filename || id;
+          throw new ApplicationError(
+            'RECORDING_UNREADABLE',
+            `Cannot match the analysis to recording “${name}”.`
+          );
+        }
+        if (existing?.session.result != null) continue;
+        recovered.add(id);
+        if (!existing) sessions.push(await recoverSession(tx, row));
+        else if (row.job.result != null) {
+          // The v7 upgrade keeps the job's copy when the session still lacks its report.
+          existing.session.result = row.job.result;
+          if (existing.provenance === undefined)
+            existing.provenance = existing.models?.length
+              ? { ...row.provenance, models: existing.models }
+              : row.provenance;
+        }
       }
       const selected = ids ? sessions.filter((row) => ids.includes(row.session.id)) : sessions;
       if (ids && new Set(ids).size !== selected.length)

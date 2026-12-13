@@ -8,12 +8,20 @@ make web-e2e-install                   # once: Playwright browsers for the pinne
 make web-e2e                           # Chromium, Firefox, and WebKit
 make web-e2e E2E_ARGS=--project=chromium
 VOCAL_ANALYZER_RUN_LONG_SAVE=1 make web-e2e E2E_ARGS='offline-import.spec.mjs --project=chromium'
+VOCAL_ANALYZER_RUN_UPGRADE=1 make web-e2e E2E_ARGS='offline-upgrade.spec.mjs --project=chromium'
 ```
 
 The offline import test caches the app in two fresh profiles on separate local ports, then stops both servers.
 It imports a public CMU ARCTIC MP3, exports a backup, and restores it in the second profile.
 After reload it checks the pitch, audio bytes and playback. The long run also needs FFmpeg to
 encode a 30-minute stereo FLAC at 16 kHz. Its decoded mono WAV fits the backup size limit.
+
+The upgrade test needs Git revision `0d58f4bb3` locally. It builds that revision’s browser
+app in the temporary test directory with the installed Node dependencies. The old app
+saves a public WAV with its fixture analyzer’s report in IndexedDB version 6. After the
+service worker update, a fresh tab opens with the server stopped. The test checks the
+saved report, audio digest, playback and removal of the old analyzer cache. It then
+analyzes an MP3 offline and checks that Compare explains the change in pitch range methods.
 
 ## Harness architecture
 

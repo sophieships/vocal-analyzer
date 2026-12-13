@@ -1,4 +1,7 @@
-import type { ErrorInfo } from './contracts';
+export interface AnalysisFailure {
+  code?: string | null;
+  has_audio?: boolean;
+}
 
 interface JobFailure {
   text: string;
@@ -52,6 +55,11 @@ const FAILURES: Record<string, JobFailure> = {
 const FAILED: JobFailure = { text: 'The analysis failed. ' + SAVED, retryable: true };
 
 /** The sentence for a failure code, and whether retrying the same recording can succeed. */
-export function jobFailure(error: Pick<ErrorInfo, 'code'> | undefined): JobFailure {
-  return (error && FAILURES[error.code]) ?? FAILED;
+export function jobFailure(error: AnalysisFailure | undefined): JobFailure {
+  if (error?.code === 'STORAGE_QUOTA' && error.has_audio)
+    return {
+      text: 'Storage is full. Your recording is saved. Free up space, then try again.',
+      retryable: true,
+    };
+  return (error?.code ? FAILURES[error.code] : undefined) ?? FAILED;
 }

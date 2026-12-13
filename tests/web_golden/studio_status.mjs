@@ -191,6 +191,18 @@ function failedJob() {
     assert.strictEqual(doc.activeElement.textContent, actions[0], code + ' focus');
   }
   const { slot, notices, calls } = fresh();
+  notices.follow('saved.wav', 'Analyzing the recording…', { cancellable: true });
+  notices.failed('saved', { code: 'STORAGE_QUOTA', has_audio: true });
+  assert.deepStrictEqual(read(slot), [
+    [
+      'error',
+      "Couldn't finish saved.wav",
+      'Storage is full. Your recording is saved. Free up space, then try again.',
+      ['Try again', 'Delete'],
+    ],
+  ]);
+  press(slot, 'Try again');
+  assert.deepStrictEqual(calls.splice(0), ['retry saved saved.wav']);
   notices.follow('take.wav', 'Analyzing the recording…', { cancellable: true });
   notices.failed('job-7', { code: 'ENGINE_ERROR' });
   press(slot, 'Try again');

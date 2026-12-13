@@ -236,7 +236,7 @@ test('a full backup restores recordings that have no saved session: failed, canc
   assert.equal(await (await target.store.jobAudio('held')).text(), 'held audio');
   assert.deepEqual((await target.store.getJobRecord('failed')).provenance, jobProvenance);
   // The restored failed recording can be analyzed again.
-  await target.store.retryJob('failed');
+  await target.store.submitHeldJob('failed');
   const retried = await target.store.claimJob('failed', 'tab-b');
   assert.ok(retried);
   assert.equal(await retried.audio.text(), 'failed audio');

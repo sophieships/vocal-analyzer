@@ -233,6 +233,7 @@ test('native decoding preserves FLAC rates and allows for HE-AAC extension rates
   try {
     const flac = new Uint8Array(42);
     flac.set(text('fLaC'));
+    flac[7] = 34;
     new DataView(flac.buffer).setUint32(18, 22050 << 12);
     const m4a = (rate: number) => {
       const bytes = new Uint8Array(48);
