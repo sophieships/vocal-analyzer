@@ -1,0 +1,123 @@
+vocal-core-py/src/resonance.rs indexing_slicing 932aff6c200e
+vocal-core-py/src/saved.rs indexing_slicing 986674fe7225 bb6251ed0994
+vocal-core-wasm/src/allocations.rs undocumented_unsafe_blocks 84e1bffdfd9c 98cad93fe87c d90d7d94ff36 f39fd18765a3
+vocal-core-wasm/src/analyzer.rs undocumented_unsafe_blocks 292fd083e31e 7023409da904 9189cc0ce102 a5ee4201ed5f a6eb2d96d8db b54cf36bb4c4 bfcc20d2b9ba d7e3a8330228
+vocal-core-wasm/src/batch.rs undocumented_unsafe_blocks 4fed62709169 4fed62709169 4fed62709169 685ff008bc31 9a032429fd67 c52a509f777c
+vocal-core-wasm/src/lib.rs undocumented_unsafe_blocks 26cc4acf7551 6039c0c55cae 6039c0c55cae 6b99a2fafc8d de1cf649fe6a
+vocal-core-wasm/src/prob_pitch.rs undocumented_unsafe_blocks 055bc40ee04b 59aa59ba8607 59aa59ba8607 59aa59ba8607 6bdd795c9f2f a576903bcc37 f107e45e80cc
+vocal-core-wasm/src/saved.rs undocumented_unsafe_blocks 685ff008bc31
+vocal-core-wasm/src/snapshot.rs undocumented_unsafe_blocks 41673b311b9b 4ec9cc9a3b48 4ec9cc9a3b48 4ec9cc9a3b48 6bd30c94f3b0 7e29038e4baa 81c2587240ab d17b0644013c d7401627efa2
+vocal-core/src/analyzer.rs indexing_slicing 9061d8eb2ac3 b4601f105868 b799df219554 cde99b5676f9 cde99b5676f9
+vocal-core/src/analyzer.rs missing_errors_doc 2d5d0650fa0a 32013c9ac23e
+vocal-core/src/burg.rs indexing_slicing 09261e6011e3 2f5b7d33df9b 3224ade46e20 3bab96f26004 77a3c01e3671 a663b6cf0f5e aa1465fb226c be6a2d2ae808 be6a2d2ae808 e79a880887b8
+vocal-core/src/burg.rs missing_errors_doc 1ad435e73940 326214e60d17 dd216ff89f79
+vocal-core/src/config.rs expect_used 56e61ccb3887
+vocal-core/src/config.rs missing_errors_doc 3ba843776a3d c8b0aeae5f7f
+vocal-core/src/cpps.rs expect_used 1de60e39be04 c044182cf619
+vocal-core/src/cpps.rs indexing_slicing 061d813f2761 0951793c2c06 0951793c2c06 0951793c2c06 0b538dd7d0f9 0b538dd7d0f9 0b538dd7d0f9 0b538dd7d0f9 0b538dd7d0f9 22a6f7faa969 29f39014d82b 3eb3e879d949 5385ccd857e6 5385ccd857e6 575c98ab6a1f 598645beeec9 5ce93b6effc5 5ce93b6effc5 5ce93b6effc5 6580db63eab7 66904e82d2cc 80a0ad71fdc7 80a0ad71fdc7 92911c29fd48 a625fb956604 b0f5dd2955a0 b0f5dd2955a0 b5ab4b89df44 c8a30b4806c4 fbb204d39af8 fbb204d39af8
+vocal-core/src/cpps/filter.rs expect_used 666cee9e965c fd02b5f091c6
+vocal-core/src/cpps/filter.rs indexing_slicing 15d01a55169b 15d01a55169b 45c8632e6dbb 45c8632e6dbb 45c8632e6dbb 7dd32fab0d28 83a0bf5ba5c2 94bfccb290fa 94bfccb290fa a244a876476c b3ce24fa2e56 d1fc357ea8e1 fdf5c755c8f0 fdf5c755c8f0
+vocal-core/src/exercise_config.rs missing_errors_doc 3ba843776a3d
+vocal-core/src/exercise_library.rs missing_errors_doc a00907cea1d1
+vocal-core/src/exercise_parsing.rs expect_used 25f0c7f1f5b6 9767297427fa 99891ceadcab b4b65ede4593 bef88f0a7f45 f5adf08850c9
+vocal-core/src/exercise_parsing.rs indexing_slicing dababcdc80f4
+vocal-core/src/exercise_plan.rs expect_used f060c8267b38
+vocal-core/src/exercise_scoring.rs expect_used 64a6c54c8dd8 ea2c70b16ac0
+vocal-core/src/exercise_scoring.rs missing_errors_doc 27b2fdeda6b2 27b2fdeda6b2 27b2fdeda6b2 591c891c2a22
+vocal-core/src/exercise_scoring.rs missing_panics_doc dca13f94070f
+vocal-core/src/exercise_targets.rs missing_errors_doc da4dc3465512
+vocal-core/src/fft/bluestein.rs indexing_slicing 39ade3748693 39ade3748693 af669273d71b af669273d71b db85a9db95f6 db85a9db95f6
+vocal-core/src/fft/mod.rs indexing_slicing 0934c4b7a71e 239eefc83ae4 8bdd713e0dcc e87fa07566ca f2ec420db622 f891e9b057b8
+vocal-core/src/fft/mod.rs missing_errors_doc 592a245f83a6 8966ffeeaba3
+vocal-core/src/fft/real.rs indexing_slicing 11c548f58868 31a660e7938c 3f62d3f9ad40 3f62d3f9ad40 5c706801a47c 5c9388ebcd35 6734030331eb 7d3d6da957ef 879a3aa45b2c 879a3aa45b2c 879a3aa45b2c a51568de8a89 a51568de8a89 a51568de8a89 a848721fafff a848721fafff b3748b1acae5 c6559f03fea0
+vocal-core/src/fft/stockham.rs indexing_slicing 0b1c0cd8bd54 37cc70590c60 37cc70590c60 4307fc2d2982 458378c69adb 458378c69adb 458378c69adb 51ead3981408 53df7220b0ec 6dc147650e1d 81ffcf6f8df8 a318bc8f0e2b a4f8e69846e4 a4f8e69846e4 a4f8e69846e4 a4f8e69846e4 a6dfcdb7f08e ac4e857baba4 afba3fc82989 afba3fc82989 bba83ac67da7 d71f0c66a3c7 dbf4ec4d796e e8dc0f358694 eb100075f177 edbc8384afc2 edbc8384afc2 edbc8384afc2
+vocal-core/src/formant_peaks.rs indexing_slicing 1ef4ea328439 2b1e9d599321 2e47cce6a69e 30962ec1b7b3 82e45370549b a5bca89b0446 bc87f93c57c6 c38eea911423 c38eea911423 c38eea911423 fbc6abd281d2 fbc6abd281d2
+vocal-core/src/formant_peaks.rs missing_errors_doc 10a8854bdb52 cd6907543dc5 ef6ad78848dc
+vocal-core/src/goal_profiles.rs missing_errors_doc 59fe215b0978 ccf731fc2ef5 f3d6f304215a
+vocal-core/src/harmonics.rs indexing_slicing 29fa31dee9d1 7549674b2d34 7549674b2d34
+vocal-core/src/harmonics.rs unwrap_used 6ddc5f81b71e b7c6771c93df
+vocal-core/src/hnr.rs expect_used 507c37949bbc af8c705e5990 c765ec553be9 d4f7d6348b86
+vocal-core/src/hnr.rs indexing_slicing 0a9d7b3eec7c 0a9d7b3eec7c 0a9d7b3eec7c 0a9d7b3eec7c 0a9d7b3eec7c 0ed0bc611a33 1a09ec62eba0 248d10994006 248d10994006 248d10994006 259e9b31dee2 35c2ac5b414c a416b932b5da a6ee419f6339 c641620f3593 d1bd56e2372a d1bd56e2372a
+vocal-core/src/hnr.rs missing_panics_doc 3da101cb8e3d
+vocal-core/src/intensity.rs indexing_slicing 18910f2d8d9f 937fad80d584 dc7bfe36ac87 f3ca8d7d6134 f3ca8d7d6134
+vocal-core/src/json.rs expect_used 8dc1da5c8a94 904a64def5bc a5a77905f0bc abdf87ef1a9c d529b853f580
+vocal-core/src/json.rs indexing_slicing 3635e18bb2c5
+vocal-core/src/json.rs missing_errors_doc 303282727eda d8a79c939b81
+vocal-core/src/json.rs missing_panics_doc ce611a70edef
+vocal-core/src/levels.rs missing_errors_doc 87bd26c5e383 d021763d86f5
+vocal-core/src/ltas.rs expect_used 5822ec516f5a e2cc20990500
+vocal-core/src/ltas.rs indexing_slicing 1128da4f7aec 1128da4f7aec 5822ec516f5a 688c1c267f4b 91183361bf95 ae96c573ed8b ba4db3794940 ba4db3794940 e6165c24aa79 e6165c24aa79 e6165c24aa79 ef0f1c603c23
+vocal-core/src/ltas.rs missing_panics_doc 30682fc7a3b5
+vocal-core/src/memo.rs expect_used 9b91b8eedf7d
+vocal-core/src/mp3.rs indexing_slicing 13bc6b111e6c 529ae0dce51e 6c3062b2826b 9e18c9fbe292 dfd34de8560a
+vocal-core/src/mp3.rs missing_errors_doc 6a65fa52b559
+vocal-core/src/numeric.rs indexing_slicing 28ac203fd437 5c75c440b673 660d5ffd66f7 8f455a09314c 8f455a09314c 96a00328d9c9 bd70c92d450e e767e8fe18e2 ecd8af528576
+vocal-core/src/numeric.rs missing_errors_doc 32836a6c260f d42e89fe06d5
+vocal-core/src/packet.rs expect_used de76fca60ffc e42adf1e7267
+vocal-core/src/packet.rs missing_errors_doc 328bf9dd3c71
+vocal-core/src/packet.rs missing_panics_doc 7242ca8e3f17
+vocal-core/src/perturbation.rs indexing_slicing 071a42378beb 1c2d937485cc 1c2d937485cc 1c2d937485cc 22e6bf01f9c7 360b3ce971b4 37c90a6204ec 3b42565e6abc 3b42565e6abc 42402079ed93 42402079ed93 42402079ed93 42402079ed93 49ec9564564f 49ec9564564f 49ec9564564f 49ec9564564f 6c8f8264c24e 6c8f8264c24e 6d38aee64656 a79dfee45f7c a85d3199fa41 a85d3199fa41 f66aab2a9e73 f66aab2a9e73
+vocal-core/src/pitch.rs expect_used 4806e4ed11f2 801d335d3721 d2a91aad1c09
+vocal-core/src/pitch.rs indexing_slicing 1db029c69045 1db029c69045 1db029c69045 1db029c69045 2363a2e7f103 2e6eecf4441a 344a8fcd1682 4131260e6ea2 445b3bd8ff3e 572b4438f1a8 59a24410a8a2 8a5065902238 8eafee39905c 8eafee39905c 96df5ef42cbb 97510b6bd7d4 bbfd7c5e9fd8 c31f1cea2e98 d4de8fb658fd d4de8fb658fd f1ee20476143 fd7ccd8ab129
+vocal-core/src/pitch.rs missing_errors_doc 4037ba112cb5 5810dada6f5b 93e04aa60d19 9e4fbe7fc419
+vocal-core/src/pitch.rs missing_panics_doc a84310fdd610
+vocal-core/src/presentation.rs missing_errors_doc 205ce947c857
+vocal-core/src/presentation.rs unwrap_used 5b202619535b
+vocal-core/src/presentation/summary.rs unwrap_used 1528aa713645 5c1431ffa4c9 98519a362ff5 ab0a011ed2a9 da14492c7277
+vocal-core/src/presentation/timeline.rs indexing_slicing 525956bd885a 525956bd885a d16a79e062b9 d16a79e062b9
+vocal-core/src/prob_pitch.rs expect_used 07a0a321d6de 2ab8f7dd3442 968fd352e7de af7d4482cf13
+vocal-core/src/prob_pitch.rs indexing_slicing 05e861dfd592 0a969eb335dd 0a969eb335dd 0a969eb335dd 0a969eb335dd 1154d6c96b32 18eaff3c73a9 1ee77a6f0e3c 1ee77a6f0e3c 2805fc1ea5c5 35e3bebc0c67 35e3bebc0c67 3e88e7ffae39 45d5323521dc 55cedbfb5b87 5cac2d9c3991 63cdc30d4ecd 64232f63b673 9410285c86d0 9ba4b1326aef 9ba4b1326aef a28470c7a17a b41aaeb0c6c9 b50d6a4bdf0d bc56dec461d7 c46fc3081c1d dd782691ab5e e08e969e17a4 e08e969e17a4 f057f2ffff4f f14d88056b0f f9b0cc126d10 fb6cb4a1d143 fbd2b8f3fb97 fbf07f243047
+vocal-core/src/prob_pitch.rs missing_errors_doc 3e2538d1db6c fef0f8bd462c
+vocal-core/src/prob_pitch/viterbi.rs indexing_slicing 2addbf301973 3b863dddd169 5debafab822d 6dadab4a3373 80b889d6aebe 91df441db0ed 91df441db0ed aaeecf05d060 ab8f4fc1600a ab8f4fc1600a ac7788b7d7eb ac7788b7d7eb d217d363cfdb e417d1423442 ea67a3d1638a f68af87f512b
+vocal-core/src/prob_pitch_stream.rs indexing_slicing 1588b50a7094 2a29d1b61ca7 4d155b1ce5ca 626549cff609 626549cff609 9b554fe8d33c a20f9c470b2b a7debce8160c a7debce8160c a7debce8160c a7debce8160c bf5e783dcc2d d5e03c850735 d5e03c850735 d6a93a14a69f ed42c94f0641 f301838518a3
+vocal-core/src/prob_pitch_stream.rs missing_errors_doc 081f589e083a 7c7ee41cf0f9 f7e786a1835a
+vocal-core/src/quality.rs missing_errors_doc 48496312697d a3b85d9b78ef fca4f5dfe8ee
+vocal-core/src/resampling.rs indexing_slicing 6ef1cee2a384 75d4bd67f924 75d4bd67f924 eeccacd55707
+vocal-core/src/resampling.rs missing_errors_doc e425a7c02e8c
+vocal-core/src/resampling/saved.rs indexing_slicing 14742a165b68 3aa459956bfd 7dbc79256f03 809dfc4cb080 80ed3e876e9b b74ff672c119 ee30fa8a177f f80d4f34ff13
+vocal-core/src/resonance.rs indexing_slicing 8d511375d0d6
+vocal-core/src/resonance.rs missing_errors_doc 00b6aeb4140e 2355a4ade3fc 26b09002da7a
+vocal-core/src/resonance_scale.rs indexing_slicing 0be2c326a12e 11084d80ae53 15bb8e7066e7 15bb8e7066e7 1933cbc8d244 21d19e95c6dd 2e1e9ed16c02 2f6fe894b29c 2fba6a2237b6 3a55e00772a7 3a55e00772a7 3fa3ed119d92 453a2e838cc7 46f08cf9321d 4876dfaccf7d 4b578fdfc4c1 4b578fdfc4c1 4ec8302112ef 5bc4abce0d9c 5c602109c1e6 5c602109c1e6 6293cf25effc 65b6e0a183f8 65b6e0a183f8 672d139d0331 744b2df82274 768b311d3746 79bb23750485 7f7fd10993c9 8dbe100a2575 8dbe100a2575 a0794513e510 b64e675ae472 b64e675ae472 b658ab1498b3 b9873abf3ab4 b9873abf3ab4 bd24ecc06618 bd8df26e2350 d0e6ee4b219e d75daf59adac d75daf59adac db3e695784f3 df1d8a56ed7b e4c87c1a87d0 e996d15fa718 e996d15fa718 ed4cb30ec658 f31f36915f0d f37a0b49be55 f7cc0b66b408 f7cc0b66b408 fc52c6d89fba
+vocal-core/src/resonance_scale.rs missing_panics_doc fbf52f16536b
+vocal-core/src/resonance_scale_batch.rs expect_used c9cb033a137b
+vocal-core/src/resonance_scale_batch.rs indexing_slicing 3c043652d89c 45c2b378ba55 49811249dd25 49811249dd25 49811249dd25 5d2d09990416 5f2926e57992 7c3b445b88eb 7c3b445b88eb 98b6e28bbd48 a76df2f40a92 aaef9439ed57 aaef9439ed57 aaef9439ed57 c6f462d14e34 d7f9c10278da d7f9c10278da e8d40572609f f084d84a1b76 f158f5f679b7 f158f5f679b7
+vocal-core/src/resonance_scale_batch.rs missing_errors_doc 0e08364999fb 164aa048fb00 48ac37c042ee 94ef9da3b44d d565bdd455f3
+vocal-core/src/resonance_scale_stream.rs indexing_slicing 07041af3cdc8 07041af3cdc8 0e37ad0c971b 3cc6266ac0fc 4c55ccb61225 67a77063ace5 67a77063ace5 67a77063ace5 75ac3e17fae4 7fc034ed7615 9b2e6feeb2c1 9b2e6feeb2c1 9bc193e7d0c5 9d307fd7ed37 d7a622159746 d87e289aceb7 d87e289aceb7 d87e289aceb7
+vocal-core/src/resonance_scale_stream.rs missing_errors_doc 0a4202dc2ed8 5077d699bc9c 67b37dc6fc44 6bab64cf1840
+vocal-core/src/resonance_snapshot.rs indexing_slicing 00a5f0a8cf91 058d4b036a25 0c1febb3e241 0de9e7c4d7d9 0de9e7c4d7d9 12b78367d8d0 12b78367d8d0 17dce606f0d4 2255dd5f80d2 2255dd5f80d2 22a362736bff 2338a47d6948 2854f808894e 29a48adfd665 3450be33bc42 3450be33bc42 39cf8c2d633e 465f8b71546f 47414a647752 5236bb71c9d2 55ad8a56c479 582ae464a517 5a06f1466538 5a06f1466538 5a06f1466538 5b2d477ecd6a 5b2d477ecd6a 5c9d5b5dea1a 5fd5416d0498 60c953fe7be5 62c6c08bae01 62c6c08bae01 67d5b7f12d3d 67d5b7f12d3d 67d5b7f12d3d 6e54ed93f831 6f52c8814a04 70319a04940e 744b2df82274 76b4a5ce5058 76b4a5ce5058 79d9d3490bc3 79d9d3490bc3 7b92c2716a3f 819c7abc3f7d 819c7abc3f7d 836a2eb4427e 84a2773610d8 8677a1042794 90fcc96b46da 90fcc96b46da 98f8b18409fe 98f8b18409fe 99b18085fc4c 9fc43c6ef30f a732263a9c4b a8ae22fb6f13 ad2a0a6cf204 ad2a0a6cf204 af2bbc823ded b192782642e0 b20aa16641fc ba17b36912b8 baff319e4860 c2932ee71401 c2932ee71401 c71f0e8ee56f cb8a12fa1a54 cb8a12fa1a54 d09ac4db2e6f d09ac4db2e6f d09ac4db2e6f d1561f44c76b d474c58a29dd d55cc79107cb de1bc270214b de78eee4b0a6 de78eee4b0a6 ef9f41c5b6e9 ef9f41c5b6e9 f79ad1b08089
+vocal-core/src/resonance_snapshot.rs missing_errors_doc f0ecae3927a2
+vocal-core/src/resonance_snapshot_stream.rs indexing_slicing 5d2597100e05
+vocal-core/src/resonance_snapshot_stream.rs missing_errors_doc 05b4e0354d16 1b59f52488d8 1b8ba6c4f5cf 9c3f681130fa bd02efb5caa5
+vocal-core/src/ring_buffer.rs indexing_slicing 31de5922d47e 31de5922d47e 3efbeef3ed35 4ffa8aa7f417 7708d48b380c a412a4df53d7 f8c42511a19a f8c42511a19a
+vocal-core/src/ring_buffer.rs missing_errors_doc 0bfae15c4bc9 2a644b4dd79c 450ae372937e 5bdd2baef099 6a0a6860c93d a1b9b6a5b626 b777c6152046
+vocal-core/src/rolling_stats.rs expect_used 794c525e1c0b
+vocal-core/src/rolling_stats.rs missing_errors_doc 4809f9e97b63 ea183f7e7f96
+vocal-core/src/rolling_stats.rs missing_panics_doc dee37e9a26d9
+vocal-core/src/roots.rs indexing_slicing 18180fd8f7d9 199d7ea25696 199d7ea25696 1c84992c863e 1c867c10ebd7 2209c8c47ce4 3239baf764fb 378ef852ac74 381c9b64e4c4 3a899e2532ae 3a899e2532ae 3cda018856e1 40ca2cc5ef7e 40ca2cc5ef7e 40ca2cc5ef7e 4a2656ff9266 4e1c70c1da7e 515f29f270ae 55f2d71fe9be 597e39a694f6 7099745cd568 7099745cd568 72d845282c71 733f1ed6a3ac 733f1ed6a3ac 743a570be68f 743a570be68f 7457f66ff38e 77f50da35a6f 77f50da35a6f 781533f893a5 788408a60c23 7b505fce8c55 8be553fa533c 8be553fa533c 8be553fa533c 8d461dad7c06 9b6eac681c84 aaadbe9a0205 aaadbe9a0205 aac75990baa8 afd31b0a8dd1 afd31b0a8dd1 b973c2531445 b973c2531445 ba68b9eeab5b bc2125a916f4 bff7ea405743 c1131b547c1e c855b59bbb40 c855b59bbb40 c8aaf61c98b8 c8aaf61c98b8 c94e26f95332 c9c66bbdd04e c9c66bbdd04e cb92181c2e6d cb92181c2e6d cff10a855f14 cff10a855f14 e458c991bf55 e820c68a07ab e820c68a07ab f58fc43b3423 f74624755447 f978cf45a5f7 fb9dbcd052f2 fe2cefe9f79f
+vocal-core/src/roots.rs missing_errors_doc 7ffc88a7b9c7
+vocal-core/src/rounding.rs expect_used 512856968bbf 7f91298e4547
+vocal-core/src/rounding.rs missing_errors_doc e0be34b9996a
+vocal-core/src/rounding.rs missing_panics_doc 9284a9260407
+vocal-core/src/saved/formants.rs indexing_slicing 05ca21386a1e 0c8964857b0c 3872578fa0ae 48043e6a2994 59c8ef429056 6a83fb74ef60 895cc47ec917 92a676389544 9f0b1629bac8 a2b755140175 aa60a3826b6a b9a72c40af5d b9a72c40af5d d42dc09d664b d9d98c455fdf d9d98c455fdf f3ea5eafcffe fc5a83f6d7c1
+vocal-core/src/saved/formants.rs missing_errors_doc 68a80f9b5717 c2a0d5380aa7 efb02141b32c
+vocal-core/src/saved/mod.rs indexing_slicing 9c5149a11e2a
+vocal-core/src/saved/mod.rs missing_errors_doc 80e8e7b6d299 c2a0d5380aa7 cf16ffd3ee5c d1c33dd3ecca
+vocal-core/src/saved/pitch.rs indexing_slicing 273b21e1becf 273b21e1becf 273b21e1becf 273b21e1becf 273b21e1becf 273b21e1becf 273b21e1becf 4d64c685afc8 597068dc258b 7509c563301d 8b6d82fecc83 d21d32b9ab6c e0dafeabca99 e0dafeabca99 e0dafeabca99 e0dafeabca99 e0dafeabca99
+vocal-core/src/saved/pitch.rs missing_errors_doc f2e0bd791f4a
+vocal-core/src/saved/quality.rs indexing_slicing 06940373ccdf 06940373ccdf 06940373ccdf 11d34da870fd 1cb70e7d7021 f38f88e665f4 f66ef532be58
+vocal-core/src/saved/quality.rs missing_errors_doc ec31a610c378
+vocal-core/src/saved/vowels.rs indexing_slicing 30c5ed59af69 56af8e276a23 65092ac348fa 65092ac348fa 65092ac348fa 65092ac348fa 65092ac348fa 7fb320479657 7fb320479657 7fb320479657 add47d0205e0 c54b22fd6c8a d5136b5476db
+vocal-core/src/saved_stage2/acoustics.rs indexing_slicing 37aa7d6d3f43 4b7e3defb32a 4df5b3d8926a d2fc24c95415 feaa11203097 feaa11203097
+vocal-core/src/saved_stage2/evidence.rs indexing_slicing 63343a6d9d28
+vocal-core/src/saved_stage2/mod.rs missing_errors_doc fb034141a27b
+vocal-core/src/saved_stage2/perception.rs indexing_slicing a044cb9f1f90 d95f7e7a40eb
+vocal-core/src/saved_stage2/timeline.rs indexing_slicing 42791c230ea9 f8694a0a428c
+vocal-core/src/session.rs missing_errors_doc 7c5aa8852703 bdf6c4374846 c8b0aeae5f7f
+vocal-core/src/sibilant_batch.rs indexing_slicing 49bbe4b769cb 83b9c1e8c185 86b2f981d818 e71b08229a11
+vocal-core/src/sibilant_frames.rs indexing_slicing 11bf29bac78e 11bf29bac78e 1da96f724ccf 607aee27b381 e38c04ba8a85
+vocal-core/src/sibilants.rs indexing_slicing 3f396d9964bc
+vocal-core/src/sibilants.rs missing_errors_doc 159f1556a16b 219d6de68d87 c27daba7332f
+vocal-core/src/transport.rs missing_errors_doc 692435cf50a3
+vocal-core/src/voicing_gate.rs expect_used 1260d380f14c
+vocal-core/src/voicing_gate.rs missing_errors_doc 5625069a2d9f
+vocal-core/src/voicing_gate.rs missing_panics_doc 5625069a2d9f

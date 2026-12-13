@@ -95,6 +95,8 @@ def test_shell_and_storage_owners_select_the_parity_cases(path: str) -> None:
         "src/vocal_analyzer/exercises/scoring.py",
         "src/vocal_analyzer/models/profiles.py",
         "scripts/ci_rust_toolchain.sh",
+        "scripts/rust_lints.py",
+        "tests/test_rust_lints.py",
         "scripts/install_rustup.sh",
         "scripts/ci_changes.py",
         "package.json",

@@ -15,7 +15,24 @@ rust-check: ## Check Rust formatting, run Clippy with warnings denied (native an
 	cd rust && cargo fmt --all --check
 	cd rust && cargo clippy --locked --workspace --all-targets -- -D warnings
 	cd rust && cargo clippy --locked -p vocal-core-wasm --target wasm32-unknown-unknown -- -D warnings
+	$(MAKE) rust-lint
 	cd rust && cargo test --locked --workspace
+
+.PHONY: rust-lint rust-lint-update
+rust-lint: ## Check and list remaining production Clippy findings by module
+	python3 scripts/rust_lints.py --base "$(BASE_REF)"
+
+	# A change to the tracker must also satisfy the policy it replaces.
+	@set -e; base=$$(git merge-base "$(BASE_REF)" HEAD); \
+	if git cat-file -e "$$base:scripts/rust_lints.py" 2>/dev/null && \
+	   ! git diff --quiet "$$base" -- scripts/rust_lints.py rust/rust.mk; then \
+	    policy=$$(mktemp); trap 'rm -f "$$policy"' EXIT; \
+	    git show "$$base:scripts/rust_lints.py" > "$$policy"; \
+	    python3 "$$policy" --base "$$base"; \
+	fi
+
+rust-lint-update: ## Remove resolved findings from the production Clippy inventory
+	python3 scripts/rust_lints.py --base "$(BASE_REF)" --update
 
 .PHONY: rust-wasm
 rust-wasm: ## Build the WebAssembly core (vocal_core_wasm.wasm under CARGO_TARGET_DIR)

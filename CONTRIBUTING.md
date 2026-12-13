@@ -90,6 +90,14 @@ If the RustSec fetch fails, retry after the database is available. For a reporte
 advisory, review the affected dependency and update it in a separate change.
 Run `make rust-check rust-wasm-check rust-parity` and review any change to the WebAssembly pin.
 
+Use `make rust-lint BASE_REF=origin/main` to list the remaining production Clippy
+findings by module. Substitute your branch base for a stacked change. Resolve the
+cause, run `make rust-lint-update` against that base and commit the reduced inventory
+with the code. The check compares each source expression and its occurrence count,
+including suppressed findings. Review any necessary local lint expectations separately.
+When the inventory reaches zero, remove the tracker and enforce the production lints
+directly in `make rust-check`.
+
 Every job for a fork pull request runs on GitHub-hosted `ubuntu-24.04`.
 A maintainer approves the first workflow run of each new contributor. Same-repository
 pull requests, manual runs and scheduled jobs use the runners that the repository

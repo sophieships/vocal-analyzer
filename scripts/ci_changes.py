@@ -203,6 +203,8 @@ RUST_CORE_PATHS = (
     "package.json",
     "Makefile",
     "scripts/ci_rust_toolchain.sh",
+    "scripts/rust_lints.py",
+    "tests/test_rust_lints.py",
     "scripts/install_rustup.sh",
     "scripts/ci_changes.py",
     ".github/workflows/ci.yml",
