@@ -3,7 +3,7 @@
 # The toolchain rust/rust-toolchain.toml pins applies to every cargo run under rust/.
 CARGO_TARGET_DIR ?= $(CURDIR)/rust/target
 export CARGO_TARGET_DIR
-VOCAL_CORE_WASM := $(CARGO_TARGET_DIR)/wasm32-unknown-unknown/release/vocal_core_wasm.wasm
+BUILT_VOCAL_CORE_WASM := $(CARGO_TARGET_DIR)/wasm32-unknown-unknown/release/vocal_core_wasm.wasm
 # A panic message embeds its source path. Cargo passes workspace paths relative to rust/ and
 # the standard library's as /rustc/<commit>/; a dependency's path under CARGO_HOME is
 # written as /cargo, so the module's bytes do not depend on where the checkout or Cargo's
@@ -42,11 +42,11 @@ rust-wasm: ## Build the WebAssembly core (vocal_core_wasm.wasm under CARGO_TARGE
 # needs no Rust toolchain (docs/adr/0012-rust-estimator-core.md, decision 6).
 .PHONY: rust-wasm-pin
 rust-wasm-pin: rust-wasm ## Copy the built WebAssembly core into web/vocal-core and pin its SHA-256 for the browser release
-	node web/vocal-core/pin.mjs write "$(VOCAL_CORE_WASM)"
+	node web/vocal-core/pin.mjs write "$(BUILT_VOCAL_CORE_WASM)"
 
 .PHONY: rust-wasm-check
 rust-wasm-check: rust-wasm ## Check that the committed WebAssembly core and its pin are what the source builds
-	node web/vocal-core/pin.mjs check "$(VOCAL_CORE_WASM)"
+	node web/vocal-core/pin.mjs check "$(BUILT_VOCAL_CORE_WASM)"
 
 .PHONY: rust-develop
 rust-develop: ## Rebuild the Python binding into .venv after rust/ changed, keeping what make sync installed
@@ -54,4 +54,4 @@ rust-develop: ## Rebuild the Python binding into .venv after rust/ changed, keep
 
 .PHONY: rust-parity
 rust-parity: rust-develop rust-wasm ## Hold the Rust core to the committed reference packets, and native to WebAssembly output
-	VOCAL_REQUIRE_RUST_CORE=1 VOCAL_CORE_WASM="$(VOCAL_CORE_WASM)" uv run pytest -q tests/test_rust_core
+	VOCAL_REQUIRE_RUST_CORE=1 VOCAL_CORE_WASM="$(BUILT_VOCAL_CORE_WASM)" uv run pytest -q tests/test_rust_core
