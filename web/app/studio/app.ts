@@ -4,6 +4,7 @@ import { studioLibrary } from './studio-library';
 import { compare } from './compare';
 import * as compareLogic from './compare-logic';
 import { recordingOf } from './reading';
+import { isReference } from './recording-reference';
 import { leaveLibrary } from './library-scroll';
 import { studioPages } from './studio-page';
 import { shell } from '../shell';
@@ -128,6 +129,8 @@ if (studioLibrary) {
     },
     onOpenLatest: (id) => navigate('recordings/' + id, true),
     onDelete: (sessionIds) => void deletes.now(sessionIds),
+    onProblem: notices.problem,
+    onReference: compare.markReference,
     onReanalyze: (sessionId) => void rerunRow(sessionId),
     onRetry: (jobId) => {
       void retryErroredJob(jobId);
@@ -189,7 +192,18 @@ const pending = pendingReading({
   show: (node) => reportStandIn.show(node),
   retry: retryErroredJob,
 });
-const comparison = compareFlow({ notices, reportStandIn, close: closeComparison });
+function chooseSecond(id: string) {
+  closeReading();
+  studioLibrary.chooseSecond(id);
+}
+
+const comparison = compareFlow({
+  notices,
+  reportStandIn,
+  close: closeComparison,
+  reference: studioLibrary.reference,
+  chooseSecond,
+});
 const deletes = createSessionDeletes({
   application,
   forgetTake,
@@ -262,9 +276,10 @@ const reading = readingMachine({
       showRecording(session);
       signal.addEventListener('abort', () => notices.clearReading(), { once: true });
       reportStandIn.show(
-        notices.unanalyzed(session.has_audio !== false, () =>
-          deletes.deferred(id, { name: nameOf(id) })
-        )
+        notices.unanalyzed(session.has_audio !== false, () => {
+          if (isReference(id)) void studioLibrary.askDelete([id]);
+          else deletes.deferred(id, { name: nameOf(id) });
+        })
       );
       focusRenderedRoute('recordings', id, dashboardMain);
     },
@@ -456,6 +471,15 @@ studio.setHandlers({
   header: shell.setBack,
   back: closeReading,
   reanalyze: reanalyzeOpen,
+  compare() {
+    const id = openId(reading.get());
+    if (!id) return;
+    void studioLibrary.referencePair(id).then((pair) => {
+      if (!onRecordings() || id !== openId(reading.get())) return;
+      if (pair) navigate(compareLogic.compareArg(pair.aId, pair.bId));
+      else chooseSecond(id);
+    });
+  },
 });
 application.getDocsLinks().then(studio.setDocsLinks, (err) => {
   console.warn(

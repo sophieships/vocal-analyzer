@@ -41,7 +41,12 @@ from vocal_analyzer.storage.jobs import JobStore
 from vocal_analyzer.storage.restore_journal import RestoreJournal
 from vocal_analyzer.storage.session_embeddings import SessionEmbedding, save_session_embedding
 from vocal_analyzer.web.audio_policy import AUDIO_MEDIA_TYPES
-from vocal_analyzer.web.backup_config import copy_setting, read_setting, restored_config
+from vocal_analyzer.web.backup_config import (
+    copy_setting,
+    read_setting,
+    restored_config,
+    restored_preferences,
+)
 from vocal_analyzer.web.practice_record import PracticeRecord
 from vocal_analyzer.web.practice_records import (
     add_restored_practice_records,
@@ -52,7 +57,6 @@ from vocal_analyzer.web.practice_records import (
 from vocal_analyzer.web.preferences import (
     Preferences,
     load_preferences,
-    preferences_from_dict,
     save_preferences,
 )
 
@@ -300,7 +304,8 @@ def plan_restore(archive: Archive, store: JobStore) -> RestorePlan:
         )
     old = load_preferences().to_dict()
     # Only the sections the backup carries replace this app's.
-    backup_prefs = preferences_from_dict({**old, **manifest["preferences"]})
+    incoming = {item.job.id for item in plan.recordings if item.job.status == "done"}
+    backup_prefs = restored_preferences({**old, **manifest["preferences"]}, store, incoming)
     new = backup_prefs.to_dict()
     plan.replaced = [
         f"preferences.{key}" for key in new if key != "schema_version" and new[key] != old[key]
@@ -346,7 +351,7 @@ def _apply(plan: RestorePlan, store: JobStore) -> None:
         save_config(plan.config)
 
 
-def _put_back_settings(journal: RestoreJournal) -> list[str]:
+def _put_back_settings(journal: RestoreJournal, store: JobStore) -> list[str]:
     """Put back each name in ``journal.replaced`` that still has the value the restore
     wrote, writing each settings file at most once. Returns the names changed since, which
     are kept."""
@@ -372,8 +377,9 @@ def _put_back_settings(journal: RestoreJournal) -> list[str]:
             prefs[key] = before
         else:
             config = copy_setting(key, journal.config_before, config)
-    if prefs != current_prefs:
-        save_preferences(preferences_from_dict(prefs))
+    restored = restored_preferences(prefs, store)
+    if restored.to_dict() != current_prefs:
+        save_preferences(restored)
     if not journal.config_stored and asdict(config) == journal.config_before:
         restore_journal.remove_restored_config(config_file.get_config_path())
     elif config != current_config:
@@ -395,7 +401,7 @@ def undo_journal(journal: RestoreJournal, store: JobStore) -> dict[str, Any]:
         if (name, created_at) in known:
             removed["speaker_references"] += delete_enrollment(name)
     restore_journal.put_back_legacy_files(journal)
-    kept = _put_back_settings(journal)
+    kept = _put_back_settings(journal, store)
     restore_journal.clear_journal(store.root)
     return {"removed": removed, "kept": kept}
 

@@ -35,6 +35,25 @@ def _only_analysis_settings(manifest: dict) -> None:
             }
 
 
+def test_restore_only_links_saved_recordings_and_undo_clears_the_imported_link(setup) -> None:  # noqa: F811
+    backup, installed, _ = setup
+
+    def add_links(manifest):
+        manifest["preferences"]["reference_recordings"] = {
+            "androgynous_reference": "session2",
+            "masculine_reference": "missing",
+        }
+
+    with TestClient(create_app(job_store=installed.store)) as client:
+        assert restore(client, _rewrite(backup, add_links)).status_code == 200
+        route = "/api/v1/preferences"
+        assert client.get(route).json()["reference_recordings"] == {
+            "androgynous_reference": "session2"
+        }
+        assert client.post(UNDO_URL).status_code == 200
+        assert client.get(route).json()["reference_recordings"] == {}
+
+
 def test_undo_keeps_one_preference_section_changed_after_the_restore(setup) -> None:  # noqa: F811
     backup, installed, _ = setup
     with TestClient(create_app(job_store=installed.store)) as client:

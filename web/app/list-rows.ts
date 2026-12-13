@@ -1,4 +1,5 @@
 import { applicationMode } from './application/mode';
+import { isSample } from './adapters/sample-recording';
 import type { Contracts } from './application/contracts';
 import type { SessionSummary } from './application/generated';
 import { bandReading } from './band-status';
@@ -36,6 +37,7 @@ export interface RowContext {
   busy: Record<string, boolean>;
   onSelect?: (id: string) => void;
   onToggle(id: string): void;
+  referenceMenu?(id: string, name: string): HTMLElement;
   /** Opens the delete prompt for a recording or a failed analysis. */
   onDelete(id: string, options: { errored: boolean; opener: HTMLButtonElement }): void;
   onRetry?: (id: string) => void;
@@ -134,12 +136,18 @@ export function sessionRow(session: SessionSummary, ctx: RowContext) {
       : null;
   reanalyze?.setAttribute('aria-label', 'Re-analyze ' + name);
   reanalyze?.classList.add('va-row__retry');
+  const remove = ctx.selecting
+    ? null
+    : trash(name, (opener) => ctx.onDelete(session.id, { errored: false, opener }));
   return listRow('done', { 'data-session-id': session.id }, [
     main,
     reanalyze ?? pitchValue(session.headlines?.f0, ctx.targets, ctx.nearMargins),
-    ctx.selecting
-      ? null
-      : trash(name, (opener) => ctx.onDelete(session.id, { errored: false, opener })),
+    remove && !older && !isSample(session.id) && ctx.referenceMenu
+      ? el('div', {
+          class: 'va-row__end va-row__actions',
+          children: [ctx.referenceMenu(session.id, name), remove],
+        })
+      : remove,
   ]);
 }
 

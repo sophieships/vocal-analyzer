@@ -6,6 +6,7 @@ import type { FailedJob } from '../job-rows';
 import * as F from '../recordings-format';
 import { el } from '../shared/dom-helpers';
 import { shell } from '../shell';
+import { isReference } from './recording-reference';
 import * as L from './studio-library-logic';
 
 /*
@@ -31,7 +32,7 @@ interface SelectHost {
 
 export function createSelectMode(host: SelectHost) {
   const selected = new Set<string>();
-  let on = false;
+  let mode: 'manual' | 'comparison' | null = null;
   const bar = selectBar({
     label: 'Selected recordings',
     onCompare: compare,
@@ -50,16 +51,17 @@ export function createSelectMode(host: SelectHost) {
   sync();
 
   function sync() {
-    head.hidden = !on;
-    bar.root.hidden = !on;
+    head.hidden = !mode;
+    bar.root.hidden = !mode;
     bar.setCount(selected.size);
-    shell.setSelectBar(on);
+    shell.setSelectBar(mode !== null);
   }
 
   /** Enters Select mode; the Select button goes away with the tools, so focus moves to Cancel. */
-  function enter() {
-    on = true;
+  function enter(first?: string) {
+    mode = first ? 'comparison' : 'manual';
     selected.clear();
+    if (first) selected.add(first);
     sync();
     host.render();
     cancel.focus();
@@ -67,8 +69,8 @@ export function createSelectMode(host: SelectHost) {
 
   /** Leaves Select mode; `focusSelect` for Cancel and Escape, which return to the Select button. */
   function leave(focusSelect: boolean) {
-    if (!on) return;
-    on = false;
+    if (!mode) return;
+    mode = null;
     selected.clear();
     sync();
     host.render();
@@ -103,6 +105,7 @@ export function createSelectMode(host: SelectHost) {
         pieces: L.captionPieces(session, host.withTime().has(id)),
         timestamp: session.timestamp,
         practice: !!host.practice()[id],
+        reference: isReference(id),
       };
     const failed = host.errored().find((e) => e.id === id);
     return {
@@ -114,7 +117,7 @@ export function createSelectMode(host: SelectHost) {
   }
 
   /** The delete prompt for `ids`; true when Delete was pressed, after which the delete is reported. */
-  async function askDelete(ids: string[], opener: HTMLElement | null) {
+  async function askDelete(ids: string[], opener?: HTMLElement | null) {
     if (!ids.length) return false;
     const prompt = L.deletePrompt(ids.map(describe));
     const confirmed = await confirmSheet(
@@ -128,7 +131,7 @@ export function createSelectMode(host: SelectHost) {
       opener
     );
     if (!confirmed) return false;
-    if (on) leave(true);
+    if (mode) leave(true);
     host.onDelete(ids);
     return true;
   }
@@ -137,7 +140,8 @@ export function createSelectMode(host: SelectHost) {
     head,
     bar: bar.root,
     selected,
-    active: () => on,
+    active: () => mode !== null,
+    forComparison: () => mode === 'comparison',
     enter,
     leave,
     toggle,

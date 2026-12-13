@@ -10,6 +10,11 @@ Changes a learner would notice, newest first: something new you can do, a number
 
 ## December 2026
 
+- Choose **Set as reference** in **Recordings** to [compare new takes with the same recording](/docs/progress#compare). You can keep one reference for each goal.
+- In [Same pitch, darker then brighter](/docs/practice-exercises#same-pitch-darker-then-brighter), Practice now checks whether your second “ah” matches the pitch of your first.
+- On longer readings, **Compare** now treats smaller resonance scale differences as **steady**. With 33 seconds of voiced speech in both recordings, a 3% difference now counts as **steady**.
+- When microphone information is missing, **Compare** keeps both readings and leaves out judgments about change. **Progress** leaves a gap between the points.
+
 - The browser version includes the analyzer. You can save a take offline and [add recordings up to 30 minutes long](/docs/recording#accepted-files) within the file size limit.
 
 - Compare passage vowels with [your vowel baseline](/docs/resonance#your-vowel-baseline) in **All measurements** after three aligned readings for your goal.

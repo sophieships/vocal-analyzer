@@ -123,9 +123,17 @@ function metrics(pitchClass, resClass) {
   ];
 }
 
+const baseline = {
+  sample_rate: 16000,
+  setup_fingerprint: 'a'.repeat(32),
+  effective_bandwidth_hz: 6500,
+  noise_floor_dbfs: -50,
+  estimated_snr_db: 30,
+};
 const model = {
   a: {
     id: 'sess-a',
+    audio_info: baseline,
     title: 'Tuesday glide',
     dateLabel: 'Jun 24',
     durationSeconds: 30,
@@ -167,6 +175,7 @@ const model = {
   },
   b: {
     id: 'sess-b',
+    audio_info: baseline,
     title: 'Today glide',
     dateLabel: 'Jul 4',
     durationSeconds: 31,
@@ -428,7 +437,7 @@ const newer = sessionModel(
   null
 );
 Compare.render({ ...model, a: older, b: newer });
-const rangeNote = doc.querySelector('#studio-compare .va-compare__method');
+const rangeNote = doc.querySelector('#studio-compare .va-compare__method:has(button)');
 assert.match(rangeNote.textContent, /5th and 95th percentiles of voiced pitch/);
 rangeNote.querySelector('button').click();
 assert.strictEqual(model._reanalyzed, 'older-range');
@@ -500,14 +509,10 @@ const rsWithheld = doc.querySelector(
 assert.match(rsWithheld.textContent, /Withheld — Jun 24: not enough speech variety/);
 Compare.clear();
 
-const baseline = {
-  sample_rate: 16000,
-  setup_fingerprint: 'a'.repeat(32),
-  effective_bandwidth_hz: 6500,
-  noise_floor_dbfs: -50,
-  estimated_snr_db: 30,
-};
-for (const [change, reason] of [
+for (const [change, reason, kind = 'changed'] of [
+  [{ setup_fingerprint: null }, /same microphone/, 'unknown'],
+  [null, /same microphone/, 'unknown'],
+  [{ setup_fingerprint: null, noise_floor_dbfs: -35 }, /Background noise/],
   [{ setup_fingerprint: 'b'.repeat(32) }, /microphone/],
   [{ sample_rate: 32000 }, /sample rates/],
   [{ effective_bandwidth_hz: 4000 }, /high frequencies/],
@@ -524,16 +529,22 @@ for (const [change, reason] of [
     },
     b: {
       ...model.b,
-      audio_info: { ...baseline, ...change },
+      audio_info: change && { ...baseline, ...change },
       headlines: { f0: 190, formant_dispersion: 1220, resonance_scale: 0.92 },
     },
   });
   const moved = doc.querySelector('.va-compare__moved');
   if (reason) {
-    assert.match(moved.textContent, /Recording setup changed/);
+    assert.ok(moved.textContent.includes('Recording setup ' + kind));
     assert.match(moved.textContent, reason);
     assert.equal(moved.querySelectorAll('.va-delta').length, 0);
     assert.equal(moved.querySelectorAll('.bs-dot').length, 4);
+    assert.deepEqual(
+      [...doc.querySelectorAll('[aria-label="Recording to hear"] button')].map(
+        (b) => b.textContent
+      ),
+      ['Hear Jun 24', 'Hear Jul 4']
+    );
     for (const v of ['120 Hz', '190 Hz', '960 Hz', '1220 Hz', '1.00×', '0.92×'])
       assert.ok(moved.textContent.includes(v), v);
   } else {

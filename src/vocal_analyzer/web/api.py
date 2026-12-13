@@ -385,6 +385,7 @@ async def update_preferences(
             display=display,
             surface_display=surface_display,
             reading_passage=patch.reading_passage,
+            reference_recordings=patch.reference_recordings,
             if_match=if_match,
         )
     except PreferencesConflictError as exc:

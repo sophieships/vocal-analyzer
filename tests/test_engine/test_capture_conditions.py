@@ -79,7 +79,7 @@ def test_noise_after_lowpass_does_not_restore_resonance_confidence() -> None:
 
 
 def test_bandwidth_mismatch_only_across_narrowband_boundary() -> None:
-    wide = AudioInfo(5, 16000, 1, "a.wav", effective_bandwidth_hz=4100)
+    wide = AudioInfo(5, 16000, 1, "a.wav", effective_bandwidth_hz=4100, setup_fingerprint="a" * 32)
     narrow = replace(wide, effective_bandwidth_hz=4000)
     assert compare_capture_conditions(wide, replace(wide, effective_bandwidth_hz=7900)).comparable
     assert compare_capture_conditions(
@@ -110,7 +110,11 @@ def test_capture_metadata_survives_storage_and_defaults_to_unknown_for_old_repor
     old = AnalysisResult.from_dict(payload).audio_info
     assert old.noise_floor_dbfs is old.spl_stability_db is None
     assert old.effective_bandwidth_hz is old.setup_fingerprint is None
-    assert compare_capture_conditions(old, saved).comparable
+    untagged = replace(saved, setup_fingerprint=None)
+    for a, b in ((old, saved), (saved, untagged), (untagged, untagged)):
+        comparison = compare_capture_conditions(a, b)
+        assert not comparison.comparable
+        assert comparison.reasons == ("setup_unknown",)
 
 
 def test_capture_comparison_reports_all_known_mismatches_in_either_order() -> None:
@@ -132,3 +136,5 @@ def test_capture_comparison_reports_all_known_mismatches_in_either_order() -> No
     assert compare_capture_conditions(
         a, replace(a, sample_rate=44100, noise_floor_dbfs=-55)
     ).comparable
+    untagged = replace(a, setup_fingerprint=None, noise_floor_dbfs=-43)
+    assert compare_capture_conditions(a, untagged).reasons == ("noise_floor_mismatch",)

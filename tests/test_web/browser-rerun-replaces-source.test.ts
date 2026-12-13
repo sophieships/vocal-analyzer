@@ -7,6 +7,7 @@ import { makeEditedTranscript } from './transcript-fixture';
 test('a completed rerun replaces its source session and takes over its practice-record link', async () => {
   const { store, blobs } = await setup();
   await saved(store, 'source', { input: { record_id: 'take' } });
+  await store.patchPreferences({ reference_recordings: { feminine_reference: 'source' } }, 0);
   await store.createJob({ id: 'rerun', status: 'queued' }, new Blob(['copy']), {
     ...provenance,
     rerun_of: 'source',
@@ -21,6 +22,9 @@ test('a completed rerun replaces its source session and takes over its practice-
     ['rerun']
   );
   assert.equal((await store.getSessionRecord('rerun')).recordId, 'take');
+  assert.deepEqual((await store.getPreferences()).value.reference_recordings, {
+    feminine_reference: 'rerun',
+  });
   await assert.rejects(store.getSession('source'), { code: 'NOT_FOUND' });
   await assert.rejects(
     store.createJob({ id: 'source', status: 'queued' }, new Blob(['again']), provenance),

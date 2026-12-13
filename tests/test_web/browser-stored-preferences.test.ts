@@ -3,6 +3,66 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { rewriteArchive, saved, setup, restoredRecordings } from './browser-store-fixture';
 import { request, transaction } from '../../web/app/storage/database';
+import { undoRestore } from '../../web/app/storage/restore';
+
+test('replacing a goal reference preserves others and deleting a recording clears all its links', async (t) => {
+  const { store } = await setup();
+  t.after(() => store.close());
+  await saved(store, 'one');
+  await saved(store, 'two');
+  await store.patchPreferences(
+    { reference_recordings: { feminine_reference: 'one', androgynous_reference: 'one' } },
+    0
+  );
+  const changed = await store.patchPreferences(
+    { reference_recordings: { feminine_reference: 'two', custom_tracking_only: 'one' } },
+    1
+  );
+  assert.deepEqual(changed.value.reference_recordings, {
+    androgynous_reference: 'one',
+    custom_tracking_only: 'one',
+    feminine_reference: 'two',
+  });
+  await store.deleteSession('one');
+  const remaining = await store.getPreferences();
+  assert.deepEqual(remaining.value.reference_recordings, { feminine_reference: 'two' });
+  await assert.rejects(
+    store.patchPreferences({ reference_recordings: { feminine_reference: null } }, 2),
+    { code: 'PREFERENCES_CONFLICT' }
+  );
+  await store.patchPreferences(
+    { reference_recordings: { feminine_reference: null } },
+    remaining.revision
+  );
+  assert.deepEqual((await store.getPreferences()).value.reference_recordings, {});
+});
+
+test('restore skips a deleted reference and undo drops the imported link', async (t) => {
+  const source = await setup();
+  const target = await setup();
+  t.after(() => {
+    source.store.close();
+    target.store.close();
+  });
+  await saved(source.store);
+  await saved(source.store, 'removed');
+  await source.store.patchPreferences(
+    {
+      reference_recordings: { androgynous_reference: 'one', masculine_reference: 'removed' },
+    },
+    0
+  );
+  await saved(target.store, 'removed');
+  await target.store.deleteSession('removed');
+  await restoredRecordings(target.store, await source.store.exportArchive(), {
+    duplicates: 'skip',
+  });
+  assert.deepEqual((await target.store.getPreferences()).value.reference_recordings, {
+    androgynous_reference: 'one',
+  });
+  await undoRestore(target.store);
+  assert.deepEqual((await target.store.getPreferences()).value.reference_recordings ?? {}, {});
+});
 
 test('switching to Standard keeps the custom passage in browser preferences', async () => {
   const { store } = await setup();

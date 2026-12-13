@@ -3,6 +3,15 @@
 Measurement-method changes that move stored numbers or a model's evidence tier.
 The evidence tiers themselves are in [validation.md](validation.md).
 
+## Comparing saved resonance scale readings
+
+The [repeatability run](../benchmarks/RESONANCE_SCALE.md#result) on the Rust engine
+returned 813 scale readings from 840 samples. For long readings the estimated
+threshold rose from 2.6 to 3.21 log percent. Compare now calls a 3% difference
+steady when both recordings have at least 32.31 seconds of usable voiced speech
+and compatible recording setups and methods. This changes the interpretation of
+saved measurements. The stored estimates use the same method versions.
+
 ## Saved audio resampling
 
 The clean-room Rust resampler downsamples saved audio above 16 kHz.

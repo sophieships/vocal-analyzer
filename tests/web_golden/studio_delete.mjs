@@ -19,7 +19,7 @@ import { fileURLToPath } from 'node:url';
 import assert from 'node:assert';
 
 import { JSDOM, VirtualConsole } from 'jsdom';
-import { jsonResponse } from './boot-fetch.mjs';
+import { bootBodyKey, defaultBootBodies, jsonResponse } from './boot-fetch.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = resolve(HERE, '..', '..');
@@ -51,10 +51,12 @@ const dom = new JSDOM(html, {
   // refuses on a file: URL.
   url: 'http://localhost/index.html',
   beforeParse(window) {
-    window.fetch = (url, ...args) =>
-      String(url).includes('/jobs?status=active')
-        ? jsonResponse({ items: [] })
-        : fetchImpl(url, ...args);
+    const bodies = defaultBootBodies();
+    window.fetch = (url, ...args) => {
+      const key = bootBodyKey(String(url));
+      if (key && key !== 'sessions') return jsonResponse(bodies[key]);
+      return fetchImpl(url, ...args);
+    };
   },
 });
 

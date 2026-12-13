@@ -14,7 +14,7 @@ from vocal_analyzer.models.results import AudioInfo
 
 @dataclass(frozen=True)
 class CaptureComparison:
-    """Only conditions known for both recordings contribute mismatch reasons."""
+    """A known difference takes priority over missing setup information."""
 
     reasons: tuple[str, ...]
 
@@ -41,4 +41,6 @@ def compare_capture_conditions(a: AudioInfo, b: AudioInfo) -> CaptureComparison:
     ):
         if left is not None and right is not None and abs(left - right) >= CAPTURE_LEVEL_GAP_DB:
             reasons.append(reason)
+    if not reasons and not (a.setup_fingerprint and b.setup_fingerprint):
+        reasons.append("setup_unknown")
     return CaptureComparison(tuple(reasons))

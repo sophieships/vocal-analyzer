@@ -77,6 +77,11 @@ test('the latest setup or pitch method break restarts retention and carryover tr
   sessions[0].audio_info.setup_fingerprint = 'b'.repeat(32);
   await c.M.progress.reload();
   assert.match(view.textContent, /Next-day Blind retention · 5 takes/);
+  sessions[2].audio_info = null;
+  await c.M.progress.reload();
+  assert.match(view.textContent, /Next-day Blind retention · 5 takes/);
+  assert.match(view.textContent, /spontaneous speech · 5 takes.*40%, 50%, 60%/);
+  assert.match(view.textContent, /can’t verify that the microphone stayed the same/);
   await c.click([...view.querySelectorAll('button')].find((b) => b.textContent === '30 days'));
   assert.doesNotMatch(view.textContent, /Next-day Blind|spontaneous speech/);
 });

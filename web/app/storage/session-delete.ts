@@ -1,5 +1,6 @@
 import type { Contracts } from '../application/contracts';
 import { jobRows, request, type StoreTransaction } from './database';
+import { replaceRecordingReferences } from './preference-rows';
 import type { Staging, StoredJob, SessionRow } from './types';
 
 /** The object stores a transaction that deletes a session must hold. */
@@ -11,6 +12,7 @@ export const SESSION_DELETE_STORES = [
   'tombstones',
   'staging',
   'settings',
+  'preferences',
 ] as const;
 
 /**
@@ -22,11 +24,15 @@ export const SESSION_DELETE_STORES = [
 export async function deleteSessionRows(
   tx: StoreTransaction,
   id: string,
-  deletedAt: number | null
+  deletedAt: number | null,
+  replacement: string | null = null
 ): Promise<SessionRow | undefined> {
   const sessions = tx.objectStore('sessions');
   const row = await request(sessions.get(id));
-  if (deletedAt !== null) await request(tx.objectStore('tombstones').put({ deletedAt }, id));
+  if (deletedAt !== null) {
+    await request(tx.objectStore('tombstones').put({ deletedAt }, id));
+    await replaceRecordingReferences(tx, id, replacement);
+  }
   await request(sessions.delete(id));
   await request(tx.objectStore('session_summaries').delete(id));
   const settings = tx.objectStore('settings');
@@ -99,7 +105,7 @@ export async function replaceRerunSource(
     return { discarded: true, deleted: [row.sessionId] };
   }
   let heir: SessionRow | undefined;
-  for (const id of replaced) heir = await deleteSessionRows(tx, id, deletedAt);
+  for (const id of replaced) heir = await deleteSessionRows(tx, id, deletedAt, row.sessionId);
   return { discarded: false, heir, deleted: replaced };
 }
 

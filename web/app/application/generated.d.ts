@@ -571,6 +571,9 @@ export type Layout1 = {
 export type Fields1 = string[];
 export type Id8 = string;
 export type Type2 = string;
+export type ReferenceRecordings1 = {
+  [k: string]: string | null;
+} | null;
 export type SurfaceDisplay1 = {
   [k: string]: SurfaceDisplayDTO | null;
 } | null;
@@ -2666,6 +2669,7 @@ export interface Preferences {
   display?: DisplayPrefs;
   layout?: Layout;
   reading_passage?: ReadingPassage;
+  reference_recordings?: ReferenceRecordings;
   schema_version: 2;
   surface_display?: SurfaceDisplay;
   target_overrides?: TargetOverrides;
@@ -2695,6 +2699,9 @@ export interface LayoutBlock {
 export interface ReadingPassage {
   mode: Mode1;
   text: Text3;
+}
+export interface ReferenceRecordings {
+  [k: string]: string;
 }
 export interface SurfaceDisplay {
   [k: string]: SurfaceDisplayPrefs;
@@ -2735,6 +2742,7 @@ export interface PreferencesPatch {
   display?: DisplayPrefsDTO | null;
   layout?: Layout1;
   reading_passage?: ReadingPassage1 | null;
+  reference_recordings?: ReferenceRecordings1;
   surface_display?: SurfaceDisplay1;
   target_overrides?: TargetOverrides1;
 }

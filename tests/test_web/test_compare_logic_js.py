@@ -94,30 +94,34 @@ assert.deepStrictEqual(
 
 // ── compareResonanceScale: voiced-duration MDC95 floor ───────────────────────
 const makeScaleSide = (scale, voiced_s, version = '2') => ({
+  audio_info: { sample_rate: 16000, setup_fingerprint: 'a'.repeat(32) },
   headlines: { resonance_scale: scale },
   method_versions: { resonance_scale: version },
   metrics: [{ key: 'resonance_scale', extras: voiced_s == null ? {} : { voiced_s } }],
 });
 const shortNoise = C.compareResonanceScale(makeScaleSide(1.0, 7.6), makeScaleSide(1.03, 7.6));
-assert.strictEqual(shortNoise.steady, true, '3% shift at 7.6 s voiced is below 6.2% MDC95');
-assert.ok(Math.abs(shortNoise.mdc95Pct - 6.2) < 1e-6);
+assert.strictEqual(shortNoise.steady, true, '3% shift at 7.6 s voiced is below 6.12% MDC95');
+assert.ok(Math.abs(shortNoise.mdc95Pct - 6.12) < 1e-6);
 
 const shortReal = C.compareResonanceScale(makeScaleSide(1.0, 7.6), makeScaleSide(1.07, 7.6));
-assert.strictEqual(shortReal.steady, false, '7% shift at 7.6 s voiced exceeds 6.2% MDC95');
+assert.strictEqual(shortReal.steady, false, '7% shift at 7.6 s voiced exceeds 6.12% MDC95');
 
-const longReal = C.compareResonanceScale(makeScaleSide(1.0, 32.0), makeScaleSide(1.03, 35.0));
-assert.strictEqual(longReal.steady, false, '3% shift at >=31.6 s voiced exceeds 2.6% MDC95');
-assert.ok(Math.abs(longReal.mdc95Pct - 2.6) < 1e-6);
+const longNoise = C.compareResonanceScale(makeScaleSide(1.0, 33.0), makeScaleSide(1.03, 35.0));
+assert.strictEqual(longNoise.steady, true, '3% shift at >=32.31 s voiced is below 3.21% MDC95');
+assert.ok(Math.abs(longNoise.mdc95Pct - 3.21) < 1e-6);
 
-const mixedLen = C.compareResonanceScale(makeScaleSide(1.0, 7.6), makeScaleSide(1.03, 35.0));
+const longReal = C.compareResonanceScale(makeScaleSide(1.0, 33), makeScaleSide(1.04, 35));
+assert.strictEqual(longReal.steady, false, '4% shift exceeds the long recording threshold');
+
+const mixedLen = C.compareResonanceScale(makeScaleSide(1.0, 7.6), makeScaleSide(1.04, 35.0));
 assert.strictEqual(mixedLen.steady, true, 'uses shorter voiced duration floor');
 
 const unknownLen = C.compareResonanceScale(makeScaleSide(1.0, null), makeScaleSide(1.04, 35.0));
-assert.strictEqual(unknownLen.steady, true, 'missing voiced_s uses conservative 6.2% floor');
+assert.strictEqual(unknownLen.steady, true, 'missing voiced_s uses conservative 6.12% floor');
 
-const midPoint = C.compareResonanceScale(makeScaleSide(1.0, 14.9), makeScaleSide(1.035, 14.9));
-assert.strictEqual(midPoint.steady, true, '3.5% shift at 14.9 s voiced is below 3.9% MDC95');
-assert.ok(Math.abs(midPoint.mdc95Pct - 3.9) < 1e-6);
+const midPoint = C.compareResonanceScale(makeScaleSide(1.0, 15.46), makeScaleSide(1.04, 15.46));
+assert.strictEqual(midPoint.steady, true, '4% shift at 15.46 s voiced is below 4.2% MDC95');
+assert.ok(Math.abs(midPoint.mdc95Pct - 4.2) < 1e-6);
 
 const a = { sample_rate: 15999, effective_bandwidth_hz: 4000, noise_floor_dbfs: -50,
   estimated_snr_db: 25, setup_fingerprint: 'a'.repeat(32) };
@@ -132,6 +136,15 @@ for (const [left, right] of [[a,b], [b,a]]) {
 assert.deepStrictEqual(C.captureMismatches(b, {sample_rate: 31999, noise_floor_dbfs: -51,
   estimated_snr_db: 26, effective_bandwidth_hz: 8000}), []);
 assert.deepStrictEqual(C.captureMismatches(undefined, b), []);
+for (const missing of [undefined, { sample_rate: 16000 }, { ...b, setup_fingerprint: null }]) {
+  const known = makeScaleSide(1, 30);
+  const other = { ...makeScaleSide(1.05, 30), audio_info: missing };
+  for (const [left, right] of [[known, other], [other, known], [other, other]]) {
+    const withheld = C.compareResonanceScale(left, right);
+    assert.strictEqual(withheld.deltaPct, null);
+    assert.strictEqual(withheld.steady, false);
+  }
+}
 
 console.log('OK');
 """

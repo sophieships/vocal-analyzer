@@ -5,12 +5,14 @@ browser build keeps the same table in ``web/app/storage/restore-settings.ts``.""
 from __future__ import annotations
 
 import logging
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from dataclasses import replace
 from typing import Any
 
 from vocal_analyzer.config import UserConfig
 from vocal_analyzer.models.profiles import builtin_goal_profiles
+from vocal_analyzer.storage.jobs import JobStore
+from vocal_analyzer.web.preferences import Preferences, preferences_from_dict
 
 logger = logging.getLogger(__name__)
 
@@ -22,6 +24,21 @@ SETTING_FIELDS: dict[str, tuple[str, ...]] = {
     "formant_mode": ("formant_mode",),
     "sibilant_method": ("sibilant_method",),
 }
+
+
+def restored_preferences(
+    data: dict[str, object], store: JobStore, incoming: Collection[str] = ()
+) -> Preferences:
+    """A skipped or since-deleted recording cannot become a reference on restore or undo."""
+    prefs = preferences_from_dict(data)
+    return replace(
+        prefs,
+        reference_recordings={
+            goal: session
+            for goal, session in prefs.reference_recordings.items()
+            if session in incoming or store.has_saved_session(session)
+        },
+    )
 
 
 def read_setting(name: str, config: Mapping[str, Any]) -> list[Any]:

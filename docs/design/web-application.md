@@ -24,9 +24,15 @@ Each analysis gives the browser one report: the `AnalysisResult`, the timeline, 
 transcript when there is one, and the presentation and provenance fields built from them.
 
 **Stores.** Scalar settings (`goal_profile`, `show_classification`, Whisper) live in
-`config.toml`; structured preferences (`target_overrides`, per-surface `layout`, `display`)
-live in `preferences.json` behind GET/PATCH `/api/v1/preferences`. `web/ui_catalog.py`
-validates layouts and feeds `catalog.json`. `web/practice_records.py` stores practice records,
+`config.toml`. Structured preferences live in `preferences.json` behind GET/PATCH
+`/api/v1/preferences`. They include `target_overrides`, per-surface `layout`, `display`
+and `reference_recordings`. The last maps goal profile keys to saved recording IDs.
+Patching a key replaces that goal's reference. Setting it to `null` clears the link.
+Re-analysis moves every link to the replacement session. Deleting a recording clears
+its links. Restore and undo keep links only to recordings available afterward.
+
+`web/ui_catalog.py` validates layouts and feeds `catalog.json`.
+`web/practice_records.py` stores practice records
 and the tombstones of deleted ones, in `practice.db`. `web/docs_registry.py` maps metric keys to user-guide pages; tests reject missing
 keys.
 

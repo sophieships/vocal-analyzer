@@ -18,7 +18,7 @@ export interface TrendPoint {
   t: string;
   v: number;
   method?: string | null;
-  setupChange?: string;
+  setup?: 'changed' | 'unknown';
 }
 export interface TrendChartProps {
   /** Sets the line hue. */
@@ -111,7 +111,7 @@ function draw(props: TrendChartProps, W: number, H: number): SVGSVGElement {
     })
   );
   for (const point of props.recordings) {
-    if (!point.setupChange) continue;
+    if (point.setup !== 'changed') continue;
     const at = x(Date.parse(point.t));
     svg.append(
       svgEl('line', {
@@ -160,7 +160,7 @@ function plot(
     .map((p, i) => {
       const join =
         i > 0 &&
-        !p.setupChange &&
+        !p.setup &&
         (kind === 'practice' || (p.method ?? null) === (drawn[i - 1].method ?? null));
       return (join ? 'L' : 'M') + x(Date.parse(p.t)).toFixed(1) + ',' + y(p.v).toFixed(1);
     })

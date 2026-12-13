@@ -26,7 +26,13 @@ import { RECORD_KEY_PREFIX, summaryOf, tombstoneKey } from './types';
 import type { BrowserStore, PreferencesSnapshot, StoredJob } from './types';
 import { readArchive } from './archive-format';
 import { copySetting, readSetting, same } from './restore-settings';
-import { plan, summary, type RestorePlan, type RestoreSummary } from './restore-plan';
+import {
+  plan,
+  restoredPreferences,
+  summary,
+  type RestorePlan,
+  type RestoreSummary,
+} from './restore-plan';
 
 type Preferences = PreferencesSnapshot['value'];
 type AppConfig = Contracts['AppConfig'];
@@ -253,7 +259,7 @@ function readJournal(value: unknown, now: number): RestoreJournal | typeof EXPIR
 export async function undoRestore(store: BrowserStore): Promise<RestoreUndo> {
   const result = await transaction(
     store.database,
-    [...SESSION_DELETE_STORES, 'preferences'],
+    [...SESSION_DELETE_STORES],
     'readwrite',
     async (tx) => {
       const prefs = tx.objectStore('preferences'),
@@ -323,12 +329,13 @@ export async function undoRestore(store: BrowserStore): Promise<RestoreUndo> {
           config = copySetting(key, journal.config.before, config);
         }
       }
-      if (!same(value, preferences)) {
+      const restored = await restoredPreferences(tx, validatePreferences(value));
+      if (!same(restored, preferences)) {
         await request(
           prefs.put(
             {
               revision: (snapshot?.revision ?? 0) + 1,
-              value: validatePreferences(value),
+              value: restored,
             } satisfies PreferencesSnapshot,
             'current'
           )

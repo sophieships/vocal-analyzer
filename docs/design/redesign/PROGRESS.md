@@ -27,6 +27,11 @@ Specification for the Progress trend page (`#progress`).
   keep all dots and start a new line segment at the current reading. Mark that
   reading with a dashed vertical line. Use a neutral title such as “Pitch over time”.
   Name the most recent transition date and explain the reasons below the chart.
+  If either of two adjacent recordings lacks a microphone identifier and the
+  checks find no mismatch, leave a gap between the dots. Show “Recording setup
+  unknown” once below the chart and use the same neutral title. Keep the date
+  markers for known changes, even across an upload with an unknown setup.
+  The playback shortcut can still open a pair with an unknown setup.
   Practice days lack capture metadata and remain a separate series.
 - **Measurement variation.** Show the approximate same-setup difference that can arise
   from measurement variation for the latest two visible recordings, or one if alone.
@@ -53,7 +58,9 @@ start when available.
 Count spontaneous speech separately by the Carryover stage or exercise, including
 standalone attempts. A take can count in both. Omit empty groups. Ratings are
 optional. Limit all three Blind summaries to the selected range since the latest
-known pitch setup or method break. Practice alone cannot establish a setup change.
+confirmed recording setup change or pitch method change. An unknown setup
+leaves a gap in the recording line and keeps earlier Practice takes in the
+summaries. Practice alone cannot establish a setup change.
 
 For each group, match the latest take with a pitch outcome by the same context,
 band and pitch outcome rules as ear ratings. Unscored takes count toward the
