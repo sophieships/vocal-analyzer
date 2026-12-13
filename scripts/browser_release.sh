@@ -79,10 +79,6 @@ successful_run() {
     printf '%s\n' "$id"
 }
 
-release_revision() { # of a package directory
-    node -e 'process.stdout.write(JSON.parse(require("fs").readFileSync(process.argv[1] + "/release.json")).applicationSourceRevision)' "$1"
-}
-
 served_revision() { # of an origin; empty when it serves no release
     curl --silent --fail --max-time 30 "$1/release.json" \
         | node -e 'let s = ""; process.stdin.on("data", (d) => (s += d)).on("end", () => { try { process.stdout.write(JSON.parse(s).applicationSourceRevision ?? ""); } catch { } })' \
@@ -91,6 +87,7 @@ served_revision() { # of an origin; empty when it serves no release
 
 deploy() { # <package directory> <commit> <Pages branch> <origin>
     local dir="$1" sha="$2" branch="$3" origin="$4" waited=0
+    node web/deploy/check.mjs --dir "$dir" --evidence "$dir.evidence" --commit "$sha"
     CI=1 WRANGLER_SEND_METRICS=false npx --yes "$WRANGLER" pages deploy "$dir" \
         --project-name "$PAGES_PROJECT" --branch "$branch" \
         --commit-hash "$sha" --commit-message "Browser release ${sha:0:9}" --commit-dirty=true
@@ -99,7 +96,7 @@ deploy() { # <package directory> <commit> <Pages branch> <origin>
         sleep 10
         waited=$((waited + 10))
     done
-    node web/deploy/check.mjs --url "$origin"
+    node web/deploy/check.mjs --url "$origin" --evidence "$dir.evidence" --commit "$sha"
 }
 
 package() {
@@ -121,11 +118,10 @@ package() {
         mkdir -p "$RELEASES"
         download="$(mktemp -d "$RELEASES/.download.XXXXXX")"
         gh run download "$pages_run" --name "browser-pages-$sha" --dir "$download"
+        gh run download "$pages_run" --name "browser-worker-evidence-$sha" --dir "$dir.evidence"
         mv "$download" "$dir"
     fi
     say "Package $dir"
-    node web/deploy/check.mjs --dir "$dir"
-    [[ "$(release_revision "$dir")" == "$sha" ]] || die "$dir is not built from $sha."
     say "Preview $PREVIEW_ORIGIN"
     deploy "$dir" "$sha" "$PREVIEW_BRANCH" "$PREVIEW_ORIGIN"
     say "Preview is up: $PREVIEW_ORIGIN (commit ${sha:0:9}). Publish it with: make browser-release-promote"
@@ -137,7 +133,7 @@ promote() {
     [[ -n "$sha" ]] || die "$PREVIEW_ORIGIN serves no release; run make browser-release first."
     dir="$RELEASES/$sha"
     [[ -f "$dir/release.json" ]] || die "No kept package for $sha in $RELEASES; run make browser-release first."
-    [[ "$(release_revision "$dir")" == "$sha" ]] || die "$dir is not built from $sha."
+    node web/deploy/check.mjs --url "$PREVIEW_ORIGIN" --evidence "$dir.evidence" --commit "$sha"
     say "Production $PRODUCTION_ORIGIN, commit ${sha:0:9} (was: $(served_revision "$PRODUCTION_ORIGIN"))"
     deploy "$dir" "$sha" "$PRODUCTION_BRANCH" "$PRODUCTION_ORIGIN"
     say "Live: $PRODUCTION_ORIGIN serves ${sha:0:9}. The package is kept in $dir."
