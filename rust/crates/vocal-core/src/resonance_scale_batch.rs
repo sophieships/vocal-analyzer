@@ -100,7 +100,7 @@ pub struct Plan {
 
 impl Plan {
     /// # Errors
-    /// Rejects unsupported rates, mismatched pitch tracks, irregular timing or allocation failure.
+    /// Rejects unsupported rates or lengths, mismatched pitch tracks, irregular timing or allocation failure.
     pub fn new(
         total: usize,
         sample_rate: u32,
@@ -120,7 +120,7 @@ impl Plan {
                 "expected matching pitch arrays at 10 ms intervals",
             ));
         }
-        let audio = SavedSignal::new(total, sample_rate, SAMPLE_RATE_HZ.min(sample_rate));
+        let audio = SavedSignal::new(total, sample_rate, SAMPLE_RATE_HZ.min(sample_rate))?;
         let rate = f64::from(SAMPLE_RATE_HZ);
         let windows = times.iter().zip(f0).filter_map(|(&t, &hz)| {
             let center = (t * rate).round_ties_even() as usize;
@@ -179,7 +179,7 @@ impl Plan {
                 if center < audio.end - block_len {
                     return Err(InvalidArgument("selected window missed its audio block"));
                 }
-                let x = audio.window(center - half..center + half);
+                let x = audio.window(center - half..center + half)?;
                 let frame = extract(x, f64::from(SAMPLE_RATE_HZ), half, hz)
                     .ok_or(InvalidArgument("unusable selected harmonic window"))?;
                 self.frames.push(frame);

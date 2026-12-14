@@ -47,7 +47,7 @@ pub fn preprocess_saved_audio(
         return Err(InvalidArgument("invalid sample rate"));
     }
     let downsample = preprocess && rate > TARGET;
-    let mut signal = SavedSignal::new(total, rate, TARGET);
+    let mut signal = SavedSignal::new(total, rate, TARGET)?;
     let mut output = Vec::new();
     if downsample {
         signal.plan_downsampling();

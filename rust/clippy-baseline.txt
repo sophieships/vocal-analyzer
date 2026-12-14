@@ -15,8 +15,6 @@ vocal-core/src/json.rs indexing_slicing 3635e18bb2c5
 vocal-core/src/json.rs missing_errors_doc 303282727eda d8a79c939b81
 vocal-core/src/json.rs missing_panics_doc ce611a70edef
 vocal-core/src/memo.rs expect_used 9b91b8eedf7d
-vocal-core/src/mp3.rs indexing_slicing 13bc6b111e6c 529ae0dce51e 6c3062b2826b 9e18c9fbe292 dfd34de8560a
-vocal-core/src/mp3.rs missing_errors_doc 6a65fa52b559
 vocal-core/src/packet.rs expect_used de76fca60ffc e42adf1e7267
 vocal-core/src/packet.rs missing_errors_doc 328bf9dd3c71
 vocal-core/src/packet.rs missing_panics_doc 7242ca8e3f17
@@ -24,9 +22,6 @@ vocal-core/src/presentation.rs missing_errors_doc 205ce947c857
 vocal-core/src/presentation.rs unwrap_used 5b202619535b
 vocal-core/src/presentation/summary.rs unwrap_used 1528aa713645 5c1431ffa4c9 98519a362ff5 ab0a011ed2a9 da14492c7277
 vocal-core/src/presentation/timeline.rs indexing_slicing 525956bd885a 525956bd885a d16a79e062b9 d16a79e062b9
-vocal-core/src/resampling.rs indexing_slicing 6ef1cee2a384 75d4bd67f924 75d4bd67f924 eeccacd55707
-vocal-core/src/resampling.rs missing_errors_doc e425a7c02e8c
-vocal-core/src/resampling/saved.rs indexing_slicing 14742a165b68 3aa459956bfd 7dbc79256f03 809dfc4cb080 80ed3e876e9b b74ff672c119 ee30fa8a177f f80d4f34ff13
 vocal-core/src/rounding.rs expect_used 512856968bbf 7f91298e4547
 vocal-core/src/rounding.rs missing_errors_doc e0be34b9996a
 vocal-core/src/rounding.rs missing_panics_doc 9284a9260407

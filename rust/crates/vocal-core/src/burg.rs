@@ -46,7 +46,8 @@ pub struct Plan {
 
 impl Plan {
     /// # Errors
-    /// Requires a sample rate of 8–192 kHz, a ceiling of 1–16 kHz and one to five formants.
+    /// Requires a sample rate of 8–192 kHz, a ceiling of 1–16 kHz, one to five formants
+    /// and a recording length representable on the resampled grid.
     pub fn new(
         total: usize,
         sample_rate: u32,
@@ -62,7 +63,7 @@ impl Plan {
             ));
         }
         let rate = 2 * ceiling;
-        let audio = SavedSignal::new(total, sample_rate, rate);
+        let audio = SavedSignal::new(total, sample_rate, rate)?;
         let len = audio.len;
         let dx = 1.0 / f64::from(rate);
         let count = if len < (WINDOW / dx).round() as usize {
@@ -136,7 +137,7 @@ impl Plan {
             row[0] = frame_time(first, i as f64);
             let center = ((row[0] - first_sample) / dx) as usize + 1;
             let start = center.saturating_sub(width / 2).min(len - width);
-            let x = audio.window(start.saturating_sub(1)..start + width);
+            let x = audio.window(start.saturating_sub(1)..start + width)?;
             let (&head, tail) = x
                 .split_first()
                 .ok_or(InvalidArgument("empty Burg window"))?;
@@ -253,6 +254,11 @@ mod tests {
         assert!((row[1] - 2500.0).abs() < 1e-8);
         assert!((row[6] - 2206.356001526516).abs() < 1e-8);
         assert_eq!(row[2], 0.0);
+    }
+
+    #[test]
+    fn rejects_unrepresentable_resampled_length_before_requesting_pcm() {
+        assert!(Plan::new(usize::MAX, 8000, 16000, 5).is_err());
     }
 
     #[test]
