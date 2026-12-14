@@ -19,6 +19,11 @@ required-features = ["resonance-replay"]
 name = "speech_scale"
 required-features = ["resonance-replay"]
 
+[[example]]
+name = "paired_vowels"
+test = true
+required-features = ["resonance-replay"]
+
 [dependencies]
 libm.workspace = true
 # Pin the frame header API shared with nanomp3. Disable wide for scalar native/WASM parity.

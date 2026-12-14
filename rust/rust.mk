@@ -26,6 +26,7 @@ rust-check: ## Check Rust formatting, run Clippy with warnings denied (native an
 		--target wasm32-unknown-unknown -- $(RUST_LIB_LINTS)
 	cd rust && cargo test --locked --workspace
 	cd rust && cargo test --locked -p vocal-core --features resonance-replay --lib --test resonance_snapshot replay
+	cd rust && cargo test --locked -p vocal-core --features resonance-replay --example paired_vowels
 
 .PHONY: rust-wasm
 rust-wasm: ## Build the WebAssembly core (vocal_core_wasm.wasm under CARGO_TARGET_DIR)

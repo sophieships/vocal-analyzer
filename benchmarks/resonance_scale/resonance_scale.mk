@@ -20,3 +20,8 @@ bench-resonance-scale-checks: ## Resonance scale checks with known changes on he
 bench-resonance-replay: $(NODE_DEPS) ## Compare native research examples with the regular vowel and saved speech bindings
 	cd rust && cargo build --locked --release -p vocal-core --features resonance-replay --example contrast --example speech_scale
 	uv run python -m benchmarks.resonance_replay
+
+.PHONY: bench-paired-vowels
+bench-paired-vowels: ## Replay same-note synthetic controls in both orders through the fixed-lag pitch tracker
+	cd rust && cargo build --locked --release -p vocal-core --features resonance-replay --example paired_vowels
+	uv run python -m benchmarks.paired_vowels
