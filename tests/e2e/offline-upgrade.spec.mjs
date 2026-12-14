@@ -7,8 +7,8 @@ import { expect, skipFirstRun, test } from './fixtures.mjs';
 import { ROOT } from './release-fixture.mjs';
 import {
   applicationCaches,
-  assembleRelease,
   openInstalledApplication,
+  readRelease,
   site,
   update,
 } from './releases.mjs';
@@ -36,7 +36,7 @@ async function previousRelease() {
       '--prefix=source/',
       '--output',
       archive,
-      '0d58f4bb324b2a9d7201288b8103fb875a0f2806',
+      (await readFile(new URL('./v6-revision.txt', import.meta.url), 'utf8')).trim(),
       'DATA-NOTICES.md',
       'package.json',
       'tsconfig.json',
@@ -78,7 +78,7 @@ if (process.env.VOCAL_ANALYZER_RUN_UPGRADE === '1') {
   }) => {
     test.setTimeout(120_000);
     const first = await previousRelease();
-    const second = await assembleRelease({ runtimeId: 'current' }, { previous: first.dir });
+    const second = await readRelease(process.env.E2E_RELEASE_DIR);
     // A temporary persistent profile gives WebKit access to the origin private file system.
     const context =
       browserName === 'webkit'

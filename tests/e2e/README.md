@@ -11,12 +11,30 @@ VOCAL_ANALYZER_RUN_LONG_SAVE=1 make web-e2e E2E_ARGS='offline-import.spec.mjs --
 VOCAL_ANALYZER_RUN_UPGRADE=1 make web-e2e E2E_ARGS='offline-upgrade.spec.mjs --project=chromium'
 ```
 
+## Pages package rehearsal
+
+Before uploading the package, the Pages workflow checks a populated v6 upgrade in
+Chromium and WebKit and an immediate Practice Save in Chromium at 6× CPU slowdown.
+The old client uses a fixture analyzer. The upgrade and Save must produce reports
+from the assembled release. Use the directory from the build under review.
+In a shallow checkout, fetch the v6 source before running the upgrade.
+Run the longer checks separately with FFmpeg on the path.
+
+```sh
+v6="$(cat tests/e2e/v6-revision.txt)"
+git cat-file -e "$v6^{commit}" || git fetch --no-tags --depth=1 origin "$v6"
+E2E_RELEASE=path/to/browser-pages-SHA
+make web-e2e-rehearsal E2E_RELEASE="$E2E_RELEASE"
+VOCAL_ANALYZER_RUN_LONG_SAVE=1 make web-e2e E2E_RELEASE="$E2E_RELEASE" E2E_ARGS='offline-import.spec.mjs --project=chromium --workers=1'
+VOCAL_ANALYZER_RUN_THROTTLE=1 make web-e2e E2E_RELEASE="$E2E_RELEASE" E2E_ARGS='practice-throttled.spec.mjs --project=chromium --workers=1'
+```
+
 The offline import test caches the app in two fresh profiles on separate local ports, then stops both servers.
 It imports a public CMU ARCTIC MP3, exports a backup, and restores it in the second profile.
 After reload it checks the pitch, audio bytes and playback. The long run also needs FFmpeg to
 encode a 30-minute stereo FLAC at 16 kHz. Its decoded mono WAV fits the backup size limit.
 
-The upgrade test needs Git revision `0d58f4bb3` locally. It builds that revision’s browser
+The upgrade test needs the Git revision in `v6-revision.txt` locally. It builds that revision’s browser
 app in the temporary test directory with the installed Node dependencies. The old app
 saves a public WAV with its fixture analyzer’s report in IndexedDB version 6. After the
 service worker update, a fresh tab opens with the server stopped. The test checks the
@@ -25,7 +43,7 @@ analyzes an MP3 offline and checks that Compare explains the change in pitch ran
 
 ## Harness architecture
 
-- **Setup (`global-setup.mjs`):** Builds the app and browser help pages (`make docs-browser`) into a temp directory (`RUNNER_TEMP` in CI), creates a fixture runtime (`release-fixture.mjs`), assembles the release, and serves it via `web/deploy/preview.mjs` with Cloudflare Pages routing and `_headers`. Exports `E2E_ORIGIN` and `E2E_RELEASE_DIR`.
+- **Setup (`global-setup.mjs`):** Serves `E2E_RELEASE` unchanged for package checks. Without it, builds the app and browser help pages (`make docs-browser`) into a temp directory (`RUNNER_TEMP` in CI), creates a fixture runtime (`release-fixture.mjs`), assembles the release, and serves it via `web/deploy/preview.mjs` with Cloudflare Pages routing and `_headers`. Exports `E2E_ORIGIN` and `E2E_RELEASE_DIR`.
 - **Fixture runtime:** Includes manifest checksums without full Pyodide (optionally serving a stand-in loader for batch analysis), plus a real ONNX Runtime Web speaker worker with a tiny non-pinned test model. Saved readings and live capture run the real `vocal-core` WebAssembly module (`playTone` / `toneMicrophone` in `browsers.mjs` feed known tones).
 - **Per-test isolation (`fixtures.mjs`, `browsers.mjs`):** Every spec gets a fresh context with reduced motion enabled (`playwright.config.mjs`) and muted audio. By default `skipFirstRun` dismisses first-run onboarding (`first-run.spec.mjs` sets `firstRun: true`); `chooseFeminineReference` (`releases.mjs`) configures a band when Practice cues require one. Offline tests start and stop their own `startPreview` server (Playwright's `context.setOffline` does not intercept Chromium service-worker fetches).
 - **Installed-app helper (`installed-app.mjs`, `tied-process.mjs`):** Starts `vocal-analyzer serve` on a free port with isolated temp data/config dirs against the single pre-built bundle, with a process watchdog that tears down the server and temp folders even after `SIGKILL`.

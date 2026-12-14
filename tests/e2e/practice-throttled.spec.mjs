@@ -6,10 +6,11 @@ import {
   chooseFeminineReference,
   chooseTakeSetting,
   openTakeSettings,
+  readRelease,
   startPracticeTake,
   takeLogged,
 } from './releases.mjs';
-import { storedAudio } from './seed.mjs';
+import { storedAudio, storedSessions } from './seed.mjs';
 import { libraryRows, medianPitch } from './runtime/studio.mjs';
 
 test.use({ launchOptions: fakeMicrophone() });
@@ -151,6 +152,7 @@ async function checkCapture(page, seconds) {
   expect(sample.preview).toBeGreaterThan(0);
   return {
     durationSeconds: sample.frames / sample.rate,
+    savedSamples: sample.samples,
     capturedChunks: sample.chunks,
     previewPackets: sample.preview,
   };
@@ -278,6 +280,11 @@ if (process.env.VOCAL_ANALYZER_RUN_THROTTLE === '1') {
         expect(stage_kind).toBe(mode === 'guided' ? 'warmup' : null);
         expect(saved.jobs).toEqual([id]);
         expect(saved.reports).toEqual([id]);
+        if (mode === 'immediate' && process.env.E2E_RELEASE) {
+          const { release } = await readRelease(process.env.E2E_RELEASE);
+          const [{ session }] = await storedSessions(page);
+          expect(session.result.provenance.runtime.application_sha256).toBe(release.releaseId);
+        }
         const timings = await page.evaluate(() => {
           const { save, ready, results, phases } = window.captureTrace;
           return {
