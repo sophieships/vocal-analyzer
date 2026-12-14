@@ -6,8 +6,8 @@ use crate::pitch::{PitchOptions, estimate_f0};
 use crate::resampling::{DEFAULT_NUM_TAPS, RESONANCE_ANALYSIS_RATE_HZ, StreamingDecimator};
 use crate::resonance_snapshot::calibration::{CalibrationError, SnapshotCalibrator};
 use crate::resonance_snapshot::{
-    PersonalSnapshot, SNAPSHOT_HOP_S, SnapshotAblation, SnapshotMatch,
-    extract_peak_snapped_harmonics, match_harmonics, match_harmonics_with,
+    PersonalSnapshot, SNAPSHOT_HOP_S, SnapshotMatch, extract_peak_snapped_harmonics,
+    match_harmonics,
 };
 use crate::ring_buffer::{FrameScheduler, MonoRingBuffer};
 
@@ -55,6 +55,15 @@ pub fn calibrate_snapshot_buffer(
         }
     }
     cal.finish()
+}
+
+#[derive(Clone, Copy)]
+enum Input {
+    Live,
+    #[cfg(feature = "resonance-replay")]
+    Replay {
+        pitch: Option<(f64, Option<f64>)>,
+    },
 }
 
 #[derive(Debug, Default)]
@@ -170,23 +179,24 @@ impl StreamingSnapshotSession {
     /// # Errors
     /// Rejects non-finite samples or an invalid sampling clock or pitch window.
     pub fn accept_samples(&mut self, samples: &[f32]) -> Result<Json, InvalidArgument> {
-        self.process(samples, None, None)
+        self.process(samples, Input::Live)
             .map(|(reading, _)| reading)
     }
 
     /// Replay a snapshot with the original pitch estimator (`None`) or one 20 ms block
     /// paired with its delayed live pitch (frame center in seconds, optional voiced F0).
+    /// Delayed pitch selects weighted calibration and common harmonic support.
     /// Glide and trial use separate pitch clocks. The two trial vowels share one clock.
     /// The extra result is the fit gap in dB to the next distinct match.
     ///
     /// # Errors
     /// In addition to [`Self::accept_samples`] errors, rejects an invalid frame
     /// center or a voiced pitch that is non-finite or nonpositive.
+    #[cfg(feature = "resonance-replay")]
     pub fn accept_replay(
         &mut self,
         samples: &[f32],
         pitch: Option<(f64, Option<f64>)>,
-        ablation: SnapshotAblation,
     ) -> Result<(Json, Option<f64>), InvalidArgument> {
         if let Some((center, f0)) = pitch
             && (!center.is_finite()
@@ -195,14 +205,13 @@ impl StreamingSnapshotSession {
         {
             return Err(InvalidArgument("invalid live pitch frame"));
         }
-        self.process(samples, pitch, Some(ablation))
+        self.process(samples, Input::Replay { pitch })
     }
 
     fn process(
         &mut self,
         samples: &[f32],
-        pitch: Option<(f64, Option<f64>)>,
-        ablation: Option<SnapshotAblation>,
+        input: Input,
     ) -> Result<(Json, Option<f64>), InvalidArgument> {
         if !samples.iter().all(|s| s.is_finite()) {
             return Err(InvalidArgument("samples must be finite"));
@@ -216,7 +225,8 @@ impl StreamingSnapshotSession {
             let timestamp_s = self.buffer.total_samples_written() as f64 / rate;
             self.buffer.append(chunk, timestamp_s)?;
             let positions = self.scheduler.accept(chunk.len() as u64, timestamp_s)?;
-            if pitch.is_some() {
+            #[cfg(feature = "resonance-replay")]
+            if let Input::Replay { pitch: Some(_) } = input {
                 continue;
             }
             for pos in positions {
@@ -233,11 +243,15 @@ impl StreamingSnapshotSession {
                 let f0 = estimate
                     .f0_hz
                     .filter(|_| estimate.voiced && estimate.confidence >= SNAPSHOT_MIN_CONFIDENCE);
-                latest = self.observe(&win, f0, ablation);
+                latest = self.observe(&win, f0, input);
             }
         }
 
-        if let Some((center_s, f0)) = pitch {
+        #[cfg(feature = "resonance-replay")]
+        if let Input::Replay {
+            pitch: Some((center_s, f0)),
+        } = input
+        {
             // Pitch arrives after the analysis window. Never substitute the latest
             // samples if the requested window has expired or is still incomplete.
             let center = crate::rounding::round_to_int(center_s * rate)?;
@@ -251,7 +265,7 @@ impl StreamingSnapshotSession {
                     return Err(InvalidArgument("pitch window outside buffered audio"));
                 }
                 let win: Vec<f64> = raw.into_iter().map(f64::from).collect();
-                latest = self.observe(&win, f0, ablation);
+                latest = self.observe(&win, f0, input);
             }
         }
 
@@ -280,7 +294,7 @@ impl StreamingSnapshotSession {
         &mut self,
         win: &[f64],
         f0_hz: Option<f64>,
-        ablation: Option<SnapshotAblation>,
+        input: Input,
     ) -> Option<(SnapshotMatch, Option<f64>)> {
         let Some(f0) = f0_hz else {
             return Some((SnapshotMatch::withheld("unvoiced", 0, 0), None));
@@ -293,12 +307,19 @@ impl StreamingSnapshotSession {
         match &mut self.calibration {
             Calibration::Idle => None,
             Calibration::Collecting { collector, .. } => {
-                collector.add_harmonics_with(&obs, ablation.unwrap_or_default());
+                match input {
+                    #[cfg(feature = "resonance-replay")]
+                    Input::Replay { pitch: Some(_) } => collector.add_weighted_harmonics(&obs),
+                    _ => collector.add_harmonics(&obs),
+                }
                 None
             }
-            Calibration::Tracking(snapshot) => Some(match ablation {
-                Some(options) => match_harmonics_with(&obs, snapshot, options),
-                None => (match_harmonics(&obs, snapshot), None),
+            Calibration::Tracking(snapshot) => Some(match input {
+                Input::Live => (match_harmonics(&obs, snapshot), None),
+                #[cfg(feature = "resonance-replay")]
+                Input::Replay { pitch } => {
+                    crate::resonance_snapshot::match_replay(&obs, snapshot, pitch.is_some())
+                }
             }),
         }
     }
@@ -307,8 +328,6 @@ impl StreamingSnapshotSession {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::analyzer::StreamingAnalyzer;
-    use crate::config::AnalyzerConfig;
 
     fn synth_vowel_glide(f0_start: f64, f0_end: f64, scale: f64, duration_s: f64) -> Vec<f64> {
         let sr = f64::from(RESONANCE_ANALYSIS_RATE_HZ);
@@ -342,8 +361,11 @@ mod tests {
         out
     }
 
+    #[cfg(feature = "resonance-replay")]
     #[test]
-    fn shared_pitch_matches_the_vowel_even_when_silence_has_arrived() {
+    fn replay_matches_the_delayed_pitch_to_the_vowel_even_after_silence() {
+        use crate::analyzer::StreamingAnalyzer;
+        use crate::config::AnalyzerConfig;
         fn replay(session: &mut StreamingSnapshotSession, audio: &[f64]) -> Json {
             let config = AnalyzerConfig::from_json(
                 r#"{"schema_version":"realtime-config-v1","sample_rate_hz":16000,
@@ -359,9 +381,7 @@ mod tests {
                     .unwrap();
                 let frame = &packets[0].frame;
                 let pitch = Some((frame.timestamp_s, frame.f0_hz));
-                (last, _) = session
-                    .accept_replay(&pcm, pitch, SnapshotAblation::default())
-                    .unwrap();
+                (last, _) = session.accept_replay(&pcm, pitch).unwrap();
             }
             last
         }

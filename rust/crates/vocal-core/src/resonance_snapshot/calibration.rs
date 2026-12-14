@@ -1,8 +1,7 @@
 //! Collect voiced glide frames and fit the personal vowel envelope.
 
 use super::{
-    PeakHarmonics, PersonalSnapshot, SNAPSHOT_F_HI_MATCH_HZ, SNAPSHOT_LOW_BAND_HZ,
-    SNAPSHOT_MAX_SUPPORT_DIST_BINS, SnapshotAblation, WeightedPeak, weighted_residuals,
+    PeakHarmonics, PersonalSnapshot, SNAPSHOT_LOW_BAND_HZ, SNAPSHOT_MAX_SUPPORT_DIST_BINS,
 };
 use crate::resonance_scale::{F_LO_HZ, MAX_HARMONICS, N_BINS, du, u0};
 
@@ -55,35 +54,35 @@ impl SnapshotCalibrator {
     }
 
     pub fn add_harmonics(&mut self, obs: &PeakHarmonics) {
-        self.add_harmonics_with(obs, SnapshotAblation::default());
+        let mut res = [0.0; MAX_HARMONICS];
+        project_gain_tilt(obs, &mut res);
+        self.record(obs, obs.iter().zip(res).map(|((u, _), r)| (u, r)));
     }
 
-    pub fn add_harmonics_with(&mut self, obs: &PeakHarmonics, ablation: SnapshotAblation) {
+    #[cfg(feature = "resonance-replay")]
+    pub fn add_weighted_harmonics(&mut self, obs: &PeakHarmonics) {
+        use super::{SNAPSHOT_F_HI_MATCH_HZ, WeightedPeak, weighted_residuals};
+        // Fit on the matching band. Keep the outer peaks for shifted queries.
+        let mut peaks = [WeightedPeak::default(); MAX_HARMONICS];
+        let mut total = 0.0;
+        let hi = libm::log(SNAPSHOT_F_HI_MATCH_HZ);
+        for (peak, (u, level)) in peaks.iter_mut().zip(obs.iter()) {
+            let weight = if u <= hi { libm::exp(-u) } else { 0.0 };
+            *peak = WeightedPeak { u, level, weight };
+            total += weight;
+        }
+        if total == 0.0 {
+            return;
+        }
+        weighted_residuals(&mut peaks, obs.count, total);
+        self.record(obs, peaks.iter().take(obs.count).map(|p| (p.u, p.level)));
+    }
+
+    fn record(&mut self, obs: &PeakHarmonics, residuals: impl Iterator<Item = (f64, f64)>) {
         if self.observations.len() + obs.count > MAX_CALIBRATION_OBS {
             return;
         }
-        if ablation.weighted_tilt {
-            // Fit on the matching band. Keep the outer peaks for shifted queries.
-            let mut peaks = [WeightedPeak::default(); MAX_HARMONICS];
-            let mut total = 0.0;
-            let hi = libm::log(SNAPSHOT_F_HI_MATCH_HZ);
-            for (peak, (u, level)) in peaks.iter_mut().zip(obs.iter()) {
-                let weight = if u <= hi { libm::exp(-u) } else { 0.0 };
-                *peak = WeightedPeak { u, level, weight };
-                total += weight;
-            }
-            if total == 0.0 {
-                return;
-            }
-            weighted_residuals(&mut peaks, obs.count, total);
-            self.observations
-                .extend(peaks.iter().take(obs.count).map(|p| (p.u, p.level)));
-        } else {
-            let mut res = [0.0; MAX_HARMONICS];
-            project_gain_tilt(obs, &mut res);
-            self.observations
-                .extend(obs.iter().zip(res).map(|((u, _), r)| (u, r)));
-        }
+        self.observations.extend(residuals);
         if obs.f0_hz < self.f0_min_hz {
             self.f0_min_hz = obs.f0_hz;
         }

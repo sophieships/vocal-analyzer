@@ -1,8 +1,7 @@
 use vocal_core::resonance_scale::{MAX_HARMONICS, N_BINS, du, u0};
-use vocal_core::resonance_snapshot::calibration::{CalibrationError, SnapshotCalibrator};
+use vocal_core::resonance_snapshot::calibration::SnapshotCalibrator;
 use vocal_core::resonance_snapshot::{
-    PeakHarmonics, PersonalSnapshot, SnapshotAblation, extract_peak_snapped_harmonics,
-    match_harmonics, match_harmonics_with,
+    PeakHarmonics, PersonalSnapshot, extract_peak_snapped_harmonics, match_harmonics,
 };
 
 fn peaks(bins: [usize; 6], levels: [f64; 6]) -> PeakHarmonics {
@@ -42,8 +41,10 @@ fn harmonic_window_requires_a_complete_frame_even_at_an_overflowing_center() {
     assert!(extract_peak_snapped_harmonics(&[0.0; 2400], 48000.0, 1200, 80.0).is_none());
 }
 
+#[cfg(feature = "resonance-replay")]
 #[test]
-fn weighted_calibration_fits_only_the_matching_band() {
+fn replay_weighted_calibration_fits_only_the_matching_band() {
+    use vocal_core::resonance_snapshot::calibration::CalibrationError;
     // The first five peaks have zero 1/f-weighted slope and mean level -10 dB.
     // The 5120 Hz peak should keep its residual without pulling the fitted slope down.
     let obs = peaks(
@@ -51,25 +52,21 @@ fn weighted_calibration_fits_only_the_matching_band() {
         [-9.0, -14.0, -6.0, -10.0, -10.0, -70.0],
     );
     let mut cal = SnapshotCalibrator::new();
-    let ablation = SnapshotAblation {
-        weighted_tilt: true,
-        ..Default::default()
-    };
     for _ in 0..4 {
-        cal.add_harmonics_with(&obs, ablation);
+        cal.add_weighted_harmonics(&obs);
     }
     assert_eq!(
         cal.finish().unwrap_err(),
         CalibrationError::InsufficientVoicedFrames
     );
-    cal.add_harmonics_with(&obs, ablation);
+    cal.add_weighted_harmonics(&obs);
     let snapshot = cal.finish().unwrap();
     assert!((snapshot.grid_db[48] - 1.0).abs() < 1e-10);
     assert!((snapshot.grid_db[288] + 60.0).abs() < 1e-10);
 }
 
 #[test]
-fn a_gap_in_support_at_one_shift_excludes_that_peak_from_every_candidate() {
+fn replay_and_live_fit_differ_on_intermittent_baseline_support() {
     let bins = [48, 88, 128, 168, 208, 248];
     let levels = [-5.0, -20.0, -3.0, -7.0, -10.0, -9.0];
     let obs = peaks(bins, levels);
@@ -89,15 +86,13 @@ fn a_gap_in_support_at_one_shift_excludes_that_peak_from_every_candidate() {
     let reference = match_harmonics(&obs, &snapshot);
     assert_eq!(reference.shift_pct, Some(0.0));
     assert_eq!(reference.supported_harmonics, 6);
-    let ablation = SnapshotAblation {
-        common_support: true,
-        ..Default::default()
-    };
-    let (result, gap) = match_harmonics_with(&obs, &snapshot, ablation);
-    assert_eq!(result.supported_harmonics, 5);
-    assert_eq!(result.shift_pct, Some(0.0));
-    assert!((gap.unwrap() - 2.96986836).abs() < 1e-7);
-
+    #[cfg(feature = "resonance-replay")]
+    {
+        let (result, gap) = vocal_core::resonance_snapshot::match_replay(&obs, &snapshot, true);
+        assert_eq!(result.supported_harmonics, 5);
+        assert_eq!(result.shift_pct, Some(0.0));
+        assert!((gap.unwrap() - 2.96986836).abs() < 1e-7);
+    }
     snapshot.dist_bins.fill(3.0);
     let withheld = match_harmonics(&obs, &snapshot);
     assert_eq!(withheld.reason, Some("insufficient_baseline_support"));

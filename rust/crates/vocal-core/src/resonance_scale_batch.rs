@@ -4,10 +4,9 @@ use crate::memo::{Caches, with_caches};
 use crate::numeric::percentile;
 use crate::resampling::SavedSignal;
 use crate::resonance_scale::{
-    FrameCosts, HOP_S, HarmonicFrame, MAX_HARMONICS, MAX_SHIFT, MIN_HARMONICS, NUM_SHIFTS,
-    SAMPLE_RATE_HZ, TEMPLATE_COUNT, argmin, curve_shape, decode_packaged_templates, estimate_shift,
-    extract_harmonic_frame, extract_with_weights, frame_costs, harmonic_window, scale_of,
-    single_frame_costs,
+    HOP_S, HarmonicFrame, MAX_SHIFT, NUM_SHIFTS, SAMPLE_RATE_HZ, TEMPLATE_COUNT, argmin,
+    curve_shape, decode_packaged_templates, estimate_shift, extract_harmonic_frame,
+    harmonic_window, scale_of, single_frame_costs,
 };
 use crate::rounding::python_round;
 
@@ -31,6 +30,15 @@ pub fn measure(
     times: &[f64],
     f0: &[f64],
 ) -> Result<Estimate, InvalidArgument> {
+    analyze_frames(samples, sample_rate, times, f0)?.finish()
+}
+
+fn analyze_frames(
+    samples: &[f64],
+    sample_rate: u32,
+    times: &[f64],
+    f0: &[f64],
+) -> Result<Plan, InvalidArgument> {
     let mut plan = Plan::new(samples.len(), sample_rate, times, f0)?;
     while let Some(range) = plan.input() {
         plan.append(
@@ -39,54 +47,30 @@ pub fn measure(
                 .ok_or(InvalidArgument("invalid PCM range"))?,
         )?;
     }
-    plan.finish()
+    Ok(plan)
 }
 
-/// Benchmark the saved fit, prominence weighting and a 3.8 kHz cutoff on the
-/// same selected frames. A low-band fit needs six harmonics on those frames.
+/// Compare the saved fit and a 3.8 kHz cutoff on identical frames.
 ///
 /// # Errors
-/// Returns the errors of [`measure`] or a mismatch between frames and their weights.
-pub fn measure_variants(
+/// Returns the same input and fit errors as [`measure`].
+#[cfg(feature = "resonance-replay")]
+pub fn measure_bands(
     samples: &[f64],
     sample_rate: u32,
     times: &[f64],
     f0: &[f64],
-) -> Result<[Estimate; 3], InvalidArgument> {
-    let mut plan = Plan::new(samples.len(), sample_rate, times, f0)?;
-    let mut weights = Vec::with_capacity(plan.selected.len());
-    while let Some(range) = plan.input() {
-        plan.append_using(
-            samples
-                .get(range)
-                .ok_or(InvalidArgument("invalid PCM range"))?,
-            |x, rate, half, hz| {
-                let mut w = [0.0; MAX_HARMONICS];
-                let frame = extract_with_weights(x, rate, half, hz, Some(&mut w))?;
-                weights.push(w);
-                Some(frame)
-            },
-        )?;
-    }
+) -> Result<[Estimate; 2], InvalidArgument> {
+    let mut plan = analyze_frames(samples, sample_rate, times, f0)?;
     let baseline = plan.finish()?;
-    let prominence = plan.finish_using(|i, frame, templates| {
-        let w = weights
-            .get(i)
-            .ok_or(InvalidArgument("missing frame weights"))?;
-        frame_costs(frame, templates, Some(w))
-    })?;
     for frame in &mut plan.frames {
         let last = (3800.0 / frame.f0_hz) as usize;
         frame.count = frame.count.min(last.saturating_sub(frame.first_harmonic));
-        if frame.count < MIN_HARMONICS {
-            return Ok([
-                baseline,
-                prominence,
-                Estimate::Withheld("too_few_low_band_harmonics"),
-            ]);
+        if frame.count < crate::resonance_scale::MIN_HARMONICS {
+            return Ok([baseline, Estimate::Withheld("too_few_low_band_harmonics")]);
         }
     }
-    Ok([baseline, prominence, plan.finish()?])
+    Ok([baseline, plan.finish()?])
 }
 
 #[derive(Debug)]
@@ -191,13 +175,6 @@ impl Plan {
     /// # Errors
     /// Requires every selected frame and a valid template fit and bootstrap interval.
     pub fn finish(&self) -> Result<Estimate, InvalidArgument> {
-        self.finish_using(|_, frame, templates| single_frame_costs(frame, templates))
-    }
-
-    fn finish_using(
-        &self,
-        costs: impl Fn(usize, &HarmonicFrame, &[f32]) -> Result<FrameCosts, InvalidArgument>,
-    ) -> Result<Estimate, InvalidArgument> {
         if self.input().is_some() || self.frames.len() != self.selected.len() {
             return Err(InvalidArgument("incomplete PCM"));
         }
@@ -212,10 +189,10 @@ impl Plan {
         let mut total = [0.0; NUM_SHIFTS];
         let mut counts = [[0usize; TEMPLATE_COUNT]; NUM_SHIFTS];
         let mut blocks = Vec::with_capacity(n.div_ceil(BLOCK));
-        for (block_index, chunk) in self.frames.chunks(BLOCK).enumerate() {
+        for chunk in self.frames.chunks(BLOCK) {
             let mut block = [0.0; NUM_SHIFTS];
-            for (offset, frame) in chunk.iter().enumerate() {
-                let (cost, best) = costs(block_index * BLOCK + offset, frame, &templates)?;
+            for frame in chunk {
+                let (cost, best) = single_frame_costs(frame, &templates)?;
                 let sums = total.iter_mut().zip(&mut block).zip(&mut counts);
                 for (((sum, partial), row), (value, winner)) in sums.zip(cost.into_iter().zip(best))
                 {

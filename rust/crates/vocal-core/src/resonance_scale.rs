@@ -196,17 +196,6 @@ pub fn extract_harmonic_frame(
     center: usize,
     f0_hz: f64,
 ) -> Option<HarmonicFrame> {
-    extract_with_weights(samples_16k, rate, center, f0_hz, None)
-}
-
-/// Optionally measure local prominence from the same spectrum as the harmonic peaks.
-pub(crate) fn extract_with_weights(
-    samples_16k: &[f64],
-    rate: f64,
-    center: usize,
-    f0_hz: f64,
-    mut weights: Option<&mut [f64; MAX_HARMONICS]>,
-) -> Option<HarmonicFrame> {
     let (half, first_k, count) = harmonic_window(samples_16k.len(), rate, center, f0_hz)?;
     let spectrum = harmonic_spectrum(samples_16k, center, half)?;
     let step = rate / N_FFT as f64;
@@ -228,17 +217,6 @@ pub(crate) fn extract_with_weights(
             }
         }
         let db = 20.0 * libm::log10(peak_mag.max(1e-12));
-        if let Some(w) = weights.as_deref_mut() {
-            // Compare the peak with mean power halfway to each neighboring harmonic.
-            let flank = |offset: f64| {
-                let index = ((fk + offset * f0_hz) / step).round_ties_even() as usize;
-                let c = spectrum.get(index)?;
-                Some(c.re * c.re + c.im * c.im)
-            };
-            let noise_db = 10.0 * libm::log10(((flank(-0.5)? + flank(0.5)?) * 0.5).max(1e-24));
-            // Full weight at 6 dB prominence. A positive floor keeps the tilt fit defined.
-            *w.get_mut(j)? = 0.25 + 0.75 * ((db - noise_db) / 6.0).clamp(0.0, 1.0);
-        }
         *slot = db;
         if db > max_db {
             max_db = db;
@@ -271,15 +249,6 @@ pub fn single_frame_costs(
     frame: &HarmonicFrame,
     templates: &[f32],
 ) -> Result<FrameCosts, InvalidArgument> {
-    frame_costs(frame, templates, None)
-}
-
-/// Gain, tilt and residual energy must use the same weights for a least-squares fit.
-pub(crate) fn frame_costs(
-    frame: &HarmonicFrame,
-    templates: &[f32],
-    weights: Option<&[f64; MAX_HARMONICS]>,
-) -> Result<FrameCosts, InvalidArgument> {
     let lo = frame.first_harmonic;
     let n = frame.count;
     if !(MIN_HARMONICS..=MAX_HARMONICS).contains(&n)
@@ -293,38 +262,36 @@ pub(crate) fn frame_costs(
     if rows.len() != TEMPLATE_COUNT || !remainder.is_empty() {
         return Err(INVALID_TEMPLATES);
     }
-    let weights = weights.unwrap_or(&[1.0; MAX_HARMONICS]);
-    let weight_sum: f64 = weights.iter().take(n).sum();
-    let inv_n = 1.0 / weight_sum;
+    let inv_n = 1.0 / n as f64;
     let gain_val = libm::sqrt(inv_n);
 
     let mut tilt = [0.0; MAX_HARMONICS];
     let mut log_k_sum = 0.0;
-    for (j, (t, w)) in tilt.iter_mut().zip(weights).take(n).enumerate() {
+    for (j, t) in tilt.iter_mut().take(n).enumerate() {
         *t = libm::log((lo + j + 1) as f64);
-        log_k_sum += *t * w;
+        log_k_sum += *t;
     }
     let log_k_mean = log_k_sum * inv_n;
     let mut tilt_norm_sq = 0.0;
-    for (t, w) in tilt.iter_mut().zip(weights).take(n) {
+    for t in tilt.iter_mut().take(n) {
         *t -= log_k_mean;
-        tilt_norm_sq += *t * *t * w;
+        tilt_norm_sq += *t * *t;
     }
     let tilt_inv_norm = 1.0 / libm::sqrt(tilt_norm_sq);
     let mut lvl_gain = 0.0;
     let mut lvl_tilt = 0.0;
-    for ((t, &lv), w) in tilt.iter_mut().zip(&frame.levels_db).zip(weights).take(n) {
+    for (t, &lv) in tilt.iter_mut().zip(&frame.levels_db).take(n) {
         *t *= tilt_inv_norm;
-        lvl_gain += lv * gain_val * w;
-        lvl_tilt += lv * *t * w;
+        lvl_gain += lv * gain_val;
+        lvl_tilt += lv * *t;
     }
 
     let mut level = frame.levels_db;
     let mut level_energy = 0.0;
-    for ((lv, t), w) in level.iter_mut().zip(&tilt).zip(weights).take(n) {
+    for (lv, t) in level.iter_mut().zip(&tilt).take(n) {
         let v = *lv - lvl_gain * gain_val - lvl_tilt * t;
-        *lv = v * w;
-        level_energy += v * v * w;
+        *lv = v;
+        level_energy += v * v;
     }
 
     let mut harm_bins = [0.0; MAX_HARMONICS];
@@ -356,16 +323,16 @@ pub(crate) fn frame_costs(
             let mut dot_tilt = 0.0;
             let mut sum_t2 = 0.0;
             let mut dot_lt = 0.0;
-            let projection = tilt.iter().zip(&level).zip(weights);
-            for (&(b, f), ((t, lv), w)) in positions.iter().zip(projection).take(n) {
+            let projection = tilt.iter().zip(&level);
+            for (&(b, f), (t, lv)) in positions.iter().zip(projection).take(n) {
                 let [left, right] = row
                     .get(b..)
                     .and_then(|tail| tail.first_chunk::<2>())
                     .ok_or(INVALID_TEMPLATES)?;
                 let t_val = f64::from(*left) * (1.0 - f) + f64::from(*right) * f;
-                sum_t += t_val * w;
-                dot_tilt += t_val * t * w;
-                sum_t2 += t_val * t_val * w;
+                sum_t += t_val;
+                dot_tilt += t_val * t;
+                sum_t2 += t_val * t_val;
                 dot_lt += lv * t_val;
             }
             let tg = sum_t * gain_val;
@@ -470,21 +437,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn prominence_preserves_a_clear_peak_beside_an_interharmonic_tone() {
-        let samples: Vec<_> = (0..400)
-            .map(|i| {
-                let phase = core::f64::consts::TAU * i as f64 / 16_000.0;
-                libm::sin(200.0 * phase) + 0.25 * libm::sin(300.0 * phase)
-            })
-            .collect();
-        let mut weights = [0.0; MAX_HARMONICS];
-        extract_with_weights(&samples, 16_000.0, 200, 200.0, Some(&mut weights)).unwrap();
-        assert_eq!(weights[0], 1.0);
-        assert_eq!(weights[1], 0.25);
-    }
-
-    #[test]
-    fn weighted_fit_removes_gain_and_tilt_from_both_spectra() {
+    fn fit_removes_gain_and_tilt_from_both_spectra() {
         let mut frame = HarmonicFrame {
             f0_hz: 200.0,
             first_harmonic: 0,
@@ -492,15 +445,13 @@ mod tests {
             levels_db: [0.0; MAX_HARMONICS],
         };
         frame.levels_db[..6].copy_from_slice(&[0.0, -4.0, -8.0, -18.0, -20.0, -16.0]);
-        let mut weights = [1.0; MAX_HARMONICS];
-        weights[3..6].copy_from_slice(&[0.25, 0.5, 0.75]);
         // Each template is affine in log frequency, so every shift leaves only
-        // the residual from fitting 1.423481 - 10.475160 * ln(k) to the levels.
+        // the residual from fitting 1.486311 - 11.386990 * ln(k) to the levels.
         let templates: Vec<_> = (0..N_BINS * TEMPLATE_COUNT)
             .map(|i| (i % N_BINS) as f32 / 32.0)
             .collect();
-        let (costs, _) = frame_costs(&frame, &templates, Some(&weights)).unwrap();
-        assert!(costs.iter().all(|&v| (v - 6.117636166896287).abs() < 1e-10));
+        let (costs, _) = single_frame_costs(&frame, &templates).unwrap();
+        assert!(costs.iter().all(|&v| (v - 8.221003453392386).abs() < 1e-10));
     }
 
     #[test]

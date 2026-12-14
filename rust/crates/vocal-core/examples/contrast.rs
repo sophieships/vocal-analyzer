@@ -4,7 +4,6 @@ use std::io::{self, Read};
 use vocal_core::analyzer::StreamingAnalyzer;
 use vocal_core::config::AnalyzerConfig;
 use vocal_core::json::{Json, object};
-use vocal_core::resonance_snapshot::SnapshotAblation;
 use vocal_core::resonance_snapshot::calibration::CalibrationError;
 use vocal_core::resonance_snapshot_stream::StreamingSnapshotSession;
 
@@ -24,21 +23,10 @@ fn main() {
     assert!(extra.is_empty());
     let (glide, trial) = blocks.split_at(glide_len);
 
-    let variants = [
-        ("baseline", false, false, false),
-        ("pitch", true, false, false),
-        ("support", false, true, false),
-        ("tilt", false, false, true),
-        ("combined", true, true, true),
-    ];
-    let mut sessions = variants.map(|(name, shared, common_support, weighted_tilt)| {
+    let mut sessions = [("baseline", false), ("combined", true)].map(|(name, shared)| {
         let mut session = StreamingSnapshotSession::new(RATE).unwrap();
         session.start_calibration();
-        let options = SnapshotAblation {
-            common_support,
-            weighted_tilt,
-        };
-        (name, session, shared, options, Vec::new())
+        (name, session, shared, Vec::new())
     });
     let mut frames = Vec::new();
     for (calibrating, samples) in [(true, glide), (false, trial)] {
@@ -54,12 +42,12 @@ fn main() {
             if !calibrating {
                 frames.push(frame.to_wire());
             }
-            for (_, session, shared, options, results) in &mut sessions {
+            for (_, session, shared, results) in &mut sessions {
                 if !calibrating && !session.has_snapshot() {
                     continue;
                 }
                 let pitch = shared.then_some((frame.timestamp_s, f0));
-                let (value, gap) = session.accept_replay(block, pitch, *options).unwrap();
+                let (value, gap) = session.accept_replay(block, pitch).unwrap();
                 if !calibrating {
                     let reading = value.get("match").unwrap().clone();
                     results.push(Json::Array(vec![
@@ -80,7 +68,7 @@ fn main() {
     let trials = Json::Object(
         sessions
             .into_iter()
-            .map(|(name, _, shared, _, results)| {
+            .map(|(name, _, shared, results)| {
                 (
                     name.to_owned(),
                     object([

@@ -29,6 +29,8 @@ Contents: [Layout](#layout) · [Suites](#suites) · [Commands](#commands) ·
 - `no_change.py`: SEM and MDC95 for the metrics listed in its `METRICS`, from recordings of
   unchanged voices, by stratum ([benchmarks/NO_CHANGE.md](benchmarks/NO_CHANGE.md), `make bench-no-change`).
 - `neural_pitch.py`: SwiftF0 pitch candidate ([benchmarks/NEURAL_PITCH.md](benchmarks/NEURAL_PITCH.md)).
+- `make bench-resonance-replay` builds the opt-in Rust examples and checks the combined
+  vowel fit and 3.8 kHz speech fit against their baselines on synthetic vowels and the public sample.
 - `resonance_scale/`: trains the resonance scale templates and builds their held-out
   no-change strata ([benchmarks/RESONANCE_SCALE.md](benchmarks/RESONANCE_SCALE.md),
   `make bench-resonance-scale-train`, `make bench-resonance-scale-heldout`), and checks the
