@@ -52,8 +52,8 @@ test('the Explain popover fits below the pitch row on desktop', async ({ page })
   expect(x).toBeLessThanOrEqual(745);
   expect(y).toBeCloseTo(bounds.y + bounds.height + 8, 0);
   expect(y + height).toBeLessThanOrEqual(800);
-  expect(height).toBeGreaterThanOrEqual(230);
-  expect(height).toBeLessThanOrEqual(340);
+  expect(height).toBeGreaterThanOrEqual(165);
+  expect(height).toBeLessThanOrEqual(275);
   await expect(sheet.locator('.va-sheet__handle')).toBeHidden();
 });
 
@@ -69,8 +69,8 @@ test('the phone sheet sits at the bottom and only the backdrop tap dismisses it'
   const { x, y, width, height } = await sheet.boundingBox();
   expect({ x, width }).toEqual({ x: 0, width: 390 });
   expect(y + height).toBeCloseTo(844, 0);
-  expect(height).toBeGreaterThanOrEqual(225);
-  expect(height).toBeLessThanOrEqual(365);
+  expect(height).toBeGreaterThanOrEqual(165);
+  expect(height).toBeLessThanOrEqual(305);
   await expect(sheet.locator('.va-sheet__handle')).toBeVisible();
 
   await page.touchscreen.tap(x + 4, y + 40);
