@@ -152,15 +152,11 @@ def _option(rendered: dict, value: str) -> dict:
 # ── head and save model ─────────────────────────────────────────────────────
 
 
-def test_the_head_names_the_page_the_save_model_and_the_build(
+def test_the_head_names_the_page_and_the_build_and_nothing_waits_for_a_save_button(
     settings_page: dict[str, dict],
 ) -> None:
     loaded = settings_page["loaded"]
-    assert loaded["head"] == {
-        "title": "Settings",
-        "sentence": "Changes save as you make them.",
-        "build": "Local server",
-    }
+    assert loaded["head"] == {"title": "Settings", "build": "Local server"}
     assert settings_page["browser"]["head"]["build"] == "Browser version"
     assert loaded["saveButtons"] == 0
 
@@ -309,33 +305,19 @@ def test_unavailable_backend_option_is_disabled_and_annotated(
         assert opt["disabled"] is False, f"{value} is installed and must stay enabled"
         assert "not installed" not in opt["text"], f"{value} must not be annotated"
     # The saved backend (auto) is available here, so no warning is surfaced.
+    assert rendered["whisperControlsShown"] is True
     assert rendered["backendWarning"] is None
 
 
-def test_auto_disabled_only_when_no_backend_installed(
-    settings_page: dict[str, dict],
+@pytest.mark.parametrize("scenario", ["no_backends_saved_auto", "no_backends_saved_mlx"])
+def test_with_no_backend_installed_a_sentence_replaces_the_whisper_controls(
+    settings_page: dict[str, dict], scenario: str
 ) -> None:
-    """'auto' resolves to whichever transcription backend is present, so it is
-    disabled only when every backend is explicitly reported missing. With
-    everything disabled, the warning must not say "pick another" — there is
-    nothing to pick — regardless of whether the saved backend is auto or a
-    concrete one."""
-    nothing_installed = (
-        "No Whisper backend is installed on this computer, so transcription is unavailable."
-    )
-    rendered = settings_page["no_backends_saved_auto"]
-    for value in ("auto", "faster-whisper", "mlx"):
-        assert _option(rendered, value)["disabled"] is True, f"{value} should be disabled"
-    assert rendered["backendWarning"] == nothing_installed, (
-        "the nothing-installed case gets its own copy (auto is a resolver, not a package)"
-    )
-    # Same copy when the saved backend is concrete: "install it or pick
-    # another" would point at an all-disabled list.
-    concrete = settings_page["no_backends_saved_mlx"]
-    assert concrete["value"] == "mlx", "the concrete saved backend is still not rewritten"
-    assert concrete["backendWarning"] == nothing_installed, (
-        "a concrete saved backend with nothing installed gets the nothing-installed copy too"
-    )
+    """Whichever backend is saved, there is none to pick, and nothing is written."""
+    rendered = settings_page[scenario]
+    assert rendered["whisperControlsShown"] is False
+    assert rendered["backendWarning"] == ("No Whisper backend is installed on this computer.")
+    assert rendered["configUpdates"] == []
 
 
 def test_persisted_unavailable_backend_warns_without_rewriting(

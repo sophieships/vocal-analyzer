@@ -35,6 +35,14 @@ _SCENARIOS = {
         },
         "references": ["voice"],
     },
+    # The installed app without the speaker similarity model; one reference is enrolled.
+    "references_no_model": {
+        "capabilities": {
+            **TRANSCRIPTION_MLX_MISSING,
+            "speaker_similarity": {"onnxruntime": True, "model_present": False},
+        },
+        "references": ["voice"],
+    },
     # On a phone, where the section's summary line names the layout.
     "layouts_reset": {
         "phone": True,
@@ -58,6 +66,7 @@ def rendered() -> dict[str, dict]:
 
 def test_enrolling_a_reference_lists_it(rendered: dict[str, dict]) -> None:
     assert rendered["references"]["referencesShown"] is True
+    assert rendered["references"]["enrollShown"] is True
     references = rendered["references"]["references"]
     assert references["listed"] == ["voice"]
     # "Choose audio file" opens the labeled input's picker; the file's name then sits beside it.
@@ -68,6 +77,15 @@ def test_enrolling_a_reference_lists_it(rendered: dict[str, dict]) -> None:
         "nameBesideButton": "alto.wav",
     }
     assert references["enrolled"] == {"names": ["voice", "alto"], "status": "Reference enrolled."}
+
+
+def test_without_the_speaker_model_the_enroll_form_is_gone_and_the_references_are_read(
+    rendered: dict[str, dict],
+) -> None:
+    without = rendered["references_no_model"]
+    assert without["referencesShown"] is True
+    assert without["enrollShown"] is False
+    assert without["deviceLog"]["referenceCalls"] == [["list"]]
 
 
 def test_deleting_a_reference_shows_the_undo_bar_and_sends_the_delete_once_when_settings_is_left(

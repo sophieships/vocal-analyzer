@@ -102,7 +102,7 @@ export function accessKeyRow(changed: () => void) {
   });
   const root = settingRow(
     'Access key',
-    'Needed only when this server asks for a key. It is kept on this device.',
+    null,
     el('div', { class: 'va-setting__stack', children: [input, status] })
   );
   return { root, input, status };

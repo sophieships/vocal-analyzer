@@ -6,47 +6,21 @@ category: getting-started
 
 # Start here
 
-Vocal Analyzer measures recordings of your voice. It reports your pitch, your resonance (the spacing of the formants, in Hz), how much your pitch moves, and voice-quality and sibilant measurements. It can show where your pitch and resonance sit against reference bands for masculine, androgynous and feminine voices, or track them against a band you set. It is free and open source, and it keeps your recordings on your own device.
+Vocal Analyzer measures acoustic features of your voice, including pitch, resonance and voice quality, from recordings or live practice. It cannot tell you how listeners perceive your gender or whether your voice is healthy; see [What the numbers can and can't tell you](/docs/limits).
 
-## What it isn't
+## Browser version or installed app
 
-- **Not a verdict on how you sound.** The reference bands summarize published group averages and have not been tested with listeners ([Reference bands, not targets](/docs/limits#reference-bands-not-targets)).
-- **Not a health check.** It measures sound and can't hear strain ([What the app can't hear](/docs/limits#what-the-app-cant-hear)).
-- **Not a replacement for a voice teacher.** A teacher hears things a measurement can't ([What the app can't hear](/docs/limits#what-the-app-cant-hear)).
-- **Not calibrated for every language.** The bands come from English speakers ([Other languages](/docs/limits#other-languages)).
+Both versions use the same acoustic analyzer and keep your recordings on your own hardware.
 
-## Browser version or installed app?
+Start with the browser version if you want to begin with nothing to install. It runs inside your browser, works offline after the first load and keeps recordings in browser storage. It does not transcribe speech or align individual vowels, and it limits uploads to 30 minutes (up to 128 MiB) and live takes to 5 minutes.
 
-Vocal Analyzer comes in two versions with the same Practice, Recordings and acoustic measurements; the installed app adds the optional transcript and the measurements that need it.
+Choose the installed app if you want recordings saved as normal files on your computer, local Whisper transcription, the vowel baseline, uploads up to 500 MB, 10-minute live takes, a command line or access from other devices on your private network.
 
-| | Browser version | Installed app |
-|---|---|---|
-| Setting up | Open the web page. The app includes the analyzer. | Install it on a computer, run its local server and open the page it serves. |
-| Where analysis runs | In your browser. Recordings are not uploaded. | On the computer that runs the server. A phone can use it over a private network. |
-| Where recordings are kept | In this browser, for this web address only | In a data folder on that computer |
-| Longest recording analyzed | [Up to 30 minutes](/docs/recording#accepted-files), depending on file size | No length limit; uploads up to 500 MB |
-| Longest live take | 5 minutes | 10 minutes |
-| Without a network | Works once the browser has saved the app for offline use | Needs the server running; the internet only for the first download of each transcription model |
-| Transcript | No | Optional extra |
-| Speaker similarity | After a one-time download in Settings | Optional extra |
-| Backups | **Export backup** and **Restore backup** in Settings → **Storage and backup** | A backup file from the server, or a copy of the data folder |
-| Command line and config file | No | Yes |
+## Using it on a phone
 
-Most people should start with the browser version. The installed app is for people who want transcripts, longer recordings or the command line, and who can run a server.
+You can add the browser version to your phone's home screen so it opens in its own window:
 
-## Installing it on a phone
+- iPhone or iPad (Safari): tap Share, then Add to Home Screen.
+- Android (Chrome): open the browser menu, then choose Add to Home screen or Install app.
 
-The browser version can be added to your home screen and opens in its own window, without the browser's address bar.
-
-- **iPhone and iPad (Safari):** open the app's page, tap **Share**, then **Add to Home Screen**.
-- **Android (Chrome):** open the app's page, open the menu (⋮), then choose the install option (**Add to Home screen**, **Install app** or **Install and create shortcut**, depending on the Chrome version) and follow Chrome's prompts.
-
-Your recordings are stored on the phone, not synced between devices. Use **Export backup** before you change phones or browsers; see [Keep your data](/docs/your-data#move-to-a-new-phone-or-browser).
-
-## Where to go next
-
-1. [Record a good sample](/docs/recording): the setup that keeps your numbers comparable, and a passage to read.
-2. [Your first result](/docs/first-result): what the reading shows after an analysis, in the order you read it.
-3. [Practice](/docs/practice): live exercises with feedback while you speak.
-
-When a number looks wrong, see [Troubleshooting](/docs/troubleshooting). For a word you don't know, see the [Glossary](/docs/glossary). Every study the guide cites is listed on [Sources](/docs/sources).
+Recordings stay on that phone and do not sync between devices. See [Your data](/docs/privacy) for backing up and moving between devices.

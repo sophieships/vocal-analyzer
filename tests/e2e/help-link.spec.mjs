@@ -64,7 +64,7 @@ test('Settings opens the privacy page', async ({ page }) => {
   await guide.waitForLoadState();
   expect(new URL(guide.url()).pathname).toBe('/docs/privacy');
   await expect(
-    guide.getByRole('main').getByRole('heading', { level: 1, name: 'Where your voice goes' })
+    guide.getByRole('main').getByRole('heading', { level: 1, name: 'Your data' })
   ).toBeVisible();
   await guide.close();
 });

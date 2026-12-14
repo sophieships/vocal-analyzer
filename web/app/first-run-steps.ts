@@ -10,7 +10,6 @@ import { radioGroup } from './components/radio-option';
 import { readMoreLink } from './components/read-more';
 import { startChoice } from './components/start-choice';
 import type { Range } from './components/status-pill';
-import { profileOption } from './settings-logic';
 import { METRICS } from './settings-metrics';
 import { el } from './shared/dom-helpers';
 
@@ -39,6 +38,18 @@ const chosenProfile = (ctx: StepContext) =>
   ctx.profiles.find((profile) => profile.key === ctx.choice);
 const chosenBand = (ctx: StepContext): Range | null =>
   chosenProfile(ctx)?.target_bands.pitch ?? null;
+
+/** A profile as a radio option: its name, and its pitch band to start or that it has none. */
+function profileOption(profile: Profile) {
+  const pitch = profile.target_bands.pitch;
+  return {
+    value: profile.key,
+    label: profile.display_name,
+    caption: pitch
+      ? `Pitch band ${pitch.low}–${pitch.high} Hz to start.`
+      : 'No bands, just your numbers over time.',
+  };
+}
 
 export function chooseStep(ctx: StepContext): Step {
   return {

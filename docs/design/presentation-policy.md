@@ -35,12 +35,12 @@ Each metric family declares one canonical default field in
 `summaries/metric_registry.py` (`_FAMILY_DEFAULT_KEYS`), and every surface shows that
 field unless the user customizes a surface. The defaults are: Pitch, `f0` (median F0);
 Resonance, `formant_dispersion`; Weight & quality, `hnr_db`; Spectral & sibilants,
-`alpha_ratio`. The resonance family's canonical value is whole-recording formant dispersion
+`sibilant_cog`. The resonance family's canonical value is whole-recording formant dispersion
 in Hz (D4, the slope over the F1–F4 medians): the report headline ("Resonance"), history,
 benchmarks and Compare's headline row show it, next to its target band. Apparent tract length
 in cm is a display unit. The reading and band edges use the same conversion from dispersion.
-F1–F3 medians are dispersion's inputs and appear as detail. F1–F3 spacing, (F3 − F1) / 2,
-is a separate descriptive quantity, "Resonance (F1–F3)", under that one name on the live gauge, the timeline, Compare's
+F1–F3 medians are dispersion's inputs and appear as detail in the CLI and exported reports.
+F1–F3 spacing, (F3 − F1) / 2, is a separate descriptive quantity, "Resonance (F1–F3)", under that one name on the live gauge, the timeline, Compare's
 timeline rows and the saved-take card. It follows the resonance unit setting
 like D4, and it is never shown with a band or a score
 (`docs/science/resonance-estimators.md`). Practice's Take settings panel also shows two

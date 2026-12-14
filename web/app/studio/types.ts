@@ -9,28 +9,13 @@ export type Band = NonNullable<NonNullable<AnalysisReport['targets']>[string]>;
 type Targets = NonNullable<AnalysisReport['targets']>;
 type Ranges = NonNullable<AnalysisReport['ranges']>;
 type NearMargins = NonNullable<AnalysisReport['near_margins']>;
-interface EvidenceDefinition {
-  label?: string;
-  tier?: string;
-  description?: string;
-}
 export interface Metric extends MetricDisplay {
-  parts?: { jitter?: string; shimmer?: string };
   extras?: MetricDisplay['extras'] & {
-    p5_hz?: number;
-    p95_hz?: number;
-    iqr_hz?: number;
     severity?: number;
     uncertainty_mae?: number;
-    segment_count?: number;
-    vowel_class_count?: number;
-    mean_stability?: number;
-    interval_low?: number;
-    interval_high?: number;
     voiced_s?: number;
     fit_rms_db?: number;
     template_variety?: number;
-    evidence_status?: EvidenceDefinition;
     unavailable_note?: string;
     reason?: string;
     confidence?: string;

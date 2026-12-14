@@ -1,70 +1,34 @@
 ---
-title: Command line and config file
+title: Command line
 slug: cli
-category: how-to
+category: reference
 versions: installed
 ---
 
-# Command line and config file
+# Command line
 
-The installed app has a command-line tool, `vocal-analyzer`. In a native install, run it from the repository folder as `uv run vocal-analyzer …`; in Docker, as `docker compose exec vocal-analyzer vocal-analyzer …`. Add `--help` after any command for its options.
+Run `uv run vocal-analyzer --help` (or `docker compose exec vocal-analyzer vocal-analyzer --help`) and `<command> --help` for options.
 
-| Command | What it does |
-|---|---|
-| `analyze <file>` | Analyze a recording and print the result |
-| `history`, `compare` | List saved recordings; compare two of them, or the last two |
-| `transcribe <file>` | Transcribe a recording and show formants per word ([Transcription](/docs/transcription)) |
-| `enroll-reference`, `list-references` | Manage speaker-similarity references ([Install and run](/docs/install#speaker-similarity-model)) |
-| `config show`, `config set` | Read and change the config file |
-| `serve` | Start the web server (`make dev-serve` runs it for you) |
-| `doctor` | Report which optional features are installed |
-| `warm-whisper` | Download a transcription model ahead of first use |
-| `migrate` | Upgrade stored records in place (`--dry-run` shows the plan). `--rebuild-index` rebuilds the recordings index from the saved recordings; stop the server first, because the rebuild refuses to run while a server uses the same data folder. A rebuild stopped partway puts the original index back and finishes when you run it again |
+## Where results go
 
-## Analyze from the command line
+`vocal-analyzer analyze` saves each result and audio copy in the data folder **Recordings** uses. Use `--no-save` to skip saving or `--no-save-audio` to save measurements without audio.
 
-`vocal-analyzer analyze` saves each analysis and a copy of its audio to the same library **Recordings** and `vocal-analyzer history` read.
+`--format md` and `--format html` write `<name>_analysis.md` or `.html` next to the input file unless you pass `-o`. `--format json` prints to stdout; add `--no-save` when redirecting to a file so no confirmation line is appended.
 
-- **Skip saving:** `--no-save` saves nothing; `--no-save-audio` saves only the result without audio.
-- **Markdown and HTML reports:** `--format md` or `--format html` writes a standalone report next to the audio file or at `--output <file>`.
-- **JSON output:** `--format json` prints the saved report (`analysis` plus `provenance`: input SHA-256, settings including `--max-formant` or `null` for automatic search, active profile and band edits, app version and revision) to stdout and rejects `--output`. To redirect pure JSON to a file, add `--no-save` so the saved-file confirmation line isn't appended.
-- **Provenance summary:** `--provenance` prints the `provenance` JSON object after the table or saved-file line.
+## The settings file
 
-Every analysis uses the saved analysis defaults from Settings → **Analysis defaults**. These options change them for one run:
-
-- `--pitch-floor`, `--pitch-ceiling`: the pitch range in Hz.
-- `--formant-mode whole|per_vowel|both`: `per_vowel` is available only here, because it leaves out the whole-recording formants that history and comparisons use.
-- `--sibilant-method energy|word_gated|off`: `word_gated` needs transcription.
-- `--max-formant`: a fixed formant ceiling in Hz instead of the automatic search.
-- `--no-preprocess`: analyze at the file's own sample rate instead of downsampling to 16 kHz first.
-- `--goal-profile`: the reference bands to show. Without it, the saved goal applies. While no goal is chosen there are no bands, and the command prints one line naming `vocal-analyzer config set goal-profile <profile>`.
-- `--speaker-reference <name>`: compare with an enrolled reference and print the [speaker similarity](/docs/speaker-similarity).
-
-When `show_classification` is `false`, the command line leaves the band labels out of its own output.
-
-## The config file
-
-`config.toml` holds the settings the web app and the command line share. `vocal-analyzer config show` prints its location and the current values; a missing file means the defaults apply. It sits in the config folder ([Where your data lives](/docs/installed-data)). Settings in the web app write to the same file. Layouts and other display preferences are kept separately in `preferences.json` in the same folder.
-
-| Key | Default | Set with |
-|---|---|---|
-| `whisper_model` | `small` | `config set whisper-model` or Settings → **Analysis defaults** → **Transcription** |
-| `whisper_backend` | `auto` | `config set whisper-backend` or Settings → **Analysis defaults** → **Transcription** |
-| `goal_profile` | `custom_tracking_only`; the web app's first-time setup asks for a choice while the key is missing | `config set goal-profile`, Settings or the first-time setup |
-| `show_classification` | `true` | `config set show-classification` |
-| `errored_job_retention_days` | `14` | `config set errored-job-retention-days` |
-| `pitch_floor`, `pitch_ceiling` | `75`, `600` | Settings → **Analysis defaults** |
-| `formant_mode` | `both` | Settings → **Analysis defaults** |
-| `sibilant_method` | `energy` | Settings → **Analysis defaults** |
-
-`errored_job_retention_days` is how many days a failed analysis and its audio are kept. The server deletes older failed analyses when it starts and once a day after that. `0` keeps them until you delete them. Saved recordings are never deleted automatically.
+`config.toml` in the config folder holds shared CLI and web defaults (`preferences.json` holds display preferences). Run `vocal-analyzer config show` to print its path and values. `show_classification` affects CLI output only. `errored_job_retention_days` (default `14`; `0` disables) sets how many days failed web analyses and their audio are kept.
 
 ## Environment variables
 
 | Variable | Effect |
 |---|---|
-| `VOCAL_ANALYZER_DATA_DIR`, `VOCAL_ANALYZER_CONFIG_DIR` | Use another data folder or config folder |
-| `VOCAL_ANALYZER_MODEL_CACHE` | Use another folder for the speaker model |
-| `VOCAL_ANALYZER_ANALYSIS_WORKERS` | How many analyses the server runs at once (default 2) |
-| `VOCAL_WEB_SECRET` | Require an access key for changes ([Use it from another device](/docs/remote-access#require-an-access-key-for-changes)) |
-| `VOCAL_PORT` | The port for `make up`, `make service-install` and `make tailnet-on` (default 8642) |
+| `VOCAL_ANALYZER_DATA_DIR` | Data folder path |
+| `VOCAL_ANALYZER_CONFIG_DIR` | Config folder path |
+| `VOCAL_ANALYZER_MODEL_CACHE` | Neural model cache path |
+| `VOCAL_WEB_SECRET` | Access key for writes and live Practice |
+| `VOCAL_ALLOWED_HOSTS` | Extra allowed `Host` names |
+| `VOCAL_ANALYZER_ANALYSIS_WORKERS` | Background worker count (default `2`) |
+| `VOCAL_PORT` | Port for Docker, the login service and the `make` targets (default `8642`) |
+
+The login service and Docker ignore the `VOCAL_ANALYZER_*` variables in this table.

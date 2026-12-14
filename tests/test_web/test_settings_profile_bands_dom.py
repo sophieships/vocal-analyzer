@@ -293,8 +293,7 @@ def test_a_band_narrower_than_a_semitone_says_most_takes_will_read_near_or_outsi
     settings_page: dict[str, dict],
 ) -> None:
     assert settings_page["narrow_band"]["editors"]["pitch"]["note"] == (
-        "This band is narrower than one semitone, so most takes will read near or outside it. "
-        "You can still save it."
+        "This band is narrower than one semitone, so most takes will read near or outside it."
     )
 
 
@@ -331,7 +330,6 @@ def test_tracking_only_shows_the_three_measurements_without_a_band(
 ) -> None:
     rendered = settings_page["tracking_only"]
     assert rendered["editors"] == {}
-    assert rendered["trackingOnly"]["body"] == "Tracking only has no bands to edit."
     assert len(rendered["trackingOnly"]["rails"]) == 3
     assert all("No band" in rail for rail in rendered["trackingOnly"]["rails"])
 

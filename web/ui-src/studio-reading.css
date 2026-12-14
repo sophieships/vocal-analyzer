@@ -206,7 +206,6 @@
   }
   .va-measures__scale {
     display: grid;
-    gap: var(--space-1);
   }
   .va-measures__scale .bs-title {
     display: inline-flex;
@@ -221,7 +220,7 @@
     margin-left: auto;
   }
   /* One grid for every row of every family: the name and its Explain control, then the value at
-     the end; the evidence tier under the name and the value's parts under the value. */
+     the end; a note under the name and the value's detail under the value. */
   .va-measures__list {
     display: grid;
     padding: 0 var(--space-5);
@@ -259,7 +258,6 @@
   .va-measure[data-lead] .va-measure__value {
     font: var(--text-cell);
   }
-  .va-measures__tier,
   .va-measure__note,
   .va-measure__detail {
     color: var(--text-2);

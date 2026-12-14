@@ -4,9 +4,8 @@
 quotient (CQ) and synthetic phonation differences. None supplies blinded
 listener judgments of perceived weight. The [listener study
 preregistration](../../docs/science/vocal-weight-protocol.md) defines the
-separate perceptual test. The [quality guide](../../docs/user/en/quality.md)
-rules out inferring strain or technique safety from the sound. Speaker effort
-is a separate self-report.
+separate perceptual test. Sound alone does not show strain or technique safety.
+Speaker effort is a separate self-report.
 
 ## Findings
 

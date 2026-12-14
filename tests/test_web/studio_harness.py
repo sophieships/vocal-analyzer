@@ -108,7 +108,8 @@ const DEMO_TAKE = {
       tooltip: 'Expressiveness explained.' },
     { ...metric('formant_dispersion', 'Formant dispersion', 1315, 'Hz'), family: 'Resonance',
       tooltip: 'Formant dispersion explained.' },
-    { ...metric('hnr', 'HNR', 18, 'dB'), family: 'Weight & quality', category: 'secondary' },
+    { ...metric('hnr_db', 'HNR (Voice Clarity)', 18, 'dB'), family: 'Weight & quality',
+      category: 'secondary' },
   ],
   ranges: {
     pitch: {masculine: {low: 85, high: 145}, androgynous: {low: 145, high: 175},
@@ -178,12 +179,6 @@ const SCENARIOS = {
         explained('f0', 'Median pitch', 'Pitch'),
         explained('pitch_range', 'Pitch range', 'Pitch'),
         {
-          ...explained('vtl_cm', 'Vocal Tract Length', 'Resonance'),
-          short_label: 'Vocal tract length', value: 17.5, unit: 'cm', formatted_value: '17.50 cm',
-        },
-        explained('jitter_local', 'Local jitter', 'Weight & quality'),
-        explained('shimmer_local', 'Local shimmer', 'Weight & quality'),
-        {
           ...explained('voice_quality_perception', 'Voice-quality perception (PVQD)',
             'Weight & quality'),
           extras: { severity: 23.4, uncertainty_mae: 9.1 },
@@ -194,8 +189,6 @@ const SCENARIOS = {
     });
     studio.setDocsLinks({
       f0: '/docs/pitch#median-f0',
-      vtl_cm: '/docs/resonance#apparent-tract-length',
-      jitter_local: '/docs/voice-quality#perturbation-measures',
     });
     load('studio/measurements.ts').openMeasurements();
     const page = window.document.getElementById('studio-measurements');
@@ -209,9 +202,6 @@ const SCENARIOS = {
         cell: row && [...row.children].map((part) => part.textContent),
         title: sheet.querySelector('h2').textContent,
         text: sheet.querySelector('.va-sheet__body').textContent,
-        evidence: sheet.querySelector('.va-evidence__label')?.textContent ?? null,
-        evidenceSentence: sheet.querySelector('.va-evidence__sentence')?.textContent ?? null,
-        lit: [...sheet.querySelectorAll('[data-lit]')].map((step) => step.dataset.tier),
         links: [...sheet.querySelectorAll('a')].map((a) => ({
           text: a.textContent, href: a.getAttribute('href'), target: a.getAttribute('target'),
         })),
@@ -221,6 +211,32 @@ const SCENARIOS = {
       read.focusBack = window.document.activeElement === info;
       return read;
     });
+  },
+
+  // Every metric All measurements shows for the sample reading with a speaker comparison added,
+  // by family and in order, each with the guide section its Explain sheet links to.
+  guideLinks(window) {
+    const {studio} = load('studio/studio.ts');
+    const sample = JSON.parse(fs.readFileSync(path.join(appDir, 'sample/reading.json'), 'utf-8'));
+    sample.metrics.push({
+      ...metric('speaker_similarity', 'Speaker similarity', 0.812, ''),
+      family: 'Other', category: 'secondary', tooltip: 'Speaker similarity explained.',
+    });
+    studio.render(sample);
+    studio.setDocsLinks(load('application/catalog.json').docs_links);
+    load('studio/measurements.ts').openMeasurements();
+    const families = window.document.querySelectorAll('#studio-measurements [data-family]');
+    return [...families].map((family) => [
+      family.dataset.family,
+      [...family.querySelectorAll('div[data-metric].va-measures__scale, li[data-metric]')]
+        .map((item) => {
+          item.querySelector('button.va-explain').click();
+          const sheet = window.document.querySelector('dialog[open]');
+          const href = sheet.querySelector('a')?.getAttribute('href') ?? null;
+          sheet.requestClose();
+          return [item.dataset.metric, href];
+        }),
+    ]);
   },
 
   // The metrics each report lists under Not measured.

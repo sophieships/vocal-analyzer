@@ -9,6 +9,10 @@
 
 - CLI and report labels call the resonance value in centimeters **Apparent tract length**.
 
+- The user guide is rewritten at about a fifth of its length, in 18 pages instead of 27.
+  **All measurements** shows 11 measurements, and Settings has half the text. Every other
+  metric is still saved and appears in the CLI, HTML and Markdown reports.
+
 ## v0.3.0 (2026-12-01)
 
 Everything since the `v0.2.0` release. The headline is a

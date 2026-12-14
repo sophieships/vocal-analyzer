@@ -44,13 +44,11 @@ export function packageTitle(id: string, manifest: PackageManifest | null): stri
  * downloads; `unsupported` names what the browser lacks, as BrowserSpeakerInference checks it.
  */
 export function speakerModelHelp(capability: SpeakerCapability, downloadBytes: number): string {
-  const about =
-    'Adds speaker similarity to each new analysis: how alike your voice sounds across recordings, to a speaker-recognition model.';
   switch (capability.state) {
     case 'available':
-      return `${about} Removing it keeps your results and references; analyses go without it until you install it again.`;
+      return '';
     case 'uninstalled':
-      return `${about} Installing it downloads ${formatBytes(downloadBytes)} once.`;
+      return `Adds speaker similarity to each new analysis: how alike your voice sounds across recordings. Installing it downloads ${formatBytes(downloadBytes)} once.`;
     case 'unsupported':
       return 'This browser cannot run the speaker model: it needs WebAssembly and web workers.';
     case 'incompatible':
@@ -60,13 +58,11 @@ export function speakerModelHelp(capability: SpeakerCapability, downloadBytes: n
   }
 }
 
-/** Help for an installed package other than the current release's analysis runtime; `manifest` is null when the package is damaged. */
-export function otherPackageHelp(manifest: PackageManifest | null): string {
-  if (!manifest) return 'This download is damaged. Removing it frees the space it takes.';
-  const frees = formatBytes(packageSizes(manifest).unpacked);
+/** Help for an installed package other than the current release's analysis runtime. */
+export function otherPackageHelp(manifest: PackageManifest): string {
   return 'runtime_id' in manifest
-    ? `This download belongs to an earlier version of Vocal Analyzer. Removing it frees ${frees}.`
-    : `Removing this download frees ${frees}. This version of Vocal Analyzer cannot install it again.`;
+    ? 'This version of Vocal Analyzer does not use it.'
+    : 'This version of Vocal Analyzer cannot install it again.';
 }
 
 export function damagedPackageText(): string {
@@ -85,13 +81,13 @@ export function usageText(usage: StorageUsage): string {
   if (usage.usage === null)
     return 'This browser does not report how much storage Vocal Analyzer uses.';
   if (usage.quota === null) return `Using ${formatBytes(usage.usage)}.`;
-  return `Using ${formatBytes(usage.usage)} of the ${formatBytes(usage.quota)} this browser allows for this site.`;
+  return `Using ${formatBytes(usage.usage)} of ${formatBytes(usage.quota)}.`;
 }
 
 export function persistenceText(persistence: StorageUsage['persistence']): string {
   switch (persistence) {
     case 'persistent':
-      return 'Storage is persistent: the browser will not delete your recordings to free space.';
+      return 'Storage is persistent.';
     case 'denied':
       return 'The browser did not grant persistent storage. It can delete your recordings when the device runs low on space, so export a backup regularly.';
     case 'unavailable':
@@ -222,7 +218,7 @@ export function restoredPreferencesUnreadText(reason: string): string {
 }
 
 export function exportSummary(bytes: number): string {
-  return `Backup downloaded (${formatBytes(bytes)}). Keep the file somewhere other than this browser.`;
+  return `Backup downloaded (${formatBytes(bytes)}).`;
 }
 
 export function backupFilename(now: Date): string {
@@ -230,6 +226,6 @@ export function backupFilename(now: Date): string {
 }
 
 export function unindexedText(count: number): string {
-  const files = count === 1 ? '1 stored file has' : `${count} stored files have`;
-  return `${files} no entry in the browser database. This happens when the browser clears its database but keeps the files. They are usually recordings whose analysis was lost: download them to keep the audio, then add them in Recordings to analyze them again.`;
+  const files = count === 1 ? '1 file' : `${count} files`;
+  return `${files}, usually recordings whose analysis was lost. Download before deleting to keep the audio.`;
 }

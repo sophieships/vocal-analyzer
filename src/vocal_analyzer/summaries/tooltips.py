@@ -1,12 +1,8 @@
 """Plain-language tooltip text for each display metric.
 
 The dashboard renders these as `[role=tooltip]` hovers; the HTML report can
-use them as `<title>` attributes; the user docs' glossary renders them at
-build time. Keep them short and avoid coaching language: describe what the
-metric is, not what to do about it.
-
-This module imports nothing, so the docs build can read it without the
-analysis dependencies.
+use them as `<title>` attributes. Keep them short and avoid coaching language:
+describe what the metric is, not what to do about it.
 """
 
 from typing import Final
@@ -133,16 +129,12 @@ TOOLTIPS: Final[dict[str, str]] = {
         "a reference you enrolled. Higher means more alike; it is not a gender score."
     ),
     "resonance_f1_f3": (
-        "How bright or dark your voice sounds from half the spacing between your first "
-        "three formants (F1 to F3). Shown on the live gauge in Practice, on the Timeline "
-        "and Compare resonance lanes and on saved-take cards; it omits F4 and can differ "
-        "from a saved recording's whole-recording resonance."
+        "How bright or dark your voice sounds, from half the spacing between your first and third "
+        "formants. It leaves out the fourth formant, so it can differ from a recording's "
+        "resonance."
     ),
     "resonance_scale": (
-        "Overall vocal-tract brightness across varied connected speech, expressed as a "
-        "dimensionless ratio (1.00\u00d7 is the training mean; higher is brighter, lower is "
-        "darker). Withheld on sustained vowels, recordings under 3 seconds of voiced speech, "
-        "or audio below 16 kHz. It is never converted to formant dispersion (Hz) or tract "
-        "length (cm)."
+        "How bright or dark your voice sounds across connected speech. 1.00\u00d7 is an average "
+        "speaker and higher is brighter. This measurement is experimental."
     ),
 }

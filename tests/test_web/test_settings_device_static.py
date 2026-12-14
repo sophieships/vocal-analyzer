@@ -90,9 +90,9 @@ def test_browser_settings_reports_storage_use_and_the_persistence_answer(
 ) -> None:
     granted = settings_device["browser_device"]
     initial = granted["device"]["initial"]
-    assert initial["usage"] == "Using 42 MB of the 1.2 GB this browser allows for this site."
+    assert initial["usage"] == "Using 42 MB of 1.2 GB."
     assert "not persistent yet" in initial["persistence"]
-    assert "will not delete your recordings" in granted["device"]["persistence"]
+    assert granted["device"]["persistence"] == "Storage is persistent."
     assert granted["device"]["persistButtonHidden"] is True
     assert granted["deviceLog"]["usageRequests"][:2] == [False, True]
     denied = settings_device["browser_device_denied"]["device"]
@@ -105,7 +105,7 @@ def test_browser_settings_exports_and_restores_backups(settings_device: dict[str
     downloads = rendered["device"]["exportDownloads"]
     assert len(downloads) == 1 and downloads[0].startswith("vocal-analyzer-backup-")
     assert downloads[0].endswith(".vab")
-    assert rendered["device"]["exportStatus"].startswith("Backup downloaded (12 bytes).")
+    assert rendered["device"]["exportStatus"] == "Backup downloaded (12 bytes)."
     assert rendered["deviceLog"]["imported"] == ["old-phone.vab"]
     assert rendered["device"]["importStatus"] == (
         "Restored 2 recordings and 1 practice record. "
@@ -230,7 +230,7 @@ def test_browser_settings_offers_the_releases_speaker_model_with_its_download_si
     assert initial["speakerButtons"] == ["Install"]
     assert initial["speakerHelp"] == (
         "Adds speaker similarity to each new analysis: how alike your voice sounds across "
-        "recordings, to a speaker-recognition model. Installing it downloads 39 MB once."
+        "recordings. Installing it downloads 39 MB once."
     )
 
 
@@ -243,17 +243,13 @@ def test_browser_settings_removes_the_installed_speaker_model_through_speaker_in
         "Installed. 39 MB download, 39 MB on this device."
     )
     assert device["initial"]["speakerButtons"] == ["Remove"]
-    assert device["initial"]["speakerHelp"].endswith(
-        "Removing it keeps your results and references; "
-        "analyses go without it until you install it again."
-    )
     # Speaker inference removes it, so a running inference stops before its files go.
     assert rendered["deviceLog"]["removedSpeakerModels"] == 1
     assert "wespeaker@3" not in rendered["deviceLog"]["removedPackages"]
     assert device["afterSpeakerRemoval"] == {
         "help": (
             "Adds speaker similarity to each new analysis: how alike your voice sounds across "
-            "recordings, to a speaker-recognition model. Installing it downloads 39 MB once."
+            "recordings. Installing it downloads 39 MB once."
         ),
         "status": "Ready to install",
         "buttons": ["Install"],
@@ -266,7 +262,7 @@ def test_browser_settings_downloads_stray_files_and_deletes_them_with_the_undo_b
     rendered = settings_device["browser_device"]
     device = rendered["device"]
     assert device["initial"]["unindexedHidden"] is False
-    assert device["initial"]["unindexedText"].startswith("2 stored files have no entry")
+    assert device["initial"]["unindexedText"].startswith("2 files")
     assert device["unindexedDownloads"] == [
         "vocal-analyzer-file-file-a.wav",
         "vocal-analyzer-file-file-b.ogg",

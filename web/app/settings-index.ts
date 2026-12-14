@@ -4,7 +4,7 @@ import { summaryLink, type SummaryRow } from './components/summary-row';
 
 export interface SettingsLayout {
   root: HTMLElement;
-  /** Words the Help and Privacy rows with whether the guide can open now. */
+  /** Says under the Help and Privacy rows when the guide cannot open because the app is offline. */
   showOnline(online: boolean): void;
 }
 
@@ -27,7 +27,7 @@ export function settingsLayout(profile: HTMLElement, rows: SummaryRow[]): Settin
     children: [
       summaryLink({
         title: 'Benchmarks',
-        summary: "How the analyzer's measurements compare with recordings whose values are known.",
+        summary: '',
         href: '#benchmarks',
       }),
     ],
@@ -90,12 +90,9 @@ export function settingsLayout(profile: HTMLElement, rows: SummaryRow[]): Settin
   return {
     root: el('div', { class: 'va-settings__layout', children: [nav, column] }),
     showOnline(online) {
-      help.querySelector('.va-summary__line')!.textContent = online
-        ? 'Recording tips, what each measurement means, and your data.'
-        : "The user guide opens once you're back online.";
-      privacy.querySelector('.va-summary__line')!.textContent = online
-        ? 'Where your recordings are kept, what the app downloads, and who can open them.'
-        : "The user guide opens once you're back online.";
+      const line = online ? '' : "The user guide opens once you're back online.";
+      for (const link of [help, privacy])
+        link.querySelector('.va-summary__line')!.textContent = line;
     },
   };
 }

@@ -190,6 +190,21 @@ async function reportHierarchy() {
           duration_seconds: 24,
           result: {
             ...FULL_RESULT,
+            metrics: [
+              ...FULL_RESULT.metrics,
+              {
+                key: 'resonance_scale',
+                label: 'Resonance scale',
+                category: 'secondary',
+                family: 'Resonance',
+                is_family_default: false,
+                tooltip: 'How bright or dark your voice sounds.',
+                unit: '',
+                value: 1.05,
+                formatted_value: '1.05× (+5.0%)',
+                extras: {},
+              },
+            ],
             targets: {
               pitch: { low: 165, high: 255 },
               resonance: { low: 1175, high: 1300 },
@@ -232,8 +247,12 @@ async function reportHierarchy() {
     'formant_dispersion',
     'Resonance leads with formant dispersion'
   );
-  assert.ok(
-    resonance.querySelectorAll('.va-measure').length > 0,
+  assert.deepStrictEqual(
+    Array.from(resonance.querySelectorAll('.va-measure'), (row) => [
+      row.dataset.metric,
+      row.querySelector('.va-measure__value').textContent,
+    ]),
+    [['resonance_scale', '1.05× (+5.0%)']],
     'the rest of Resonance follows as rows'
   );
 
