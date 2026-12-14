@@ -1,13 +1,55 @@
 # Changelog
 
-## Unreleased
+## v0.4.0
 
-- Saved analyses now use Rust acoustic estimators, including peak-to-peak
-  shimmer. Reanalyze older recordings before comparing changed measurements.
-  The retrained `pvqd-perception-v4` model restores CAPE-V predictions with
-  automatic formant-ceiling search. Existing saved predictions remain available.
+### Before upgrading from v0.3.0
 
+- Export a full backup before opening the new browser version. It upgrades
+  the local database from version 6 to 7. The old client cannot open the
+  upgraded database. To recover newer recordings, use a version that can
+  open version 7 and export a backup before changing clients.
+- For the installed app, stop the service and copy both the data and
+  configuration folders. To roll back, restore both copies with the matching
+  app version. Reinstalling old code alone cannot recover deleted rows.
+  Keep any recordings made since the snapshot separately.
+- Both editions still write version 4 `.vab` backups and read versions 1–4.
+  A restored retry can replace a recording and inherit its edits and Practice
+  link only when the stored audio matches. Otherwise it runs independently.
+
+### Analysis and confidence
+
+- The installed app and the browser share a Rust core for live feedback,
+  saved measurements and Practice exercises. A source installation needs
+  [the pinned Rust toolchain](README.md#run-it-from-source). The browser
+  includes the WebAssembly analyzer and can save a take offline.
+- Saved analyses now use peak-to-peak shimmer. The retrained
+  `pvqd-perception-v4` model restores CAPE-V predictions with automatic
+  formant-ceiling search. Existing saved predictions remain available.
+- **Pitch range** spans the 5th to 95th percentiles of voiced frames.
+  Compare flags older readings that used the minimum and maximum. Reanalyze
+  the earlier recording to compare readings with the same method and settings.
+- New pitch readings have moderate confidence with either clipping or low
+  signal-to-noise ratio and low confidence with both. This grade describes
+  recording conditions. Older reports keep their stored grade until reanalysis.
+  Progress leaves low-confidence pitch points unconnected.
 - CLI and report labels call the resonance value in centimeters **Apparent tract length**.
+
+### Practice and comparison
+
+- Choose **Set as reference** in Recordings to compare new takes with one
+  recording per goal. Reading takes must use the same passage. You can
+  choose a custom passage in Settings.
+- Compare shows pitch and whole-recording resonance values side by side.
+  [Repeated readings](benchmarks/NO_CHANGE.md#pitch-and-dispersion-decisions)
+  varied too much to call a difference a change or a pair steady. When the
+  recording setup changes or is unknown, Compare also withholds judgments
+  about resonance scale. Progress leaves gaps and keeps the readings.
+- **Vowel shift** compares the same vowel with your calibrated baseline.
+  Pitch alone can move the percentage. Repeat at a similar pitch.
+- Browser imports can run up to 30 minutes within the file size limit.
+  Live takes still stop at five minutes. After an interruption, the browser
+  keeps the take log until it verifies that a saved recording owns the audio.
+  A retry can reuse completed analysis stages when the input and runtime match.
 
 ## v0.3.0 (2026-12-01)
 
