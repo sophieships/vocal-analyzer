@@ -87,8 +87,11 @@ fn reasons(values: &[&str]) -> Json {
     Json::Array(values.iter().map(|value| text(value)).collect())
 }
 
-fn count(value: usize) -> Json {
-    Json::Int(i64::try_from(value).expect("a count fits an i64"))
+fn count(value: impl Copy + TryInto<i64> + ToString) -> Json {
+    match value.try_into() {
+        Ok(n) => Json::Int(n),
+        Err(_) => Json::BigInt(value.to_string()),
+    }
 }
 
 impl InputMetrics {
@@ -282,10 +285,7 @@ impl Packet {
     pub fn to_wire(&self) -> Json {
         let mut fields = vec![
             ("schema_version", text(REALTIME_PACKET_SCHEMA)),
-            (
-                "packet_index",
-                Json::Int(i64::try_from(self.packet_index).expect("an index fits an i64")),
-            ),
+            ("packet_index", count(self.packet_index)),
             ("timestamp_s", real(self.timestamp_s)),
             ("input", self.input.to_wire()),
             ("frame", self.frame.to_wire()),
@@ -324,6 +324,9 @@ impl Packet {
 }
 
 /// `json.dumps([packet.to_dict() for packet in packets], allow_nan=False)`.
+///
+/// # Errors
+/// Rejects a non-finite float in any packet.
 pub fn packets_json(packets: &[Packet]) -> Result<String, WireError> {
     Json::Array(packets.iter().map(Packet::to_wire).collect()).dump(false)
 }

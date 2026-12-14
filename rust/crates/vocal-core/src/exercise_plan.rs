@@ -1,6 +1,9 @@
 //! The guided session follows the pitch glide, even when resonance has no direction.
 
+use crate::InvalidArgument;
 use crate::exercise_config::ExerciseConfig;
+use crate::exercise_parsing::Result;
+use crate::exercise_scoring::ExerciseKind;
 use crate::exercise_targets::ExerciseTargetProfile;
 use crate::goal_profiles::{GoalProfile, target_state};
 use crate::json::{Json, object};
@@ -46,31 +49,31 @@ pub fn session_plan(
     items: &[ExerciseConfig],
     pitch: Direction,
     profile: ExerciseTargetProfile,
-) -> Json {
+) -> Result<Json> {
     let (id, title, rationale) = story(pitch, profile.pitch_anchor_source);
     // Suggested time on each stage is independent of the duration of one repetition.
-    let stages = [
-        ("sovte-warmup", 120.0),
-        ("pitch-glide", 180.0),
-        ("carryover-prompt", 120.0),
-    ]
-    .map(|(id, duration)| {
+    let mut stages = Vec::with_capacity(3);
+    for (kind, duration) in [
+        (ExerciseKind::SovteWarmup, 120.0),
+        (ExerciseKind::PitchGlide, 180.0),
+        (ExerciseKind::CarryoverPrompt, 120.0),
+    ] {
         let item = items
             .iter()
-            .find(|item| item.definition.id == id)
-            .expect("stage exercise in built-in library");
-        object([
-            ("exercise_id", Json::Str(id.into())),
+            .find(|item| item.definition.kind == kind)
+            .ok_or(InvalidArgument("missing guided exercise"))?;
+        stages.push(object([
+            ("exercise_id", Json::Str(item.definition.id.clone())),
             ("stage_kind", Json::Str(item.stage_kind.into())),
             ("title", Json::Str(item.title.clone())),
             ("duration_s", Json::Float(duration)),
-        ])
-    });
-    object([
+        ]));
+    }
+    Ok(object([
         ("schema_version", Json::Str("session-plan-v1".into())),
         ("plan_id", Json::Str(id.into())),
         ("title", Json::Str(title.into())),
         ("rationale", Json::Str(rationale)),
-        ("stages", Json::Array(stages.into())),
-    ])
+        ("stages", Json::Array(stages)),
+    ]))
 }

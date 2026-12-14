@@ -34,6 +34,15 @@ pub enum Json {
     Object(Vec<(String, Json)>),
 }
 
+// A Rust caller can construct BigInt directly, bypassing the JSON reader.
+fn integer_literal(text: &str) -> bool {
+    let digits = text.strip_prefix('-').unwrap_or(text);
+    digits == "0"
+        || (!digits.is_empty()
+            && !digits.starts_with('0')
+            && digits.bytes().all(|b| b.is_ascii_digit()))
+}
+
 impl Json {
     /// The name of the Python type `json.loads` returns for this value.
     pub fn type_name(&self) -> &'static str {
@@ -55,8 +64,19 @@ impl Json {
         }
     }
 
-    /// The text `json.dumps(value)` writes; a non-finite float is the error `allow_nan=False`
-    /// raises.
+    pub(crate) fn as_f64(&self) -> Option<f64> {
+        match self {
+            Self::Int(value) => Some(*value as f64),
+            Self::Float(value) => Some(*value),
+            Self::BigInt(digits) if integer_literal(digits) => digits.parse().ok(),
+            _ => None,
+        }
+    }
+
+    /// The text `json.dumps(value)` writes.
+    ///
+    /// # Errors
+    /// Rejects malformed integer literals and, when `allow_nan` is false, non-finite floats.
     pub fn dump(&self, allow_nan: bool) -> Result<String, WireError> {
         let mut out = String::new();
         self.write(&mut out, allow_nan)?;
@@ -67,8 +87,9 @@ impl Json {
         match self {
             Self::Null => out.push_str("null"),
             Self::Bool(value) => out.push_str(if *value { "true" } else { "false" }),
-            Self::Int(value) => write!(out, "{value}").expect("writing to a String"),
-            Self::BigInt(digits) => out.push_str(digits),
+            Self::Int(value) => write_integer(out, *value),
+            Self::BigInt(digits) if integer_literal(digits) => out.push_str(digits),
+            Self::BigInt(_) => return Err(WireError("Invalid integer literal".into())),
             Self::Float(value) if value.is_finite() => out.push_str(&float_repr(*value)),
             Self::Float(_) if !allow_nan => {
                 return Err(WireError(
@@ -110,6 +131,24 @@ impl Json {
     }
 }
 
+pub(crate) fn write_integer(out: &mut String, value: i64) {
+    if write!(out, "{value}").is_err() {
+        unreachable!("i64 Display only propagates sink errors and String writes cannot fail");
+    }
+}
+
+pub(crate) fn write_escape(out: &mut String, code: u32, width: usize) {
+    out.push_str(match width {
+        2 => r"\x",
+        4 => r"\u",
+        8 => r"\U",
+        _ => unreachable!("escape widths are fixed by the wire formats"),
+    });
+    if write!(out, "{code:0width$x}").is_err() {
+        unreachable!("u32 LowerHex only propagates sink errors and String writes cannot fail");
+    }
+}
+
 /// `json.dumps`'s string with `ensure_ascii=True`.
 fn write_string(out: &mut String, text: &str) {
     out.push('"');
@@ -126,7 +165,7 @@ fn write_string(out: &mut String, text: &str) {
             _ => {
                 let mut units = [0u16; 2];
                 for unit in c.encode_utf16(&mut units) {
-                    write!(out, "\\u{unit:04x}").expect("writing to a String");
+                    write_escape(out, u32::from(*unit), 4);
                 }
             }
         }
@@ -134,16 +173,27 @@ fn write_string(out: &mut String, text: &str) {
     out.push('"');
 }
 
-/// Python's `repr(float)` of a finite float: the shortest digits that round-trip, in
+/// Python's `repr(float)`. Finite values use the shortest digits that round-trip, in
 /// positional form for decimal exponents -4 to 15 and in scientific form otherwise.
+///
+/// # Panics
+/// Only if Rust's scientific formatter omits the integer exponent on a finite value.
 pub fn float_repr(value: f64) -> String {
+    if value.is_nan() {
+        return "nan".into();
+    }
+    if value.is_infinite() {
+        return if value > 0.0 { "inf" } else { "-inf" }.into();
+    }
     // `{:e}` writes the shortest digits that round-trip. Where two such digit strings lie
     // equally close to the value, Python takes the even one, as `{:.*e}`'s correctly
     // rounded digits do; those are kept when they round-trip too.
     let shortest = format!("{value:e}");
-    let precision = shortest.split_once('e').map_or(0, |(m, _)| m.len())
-        - usize::from(shortest.starts_with('-'))
-        - usize::from(shortest.contains('.'))
+    let precision = shortest
+        .bytes()
+        .take_while(|&b| b != b'e')
+        .filter(u8::is_ascii_digit)
+        .count()
         - 1;
     let rounded = format!("{value:.precision$e}");
     let scientific = if rounded.parse::<f64>() == Ok(value) {
@@ -151,8 +201,12 @@ pub fn float_repr(value: f64) -> String {
     } else {
         shortest
     };
-    let (mantissa, exponent) = scientific.split_once('e').expect("{:e} writes an exponent");
-    let exponent: i32 = exponent.parse().expect("{:e} writes an integer exponent");
+    let Some((mantissa, exponent)) = scientific
+        .split_once('e')
+        .and_then(|(m, e)| e.parse::<i32>().ok().map(|n| (m, n)))
+    else {
+        unreachable!("finite f64 LowerExp exponents are integers from -324 through 308");
+    };
     let (sign, mantissa) = match mantissa.strip_prefix('-') {
         Some(rest) => ("-", rest),
         None => ("", mantissa),
@@ -190,6 +244,9 @@ pub fn object<const N: usize>(entries: [(&str, Json); N]) -> Json {
 pub const MAX_DEPTH: usize = 128;
 
 /// `json.loads(text)`.
+///
+/// # Errors
+/// Rejects malformed input, lone surrogate escapes and nesting beyond [`MAX_DEPTH`].
 pub fn parse(text: &str) -> Result<Json, WireError> {
     let mut parser = Parser {
         bytes: text.as_bytes(),
@@ -242,7 +299,10 @@ impl Parser<'_> {
     }
 
     fn eat(&mut self, literal: &str) -> bool {
-        let found = self.bytes[self.at..].starts_with(literal.as_bytes());
+        let found = self
+            .bytes
+            .get(self.at..)
+            .is_some_and(|rest| rest.starts_with(literal.as_bytes()));
         if found {
             self.at += literal.len();
         }
@@ -318,7 +378,10 @@ impl Parser<'_> {
         }
         let literal = &self.text[start..self.at];
         if self.at > integer_end {
-            return Ok(Json::Float(literal.parse().expect("a JSON float literal")));
+            return literal
+                .parse()
+                .map(Json::Float)
+                .map_err(|_| self.error_at(start, "Expecting value"));
         }
         Ok(match literal.parse::<i64>() {
             Ok(value) => Json::Int(value),

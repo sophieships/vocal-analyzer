@@ -8,8 +8,6 @@
 //! rounding in the live path (`src/vocal_analyzer/realtime/`) has a Python `float` operand,
 //! so it is `python_round` or `round_to_int`.
 
-use core::fmt::Write;
-
 use crate::InvalidArgument;
 
 /// Above this many digits CPython returns `x` unchanged (`NDIGITS_MAX` in
@@ -19,6 +17,9 @@ const PYTHON_NDIGITS_MAX: u32 = 323;
 /// Python's `round(x, ndigits)` on a `float`, for `ndigits >= 0`: NaN and infinities round
 /// to themselves, and the sign of a result that rounds to zero is kept (`round(-0.04, 1)`
 /// is `-0.0`).
+///
+/// # Panics
+/// Only if Rust's fixed-precision formatter emits a decimal its own float parser rejects.
 pub fn python_round(x: f64, ndigits: u32) -> f64 {
     if !x.is_finite() || ndigits > PYTHON_NDIGITS_MAX {
         return x;
@@ -26,16 +27,18 @@ pub fn python_round(x: f64, ndigits: u32) -> f64 {
     // Rust's fixed-precision formatting is exact and breaks ties to even, as CPython's
     // `_Py_dg_dtoa` mode 3 does; parsing the decimal back is correctly rounded, as
     // `_Py_dg_strtod` is.
-    let mut decimal = String::new();
-    write!(decimal, "{x:.*}", ndigits as usize).expect("formatting into a String cannot fail");
-    decimal
-        .parse()
-        .expect("a formatted float parses back as a float")
+    let decimal = format!("{x:.*}", ndigits as usize);
+    let Ok(rounded) = decimal.parse() else {
+        unreachable!("fixed precision formatting of a finite f64 produces a decimal literal");
+    };
+    rounded
 }
 
 /// Python's `round(x)` on a `float` (and `np.float64.__round__()` with no digits), which
-/// returns an integer, ties to even. NaN and infinities raise as they do in Python; a
-/// result outside `i64`, which Python would return as a big integer, is rejected too.
+/// returns an integer, ties to even.
+///
+/// # Errors
+/// Rejects non-finite inputs and rounded values outside `i64`.
 pub fn round_to_int(x: f64) -> Result<i64, InvalidArgument> {
     if x.is_nan() {
         return Err(InvalidArgument("cannot convert float NaN to integer"));

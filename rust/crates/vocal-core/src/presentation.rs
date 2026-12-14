@@ -143,7 +143,7 @@ impl<'a> Reading<'a> {
 
     fn version(&self, path: &str) -> &str {
         let versions = self.analysis.field("analysis_method_version");
-        let leaf = path.rsplit('.').next().unwrap();
+        let leaf = path.rsplit_once('.').map_or(path, |(_, name)| name);
         let version = versions
             .get(path)
             .or_else(|| versions.get(leaf))
@@ -153,6 +153,10 @@ impl<'a> Reading<'a> {
     }
 }
 
+/// Present stored measurements using the supplied display catalog and goal profile.
+///
+/// # Errors
+/// Rejects invalid JSON, unsupported actions, missing required report fields and non-finite output.
 pub fn presentation_json(request: &str) -> Result<String> {
     let data = parse(request)?;
     let result = match data.field("action").string() {
