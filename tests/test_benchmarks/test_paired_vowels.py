@@ -1,0 +1,43 @@
+"""Order-level coverage and deadline handling for the research cue."""
+
+from collections import Counter, defaultdict
+
+import pytest
+
+from benchmarks.paired_vowels import _native_delays, confirmation, score_pair
+
+
+def reading(ms, shift=0.05):
+    return {"ms": ms, "log_shift": shift, "fresh": True, "delay_us": 20_000}
+
+
+@pytest.mark.parametrize("order", ["forward", "reverse"])
+def test_one_false_direction_counts_even_if_the_other_order_is_missing(order):
+    voiced = {"updates": [reading(600), reading(700)], "final": reading(None)}
+    silent = {"updates": [], "final": reading(None, None)}
+    groups = defaultdict(Counter)
+    trials = (voiced, silent) if order == "forward" else (silent, voiced)
+    score_pair(groups, *trials, changed=False)
+    for stage in ("600ms", "confirmed", "final"):
+        counts = groups[stage]
+        assert counts["pairs"] == 1
+        assert counts["pairs_missing_either"] == 1
+        assert counts["pairs_false_cue"] == 1
+        assert counts[f"{order}_false_cue"] == 1
+        assert counts["reverse_missing" if order == "forward" else "forward_missing"] == 1
+
+
+def test_confirmation_resets_on_stale_missing_or_reversed_evidence():
+    rows = [reading(600), reading(700), reading(800), reading(1000), reading(1100, -0.06)]
+    rows[1]["fresh"] = False
+    assert confirmation(rows) is None
+    assert confirmation([*rows, reading(1200, -0.06)])["ms"] == 1200
+
+
+def test_a_fast_update_can_miss_its_deadline_behind_a_slow_packet():
+    updates = [reading(600), reading(700), reading(800)]
+    trial = {"updates": updates, "hop_us": [1] * 70, "finish_us": [1, 1]}
+    trial["hop_us"][58:60] = [39_001, 1_000]
+    _native_delays(trial, 30)
+    assert updates[0]["delay_us"] == 20_001
+    assert confirmation(updates)["ms"] == 800
