@@ -200,6 +200,14 @@ file = "web/legacy-lifecycles.txt"
 pattern = '^web/app/\S+ '
 removals_tighten = true
 
+# Words in the user guide, code blocks and front matter included, as `wc -w` counts them.
+# The cap makes a new sentence replace an old one (docs/user/STYLE.md).
+[metrics.metric."docs.user_guide_words"]
+tool = "pattern"
+paths = ["docs/user/en"]
+pattern = '\S+'
+target = 0
+
 # Tracked files over the 20,000-byte cap that the cap does not skip.
 [metrics.metric."repo.over_cap_files"]
 tool = "over_cap"
