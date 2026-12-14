@@ -32,6 +32,28 @@ test('a weak match clears the shift until the vowel is supported again', () => {
   );
 });
 
+test('the rolling vowel reading stays signed across a reversal and starts fresh after silence', () => {
+  let recent: number[] = [];
+  function show(shift_pct: number | null) {
+    const reading = {
+      shift_pct,
+      fit_rms_db: shift_pct == null ? null : 4,
+      supported_harmonics: shift_pct == null ? 0 : 8,
+      supported_low_harmonics: shift_pct == null ? 0 : 3,
+      confidence: shift_pct == null ? 'unavailable' : 'high',
+      reason: shift_pct == null ? 'unvoiced' : null,
+    };
+    recent = recentShifts(recent, reading);
+    return formatVowelShiftReadout(medianShift(recent), reading);
+  }
+
+  for (const shift of [0.5, 0.5, 0.6, -0.5]) show(shift);
+  assert.equal(show(-0.5), 'Vowel shift: +0.5% from baseline');
+  assert.equal(show(-0.5), 'Vowel shift: −0.5% from baseline');
+  assert.equal(show(null), 'Hold your vowel to read live brightness shift.');
+  assert.equal(show(0.1), 'Vowel shift: +0.1% from baseline');
+});
+
 test('formatScaleReadout formats brighter, darker and near-neutral connected speech', () => {
   assert.equal(
     formatScaleReadout({
