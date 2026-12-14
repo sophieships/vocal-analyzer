@@ -1,7 +1,8 @@
 use vocal_core::resonance_scale::{MAX_HARMONICS, N_BINS, du, u0};
+use vocal_core::resonance_snapshot::calibration::{CalibrationError, SnapshotCalibrator};
 use vocal_core::resonance_snapshot::{
-    PeakHarmonics, PersonalSnapshot, SnapshotAblation, SnapshotCalibrator,
-    extract_peak_snapped_harmonics, match_harmonics, match_harmonics_with,
+    PeakHarmonics, PersonalSnapshot, SnapshotAblation, extract_peak_snapped_harmonics,
+    match_harmonics, match_harmonics_with,
 };
 
 fn peaks(bins: [usize; 6], levels: [f64; 6]) -> PeakHarmonics {
@@ -57,7 +58,10 @@ fn weighted_calibration_fits_only_the_matching_band() {
     for _ in 0..4 {
         cal.add_harmonics_with(&obs, ablation);
     }
-    assert_eq!(cal.finish().unwrap_err(), "insufficient_voiced_frames");
+    assert_eq!(
+        cal.finish().unwrap_err(),
+        CalibrationError::InsufficientVoicedFrames
+    );
     cal.add_harmonics_with(&obs, ablation);
     let snapshot = cal.finish().unwrap();
     assert!((snapshot.grid_db[48] - 1.0).abs() < 1e-10);

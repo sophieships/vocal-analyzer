@@ -4,8 +4,9 @@ use crate::InvalidArgument;
 use crate::json::{Json, object};
 use crate::pitch::{PitchOptions, estimate_f0};
 use crate::resampling::{DEFAULT_NUM_TAPS, RESONANCE_ANALYSIS_RATE_HZ, StreamingDecimator};
+use crate::resonance_snapshot::calibration::{CalibrationError, SnapshotCalibrator};
 use crate::resonance_snapshot::{
-    PersonalSnapshot, SNAPSHOT_HOP_S, SnapshotAblation, SnapshotCalibrator, SnapshotMatch,
+    PersonalSnapshot, SNAPSHOT_HOP_S, SnapshotAblation, SnapshotMatch,
     extract_peak_snapped_harmonics, match_harmonics, match_harmonics_with,
 };
 use crate::ring_buffer::{FrameScheduler, MonoRingBuffer};
@@ -30,7 +31,9 @@ fn snapshot_pitch_options() -> PitchOptions {
 ///
 /// # Errors
 /// Returns `insufficient_voiced_frames` when fewer than five voiced frames supply peaks.
-pub fn calibrate_snapshot_buffer(samples_16k: &[f64]) -> Result<PersonalSnapshot, &'static str> {
+pub fn calibrate_snapshot_buffer(
+    samples_16k: &[f64],
+) -> Result<PersonalSnapshot, CalibrationError> {
     let rate = RESONANCE_ANALYSIS_RATE_HZ;
     let frame_len = 640usize;
     let hop = 320usize;
@@ -54,6 +57,17 @@ pub fn calibrate_snapshot_buffer(samples_16k: &[f64]) -> Result<PersonalSnapshot
     cal.finish()
 }
 
+#[derive(Debug, Default)]
+enum Calibration {
+    #[default]
+    Idle,
+    Collecting {
+        collector: SnapshotCalibrator,
+        previous: Option<PersonalSnapshot>,
+    },
+    Tracking(PersonalSnapshot),
+}
+
 /// Stateful streaming session that decimates mic PCM to 16 kHz, calibrates a personal vowel
 /// snapshot on demand, and returns real-time brightness shift estimates (`shift_pct`).
 #[derive(Debug)]
@@ -62,8 +76,7 @@ pub struct StreamingSnapshotSession {
     rate_16k: u32,
     buffer: MonoRingBuffer,
     scheduler: FrameScheduler,
-    calibrating: Option<SnapshotCalibrator>,
-    snapshot: Option<PersonalSnapshot>,
+    calibration: Calibration,
 }
 
 impl StreamingSnapshotSession {
@@ -83,8 +96,7 @@ impl StreamingSnapshotSession {
             rate_16k,
             buffer: MonoRingBuffer::new(rate_16k, BUFFER_DURATION_S)?,
             scheduler: FrameScheduler::new(rate_16k, SNAPSHOT_HOP_S)?,
-            calibrating: None,
-            snapshot: None,
+            calibration: Calibration::Idle,
         })
     }
 
@@ -98,30 +110,58 @@ impl StreamingSnapshotSession {
 
     pub fn start_calibration(&mut self) {
         self.reset_input();
-        self.calibrating = Some(SnapshotCalibrator::new());
+        let previous = match std::mem::take(&mut self.calibration) {
+            Calibration::Idle => None,
+            Calibration::Tracking(snapshot) => Some(snapshot),
+            Calibration::Collecting { previous, .. } => previous,
+        };
+        self.calibration = Calibration::Collecting {
+            collector: SnapshotCalibrator::new(),
+            previous,
+        };
     }
 
     /// # Errors
     /// Returns `not_calibrating` without an active glide or `insufficient_voiced_frames`
     /// when the glide supplied too few frames to replace the previous snapshot.
-    pub fn finish_calibration(&mut self) -> Result<Json, &'static str> {
-        let Some(cal) = self.calibrating.take() else {
-            return Err("not_calibrating");
+    pub fn finish_calibration(&mut self) -> Result<Json, CalibrationError> {
+        let Calibration::Collecting {
+            collector,
+            previous,
+        } = &mut self.calibration
+        else {
+            return Err(CalibrationError::NotCalibrating);
+        };
+        let result = match collector.finish() {
+            Ok(snapshot) => {
+                let summary = snapshot.summary_wire();
+                self.calibration = Calibration::Tracking(snapshot);
+                Ok(summary)
+            }
+            Err(error) => {
+                self.calibration = previous
+                    .take()
+                    .map_or(Calibration::Idle, Calibration::Tracking);
+                Err(error)
+            }
         };
         self.reset_input();
-        let snap = cal.finish()?;
-        let summary = snap.summary_wire();
-        self.snapshot = Some(snap);
-        Ok(summary)
+        result
     }
 
     pub fn clear_snapshot(&mut self) {
-        self.calibrating = None;
-        self.snapshot = None;
+        self.calibration = Calibration::Idle;
     }
 
     pub fn has_snapshot(&self) -> bool {
-        self.snapshot.is_some()
+        matches!(
+            self.calibration,
+            Calibration::Tracking(_)
+                | Calibration::Collecting {
+                    previous: Some(_),
+                    ..
+                }
+        )
     }
 
     /// Feed a chunk of mono float32 PCM at `source_rate_hz`; returns the latest frame match JSON
@@ -215,13 +255,16 @@ impl StreamingSnapshotSession {
             }
         }
 
-        let (mode, frames, reading, gap) = if let Some(cal) = &self.calibrating {
-            ("calibrating", cal.frame_count(), Json::Null, None)
-        } else if self.snapshot.is_some() {
-            let (reading, gap) = latest.map_or((Json::Null, None), |(m, gap)| (m.to_wire(), gap));
-            ("tracking", 0, reading, gap)
-        } else {
-            ("idle", 0, Json::Null, None)
+        let (mode, frames, reading, gap) = match &self.calibration {
+            Calibration::Idle => ("idle", 0, Json::Null, None),
+            Calibration::Collecting { collector, .. } => {
+                ("calibrating", collector.frame_count(), Json::Null, None)
+            }
+            Calibration::Tracking(_) => {
+                let (reading, gap) =
+                    latest.map_or((Json::Null, None), |(m, gap)| (m.to_wire(), gap));
+                ("tracking", 0, reading, gap)
+            }
         };
         Ok((
             object([
@@ -247,14 +290,17 @@ impl StreamingSnapshotSession {
         else {
             return Some((SnapshotMatch::withheld("too_few_harmonics", 0, 0), None));
         };
-        if let Some(cal) = self.calibrating.as_mut() {
-            cal.add_harmonics_with(&obs, ablation.unwrap_or_default());
-            return None;
+        match &mut self.calibration {
+            Calibration::Idle => None,
+            Calibration::Collecting { collector, .. } => {
+                collector.add_harmonics_with(&obs, ablation.unwrap_or_default());
+                None
+            }
+            Calibration::Tracking(snapshot) => Some(match ablation {
+                Some(options) => match_harmonics_with(&obs, snapshot, options),
+                None => (match_harmonics(&obs, snapshot), None),
+            }),
         }
-        self.snapshot.as_ref().map(|snap| match ablation {
-            Some(options) => match_harmonics_with(&obs, snap, options),
-            None => (match_harmonics(&obs, snap), None),
-        })
     }
 }
 

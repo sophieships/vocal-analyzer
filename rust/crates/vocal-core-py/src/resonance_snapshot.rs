@@ -31,7 +31,7 @@ impl ResonanceSnapshotSession {
         let summary = self
             .inner
             .finish_calibration()
-            .map_err(PyValueError::new_err)?;
+            .map_err(|error| PyValueError::new_err(error.code()))?;
         summary.dump(false).map_err(wire_error)
     }
 
