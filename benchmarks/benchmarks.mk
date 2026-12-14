@@ -128,6 +128,11 @@ bench-reed-gender: ## Run the research-local Reed EGG and formant study (downloa
 bench-phone-aligner: ## Score phone aligners on LibriSpeech test-clean; downloads about 1.2 GB (PHONE_ALIGNER_ARGS="--per-speaker 20")
 	uv run --extra transcribe --extra neural python -m benchmarks.phone_aligner.run $(PHONE_ALIGNER_ARGS)
 
+.PHONY: bench-cohorts
+bench-cohorts: ## Audit historical selections and SVD assignments from source metadata
+	$(if $(SVD_METADATA),,$(error Set SVD_METADATA to the directory with voice_data.csv and data.tail))
+	uv run python -m benchmarks.validation.cohort_audit "$(SVD_METADATA)"
+
 .PHONY: bench-audit
 bench-audit: ## Validate registry-pinned baseline bundles and provenance
 	uv run python -m benchmarks.baseline_audit
