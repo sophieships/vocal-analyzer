@@ -1,18 +1,38 @@
 use super::*;
 
 /// Keep the union of both rails, including the case where their tolerances overlap.
-pub fn estimate_clipping_fraction(x: &[f64], rate: f64) -> f64 {
+///
+/// # Errors
+/// Propagates a clipping counter overflow.
+pub fn estimate_clipping_fraction(x: &[f64], rate: f64) -> Result<f64, InvalidArgument> {
     let rails = [
         x.iter().copied().fold(f64::INFINITY, f64::min),
         x.iter().copied().fold(f64::NEG_INFINITY, f64::max),
     ];
-    let count = clipping_block(x, rate, rails, [0; 4])[0];
-    round(count as f64 / x.len().max(1) as f64, 6)
+    let [count, ..] = clipping_block(x, rate, rails, [0; 4])?;
+    Ok(round(count as f64 / x.len().max(1) as f64, 6))
 }
 
-// Carry both run lengths and the distance since the last counted sample across blocks.
-pub fn clipping_block(x: &[f64], rate: f64, rails: [f64; 2], state: [usize; 4]) -> [usize; 4] {
+/// Carry both run lengths and the distance since the last counted sample across blocks.
+///
+/// # Errors
+/// Rejects a carried state whose counters would overflow in this block.
+pub fn clipping_block(
+    x: &[f64],
+    rate: f64,
+    rails: [f64; 2],
+    state: [usize; 4],
+) -> Result<[usize; 4], InvalidArgument> {
     let [mut count, mut gap, low, high] = state;
+    // The first run can count a pending gap. Later runs count only new samples.
+    if count
+        .checked_add(gap)
+        .and_then(|n| n.checked_add(x.len()))
+        .is_none()
+        || low.max(high).checked_add(x.len()).is_none()
+    {
+        return Err(InvalidArgument("invalid rail state"));
+    }
     let minimum = (rate * 40. / 1e6).ceil().max(2.) as usize;
     let mut runs = [low, high];
     for &v in x {
@@ -29,16 +49,20 @@ pub fn clipping_block(x: &[f64], rate: f64, rails: [f64; 2], state: [usize; 4]) 
             }
         }
     }
-    [count, gap, runs[0], runs[1]]
+    Ok([count, gap, runs[0], runs[1]])
 }
 
 /// SNR, noise floor and voiced level IQR. Unmeasurable fields are NaN.
+///
+/// # Errors
+/// Requires sorted finite frame times. Propagates percentile errors.
 pub fn estimate_snr_and_levels(x: &[f64], times: &[f64], rate: f64) -> Output {
-    let mut out = vec![f64::NAN; 3];
+    validate_times(times)?;
+    let mut out = [f64::NAN; 3];
     let width = (0.025 * rate) as usize;
     let hop = (0.0125 * rate) as usize;
     if width < 2 || hop == 0 || x.len() / 2 < width {
-        return Ok(out);
+        return Ok(out.to_vec());
     }
     let (mut voiced, mut noise) = (Vec::new(), Vec::new());
     let mut squares = vec![0.; width];
@@ -57,15 +81,15 @@ pub fn estimate_snr_and_levels(x: &[f64], times: &[f64], rate: f64) -> Output {
     let db = |e: f64| 10. * libm::log10(e);
     let levels: Vec<_> = voiced.iter().filter(|&&v| v > 0.).map(|&v| db(v)).collect();
     if levels.len() >= 10 {
-        let q = percentile(&levels, &[25., 75.])?;
-        out[2] = one(q[1] - q[0]);
+        let [lo, hi] = percentiles(&levels, [25., 75.])?;
+        out[2] = one(hi - lo);
     }
     if voiced.len() >= 10 && noise.len() >= 10 && mean(&voiced) > 0. {
         noise.retain(|&e| e > 0.);
         if noise.len() < 10 {
             out[0] = 80.;
         } else {
-            let floor = percentile(&noise, &[10.])?[0];
+            let [floor] = percentiles(&noise, [10.])?;
             out[1] = one(db(floor));
             let snr = db(mean(&voiced) / floor);
             if snr.is_finite() {
@@ -73,5 +97,5 @@ pub fn estimate_snr_and_levels(x: &[f64], times: &[f64], rate: f64) -> Output {
             }
         }
     }
-    Ok(out)
+    Ok(out.to_vec())
 }

@@ -112,7 +112,8 @@ pub extern "C" fn saved_append(s: &mut Saved) -> bool {
 pub extern "C" fn saved_finish(s: &mut Saved) -> i32 {
     let result = match s.job.take() {
         Some(Job::Audio(p)) => p.finish(),
-        Some(Job::Score(p)) => Ok(p.finish()),
+        Some(Job::Score(p)) => p.finish(),
+        Some(Job::Burg(p, _)) if p.input().is_some() => Err(InvalidArgument("incomplete PCM")),
         Some(Job::Burg(_, frames)) => Ok(frames.into_flattened()),
         Some(Job::Scale(p)) => p.finish().map(|estimate| match estimate {
             scale::Estimate::Measured(fields) => fields.map(|(_, v)| v).to_vec(),
@@ -157,4 +158,15 @@ pub extern "C" fn score_begin(
     let result = Score::new(total, rate, ceiling, count, std::mem::take(&mut s.input))
         .map(|p| s.job = Some(Job::Score(Box::new(p))));
     s.check(result)
+}
+
+#[test]
+fn finishing_before_the_last_block_rejects_partial_results() {
+    let mut saved = Saved::default();
+    assert!(audio_begin(&mut saved, 48000, 48000, true, 0.));
+    assert_eq!(saved_finish(&mut saved), -1);
+    assert!(burg_begin(&mut saved, 48000, 48000, 5500, 5));
+    assert_eq!(saved_finish(&mut saved), -1);
+    assert!(score_begin(&mut saved, 48000, 48000, 5500, 5));
+    assert_eq!(saved_finish(&mut saved), -1);
 }

@@ -8,11 +8,14 @@ use nanomp3_core::{__private::Header, Decoder, MAX_SAMPLES_PER_FRAME};
 const DELAY: usize = 625;
 pub const INVALID: InvalidArgument = InvalidArgument("Invalid MPEG audio data.");
 
+/// Decode MPEG frames to mono PCM at their original sample rate.
+///
+/// # Errors
+/// Rejects invalid or empty audio, sample rate changes and output that exceeds
+/// the sample budget or available memory.
 pub fn decode(mut bytes: &[u8], max_samples: usize) -> Result<(Vec<f32>, u32), InvalidArgument> {
-    if bytes.starts_with(b"ID3") && bytes.len() >= 10 {
-        let size = bytes[6..10]
-            .iter()
-            .fold(0, |n, b| (n << 7) | usize::from(b & 127));
+    if let Some([b'I', b'D', b'3', _, _, _, size @ ..]) = bytes.first_chunk::<10>() {
+        let size = size.iter().fold(0, |n, b| (n << 7) | usize::from(b & 127));
         bytes = bytes.get(10 + size..).ok_or(INVALID)?;
     }
     let mut decoder = Decoder::new();
@@ -24,7 +27,7 @@ pub fn decode(mut bytes: &[u8], max_samples: usize) -> Result<(Vec<f32>, u32), I
     while bytes.len() >= 4 {
         let header = Header::read(bytes);
         if !header.valid() {
-            bytes = &bytes[1..];
+            bytes = bytes.get(1..).ok_or(INVALID)?;
             continue;
         }
         // Bound the decoder to this frame so that a following tag, a discontinuity
@@ -33,36 +36,37 @@ pub fn decode(mut bytes: &[u8], max_samples: usize) -> Result<(Vec<f32>, u32), I
         let input = if size == 0 {
             bytes
         } else {
-            let end = size + header.padding();
+            let end = size.checked_add(header.padding()).ok_or(INVALID)?;
             if end >= bytes.len() {
                 break;
             }
-            &bytes[..end]
+            bytes.get(..end).ok_or(INVALID)?
         };
         let (used, result) = decoder.decode(input, &mut frame);
-        if used == 0 {
+        if used == 0 || used > input.len() {
             return Err(INVALID);
         }
-        bytes = &bytes[used..];
+        bytes = bytes.get(used..).ok_or(INVALID)?;
         let Ok(info) = result else { continue };
         if info.bitrate == 0 && free_size == 0 {
-            free_size = used - header.padding();
+            free_size = used.checked_sub(header.padding()).ok_or(INVALID)?;
         }
         if rate != 0 && rate != info.sample_rate {
             return Err(INVALID);
         }
         rate = info.sample_rate;
         let channels = usize::from(info.channels.num());
-        let start = skip.min(info.samples_produced);
+        let decoded = info.samples_produced.checked_mul(channels).ok_or(INVALID)?;
+        let samples = frame.get(..decoded).ok_or(INVALID)?.chunks_exact(channels);
+        let start = skip.min(samples.len());
         skip -= start;
-        if mono.len() + info.samples_produced - start > max_samples {
+        let count = samples.len() - start;
+        if count > max_samples - mono.len() {
             return Err(InvalidArgument("Decoded MP3 exceeds the sample budget."));
         }
-        mono.try_reserve(info.samples_produced - start)
+        mono.try_reserve(count)
             .map_err(|_| InvalidArgument("Out of memory decoding MP3."))?;
-        for sample in
-            frame[start * channels..info.samples_produced * channels].chunks_exact(channels)
-        {
+        for sample in samples.skip(start) {
             mono.push(sample.iter().sum::<f32>() / channels as f32);
         }
     }

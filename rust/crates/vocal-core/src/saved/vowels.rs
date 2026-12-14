@@ -15,7 +15,11 @@ pub fn nuclei(
             return f64::NAN;
         }
         let i = p as usize;
-        db[i] + (p - i as f64) * (db[(i + 1).min(db.len() - 1)] - db[i])
+        match db.get(i..) {
+            Some(&[left, right, ..]) => left + (p - i as f64) * (right - left),
+            Some(&[last]) => last,
+            _ => f64::NAN,
+        }
     };
     // Match arange's effective step after rounding the second timestamp.
     let time = |i: usize| libm::fma(i as f64, (first + 0.01) - first, first);
@@ -28,9 +32,9 @@ pub fn nuclei(
     values.push(f64::NEG_INFINITY);
     let mut last = -1.;
     let mut out = vec![];
-    for (i, p) in values.windows(3).enumerate() {
+    for (i, &[left, peak, right]) in values.array_windows().enumerate() {
         let t = time(i + 1);
-        if p[1] <= threshold || p[1] < p[0] || p[1] < p[2] || t - last < 0.05 {
+        if peak <= threshold || peak < left || peak < right || t - last < 0.05 {
             continue;
         }
         last = t;
@@ -41,7 +45,7 @@ pub fn nuclei(
             let mut edge = t;
             while edge + step > 0.
                 && edge + step < duration
-                && level(edge + step) >= p[1] - 6.
+                && level(edge + step) >= peak - 6.
                 && near(times, edge + step, gap)
             {
                 edge += step;
@@ -80,7 +84,9 @@ pub fn stable(rows: &[[f64; 3]], ceiling: f64) -> Vec<f64> {
     for v in cols {
         let n = v.len();
         let trim = if n < 3 { 0 } else { (n / 5).max(1) };
-        out.push(one(median(&v[trim..n - trim])));
+        let (_, rest) = v.split_at(trim);
+        let (middle, _) = rest.split_at(n - 2 * trim);
+        out.push(one(median(middle)));
     }
     out.push(round((1. - spread / 0.15).max(0.), 3));
     out
@@ -94,14 +100,17 @@ pub fn aggregate(rows: &[[f64; 5]]) -> Vec<f64> {
         f64::from(weighted),
         mean(&rows.iter().map(|r| r[3]).collect::<Vec<_>>()),
     ];
-    for i in 0..3 {
-        let column = rows.iter().map(|r| r[i]);
-        let values: Vec<_> = column.filter(|v| v.is_finite()).collect();
+    let mut add_column = |column: fn(&[f64; 5]) -> f64| {
+        let mut values = Vec::new();
         let mut total = 0.;
         let mut mass = 0.;
-        for r in rows.iter().filter(|r| r[i].is_finite()) {
-            total += r[i] * weight(r);
-            mass += weight(r);
+        for r in rows {
+            let value = column(r);
+            if value.is_finite() {
+                values.push(value);
+                total += value * weight(r);
+                mass += weight(r);
+            }
         }
         let m = median(&values);
         out.extend([
@@ -109,7 +118,10 @@ pub fn aggregate(rows: &[[f64; 5]]) -> Vec<f64> {
             one(m),
             one(std(&values)),
         ]);
-    }
+    };
+    add_column(|r| r[0]);
+    add_column(|r| r[1]);
+    add_column(|r| r[2]);
     out
 }
 
@@ -125,7 +137,7 @@ pub fn merge(rows: &[[f64; 8]]) -> Vec<f64> {
             prev[2] = round(prev[2] + added, 4);
             prev[1] = prev[1].max(r[1]);
             if r[6] >= prev[6] {
-                prev[3..7].copy_from_slice(&r[3..7]);
+                [prev[3], prev[4], prev[5], prev[6]] = [r[3], r[4], r[5], r[6]];
             }
         } else {
             merged.push(*r);

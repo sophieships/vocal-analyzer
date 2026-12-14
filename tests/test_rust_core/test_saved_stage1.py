@@ -29,6 +29,18 @@ def test_validation_precedes_resampling(rate):
             core.preprocess_saved_audio(bad, rate, True)
 
 
+def test_rejects_invalid_clipping_counters_before_continuing_a_run():
+    with pytest.raises(ValueError, match="invalid rail state"):
+        core.saved_measure("clipping", [1.0], [2**64, 0, 0, 1], [16000, 0, 1])
+
+
+def test_rejects_unordered_and_nonfinite_frame_times():
+    with pytest.raises(ValueError, match="sorted finite"):
+        core.score_ceiling(np.zeros(16000), 16000, 5500, 5, [0.8, 0.2])
+    with pytest.raises(ValueError, match="sorted finite"):
+        core.saved_measure("pitch_summary", [100, 120], [0.0, np.nan], [])
+
+
 def test_preprocess_preserves_midpoint_phase_and_rejects_aliases_across_blocks():
     t = np.arange(90 * 48000) / 48000
     low = np.sin(2 * np.pi * 440 * t)

@@ -118,5 +118,5 @@ pub fn score_ceiling<'py>(
             .to_vec();
         py.detach(|| plan.append(&block)).map_err(value_error)?;
     }
-    Ok(plan.finish().into_pyarray(py))
+    Ok(plan.finish().map_err(value_error)?.into_pyarray(py))
 }
