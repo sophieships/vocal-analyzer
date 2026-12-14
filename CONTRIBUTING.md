@@ -94,13 +94,11 @@ Run `VOCAL_REQUIRE_RUST_CORE=1 make test TEST_PATHS=tests/test_rust_core` to
 check the shipped module. Set `VOCAL_CORE_WASM` to test a specific file.
 `make rust-parity` always tests a fresh build.
 
-Use `make rust-lint BASE_REF=origin/main` to list the remaining production Clippy
-findings by module. Substitute your branch base for a stacked change. Resolve the
-cause, run `make rust-lint-update` against that base and commit the reduced inventory
-with the code. The check compares each source expression and its occurrence count,
-including suppressed findings. Review any necessary local lint expectations separately.
-When the inventory reaches zero, remove the tracker and enforce the production lints
-directly in `make rust-check`.
+`make rust-check` denies warnings across native libraries, tests and examples.
+Production libraries also run stricter Clippy checks on native and WebAssembly
+builds. Use checked access for slices and propagate errors from fallible operations.
+Document public errors, panic conditions and safety requirements. Explain why each
+unsafe block is sound. See `RUST_LIB_LINTS` in `rust/rust.mk` for the enforced list.
 
 Every job for a fork pull request runs on GitHub-hosted `ubuntu-24.04`.
 A maintainer approves the first workflow run of each new contributor. Same-repository

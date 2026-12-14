@@ -379,8 +379,6 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
           version: "0.13.5"
@@ -390,8 +388,6 @@ jobs:
       - name: Install the pinned Rust toolchain
         run: scripts/ci_rust_toolchain.sh
       - name: Check formatting, run Clippy and the Rust tests
-        env:
-          BASE_REF: ${{ github.event.pull_request.base.sha || github.sha }}
         run: scripts/ci_heavy.sh make rust-check
       - name: Build the wheel and the WebAssembly module, then compare them with the Python reference
         run: scripts/ci_heavy.sh make rust-parity
