@@ -128,10 +128,12 @@ def main() -> None:
         selections["weight"] = _prompts(
             {row["speaker"]: row["prompts"] for row in weight if row["corpus"] == corpus}
         )
+    with svd_cohorts.data_archive(metadata / "data.tail") as archive:
+        svd = svd_cohorts.allocation(metadata / "voice_data.csv", archive)
     report = {
         **{corpus: comparison(data) for corpus, data in groups.items()},
         "pvqd": _pvqd(),
-        "svd": svd_cohorts.audit(metadata / "voice_data.csv", metadata / "data.tail"),
+        "svd": svd.report,
     }
     print(json.dumps(report, sort_keys=True, indent=2))
 

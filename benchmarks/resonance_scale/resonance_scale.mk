@@ -21,7 +21,19 @@ bench-resonance-replay: $(NODE_DEPS) ## Compare native research examples with th
 	cd rust && cargo build --locked --release -p vocal-core --features resonance-replay --example contrast --example speech_scale
 	uv run python -m benchmarks.resonance_replay
 
-.PHONY: bench-paired-vowels
-bench-paired-vowels: ## Replay same-note synthetic controls in both orders through the fixed-lag pitch tracker
+.PHONY: build-paired-vowels
+build-paired-vowels:
 	cd rust && cargo build --locked --release -p vocal-core --features resonance-replay --example paired_vowels
+
+.PHONY: bench-paired-vowels
+bench-paired-vowels: build-paired-vowels ## Replay same-note synthetic controls in both orders through the fixed-lag pitch tracker
 	uv run python -m benchmarks.paired_vowels
+
+.PHONY: bench-paired-challenge
+bench-paired-challenge: build-paired-vowels ## Cross source, pitch and tract changes on high “oo” in both orders
+	uv run python -m benchmarks.paired_vowel_challenge
+
+.PHONY: bench-paired-performances
+bench-paired-performances: build-paired-vowels $(NODE_DEPS) ## Compare public SVD development holds and exact copies (SVD_METADATA=...)
+	$(if $(SVD_METADATA),,$(error Set SVD_METADATA to the directory with voice_data.csv and data.tail))
+	uv run python -m benchmarks.paired_vowel_performances "$(SVD_METADATA)"

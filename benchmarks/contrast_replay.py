@@ -19,6 +19,7 @@ import subprocess
 from collections import Counter, defaultdict
 from collections.abc import Iterator
 from concurrent.futures import ProcessPoolExecutor
+from contextlib import contextmanager
 from dataclasses import dataclass
 from itertools import chain
 from pathlib import Path
@@ -129,7 +130,7 @@ def _native(glide: np.ndarray, first: np.ndarray, second: np.ndarray) -> dict[st
     return {"calibration": calibration, "frames": frames}
 
 
-def _replay(process: subprocess.Popen[str], pair: Pair) -> list[dict[str, Any]]:
+def replay_pair(process: subprocess.Popen[str], pair: Pair) -> list[dict[str, Any]]:
     assert process.stdin and process.stdout
     glide = _blocks(pair.glide)
     a, b = (_blocks(x, RATE * 2 // 5) for x in (pair.first, pair.second))
@@ -188,15 +189,27 @@ def _experiment(pair: Pair, process: subprocess.Popen[str]) -> dict[str, list[di
     return decisions
 
 
-def evaluate(pairs: Iterator[Pair], *, ablate: bool = False) -> dict[str, Counter[str]]:
-    counts: dict[str, Counter[str]] = defaultdict(Counter)
+@contextmanager
+def comparison_process(*, ablate: bool = False) -> Iterator[subprocess.Popen[str]]:
     script = "contrast-ablation" if ablate else "contrast-replay"
     command = ["node", "--import", "tsx", f"benchmarks/{script}.ts"]
     with subprocess.Popen(
         command, cwd=REPO_ROOT, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True
     ) as process:
+        yield process
+        assert process.stdin
+        process.stdin.close()
+        if process.wait():
+            raise RuntimeError("Vowel comparison stopped unexpectedly")
+
+
+def evaluate(pairs: Iterator[Pair], *, ablate: bool = False) -> dict[str, Counter[str]]:
+    counts: dict[str, Counter[str]] = defaultdict(Counter)
+    with comparison_process(ablate=ablate) as process:
         for pair in pairs:
-            trials = _experiment(pair, process) if ablate else {"baseline": _replay(process, pair)}
+            trials = (
+                _experiment(pair, process) if ablate else {"baseline": replay_pair(process, pair)}
+            )
             baseline = score(pair.condition, *trials["baseline"])
             for method, decisions in trials.items():
                 name = f"{pair.condition}_{pair.vowel}"
@@ -208,10 +221,6 @@ def evaluate(pairs: Iterator[Pair], *, ablate: bool = False) -> dict[str, Counte
                     group[f"{baseline}_to_{outcome}"] += 1
                 for decision in decisions:
                     group[decision["reason"] or "reported"] += 1
-        assert process.stdin
-        process.stdin.close()
-        if process.wait():
-            raise RuntimeError("Vowel comparison stopped unexpectedly")
     return counts
 
 

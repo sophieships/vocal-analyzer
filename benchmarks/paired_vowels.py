@@ -89,30 +89,46 @@ def confirmation(updates: list[dict[str, Any]]) -> dict[str, Any] | None:
     return None
 
 
+def score_readings(
+    group: Counter[str], forward: float | None, reverse: float | None, changed: bool | None
+) -> None:
+    """Score both log shifts. Natural performances have no known direction."""
+    label = "movement" if changed is None else "false_cue"
+    cues = direction(forward), direction(reverse)
+    for order, shift, cue, sign in zip(
+        ("forward", "reverse"), (forward, reverse), cues, (1, -1), strict=True
+    ):
+        group[f"{order}_missing"] += int(shift is None)
+        group[f"{order}_answered"] += int(shift is not None)
+        if changed:
+            group[f"{order}_correct_sign"] += int(shift is not None and shift * sign > 0)
+            group[f"{order}_correct_direction"] += int(cue == sign)
+            group[f"{order}_wrong_direction"] += int(cue == -sign)
+        else:
+            group[f"{order}_{label}"] += int(bool(cue))
+    group["pairs"] += 1
+    group["pairs_missing_either"] += int(None in cues)
+    if changed:
+        group["pairs_correct"] += int(cues == (1, -1))
+        group["pairs_wrong_either"] += int(cues[0] == -1 or cues[1] == 1)
+    else:
+        group[f"pairs_{label}"] += int(any(cues))
+
+
 def score_pair(
-    groups: dict[str, Counter[str]], forward: dict[str, Any], reverse: dict[str, Any], changed: bool
+    groups: dict[str, Counter[str]],
+    forward: dict[str, Any],
+    reverse: dict[str, Any],
+    changed: bool | None,
 ) -> None:
     """An error and a withheld result in opposite orders both count against the same pair."""
-    values: dict[str, list[int | None]] = defaultdict(list)
+    readings = []
     for order, trial in (("forward", forward), ("reverse", reverse)):
         updates = trial["updates"]
         raw = next((row for row in updates if row["ms"] == 600), None)
         live = confirmation(updates)
         final = trial["final"]
-        for stage, row in (("600ms", raw), ("confirmed", live), ("final", final)):
-            group = groups[stage]
-            shift = row["log_shift"] if row else None
-            cue = direction(shift)
-            values[stage].append(cue)
-            group[f"{order}_missing"] += int(shift is None)
-            group[f"{order}_answered"] += int(shift is not None)
-            if changed:
-                sign = 1 if order == "forward" else -1
-                group[f"{order}_correct_sign"] += int(shift is not None and shift * sign > 0)
-                group[f"{order}_correct_direction"] += int(cue == sign)
-                group[f"{order}_wrong_direction"] += int(cue == -sign)
-            else:
-                group[f"{order}_false_cue"] += int(bool(cue))
+        readings.append([row["log_shift"] if row else None for row in (raw, live, final)])
         if live:
             end = direction(final["log_shift"])
             if not end:
@@ -120,15 +136,8 @@ def score_pair(
             elif end != direction(live["log_shift"]):
                 groups["confirmed"][f"{order}_reversed_at_end"] += 1
 
-    for stage, cues in values.items():
-        group = groups[stage]
-        group["pairs"] += 1
-        group["pairs_missing_either"] += int(None in cues)
-        if changed:
-            group["pairs_correct"] += int(cues == [1, -1])
-            group["pairs_wrong_either"] += int(cues[0] == -1 or cues[1] == 1)
-        else:
-            group["pairs_false_cue"] += int(any(cues))
+    for stage, a, b in zip(("600ms", "confirmed", "final"), *readings, strict=True):
+        score_readings(groups[stage], a, b, changed)
 
 
 def controls() -> dict[str, dict[str, Counter[str]]]:

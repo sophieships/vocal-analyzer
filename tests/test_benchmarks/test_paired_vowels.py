@@ -41,3 +41,18 @@ def test_a_fast_update_can_miss_its_deadline_behind_a_slow_packet():
     _native_delays(trial, 30)
     assert updates[0]["delay_us"] == 20_001
     assert confirmation(updates)["ms"] == 800
+
+
+def test_separate_performances_report_movement_and_loss_of_a_live_direction():
+    forward = {"updates": [reading(600), reading(700)], "final": reading(None, 0.01)}
+    reverse = {
+        "updates": [reading(600, -0.05), reading(700, -0.05)],
+        "final": reading(None, 0.04),
+    }
+    groups = defaultdict(Counter)
+    score_pair(groups, forward, reverse, changed=None)
+    assert groups["confirmed"]["pairs_movement"] == 1
+    assert groups["confirmed"]["forward_lost_at_end"] == 1
+    assert groups["confirmed"]["reverse_reversed_at_end"] == 1
+    assert groups["final"]["forward_movement"] == 0
+    assert groups["final"]["reverse_movement"] == 1
