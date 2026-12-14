@@ -28,7 +28,7 @@ NOT_CHECKED = (
 )
 
 # Files whose prose quotes verbatim third-party bibliographic titles (still link-checked).
-SKIP_SPELLING = ("docs/user/en/sources.md",)
+SKIP_SPELLING = ("docs/science/references.md", "docs/user/en/sources.md")
 
 ADR_HEADINGS = [
     "Problem",

@@ -12,6 +12,6 @@
 
 ## User-facing changes
 
-<!-- Delete if users see no difference. Otherwise: the user-guide page and the *What's new* entry you updated. -->
+<!-- Delete if users see no difference. Otherwise: what changed for them, and any user-guide page you updated. -->
 
 <!-- Public text: no local paths, host names, private links or measurements from anyone's own recordings. -->

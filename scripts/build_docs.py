@@ -9,10 +9,9 @@ A page whose front matter sets ``versions: installed`` describes only the instal
 and fails if a remaining page links to one; ``--output`` writes the site elsewhere, so the
 browser release does not overwrite the installed app's docs.
 
-Band constants from :mod:`vocal_analyzer.models.ranges` and the metric tooltips
-from :mod:`vocal_analyzer.summaries.tooltips` are injected into pages as template
-variables, so reference values and the glossary's metric entries never drift from
-Python to Markdown. The sidebar is rendered from ``docs/user/en/_nav.yml``.
+Band constants from :mod:`vocal_analyzer.models.ranges` are injected into pages as
+template variables, so reference values never drift from Python to Markdown. The sidebar
+is rendered from ``docs/user/en/_nav.yml``.
 
 Run via ``make docs`` (which invokes ``uv run python scripts/build_docs.py``).
 """
@@ -47,17 +46,7 @@ except ImportError as exc:  # pragma: no cover
     raise SystemExit(1) from exc
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
-from vocal_analyzer.models.profiles import (
-    ANDROGYNOUS_REFERENCE,
-    PITCH_METRIC,
-)
-from vocal_analyzer.models.ranges import (
-    FORMANT_DISPERSION_RANGES,
-    PITCH_RANGES,
-    SPECTRAL_TILT_RANGES,
-)
-from vocal_analyzer.summaries.evidence_tiers import EVIDENCE_TIER_DEFINITIONS
-from vocal_analyzer.summaries.tooltips import TOOLTIPS
+from vocal_analyzer.models.ranges import FORMANT_DISPERSION_RANGES, PITCH_RANGES
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SOURCE_ROOT = REPO_ROOT / "docs" / "user" / "en"
@@ -171,32 +160,7 @@ def _band_variables() -> dict[str, str]:
     vars_: dict[str, str] = {}
     vars_.update(_emit("pitch", PITCH_RANGES))
     vars_.update(_emit("formant_dispersion", FORMANT_DISPERSION_RANGES))
-    vars_.update(_emit("spectral_tilt", SPECTRAL_TILT_RANGES))
-    target = ANDROGYNOUS_REFERENCE.target_bands[PITCH_METRIC]
-    vars_["pitch_target_androgynous_low"] = f"{target.low:g}"
-    vars_["pitch_target_androgynous_high"] = f"{target.high:g}"
     return vars_
-
-
-def _tooltip_variables() -> dict[str, str]:
-    """Expose each metric tooltip as ``{{ tooltip_<metric key> }}``.
-
-    The glossary renders the same text the app shows behind each metric's
-    info button.
-    """
-    return {f"tooltip_{key}": text for key, text in TOOLTIPS.items()}
-
-
-def _evidence_variables() -> dict[str, str]:
-    """Expose each evidence tier's sentence as ``{{ evidence_<tier> }}``.
-
-    ``{{ evidence_continuity_tested }}`` renders the sentence the explain sheet shows
-    under the Continuity-tested tier.
-    """
-    return {
-        "evidence_" + tier.replace("-", "_").replace(" ", "_"): definition["description"]
-        for tier, definition in EVIDENCE_TIER_DEFINITIONS.items()
-    }
 
 
 def _substitute(text: str, variables: dict[str, str], source: Path) -> str:
@@ -310,11 +274,12 @@ def build(
     for stale in build_root.glob("*.html"):
         stale.unlink()
 
-    variables = {**_band_variables(), **_tooltip_variables(), **_evidence_variables()}
+    variables = _band_variables()
 
-    variables["phone_aligner_setup"] = (
-        "/docs/install#optional-phone-aligner" if version == "installed"
-        else "https://github.com/sophieships/vocal-analyzer/blob/main/docs/user/en/install.md#optional-phone-aligner"
+    # The browser guide has no install page, so its links go to the page on GitHub.
+    variables["install_page"] = (
+        "/docs/install" if version == "installed"
+        else "https://github.com/sophieships/vocal-analyzer/blob/main/docs/user/en/install.md"
     )
 
     # Two-pass build: render each page's body + collect titles, then emit

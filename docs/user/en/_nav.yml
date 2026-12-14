@@ -1,12 +1,8 @@
 # Sidebar manifest for the user-facing docs site.
 #
-# This file is the single source of truth for sidebar ordering and section
-# grouping. The build script (scripts/build_docs.py) consumes it; the test
-# suite (tests/test_web/test_docs_nav.py) verifies that every file in
-# docs/user/en/ is referenced here and every entry resolves to a real file.
-#
-# Sections are ordered top-to-bottom in the sidebar, by the questions a
-# learner asks; pages inside a section render in the order listed.
+# Single source of truth for sidebar ordering and section grouping.
+# scripts/build_docs.py consumes it; tests/test_web/test_docs_nav.py verifies
+# that every page in docs/user/en/ appears once and resolves to a real file.
 
 sections:
   - label: Start here
@@ -17,15 +13,12 @@ sections:
       - first-result
       - privacy
 
-  - label: Your voice over time
+  - label: Train and track
     category: how-to
     pages:
       - goal
       - practice
-      - practice-exercises
-      - exercises
       - progress
-      - your-data
 
   - label: What the numbers mean
     category: explanation
@@ -34,22 +27,13 @@ sections:
       - pitch
       - resonance
       - quality
-      - spectral
-      - speaker-similarity
-
-  - label: When something looks wrong
-    category: reference
-    pages:
-      - troubleshooting
-      - faq
-      - glossary
 
   - label: Reference
     category: reference
     pages:
+      - troubleshooting
       - sources
       - whats-new
-      - whats-new-july-october-2026
 
   - label: Installed app
     category: how-to
@@ -57,5 +41,4 @@ sections:
       - install
       - remote-access
       - cli
-      - transcription
       - installed-data

@@ -154,8 +154,7 @@ and opening it from a phone.
 ## User guide
 
 Both versions serve the user guide at `/docs/`, and the Help button in the app opens it.
-It covers recording, reading a result, practice, each metric and its limits, and
-troubleshooting. Its source is Markdown in [`docs/user/en/`](docs/user/en/).
+Its source is Markdown in [`docs/user/en/`](docs/user/en/).
 
 ## Contributing
 

@@ -4,7 +4,7 @@ Speaker similarity compares a 256-d speaker embedding of a recording with a
 stored embedding: an enrolled reference, or the earliest compatible saved
 session. This page covers the pinned model, how the native and browser
 pipelines run it, the gate chain and the browser package. What a user sees
-and how to read it is in the user guide (`docs/user/en/speaker-similarity.md`).
+and how to read it is in the user guide (`docs/user/en/quality.md`).
 
 The value is a descriptive tracking cue. It is not speaker verification and
 not a judgment against a population, so no default references ship with

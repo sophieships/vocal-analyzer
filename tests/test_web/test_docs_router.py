@@ -188,4 +188,4 @@ def test_settings_help_and_privacy_links_open_the_user_guide(
     assert 'class="docs-sidebar"' in help_page.text
     privacy_page = client.get(links["Privacy"])
     assert privacy_page.status_code == 200
-    assert "<h1>Where your voice goes</h1>" in privacy_page.text
+    assert "<h1>Your data</h1>" in privacy_page.text
