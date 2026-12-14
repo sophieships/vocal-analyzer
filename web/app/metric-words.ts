@@ -1,7 +1,4 @@
-// The words every surface uses for a metric against its band: the value with its unit, the
-// change since the previous recording and the one-sentence headline (Recordings' reading and
-// Compare, Practice's recap).
-import { bandStatusText, distanceText, type BandStatus } from './band-status';
+import { bandStatusText, type BandStatus } from './band-status';
 
 export type MetricName = 'pitch' | 'resonance' | 'expressiveness';
 /**
@@ -17,73 +14,9 @@ export interface MetricRead {
   status: BandStatus | null;
   unit: string;
 }
-export type DeltaKind = 'inside' | 'toward' | 'away' | 'steady' | 'plain';
-
 /** A value with its unit: whole Hz, tenths of a centimeter or semitone ("223 Hz", "4.2 ST"). */
 export function valueText(value: number, unit: string) {
   return (unit === 'Hz' ? Math.round(value) : value.toFixed(1)) + ' ' + unit;
-}
-
-function outside(value: number, band: { low: number; high: number }) {
-  return value < band.low ? band.low - value : value > band.high ? value - band.high : 0;
-}
-
-export function mdc95Hz(metric: 'pitch' | 'resonance', durationSeconds: number) {
-  // benchmarks/NO_CHANGE.md gives MDC95 in Hz at 3.7 s (same sentence) and 48 s (eight
-  // sentences). Interpolate as a power law: short^(1 - weight) * long^weight, where
-  // weight = log(duration / 3.7) / log(48 / 3.7). Clamp to the measured duration range.
-  const duration = Math.max(3.7, Math.min(48, durationSeconds));
-  const weight = Math.log(duration / 3.7) / Math.log(48 / 3.7);
-  const [short, long] = metric === 'pitch' ? [26.6, 7.56] : [157, 94];
-  return short ** (1 - weight) * long ** weight;
-}
-
-/**
- * The change since the previous recording as distance to the band. Without a band it is the raw
- * change. Expressiveness has no repeatability threshold, so Compare shows only its reading.
- */
-function deltaChange(
-  read: MetricRead,
-  absoluteChangeHz: number,
-  durationSeconds: number
-): { kind: DeltaKind; change: string } | null {
-  if (read.value == null || read.prior == null || read.metric === 'expressiveness') return null;
-  if (absoluteChangeHz < mdc95Hz(read.metric, durationSeconds))
-    return { kind: 'steady', change: 'steady' };
-  if (!read.band) {
-    const raw = distanceText(Math.abs(read.value - read.prior), read.unit);
-    return {
-      kind: 'plain',
-      change: raw ? raw + (read.value > read.prior ? ' higher' : ' lower') : 'steady',
-    };
-  }
-  const now = outside(read.value, read.band),
-    before = outside(read.prior, read.band);
-  if (now === 0 && before > 0) return { kind: 'inside', change: 'moved inside' };
-  const moved = distanceText(Math.abs(before - now), read.unit);
-  if (!moved) return { kind: 'steady', change: 'steady' };
-  return now < before
-    ? { kind: 'toward', change: moved + ' toward your band' }
-    : { kind: 'away', change: moved + ' further from your band' };
-}
-
-/**
- * The change since the previous recording, as distance to the band: "21 Hz toward your band
- * since last time", "4 Hz further from your band since last time", "moved inside since last
- * time", "steady since last time". Without a band it is the raw change in plain words ("11 Hz
- * higher than last time"). `since` names the earlier recording ("Oct 9" in Compare). Null
- * without both values.
- */
-export function deltaWords(
-  read: MetricRead,
-  absoluteChangeHz: number,
-  durationSeconds: number,
-  since = 'last time'
-): { kind: DeltaKind; text: string } | null {
-  const delta = deltaChange(read, absoluteChangeHz, durationSeconds);
-  if (!delta) return null;
-  const raw = delta.kind === 'plain' && delta.change !== 'steady';
-  return { kind: delta.kind, text: delta.change + (raw ? ' than ' : ' since ') + since };
 }
 
 function listText(names: string[]) {

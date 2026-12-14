@@ -10,6 +10,8 @@ Changes a learner would notice, newest first: something new you can do, a number
 
 ## December 2026
 
+- [Compare](/docs/progress#compare) shows both pitch and resonance readings with their dates. We found that some differences labeled as changes also occurred when people repeated the same sentence.
+
 - Choose **Set as reference** in **Recordings** to [compare new takes with the same recording](/docs/progress#compare). You can keep one reference for each goal.
 - In [Same pitch, darker then brighter](/docs/practice-exercises#same-pitch-darker-then-brighter), Practice now checks whether your second “ah” matches the pitch of your first.
 - On longer readings, **Compare** now treats smaller resonance scale differences as **steady**. With 33 seconds of voiced speech in both recordings, a 3% difference now counts as **steady**.
@@ -23,12 +25,11 @@ Changes a learner would notice, newest first: something new you can do, a number
 - [Blind ear ratings](/docs/progress#listening-in-blind) in Practice and Progress show how often a higher rating went with more time on pitch.
 - Try [Same pitch, darker then brighter](/docs/practice-exercises#same-pitch-darker-then-brighter) in Practice. Compare the pitch and live resonance of both sounds after you listen and rate.
 
-- When the recording setup changes, **Compare** leaves out direction labels and **steady**. **Progress** marks each detected change and estimates how much readings can vary even with the same setup ([Track progress](/docs/progress#the-progress-trend)).
+- When the recording setup changes, **Progress** marks each detected change and breaks the line between readings.
 
 - Choose your own **Reading passage** under **Settings → Analysis defaults**. **Phrase, read a line** shows it one sentence at a time, and Compare pairs reading takes that used the same passage. [Read a passage](/docs/practice#read-a-passage).
 - In the browser version, [Practice](/docs/practice) uses your saved recordings and pitch anchor for exercises and **Today's session** before you download the analyzer. **Save and analyze** asks before downloading it.
 - **Phrase, read a line** in Practice now gives you the standard passage one sentence at a time. **Pitch stair** shows a syllable to say on each step ([The exercises](/docs/practice-exercises)).
-- **Compare** calls pitch and resonance changes below the measurement noise threshold **steady**. Expressiveness shows its measured value without a direction label ([Track progress](/docs/progress#compare)).
 - During a guided take, **Switch to free practice** stops the take and opens its recap. Save or discard the take to return to free practice ([Today's session](/docs/practice#todays-session)).
 
 ## November 2026

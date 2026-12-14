@@ -4,7 +4,7 @@ Specification for the Progress trend page (`#progress`).
 
 ## Page states
 
-- **Route and heading:** `#progress` (sidebar item and phone tab read `"Progress"`). Page `h1` is `"Progress"`, followed by the trend section whose title follows the active metric (for example, `"How your pitch has moved"`).
+- **Route and heading:** `#progress` (sidebar item and phone tab read `"Progress"`). Page `h1` is `"Progress"`, followed by the trend section whose title follows the active metric (`"Pitch over time"` or `"Resonance over time"` for the two frequency measures).
 - **Loading:** Static chart Skeleton announced as `"Loading your progress"` for screen readers only.
 - **Empty (no analyzed recordings and no practice):** Empty state `"Your trend starts with your first recording"` — `"Every analyzed recording and practice day is plotted here, so you can see how your voice moves over weeks."` with action **Open Practice**.
 - **Load failure:** Error notice `"Your progress didn't load"` / `"Your recordings are still saved."` with **Try again**, displayed above whatever series can still render (such as the practice line alone).
@@ -36,13 +36,13 @@ Specification for the Progress trend page (`#progress`).
 - **Low pitch confidence.** Keep the dot for each low-confidence pitch reading
   and leave it unconnected on both sides. Use “Pitch over time” and explain
   the isolated dots below the chart. Keep the dates, setup notices and playback
-  shortcut. Omit the pitch variation estimate if either of the latest two
-  visible readings has low confidence.
-- **Measurement variation.** Show the approximate same-setup difference that can arise
-  from measurement variation for the latest two visible recordings, or one if alone.
-  Use Compare’s interim MDC95 for the shorter duration in pitch or D4 (Hz, including
-  when the axis shows cm). For resonance scale use the shorter usable voiced time
-  and an approximate percentage. Unknown durations use the shortest measured floor.
+  shortcut.
+- **Measurement variation.** Pitch and whole-recording resonance show the readings
+  without a change threshold, including when the resonance unit is cm. See the
+  [repeatability study](../../../benchmarks/NO_CHANGE.md#pitch-and-dispersion-decisions).
+  Resonance scale shows an approximate percentage based on the shorter usable
+  voiced time of the latest two visible recordings, or the only recording’s
+  voiced time. Unknown durations use the shortest measured floor.
 - **Method-version boundaries:** When a metric's measurement method version changes between adjacent recordings, the line breaks at the boundary and labels it (`"Pitch measurement corrected: …"`).
 - **Layout:** On desktop (≥ 640 px), Progress fills the content width between the sidebar and its outer margin (48 px at ≥ 1280 px, 64 px at ≥ 1600 px) and one viewport height, with the chart taking the remaining vertical space (minimum 320 px). On phones, the chart is 208 px tall in one column.
   Place Blind summaries and saved speech details below the chart section.

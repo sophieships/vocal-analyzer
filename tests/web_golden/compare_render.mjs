@@ -325,7 +325,7 @@ const before = paints();
 window.dispatchEvent(new window.Event('va-theme-change'));
 assert.ok(paints() > before, 'a theme change repaints the canvas');
 
-// What moved: the newer values, both dots, and deltas for pitch and resonance.
+// Both recordings remain readable even when the dots overlap.
 const rows = [...section.querySelectorAll('.va-compare__row')];
 assert.deepStrictEqual(
   rows.map((r) => [
@@ -333,15 +333,15 @@ assert.deepStrictEqual(
     r.querySelector('.bs-value').textContent,
     r.querySelectorAll('.bs-dot').length,
     r.querySelectorAll('.bs-dot--older').length,
-    r.querySelector('.va-delta')?.textContent ?? null,
+    r.querySelector(':scope > .va-caption')?.textContent ?? null,
   ]),
   [
-    ['Pitch', '160 Hz', 2, 1, '20 Hz toward your band since Jun 24'],
-    ['Resonance', '1090 Hz', 2, 1, 'steady since Jun 24'],
+    ['Pitch', '160 Hz', 2, 1, 'Jun 24, 140 Hz'],
+    ['Resonance', '1090 Hz', 2, 1, 'Jun 24, 1100 Hz'],
     ['Expressiveness', '3.5 ST', 2, 1, null],
   ]
 );
-assert.strictEqual(legend('What moved'), 'Jul 4Jun 24');
+assert.strictEqual(legend('Readings'), 'Jul 4Jun 24');
 
 // A metric measured with a different method has no delta: the chip, the reason, and a
 // Re-analyze of the older take.
@@ -404,11 +404,9 @@ assert.ok(
   firstY('#e5c062') > firstY('rgba(229,192,98,0.45)'),
   'in cm the newer take (15.22 cm) draws below the older (15.91 cm)'
 );
-Compare.render({ ...model, b: { ...model.b, durationSeconds: 3.7, timeline: null } });
-assert.strictEqual(
-  doc.querySelector('#studio-compare [data-metric="pitch"] .va-delta').textContent,
-  'steady since Jun 24',
-  'a short recording paired with a longer one uses the short recording floor'
+assert.match(
+  doc.querySelector('#studio-compare [data-metric="resonance"]').textContent,
+  /16.1 cm.*Jun 24, 15.9 cm/
 );
 prefs.get = originalPrefsGet;
 
@@ -447,7 +445,10 @@ for (const side of ['a', 'b']) {
     pitch.textContent,
     side === 'a' ? /140 Hz \(lower confidence\)/ : /Lower confidence/
   );
-  assert.match(doc.querySelector('.va-delta').textContent, /steady since Jun 24/);
+  assert.match(
+    doc.querySelector('[data-metric="resonance"]').textContent,
+    /1090 Hz.*Jun 24, 1100 Hz/
+  );
   Compare.clear();
 }
 
@@ -528,7 +529,9 @@ for (const [change, reason, kind = 'changed'] of [
     for (const v of ['120 Hz', '190 Hz', '960 Hz', '1220 Hz', '1.00×', '0.92×'])
       assert.ok(moved.textContent.includes(v), v);
   } else {
-    assert.equal(moved.querySelectorAll('.va-delta--inside').length, 2);
+    assert.equal(moved.querySelectorAll('.va-delta').length, 1);
+    assert.match(moved.textContent, /190 Hz.*Jun 24, 120 Hz/);
+    assert.match(moved.textContent, /1220 Hz.*Jun 24, 960 Hz/);
     assert.match(moved.textContent, /8.0% darker/);
   }
   Compare.clear();
