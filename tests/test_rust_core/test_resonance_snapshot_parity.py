@@ -98,18 +98,35 @@ def test_snapshot_session_is_bit_identical_in_wasm_and_frees_cleanly(
     query = _synth_vowel(240.0, 240.0, 1.10, 0.24, sr)
 
     native = vocal_analyzer_core.ResonanceSnapshotSession(sr)
+
+    def feed(audio: np.ndarray) -> list[str]:
+        return [native.accept_samples(audio[i : i + hop]) for i in range(0, len(audio), hop)]
+
     native.start_calibration()
-    native_cal = [native.accept_samples(cal[i : i + hop]) for i in range(0, len(cal), hop)]
+    native_cal = feed(cal)
     native_summary = native.finish_calibration()
-    native_track = [native.accept_samples(query[i : i + hop]) for i in range(0, len(query), hop)]
+    native_track = feed(query)
     assert [json.loads(frame)["match"] for frame in native_track[:2]] == [None, None]
     assert json.loads(native_track[2])["match"]["shift_pct"] is not None
     # End partway through both a hop and a decimation step before restarting the same vowel.
     native.accept_samples(query[:101])
     native.reset_input()
-    assert [
-        native.accept_samples(query[i : i + hop]) for i in range(0, len(query), hop)
-    ] == native_track
+    assert feed(query) == native_track
+
+    native.start_calibration()
+    native.accept_samples(cal)
+    native.start_calibration()
+    assert native.has_snapshot
+    native.accept_samples(query[:hop])
+    with pytest.raises(ValueError, match=r"^insufficient_voiced_frames$"):
+        native.finish_calibration()
+    assert feed(query) == native_track
+    native.start_calibration()
+    native.clear_snapshot()
+    assert not native.has_snapshot
+    with pytest.raises(ValueError, match=r"^not_calibrating$"):
+        native.finish_calibration()
+    assert json.loads(native.accept_samples(query))["mode"] == "idle"
 
     cal_path = tmp_path / "cal.f32"
     query_path = tmp_path / "query.f32"
@@ -117,6 +134,7 @@ def test_snapshot_session_is_bit_identical_in_wasm_and_frees_cleanly(
     query.astype("<f4").tofile(query_path)
 
     script = f"""
+import assert from 'node:assert/strict';
 import {{ readFileSync }} from 'node:fs';
 import {{ loadVocalCore }} from './web/vocal-core/vocal-core.ts';
 const mod = await WebAssembly.compile(readFileSync({json.dumps(str(WASM))}));
@@ -140,10 +158,20 @@ const track = () => Array.from({{ length: query.length / hop }}, (_, i) =>
 const trackOut = track();
 sess.acceptSamples(query.subarray(0, 101));
 sess.resetInput();
-const restarted = track();
+assert.deepEqual(track(), trackOut);
+sess.startCalibration();
+sess.acceptSamples(cal);
+sess.startCalibration();
+sess.acceptSamples(query.subarray(0, hop));
+assert.throws(() => sess.finishCalibration(), {{ message: 'insufficient_voiced_frames' }});
+assert.deepEqual(track(), trackOut);
+sess.startCalibration();
+sess.clear();
+assert.throws(() => sess.finishCalibration(), {{ message: 'not_calibrating' }});
+assert.equal(JSON.parse(sess.acceptSamples(query)).mode, 'idle');
 sess.free();
 const after = core.liveAllocations();
-console.log(JSON.stringify({{ before, after, summary, calOut, trackOut, restarted }}));
+console.log(JSON.stringify({{ before, after, summary, calOut, trackOut }}));
 """
     proc = subprocess.run(
         [node, "--input-type=module", "-e", script],
@@ -159,7 +187,6 @@ console.log(JSON.stringify({{ before, after, summary, calOut, trackOut, restarte
     assert wasm_data["summary"] == native_summary
     assert wasm_data["calOut"] == native_cal
     assert wasm_data["trackOut"] == native_track
-    assert wasm_data["restarted"] == native_track
 
 
 def test_snapshot_calibrates_from_single_large_chunk_with_silent_tail() -> None:

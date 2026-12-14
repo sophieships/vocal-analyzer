@@ -5,6 +5,7 @@ use vocal_core::analyzer::StreamingAnalyzer;
 use vocal_core::config::AnalyzerConfig;
 use vocal_core::json::{Json, object};
 use vocal_core::resonance_snapshot::SnapshotAblation;
+use vocal_core::resonance_snapshot::calibration::CalibrationError;
 use vocal_core::resonance_snapshot_stream::StreamingSnapshotSession;
 
 const RATE: u32 = 48_000;
@@ -71,7 +72,7 @@ fn main() {
         if calibrating {
             for (_, session, ..) in &mut sessions {
                 if let Err(reason) = session.finish_calibration() {
-                    assert_eq!(reason, "insufficient_voiced_frames");
+                    assert_eq!(reason, CalibrationError::InsufficientVoicedFrames);
                 }
             }
         }

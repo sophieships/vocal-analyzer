@@ -59,7 +59,7 @@ pub unsafe extern "C" fn snapshot_finish_calibration(snapshot: *mut Snapshot) ->
     let result = snap
         .inner
         .finish_calibration()
-        .map_err(|msg| msg.to_owned())
+        .map_err(|error| error.code().to_owned())
         .and_then(|json| json.dump(false).map_err(|err| err.0));
     let status = u32::from(result.is_err());
     snap.output = result.unwrap_or_else(|message| message);
