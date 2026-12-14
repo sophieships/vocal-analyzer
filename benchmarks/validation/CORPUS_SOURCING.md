@@ -6,6 +6,9 @@ by the benchmark validation roadmap. A corpus is eligible for a default
 permits commercial use and redistribution. Corpora marked unresolved stay out
 of those default lanes until the terms are captured here.
 
+Before reserving speakers, check the [cohort audit](COHORTS.md) for prior use,
+source overlap and the protocol required before scoring.
+
 ## Decision table
 
 | Corpus | Primary source | SPDX | Commercial | Redistribution | Lane decision |

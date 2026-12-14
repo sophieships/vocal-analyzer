@@ -14,7 +14,7 @@ import pytest
 
 from benchmarks import range_reader
 from benchmarks.models import ArchiveSpec
-from benchmarks.validation import csl, egg_f0, svd, svd_reference
+from benchmarks.validation import csl, egg_f0, svd, svd_cohorts, svd_reference
 
 RATE = 50_000
 
@@ -89,6 +89,20 @@ def _members(*sessions: str) -> dict[str, zipfile.ZipInfo]:
         for session in sessions
         for task in svd.TASKS
         for name in svd.member_names(session, task)
+    }
+
+
+def test_svd_repeated_sessions_and_edits_inherit_the_speakers_partition() -> None:
+    owners = {
+        "first": "speaker-b",
+        "later": "speaker-b",
+        "later-pitch-edit": "speaker-b",
+        "pilot-repeat": "speaker-a",
+    }
+    assert svd_cohorts.partitions(owners, {"speaker-a"}) == {
+        "first": "final",
+        "later": "final",
+        "later-pitch-edit": "final",
     }
 
 

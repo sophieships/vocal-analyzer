@@ -30,6 +30,7 @@ from benchmarks.tube.render import render
 from benchmarks.tube.shapes import SHAPES, tract
 from benchmarks.tube.source import SourceSpec
 from benchmarks.validation import avid, csl, svd
+from benchmarks.validation.svd_cohorts import contrast_sessions
 from vocal_analyzer.benchmark_reader.paths import CORPUS_DIR, REPO_ROOT
 
 RATE = 48_000
@@ -224,8 +225,7 @@ def main() -> None:
     parser.add_argument("--workers", type=int, default=1, help="Parallel native and browser pairs")
     parser.add_argument("--ablate", action="store_true", help="Compare native snapshot variants")
     args = parser.parse_args()
-    # The first 60 sessions were used for the calibration pilot.
-    sessions = sorted(row["session"] for row in svd.read_sessions())[60:]
+    _, sessions = contrast_sessions()
     if not 0 <= args.sessions <= len(sessions) or not 0 <= args.pitches <= len(PITCHES):
         parser.error("Counts must be within the available sessions and pitches")
     sessions = sessions[: args.sessions]
