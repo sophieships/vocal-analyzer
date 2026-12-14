@@ -27,8 +27,12 @@ reaches moderate or high. Omit the early number and direction.
 For sustained vowels and vowel chains (where connected-speech templates withhold on single vowels), **Your mark** in **Take settings** adds a page-load-only personal vowel calibration flow backed by the local WebAssembly `SnapshotSession`:
 
 - **Calibrate vowel** collects voiced frames while the learner holds a vowel with a gentle pitch glide (~1 s). **Lock vowel baseline** starts showing the signed estimate relative to that baseline, for example “Vowel shift: +0.2% from baseline”. Pitch alone can move this estimate. Keep the color neutral and omit direction words, matching judgments, bands and scores. **Clear vowel** drops the baseline.
+- The sign describes the measured shift from the locked glide. Keep the sign
+  and one decimal place even near zero. The [personal vowel replay](../../../benchmarks/VOWEL_SNAPSHOT.md)
+  found that a pitch change alone could reverse the displayed sign. Never
+  apply the connected-speech scale’s direction labels to this reading.
 - Switching vowels or chain steps flags the active vowel baseline as belonging to the previous task and prompts for a fresh calibration.
-- Only moderate and high confidence matches contribute to the five-frame median. A low-confidence match clears the shift and asks for a wider calibration glide. A new take or a gap in the audio starts a fresh measurement window while keeping the locked baseline.
+- Only moderate and high confidence matches contribute to the five-frame median. A low-confidence match clears the shift and asks for a wider calibration glide. An unvoiced match clears the window too. Start with the first supported match when voicing resumes. A new take or a gap in the audio starts a fresh measurement window while keeping the locked baseline.
 - The vowel envelope is kept only for the current page load (never persisted in v1) and stays separate from scalar saved-take pins.
 - The acoustic worker collects and matches the vowel in both versions of the app. While the worker finishes calibration, **Lock vowel baseline** is disabled and **Clear vowel** can still cancel it. Stop cancels unfinished calibration and clears the latest shift. A locked baseline remains available for the next take. A sample rate change or worker restart requires a new calibration.
 - If the analyzer restarts, clear the baseline and announce “The analyzer restarted. Calibrate your vowel again.” Keep **Calibrate vowel** available during the running take. A failure to start the analyzer reports that vowel snapshot is unavailable.

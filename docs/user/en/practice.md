@@ -48,6 +48,8 @@ Every mode asks for your ear rating before showing measurements. **Carryover, sa
 
 **Your mark** in **Take settings** draws a gray reference line on the resonance gauge. **Snapshot** freezes the current reading in **Guide**. On an upright phone, tap the gear beside **Stop** during the take. **Pin matching take** uses your newest saved take of the same vowel chain step. The live reading moves with pitch and with the sounds around the vowel as well as with resonance, so compare the same vowel at a similar pitch. The reference is experimental, lasts until you leave the page and isn't saved.
 
+While recording with the **Resonance** gauge in **Guide**, choose **Calibrate vowel** in **Your mark**. Hold the vowel and glide gently in pitch for about a second, then choose **Lock vowel baseline**. Repeat the same vowel at a similar pitch. **Vowel shift** shows a percentage relative to your glide. A change in pitch alone can move the number, so listen to both sounds before judging whether one sounds brighter or darker. **Clear vowel** removes the baseline.
+
 ## Live numbers are not the saved analysis
 
 The live numbers come from short stretches of sound, so they can update as you speak. The saved analysis looks at the whole recording at once, and can adapt its pitch range and formant settings to your voice. The two can differ, and the saved analysis is what the reading in **Recordings** shows.
