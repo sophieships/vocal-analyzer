@@ -100,10 +100,13 @@ pub(super) fn build(action: &str, d: &Json) -> Json {
     // Only the two signal warnings apply to pitch, so it stays measurable
     // even when resonance has too many caveats to report.
     let graded = |r: Vec<Json>| {
-        record(
-            ["high", "moderate", "low", "unavailable"][r.len().min(3)],
-            r,
-        )
+        let confidence = match r.len() {
+            0 => "high",
+            1 => "moderate",
+            2 => "low",
+            _ => "unavailable",
+        };
+        record(confidence, r)
     };
     let pitch_reasons = reasons(&signal);
     let resonance = if low {

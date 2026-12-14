@@ -35,6 +35,10 @@ fn scalar(x: f64) -> Json {
 }
 
 /// One synchronous operation. The optional slice carries mono samples or a numeric track.
+///
+/// # Errors
+/// Rejects malformed requests, unknown actions, invalid measurement inputs
+/// and results that cannot be serialized.
 pub fn saved_stage2_json(request: &str, samples: &[f64]) -> Result<String> {
     let d = parse(request)?;
     let action = d.field("action").string();

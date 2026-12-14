@@ -25,17 +25,3 @@ vocal-core/src/presentation/timeline.rs indexing_slicing 525956bd885a 525956bd88
 vocal-core/src/rounding.rs expect_used 512856968bbf 7f91298e4547
 vocal-core/src/rounding.rs missing_errors_doc e0be34b9996a
 vocal-core/src/rounding.rs missing_panics_doc 9284a9260407
-vocal-core/src/saved/formants.rs indexing_slicing 05ca21386a1e 0c8964857b0c 3872578fa0ae 48043e6a2994 59c8ef429056 6a83fb74ef60 895cc47ec917 92a676389544 9f0b1629bac8 a2b755140175 aa60a3826b6a b9a72c40af5d b9a72c40af5d d42dc09d664b d9d98c455fdf d9d98c455fdf f3ea5eafcffe fc5a83f6d7c1
-vocal-core/src/saved/formants.rs missing_errors_doc 68a80f9b5717 c2a0d5380aa7 efb02141b32c
-vocal-core/src/saved/mod.rs indexing_slicing 9c5149a11e2a
-vocal-core/src/saved/mod.rs missing_errors_doc 80e8e7b6d299 c2a0d5380aa7 cf16ffd3ee5c d1c33dd3ecca
-vocal-core/src/saved/pitch.rs indexing_slicing 273b21e1becf 273b21e1becf 273b21e1becf 273b21e1becf 273b21e1becf 273b21e1becf 273b21e1becf 4d64c685afc8 597068dc258b 7509c563301d 8b6d82fecc83 d21d32b9ab6c e0dafeabca99 e0dafeabca99 e0dafeabca99 e0dafeabca99 e0dafeabca99
-vocal-core/src/saved/pitch.rs missing_errors_doc f2e0bd791f4a
-vocal-core/src/saved/quality.rs indexing_slicing 06940373ccdf 06940373ccdf 06940373ccdf 11d34da870fd 1cb70e7d7021 f38f88e665f4 f66ef532be58
-vocal-core/src/saved/quality.rs missing_errors_doc ec31a610c378
-vocal-core/src/saved/vowels.rs indexing_slicing 30c5ed59af69 56af8e276a23 65092ac348fa 65092ac348fa 65092ac348fa 65092ac348fa 65092ac348fa 7fb320479657 7fb320479657 7fb320479657 add47d0205e0 c54b22fd6c8a d5136b5476db
-vocal-core/src/saved_stage2/acoustics.rs indexing_slicing 37aa7d6d3f43 4b7e3defb32a 4df5b3d8926a d2fc24c95415 feaa11203097 feaa11203097
-vocal-core/src/saved_stage2/evidence.rs indexing_slicing 63343a6d9d28
-vocal-core/src/saved_stage2/mod.rs missing_errors_doc fb034141a27b
-vocal-core/src/saved_stage2/perception.rs indexing_slicing a044cb9f1f90 d95f7e7a40eb
-vocal-core/src/saved_stage2/timeline.rs indexing_slicing 42791c230ea9 f8694a0a428c

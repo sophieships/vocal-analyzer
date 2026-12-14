@@ -4,17 +4,17 @@ use super::*;
 pub(super) fn assemble(d: &Json, samples: &[f64]) -> Result<Json> {
     let rate = finite("rate", d.get("rate"))?;
     let bin = (samples.len() / 4000).max(1);
-    let waveform = samples
-        .chunks_exact(bin)
-        .map(|chunk| {
-            let peak = if samples.len() <= 4000 {
-                chunk[0]
-            } else {
-                chunk.iter().fold(0_f64, |p, x| p.max(x.abs()))
-            };
-            Float(round(peak, 6))
-        })
-        .collect();
+    let waveform = if samples.len() <= 4000 {
+        samples.iter().map(|&x| Float(round(x, 6))).collect()
+    } else {
+        samples
+            .chunks_exact(bin)
+            .map(|chunk| {
+                let peak = chunk.iter().fold(0_f64, |p, x| p.max(x.abs()));
+                Float(round(peak, 6))
+            })
+            .collect()
+    };
     let mut pitch = vec![];
     let supplied = d.field("voiced");
     let mut voiced = vec![];
@@ -44,10 +44,7 @@ pub(super) fn assemble(d: &Json, samples: &[f64]) -> Result<Json> {
     let mut tracks = vec![];
     for row in d.field("formants").items() {
         let t = finite("time", row.items().first())?;
-        let i = voiced.partition_point(|x| *x < t);
-        let near = voiced[i.saturating_sub(1)..(i + 1).min(voiced.len())]
-            .iter()
-            .any(|v| (v - t).abs() <= limit);
+        let near = crate::saved::near(&voiced, t, limit);
         let mut frame = vec![Float(round(t, 4))];
         for k in 1..=3 {
             let v = finite("pole", row.items().get(k)).ok().filter(|_| near);
