@@ -1,4 +1,5 @@
 use vocal_core::config::AnalyzerConfig;
+use vocal_core::json::{Json, object};
 
 #[test]
 fn a_bare_schema_takes_every_default() {
@@ -31,6 +32,18 @@ fn numbers_normalize_to_python_floats() {
             r#""min_level_dbfs": 0.0, "enabled_metrics": ["pitch", "pitch"], "#,
             r#""rolling_window_s": 2.0, "packet_duration_s": 0.02, "exercise": null}"#
         )
+    );
+}
+
+#[test]
+fn malformed_integer_in_a_direct_wire_value_names_the_field() {
+    let wire = object([
+        ("schema_version", Json::Str("realtime-config-v1".into())),
+        ("pitch_floor_hz", Json::BigInt("invalid".into())),
+    ]);
+    assert_eq!(
+        AnalyzerConfig::from_wire(&wire).unwrap_err().0,
+        "RealtimeConfig field 'pitch_floor_hz': pitch_floor_hz must be numeric"
     );
 }
 

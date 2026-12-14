@@ -10,11 +10,13 @@ impl Reading<'_> {
         }
         let pitch = self.classify("pitch", median)?;
         if pitch.is_empty() {
-            let mut lead = format!("Your median pitch is {median:.0} Hz.");
-            if let Some(hz) = dispersion {
-                write!(lead, " Your resonance (formant dispersion) is {hz:.0} Hz.").unwrap();
-            }
-            return Ok(lead);
+            let pitch_sentence = format_args!("Your median pitch is {median:.0} Hz.");
+            return Ok(match dispersion {
+                Some(hz) => {
+                    format!("{pitch_sentence} Your resonance (formant dispersion) is {hz:.0} Hz.")
+                }
+                None => pitch_sentence.to_string(),
+            });
         }
         let resonance = dispersion.map_or(Ok(""), |d| self.classify("resonance", d))?;
         if pitch == resonance {
@@ -25,7 +27,9 @@ impl Reading<'_> {
         let mut lead =
             format!("Your median pitch ({median:.0} Hz) falls within the {pitch} reference range.");
         if !resonance.is_empty() {
-            write!(lead," Your resonance falls within the {resonance} reference range. Pitch and resonance can change separately.").unwrap();
+            lead.push_str(" Your resonance falls within the ");
+            lead.push_str(resonance);
+            lead.push_str(" reference range. Pitch and resonance can change separately.");
         }
         Ok(lead)
     }
@@ -34,16 +38,15 @@ impl Reading<'_> {
         let limit = self.high_f0;
         let failed = self.quality.field("correction_failed") == &Json::Bool(true);
         if self.quality.field("raw_h1_h2_suppressed_at_high_f0") == &Json::Bool(true) {
-            let mut note = format!(
+            let detail = format_args!(
                 "Voice-quality detail is limited for this result because median pitch is above {limit:.0} Hz and no corrected measure was available to feature here."
             );
-            if let Some(raw) = self.quality.number("raw_h1_h2_db") {
-                write!(
-                    note,
-                    " Raw H1-H2 ({raw:.1} dB) was retained for compatibility."
-                )
-                .unwrap();
-            }
+            let mut note = match self.quality.number("raw_h1_h2_db") {
+                Some(raw) => {
+                    format!("{detail} Raw H1-H2 ({raw:.1} dB) was retained for compatibility.")
+                }
+                None => detail.to_string(),
+            };
             if failed {
                 note.push_str(
                     " The corrected H1-H2 / H1-A3 pipeline also failed for this recording.",
@@ -65,14 +68,12 @@ impl Reading<'_> {
         if !label.starts_with('H') {
             label[..1].make_ascii_lowercase();
         }
-        let mut note = format!("Voice quality is described with {label} at {value:.1} dB.");
-        if self.median > limit {
-            write!(
-                note,
-                " It is less reliable when median pitch is above {limit:.0} Hz."
-            )
-            .unwrap();
-        }
+        let detail = format_args!("Voice quality is described with {label} at {value:.1} dB.");
+        let mut note = if self.median > limit {
+            format!("{detail} It is less reliable when median pitch is above {limit:.0} Hz.")
+        } else {
+            detail.to_string()
+        };
         if failed {
             note.push_str(" Note: the corrected H1-H2 / H1-A3 pipeline failed for this recording, so the value shown is a best-effort raw fallback.");
         }
@@ -95,12 +96,16 @@ impl Reading<'_> {
             note.push_str(" The formants found did not give a reliable resonance value, so resonance is not measured.");
         }
         if per && classes < 3 && self.duration >= 3. {
-            if whole {
-                write!(
+            if whole
+                && write!(
                     note,
                     " Narrow coverage: this recording included {classes} vowel class{es}."
                 )
-                .unwrap();
+                .is_err()
+            {
+                unreachable!(
+                    "usize and str Display only propagate sink errors and String writes cannot fail"
+                );
             }
             note.push_str(" For broader resonance comparisons, multi-vowel speech samples typically give more representative dispersion estimates than narrow vowel samples. If this was a deliberate sustained vowel, the per-vowel readings still reflect what was spoken.");
         }

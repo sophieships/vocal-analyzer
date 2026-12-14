@@ -37,6 +37,17 @@ fn feed(live: &mut StreamingAnalyzer, samples: &[f32], start_s: f64) -> Vec<Pack
 }
 
 #[test]
+fn packet_indexes_keep_the_full_unsigned_range_on_the_wire() {
+    let mut packet = feed(&mut analyzer(), &[0.0; 320], 0.0).remove(0);
+    packet.packet_index = u64::MAX;
+    let wire = packet.to_wire();
+    assert_eq!(
+        wire.get("packet_index").unwrap().dump(false).unwrap(),
+        "18446744073709551615"
+    );
+}
+
+#[test]
 fn an_empty_chunk_produces_no_packet_and_moves_nothing() {
     let mut live = analyzer();
     assert!(

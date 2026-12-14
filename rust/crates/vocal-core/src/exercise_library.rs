@@ -238,6 +238,11 @@ fn exercises(
     ]
 }
 
+/// Build the Practice library and guided plan for the requested goal and pitch history.
+///
+/// # Errors
+/// Rejects invalid JSON, an unknown goal, invalid overrides or pitch inputs, a missing guided exercise or a
+/// non-finite value in the generated library.
 pub fn exercise_library_json(request: &str) -> Result<String> {
     let data = parse(request)?;
     let Some(Json::Str(key)) = data.get("key") else {
@@ -256,7 +261,7 @@ pub fn exercise_library_json(request: &str) -> Result<String> {
             "items",
             Json::Array(items.iter().map(ExerciseConfig::to_wire).collect()),
         ),
-        ("session_plan", session_plan(&items, pitch, profile)),
+        ("session_plan", session_plan(&items, pitch, profile)?),
     ])
     .dump(false)
 }
