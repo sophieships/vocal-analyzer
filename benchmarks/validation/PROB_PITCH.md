@@ -7,6 +7,10 @@ as skipped. Set `VOCAL_ANALYZER_DATA_DIR` and `VOCAL_ANALYZER_CONFIG_DIR` to tem
 directories for these commands. Build with `make rust-develop` before scoring.
 The harness runs serially.
 
+The [paired voicing study](PITCH_VOICING.md) compares the Practice and
+benchmark pitch limits with filtered Praat, including competing speech,
+low notes and attacks after an unvoiced interval.
+
 ## Pitch accuracy
 
 Each cell gives **gross pitch error (%) / octave error (%) / fine MAE (Hz)**.

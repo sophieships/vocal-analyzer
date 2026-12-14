@@ -30,6 +30,14 @@ def center_align(
     return trim(estimated), trim(reference)
 
 
+def pitch_errors(reference: np.ndarray, estimated: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Gross and octave error masks for aligned, mutually voiced frames."""
+    gross = np.abs(estimated - reference) / reference > GROSS_PITCH_ERROR_THRESHOLD
+    ratio = estimated / reference
+    octave = ((ratio >= 1.8) & (ratio <= 2.2)) | ((ratio >= 0.45) & (ratio <= 0.55))
+    return gross, octave
+
+
 def pitch_reference_metrics(
     reference_values: list[float],
     estimated_values: np.ndarray,
@@ -78,10 +86,7 @@ def pitch_reference_metrics(
         return metrics
 
     error = estimated[mutually_voiced] - reference[mutually_voiced]
-    relative_error = np.abs(error) / reference[mutually_voiced]
-    gross = relative_error > GROSS_PITCH_ERROR_THRESHOLD
-    ratio = estimated[mutually_voiced] / reference[mutually_voiced]
-    octave = ((ratio >= 1.8) & (ratio <= 2.2)) | ((ratio >= 0.45) & (ratio <= 0.55))
+    gross, octave = pitch_errors(reference[mutually_voiced], estimated[mutually_voiced])
     fine_error = error[~gross]
     metrics["gross_pitch_error_rate"] = round(float(np.mean(gross)), 6)
     metrics["octave_error_rate"] = round(float(np.mean(octave)), 6)
