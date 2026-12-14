@@ -24,6 +24,7 @@ rust-check: ## Check Rust formatting, run Clippy with warnings denied (native an
 	cd rust && cargo clippy --locked --workspace --all-features --lib --no-deps -- $(RUST_LIB_LINTS)
 	cd rust && cargo clippy --locked -p vocal-core -p vocal-core-wasm --lib --no-deps \
 		--target wasm32-unknown-unknown -- $(RUST_LIB_LINTS)
+	cd rust && cargo clippy --locked -p vocal-core --features resonance-replay --example paired_vowels --target wasm32-unknown-unknown -- -D warnings
 	cd rust && cargo test --locked --workspace
 	cd rust && cargo test --locked -p vocal-core --features resonance-replay --lib --test resonance_snapshot replay
 	cd rust && cargo test --locked -p vocal-core --features resonance-replay --example paired_vowels

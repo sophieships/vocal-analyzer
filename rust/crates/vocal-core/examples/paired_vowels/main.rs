@@ -8,9 +8,21 @@ mod source;
 mod stream;
 mod timing;
 
+#[cfg(target_arch = "wasm32")]
+#[path = "../../../vocal-core-wasm/src/allocations.rs"]
+mod allocations;
+#[cfg(target_arch = "wasm32")]
+mod worker;
+
+#[cfg(target_arch = "wasm32")]
+fn main() {}
+
+#[cfg(not(target_arch = "wasm32"))]
 use std::io::{self, BufRead, Read};
+#[cfg(not(target_arch = "wasm32"))]
 use std::time::Instant;
 use vocal_core::json::{Json, object};
+#[cfg(not(target_arch = "wasm32"))]
 use vocal_core::memo::{Caches, with_caches};
 
 const STEP: f64 = 0.005;
@@ -46,6 +58,7 @@ impl Reading {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn replay(input: &mut impl Read, counts: [u32; 2], rate: u32, history: usize) -> io::Result<Json> {
     if counts
         .iter()
@@ -108,6 +121,7 @@ fn replay(input: &mut impl Read, counts: [u32; 2], rate: u32, history: usize) ->
     ]))
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn main() -> io::Result<()> {
     let mut args = std::env::args().skip(1);
     let rate: u32 = args.next().unwrap().parse().unwrap();

@@ -1,9 +1,11 @@
 """Order-level coverage and deadline handling for the research cue."""
 
+import json
 from collections import Counter, defaultdict
 
 import pytest
 
+from benchmarks.paired_browser import delivered
 from benchmarks.paired_vowels import _native_delays, confirmation, score_pair
 
 
@@ -56,3 +58,20 @@ def test_separate_performances_report_movement_and_loss_of_a_live_direction():
     assert groups["confirmed"]["reverse_reversed_at_end"] == 1
     assert groups["final"]["forward_movement"] == 0
     assert groups["final"]["reverse_movement"] == 1
+
+
+def test_worker_receipt_delay_can_break_a_native_confirmation():
+    rows = [reading(600), reading(700), reading(800), reading(None)]
+    for row in rows:
+        del row["delay_us"]
+    trial = {
+        "updates": [
+            {"reading": json.dumps(row), "latency": delay}
+            for row, delay in zip(rows[:-1], (20.001, 20, 1), strict=True)
+        ],
+        "flush": [{"reading": None}, {"reading": json.dumps(rows[-1])}],
+    }
+    assert confirmation(delivered(trial, rows)["updates"])["ms"] == 800
+    trial["updates"][0]["reading"] = json.dumps({**rows[0], "fresh": False})
+    with pytest.raises(ValueError, match="differ from native"):
+        delivered(trial, rows)
