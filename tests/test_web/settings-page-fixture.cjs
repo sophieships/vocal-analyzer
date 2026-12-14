@@ -192,6 +192,15 @@ function bandEditors(doc) {
   return out;
 }
 
+// Whether the Whisper Selects show, and the sentence above them.
+function transcription(doc) {
+  const controls = labeled(doc, 'Whisper backend').closest('.va-settings__group');
+  return {
+    whisperControlsShown: !controls.hidden,
+    backendWarning: textOf(controls.previousElementSibling),
+  };
+}
+
 // What Settings shows, read the way the person sees it.
 function snapshotSettings(doc) {
   const radios = Array.from(doc.querySelectorAll('.va-settings-profile [role="radio"]'));
@@ -210,7 +219,6 @@ function snapshotSettings(doc) {
     mainHidden: doc.querySelector('main.va-settings').hidden,
     head: {
       title: textOf(doc.querySelector('h1')),
-      sentence: textOf(doc.querySelector('.va-settings__head p')),
       build: textOf(doc.querySelector('.va-settings__title .va-chip')),
     },
     loadNotice: doc.querySelector('.va-notice')
@@ -233,6 +241,7 @@ function snapshotSettings(doc) {
         },
     undoBar: undo && !undo.hidden ? undo.querySelector('.va-undo__text').textContent : null,
     referencesShown: !doc.getElementById('reference-form').closest('.va-settings__group').hidden,
+    enrollShown: !doc.getElementById('reference-form').closest('.va-setting').hidden,
     analysis: Object.fromEntries(
       ['Pitch floor', 'Pitch ceiling', 'Formant mode', 'Sibilant analysis'].map((label) => [
         label,
@@ -240,9 +249,7 @@ function snapshotSettings(doc) {
       ])
     ),
     pitchError: textOf(pitchError),
-    backendWarning: textOf(
-      labeled(doc, 'Whisper backend').closest('.va-setting').nextElementSibling
-    ),
+    ...transcription(doc),
     display: shownDisplay(doc),
     sections: Array.from(doc.querySelectorAll('.va-summary'))
       .filter((node) => !node.hidden)

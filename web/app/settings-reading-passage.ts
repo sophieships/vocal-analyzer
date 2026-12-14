@@ -23,7 +23,7 @@ export function buildReadingPassage(refresh: () => void) {
   });
   const input = el('textarea', {
     class: 'va-field__input va-reading-passage-input',
-    attrs: { id: 'custom-reading-passage', rows: 4, 'aria-describedby': 'reading-passage-help' },
+    attrs: { id: 'custom-reading-passage', rows: 4 },
   });
   const message = el('p', {
     class: 'va-field__message',
@@ -40,21 +40,14 @@ export function buildReadingPassage(refresh: () => void) {
       }),
       el('div', { class: 'va-field__box', children: [input] }),
       message,
-      el('p', {
-        class: 'va-caption',
-        attrs: { id: 'reading-passage-help' },
-        text: `Up to ${maxLength} characters. Leave blank to use the standard passage.`,
-      }),
     ],
   });
 
   function showError(invalid: boolean) {
     message.hidden = !invalid;
     input.setAttribute('aria-invalid', String(invalid));
-    input.setAttribute(
-      'aria-describedby',
-      invalid ? 'reading-passage-help reading-passage-error' : 'reading-passage-help'
-    );
+    if (invalid) input.setAttribute('aria-describedby', message.id);
+    else input.removeAttribute('aria-describedby');
   }
 
   function show(value: ReadingPassage) {

@@ -6,11 +6,7 @@ import { loadAuthStatus } from './settings-access-key';
 import { showReferences } from './settings-references';
 import { deviceState, loadDevice } from './settings-device';
 import { optionLabel, populateOptions, settingRow } from './settings-row';
-import {
-  populateBackendOptions,
-  showBackendWarning,
-  transcriptionGroup,
-} from './settings-whisper-backend';
+import { populateBackendOptions, transcriptionGroup } from './settings-whisper-backend';
 import { ApplicationError, type Contracts } from './application/contracts';
 import {
   analysisDefaults,
@@ -38,7 +34,7 @@ interface SettingsControls extends ReturnType<typeof buildSettingsShell> {
   readingPassage: ReturnType<typeof buildReadingPassage>;
   whisperModelSelect: HTMLSelectElement;
   whisperBackendSelect: HTMLSelectElement;
-  backendWarning: HTMLParagraphElement;
+  showBackendStatus: ReturnType<typeof transcriptionGroup>['showStatus'];
   pitchFloorInput: HTMLInputElement;
   pitchCeilingInput: HTMLInputElement;
   formantModeSelect: HTMLSelectElement;
@@ -198,7 +194,7 @@ function build() {
   });
   ui.whisperModelSelect = transcription.model;
   ui.whisperBackendSelect = transcription.backend;
-  ui.backendWarning = transcription.warning;
+  ui.showBackendStatus = transcription.showStatus;
   const floor = pitchField('Pitch floor', 'pitch_floor');
   const ceiling = pitchField('Pitch ceiling', 'pitch_ceiling');
   ui.pitchFloorInput = floor.querySelector('input')!;
@@ -224,16 +220,9 @@ function build() {
     buildSettingsShell(
       view,
       [
-        el('p', {
-          class: 'va-caption',
-          text:
-            'Used for new analyses. Earlier results keep the settings they were analyzed with. ' +
-            'Most voices need no change.',
-        }),
         settingRow(
           'Pitch range',
-          'Where the analyzer looks for your pitch. Lower the floor if creaky low notes are missed; ' +
-            'raise the ceiling if your highest pitch is cut off.',
+          'Pitch outside this range can be missed.',
           el('div', {
             class: 'va-band-fields',
             children: [floor, el('span', { class: 'va-band-fields__to', text: 'to' }), ceiling],
@@ -242,17 +231,11 @@ function build() {
         ),
         settingRow(
           null,
-          'Whole recording measures the formants across all voiced sound. Both also measures each vowel.',
+          'Both also measures each vowel.',
           formantMode.root,
           status.formantMode.root
         ),
-        settingRow(
-          null,
-          'Energy heuristic finds /s/ and /z/ by their high-frequency energy. Word-gated looks only inside ' +
-            'transcribed words and needs transcription. Off skips it, which suits noisy or compressed recordings.',
-          sibilant.root,
-          status.sibilant.root
-        ),
+        settingRow(null, null, sibilant.root, status.sibilant.root),
         ui.readingPassage.root,
         transcription.root,
       ],
@@ -279,7 +262,6 @@ function refreshSummaries() {
     ui.readingPassage.isCustom() ? `${analysis} Reading passage Custom.` : analysis
   );
   rows.storage.setSummary(S.storageSummary(shown.usage, shown.unindexed));
-  rows.runtime.setSummary('Included with the app. Works offline.');
   rows.remote.setSummary(S.remoteSummary(!!ui.authKeyInput.value.trim(), state.authRequired));
   rows.layout.setSummary(layoutResetSummary());
   ui.layout.showOnline(online);
@@ -326,10 +308,8 @@ function syncControls() {
   if (ui.sibilantMethodSelect.value !== state.analysis.sibilant_method)
     ui.sibilantMethodSelect.value = state.analysis.sibilant_method;
   refreshSummaries();
-  showBackendWarning(
-    ui.backendWarning,
-    state.environment === 'http',
-    state.capabilities,
+  ui.showBackendStatus(
+    state.environment === 'http' ? state.capabilities : null,
     state.whisperBackend
   );
 }
@@ -398,7 +378,11 @@ async function load(call: number) {
     const deviceLoaded = state.environment === 'browser' ? loadDevice() : undefined;
     // The browser build reports speaker_similarity.references false until a control names an
     // enrolled reference for an analysis or Progress; the installed app omits it.
-    showReferences(cfg.capabilities?.speaker_similarity?.references !== false);
+    const speaker = cfg.capabilities?.speaker_similarity;
+    showReferences(
+      speaker?.references !== false,
+      speaker?.onnxruntime !== false && speaker?.model_present !== false
+    );
     state.supportedWhisperModels =
       Array.isArray(cfg.supported_models) && cfg.supported_models.length
         ? cfg.supported_models

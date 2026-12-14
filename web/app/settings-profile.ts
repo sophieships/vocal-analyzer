@@ -77,13 +77,7 @@ export function buildProfileSection(): HTMLElement {
       }),
       el('div', {
         class: 'va-card va-settings-profile__card',
-        children: [
-          profileHost,
-          el('p', {
-            class: 'va-caption',
-            text: 'A reference profile uses ranges from published voice research.',
-          }),
-        ],
+        children: [profileHost],
       }),
       bandsHost,
     ],
@@ -164,7 +158,10 @@ function renderProfiles() {
       rows: true,
       value: state.inputs.chosen ? state.inputs.profileKey : '',
       onChange: chooseProfile,
-      options: state.inputs.profiles.map(L.profileOption),
+      options: state.inputs.profiles.map((profile) => ({
+        value: profile.key,
+        label: profile.display_name,
+      })),
     })
   );
   if (hadFocus) profileHost.querySelector<HTMLElement>('[aria-checked="true"]')?.focus();
@@ -339,12 +336,9 @@ function resetBand(metric: BandMetric) {
 
 function trackingOnly(): HTMLElement[] {
   return [
-    el('p', {
-      class: 'va-body',
-      text: state.inputs.chosen
-        ? 'Tracking only has no bands to edit.'
-        : 'Pick a profile above to set your bands.',
-    }),
+    ...(state.inputs.chosen
+      ? []
+      : [el('p', { class: 'va-body', text: 'Pick a profile above to set your bands.' })]),
     ...METRICS.map((metric) => {
       const value = lastValue(metric);
       const unit = unitOf(metric);

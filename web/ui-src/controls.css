@@ -387,6 +387,7 @@
     border-color: transparent;
     background: none;
   }
+  .va-summary__line:empty,
   .va-summary__toggle[aria-expanded="true"] .va-summary__line {
     display: none;
   }

@@ -1,82 +1,88 @@
 # Settings and first run
 
-Specification for Settings (`#settings`) and first-run onboarding. Uses Design system tokens and components.
+Behavior and structure of Settings (`#settings`) and first-run onboarding. The wording lives in the code. A help line appears only where someone would otherwise choose wrongly or lose data.
 
-## Save model: auto-save, confirmed beside the control
-- Every control saves on commit: a switch, segment or radio on change, a band edge on drag end, key-up (400 ms settle) or field blur, an access key on paste. No Save button, no save bar, no "Check" buttons.
-- The status sits next to the control that caused it: "Saving…" (text.3, spinner), "Saved" (text.2, check, clears after a few seconds), "Didn't save." with Retry (error.ink). Invalid input never saves: the field shows the reason under it and says what is still in effect ("Not saved: your band is still 165–255 Hz", "Not saved: still 75–600 Hz"). The bands and the pitch search range validate the same way.
-- Partially saved (installed build writes config and preferences separately): shown on the group that spans both — "Profile saved; your bands didn't. Retry bands" — plus one error notice at the top of the section while anything is unsaved.
-- Creating things is an action, not a setting: "Add reference", "Export backup", "Download now".
+## Save model
 
-## Destructive actions: undo first, confirm only when undo can't exist
-- Act at once with the 8 s undo bar: reset to profile (the link becomes "Undo reset"; the reset is saved when the bar ends, or when you leave Settings or the page), Restore defaults in Analysis (names what you had), delete a speaker reference, delete stray files, remove an earlier analyzer, **Reset to the standard gauges** (Practice layout).
-- Confirm sheet, then undo: restoring a backup (the sheet says what is added and what is replaced; the undo bar after it removes what was added and puts your settings back).
+- Every control saves on commit: a switch, segment, radio or select on change; a band edge on drag end, 400 ms after the last arrow key, or on field change; the access key on field change. There is no Save button.
+- Each control shows its own status beside it: saving, saved (clears after a few seconds), or failed with Retry. A failed save puts back the stored value and names what is still in effect.
+- Invalid input does not save. The field keeps what was typed and gives the reason and the value in effect under it.
+- A load that finishes while a control is saving leaves that control on the value being saved.
 
-- No global "Reset to defaults".
+## Destructive actions
 
-## First run (4 screens, skippable, re-enterable)
-First run covers the whole page, with no header or tab bar: a top bar with the Brand mark, "Vocal Analyzer" and a Quiet "Skip setup" on steps 1–3, a Stepper of four static segments, and a sticky footer with the Primary "Continue" and, from step 2, a Quiet "Back"; every footer button is 44 px tall. Focus moves to each step's heading. It opens when the app starts with no goal profile chosen, except for someone on the old feminine default, whom the goal notice above the Recordings library asks instead, in a browser that skipped it before, and at the sample recording's address `#recordings/sample`, which opens the sample and leaves the profile unchosen.
-1. Choose a starting point. The lead says a reference profile "uses ranges from published voice research. It describes those ranges, not you". The four profiles are plain radio rows with nothing chosen; each caption names its pitch band ("Pitch band 145–175 Hz to start."), and the rows have no inline band-scale (Figma draws one). Continue reads "Choose a starting point to continue" and is disabled until one is chosen. **Skipping starts on tracking only, never on a silent feminine default.**
-2. How your band reads: two Standing band-scales against the chosen profile's pitch band (the midpoint fills the band; 15 Hz under it draws the distance line, captioned "15 Hz under your band: a line shows how far."). It says "the feminine reference you chose", not "your feminine profile". Tracking only reads "How your numbers read", with one rail and dot.
-3. Privacy, per build and page host (Voice and copy "Where audio goes"): the heading "Your voice stays on your computer" on a loopback host, "Your voice goes to the computer running Vocal Analyzer" on another host and "Your voice stays in this browser" in the browser version. The Privacy fact is the case's sentence for the voice. Kept reads "On this computer, in Vocal Analyzer's data folder, for your history", "On that computer, in Vocal Analyzer's data folder, for your history" and "In this browser, for later visits and offline use". Under the facts a Quiet "Read more" link opens the guide's privacy page (`/docs/privacy`) in a new tab. Continue here saves the profile through the call Settings' profile radio uses, which marks it chosen; a failed save stays on this step with Retry and what is in effect.
-4. Where to start: Practice live (Practice, ready and not recording), Analyze a recording (Recordings with its file picker open) or Open sample recording (the sample's reading, Recordings library), with no lead or note around them, then Back and "Go to Practice instead".
-Skip setup saves tracking only and opens Practice; this browser also remembers the skip, so a save that failed does not bring first run back. Re-entry: a Quiet Dense "Run first-time setup again" in the Your profile and bands header opens first run with the saved profile chosen; Skip there keeps the profile and returns to Settings. Settings says only that a reference profile "uses ranges from published voice research", under Profile; the rest of the sentence is first run's.
+- **Undo bar, no confirmation:** resetting a band to its profile, deleting a speaker reference, resetting the Practice layout, deleting stray files and removing an earlier package. The page changes at once. The write is sent when the 8 s bar ends, when another such action takes the bar, or when the person leaves Settings or the page.
+- **Confirm sheet, then undo:** restoring a backup.
 
 ## Targets
-- The profile is a radio group of four, not a select.
-- Each band is edited on the band-scale itself: two ink handles (44 px hit, arrow keys ±1 step, Shift ±10) plus two number fields. The scale is fixed while editing (pitch 80–320 Hz, resonance 900–1500 Hz or 11.5–19.5 cm, expressiveness 0–10 ST). The last recording's dot is drawn on it, so the editor is its own live preview, with one sentence saying where that recording sits.
-- A custom band shows the profile's band as an outline; "Reset to profile" appears.
-- Switching profile keeps custom bands: each one stays on top of the new profile. Nothing is replaced, so the switch has no undo bar.
-- Until a profile is chosen, none of the four is selected and the bands read as tracking only, with "Pick a profile above to set your bands."
-- Each editor's caption names where the band comes from: "From your reference profile." or "Custom, from your reference profile.". The last recording's sentence uses the shared status phrase: "Your last recording, 150 Hz, sits 15 Hz under your band."
-- Resonance edits in whichever unit Display uses; in cm the scale runs short to long.
-- Tracking only shows the three measurements as dots on rails with "No band", and no editors.
+
+- The profile is a radio group of four. Until one is chosen, none is selected, the bands read as tracking only, and a line asks for a choice.
+- Pitch, resonance and expressiveness each have a band editor: a scale with two handles (44 px hit area; arrow keys move one step, Shift ten) and two number fields. The scale is fixed: pitch 80–320 Hz, resonance 900–1500 Hz (11.5–19.5 cm when Display shows cm), expressiveness 0–10 ST.
+- The last recording's value is drawn on the scale, with a sentence placing it against the band.
+- A custom band shows the profile's band as an outline and offers a reset. A band narrower than one semitone saves and shows a note.
+- Switching profile keeps custom bands on top of the new profile.
+- Tracking only shows the three measurements on rails, without bands or editors.
+
+## More settings
+
+Sections, in order, and the build that has them:
+
+| Section | Build | Holds |
+| --- | --- | --- |
+| Display | both | Resonance unit, where the timeline opens, appearance |
+| Analysis defaults | both | Pitch range, formant mode, sibilant analysis, reading passage; installed app only: Transcription and Speaker references |
+| Storage and backup | browser | Storage use and persistence, export and restore, stray files when there are any |
+| Analyzer | browser | The optional speaker similarity model, and removal of packages from earlier releases |
+| Remote access | installed | Access key |
+| Layout and setup | both | Practice reminder, Practice layout reset |
+| Help, Privacy | both | Links to the guide, in a new tab |
+| Benchmarks | installed | Link to `#benchmarks` |
+
+A section the build lacks is hidden together with its index entry.
+
+- **Desktop:** every section is open beside a sticky 200 px index. A section entry scrolls to its section and is marked current; the mark follows presses only. From 1600 px the sections sit in two columns under Profile and bands, and each row keeps a 34rem text column.
+- **Appearance** shares the header theme toggle's store, so each shows the other's change. System follows the device.
+- **Transcription:** a backend that is not installed is disabled and marked. A saved backend that is no longer installed stays selected, with a warning. With no backend installed, a sentence replaces the controls. Word-gated sibilant analysis is offered only when a backend is installed or it is already the saved choice.
+- **Speaker references:** without the speaker similarity package and model, a sentence replaces the form and enrolled references stay listed. The browser version hides the group while its capability report says no control can use a reference, and keeps stored references.
+- **Reading passage:** Custom shows a text field of up to 500 characters. Blank text uses the standard passage. Choosing Standard keeps the custom text.
 
 ## Phone hierarchy
-On a phone, Settings is the right-hand tab of the tab bar (Practice · Recordings · Progress · Settings, App shell §6) and opens as a full-height sheet: title, one sentence about saving, then Profile and bands fully open (the focal section). Everything else sits under "More settings" as a list of summary rows ("Display — Resonance in Hz.") that open in place; an opened row becomes a plain section heading, so there is never a card inside a card. The last three rows are Help, Privacy and Benchmarks; the desktop Settings index lists the same three, and the app has no footer (the maintainer, 2026-10-24). The jump-chip row was removed.
 
-## More settings (as built)
-- **Sections**, in this order: Display, Analysis defaults, Storage and backup, Analyzer, Remote access, Layout and setup, then the Help, Privacy and Benchmarks rows. A section that does not apply to the build is hidden, with its index entry: Storage and backup and Analyzer are the browser version's (the installed app's backup export has no Settings control yet, so it has no Storage and backup section); Remote access and Benchmarks are the installed app's. Figma's single "Storage and runtime" row is two sections.
-- **Where the older sections went:** Transcription (Whisper backend and model) is a group inside Analysis defaults, shown in the installed app only; Speaker references is a group inside Analysis defaults in the installed app; the browser build hides it while its capability report says `speaker_similarity.references` is false, because no browser control names a reference yet, and keeps the stored references. Analyzer describes offline analysis and lists the speaker similarity model the release publishes (Install, Cancel, Remove, its download size and whether this browser can use it), then removal-only rows for packages an earlier release installed. The practice reminder and the layout reset are in Layout and setup.
-- **Reading passage** in Analysis defaults offers Standard or Custom in both builds. Custom shows a multiline field that saves on change up to 500 characters. Blank text uses the standard passage. Standard hides the field and keeps its text. Web preferences store the choice and text together.
-- **Phone:** each section is a Summary row, closed on every visit: the section title, one sentence naming its current values, and a chevron-down, on a card at least 44 px tall. Pressing it opens the section under it, and the row becomes the plain heading (no card edge, no sentence, the chevron turned up); pressing the heading closes the section again. Help, Privacy and Benchmarks are the same rows with a chevron-right that lead away (Help and Privacy open the guide in a new tab). The sentences: Display "Resonance in Hz."; Analysis defaults "Standard for new recordings." or the values that differ from a fresh install ("Pitch range 90–450 Hz. Formant mode Whole recording. Sibilant analysis Off."); Storage and backup "204 MB used. Not persistent yet." plus any stored files without an entry; Analyzer "Included with the app. Works offline."; Remote access whether the server needs a key and whether this device holds one; Layout and setup "Practice shows the standard gauges." or "Practice shows your own choice of gauges."; Help "Recording tips, what each measurement means, and your data."; Privacy "Where your recordings are kept, what the app downloads, and who can open them."
-- **Desktop:** a 200 px index column, sticky, beside the sections, which are all open under plain headings. Its entries are Profile and bands plus the sections the build has, then Help, Privacy and Benchmarks. A section entry is a button that scrolls its section into view and marks itself current (`aria-current`), because the app's routes are hashes and an in-page anchor would leave Settings; Help, Privacy and Benchmarks are links. The current entry follows presses only, never the scroll position. The page takes the content area's full width; from 1600 px the sections sit in two columns under Profile and bands, and each row keeps its 34rem text column (the maintainer, 1 Nov 2026).
-- **Loading:** on each visit, the Skeleton (a row, three Standing placeholders, then two rows, announced once as "Loading Settings") stands in for Settings until the saved values and last recording lookup settle. Only the current visit can populate the editors. If the recording lookup fails, the bands appear without a dot. On failure, the skeleton clears and "Settings load failed" appears with Try again and the application error code when one is available. Settings controls stay hidden until the saved values load.
-- **Offline (browser version):** the app-level offline notice applies (System states); within Settings, the Help and Privacy rows read "The user guide opens once you're back online.".
-- **Save errors:** each control saves and fails on its own, beside the control (Save model above). Resetting the Practice layout says "Didn't save." with Retry and "Your layout is unchanged."
-- **Controls not redesigned yet:** the reminder's frequency, day and time inputs, the access-key field and the reference form's name keep their current controls until a text Field ships. The reference form chooses its audio with a Secondary "Choose audio file" button over the visually hidden native file input, which keeps its label; once a file is chosen its name sits beside the button in caption type, text.2. The analysis defaults use the Select and number Field; the pitch range is two Fields ("Pitch floor", "Pitch ceiling") whose error shows under the field you changed.
+- Profile and bands is fully open. Every other section is a Summary row, closed on each visit, under a More settings heading.
+- A Summary row is at least 44 px tall and shows the section title and, where the section has values to report, one sentence naming them. Analyzer, Help, Privacy and Benchmarks show the title alone.
+- Pressing a row opens its section in place and turns the row into a plain heading; pressing it again closes the section. Help, Privacy and Benchmarks lead away.
 
-## Display
-- No lead: the section title says what it holds. On a phone it opens in place from its Summary row and holds the same controls as on a desktop.
-- **Resonance unit** is a Segmented control [Hz | cm] ("The same measurement in two units."); **Timeline opens at** [Phrase | Full recording], with no help line; both save to `display` in the preferences.
-- **Appearance** [System | Dark | Light], with no help line, writes the header theme toggle's store (stored in this browser): System forgets the saved theme and follows the device as it changes, and the header toggle saves Dark or Light, or System when it switches to the device's own theme, which Appearance then shows.
-- Each control saves on commit with its status beside it; a failed save puts the control back and says what is still in effect ("Studio is still off for this page.", "Resonance still shows in Hz.").
+## Loading, failure and offline
 
-## Storage and backup (browser version)
-- **Storage use** help: "Recordings, results and downloads are stored in this browser." The status beside it says whether storage is persistent and, while it is not, that the browser can delete recordings when the device runs low on space; the limit is stated there only.
-- Lead under the backup actions: "Export saves your recordings, results, settings and practice records in one .vab file. Restore adds what is missing on this device and replaces your settings with the backup's."
-- **Export backup** downloads the file and says its size. **Restore backup** is the one restore action: it opens the file picker, and the chosen file is checked first ("Checking old-phone.vab…") with nothing written, and the line clears when the sheet opens.
-- A missing reading does not prevent export of the recording. If a recording's audio file is missing, export stops and names the recording. The app does not download an incomplete backup.
-- **Confirm sheet** "Restore this backup?", from that check (the dry run): what it adds ("Adds 2 recordings and 1 practice record."), what it skips ("Skips 1 recording already on this device or deleted here."), what it replaces ("Replaces your bands with the backup's.", "Replaces these with the backup's: your bands and your profile.", or "Replaces none of your settings."), then "Undo takes it back right after." Buttons Cancel (focused) and Restore (Secondary, as Core components's Confirm sheet). Cancel says "Nothing was restored."
-- **Restore** says "Restoring old-phone.vab…", then "Restored 2 recordings and 1 practice record. Replaced your bands and your profile.", and every surface reads the restored preferences and settings at once. The undo bar "Restored old-phone.vab" follows for 8 s; the restore is already written, so the bar ending or leaving Settings keeps it. Undo is available for 60 s after the restore is written, and the bar shows for 8 s of that.
-- **Undo** says "Undid the restore. Removed 2 recordings and 1 practice record. Put back your bands." and, for a section or setting changed after the restore, "Kept your profile, changed after the restore." A file that is not a backup, a damaged one or a full disk says "Restore failed:" with the reason, and nothing changes.
-- If an imported analysis finishes and replaces a recording already on this device, Undo keeps its replacement, including the edited words, Practice link and local goal references.
-- The names the sheet uses, in the page's words: display choices, Practice layout, Practice feedback, bands, profile, pitch range, formant mode, sibilant analysis. Whether classifications show is restored without being named, because this version has no control for it and shows nothing it changes (the maintainer, 1 Nov 2026).
+- A skeleton stands in for Settings until the saved values and the last recording have been read. Only the latest visit's load draws.
+- If the recording lookup fails, the bands appear without the last recording.
+- If the saved values cannot be read, a notice with Try again and the error code, when there is one, replaces every control, so no fallback value can be saved over a stored one.
+- Offline, the Help and Privacy rows on a phone say when the guide can open again.
 
-## Analyzer (browser version)
-- The analyzer is included and works offline. Only the optional speaker similarity package offers Install. Startup removes obsolete analyzer packages when no tab holds a lease.
-- A failed install says "The download failed. Press Retry to try again.", or "This browser has no room for the download. Free some space, then press Retry." when the browser's storage is full, and Install becomes Retry. The installer's own message goes to the browser console.
+## Storage and backup
 
-## Copy rules applied
-Every help line is one sentence a non-specialist understands; system words ("surface", "formant dispersion", "population ranges", "Spectral and sibilants", "/s/") were replaced. Citations, environment variables, CLI flags and raw model names stay in the docs. Whisper models get friendly names with their size (Fastest 75 MB, Quick 142 MB, Balanced 466 MB, Most accurate 1.5 GB).
+- While storage is not persistent, the page says the browser can delete recordings, and offers to request persistence where the browser supports it.
+- Export includes a recording that has no reading. If a recording's audio is missing, export stops, names the recording and downloads nothing.
+- Restore checks the chosen file first and writes nothing. The confirm sheet then lists what will be added, what is skipped as already here or deleted here, and which settings are replaced. Cancel has focus.
+- After a restore, every surface reads the restored preferences and settings at once. The restore is already written when its undo bar shows, so the bar ending keeps it.
+- Undo is accepted for 60 s after the restore, and the bar shows for 8 s of that. It removes what was added and puts back what was replaced, except a setting changed since the restore, which it keeps and names.
+- A file that is not a backup, is damaged or does not fit changes nothing, and the page gives the reason.
+- Archive validation, the restore journal, crash recovery and the full undo rules are in [`web/app/storage/BACKUP.md`](../../../web/app/storage/BACKUP.md).
 
-## Restore journal and undo implementation
+## Analyzer
 
-Installed and browser backup archive validation, `last-restore` journaling, startup rollback of interrupted restores, `?dry_run=true`, and the 60-second undo contract are specified in [`web/app/storage/BACKUP.md`](../../../web/app/storage/BACKUP.md).
+- The analyzer ships with the browser version. Only the speaker similarity model is installed separately: Install shows progress, can be canceled, and offers Retry after a failure unless the browser cannot run it.
+- Packages from earlier releases can only be removed.
 
-## Remaining open items
+## First run
 
-- Supported min/max pitch search range bounds are not yet surfaced in inline field help; empty fields and ceilings at or below the floor are validated inline.
+Four steps that cover the page, with Skip setup on the first three and a step indicator. Focus moves to each step's heading.
 
-## Icons added beyond the initial 14 (Lucide; full set in Design system §5)
-check, x, loader-circle, chevron-down, lock, laptop, folder, database, smartphone, info.
+It opens when the app starts with no goal profile chosen, except in a browser that skipped it before, at `#recordings/sample`, and for someone still on the old feminine default, whom a notice in Recordings asks instead.
+
+1. **Starting point.** The four profiles, each with its starting pitch band, and nothing chosen. Continue stays disabled until one is.
+2. **How the band reads.** Two example recordings against the chosen pitch band, or one without a band for tracking only.
+3. **Privacy.** Where audio goes for this build and host ([Voice and copy](DESIGN-VOICE.md#where-audio-goes)), with a link to the guide's privacy page. Continue saves the profile and marks it chosen; a failed save stays on this step with Retry.
+4. **Where to start.** Practice, Recordings with its file picker open, or the sample recording.
+
+Skip saves tracking only, remembers the skip in this browser and opens Practice. Settings can run setup again with the saved profile chosen; skipping then keeps the profile and returns to Settings.

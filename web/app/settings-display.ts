@@ -41,12 +41,7 @@ export function buildDisplaySection(refresh: () => void): Node[] {
     el('div', {
       class: 'va-card va-settings-display',
       children: [
-        settingRow(
-          'Resonance unit',
-          'The same measurement in two units.',
-          unitHost,
-          status.unit.root
-        ),
+        settingRow('Resonance unit', null, unitHost, status.unit.root),
         settingRow('Timeline opens at', null, zoomHost, status.zoom.root),
         settingRow('Appearance', null, appearanceHost, status.appearance.root),
       ],

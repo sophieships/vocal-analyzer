@@ -115,16 +115,12 @@ def test_on_a_phone_each_section_opens_in_place_from_its_summary_row(
         "Display": "Resonance in Hz.",
         "Analysis defaults": "Standard for new recordings.",
         "Storage and backup": "Checking storage use…",
-        "Analyzer": "Included with the app. Works offline.",
+        "Analyzer": "",
         "Remote access": "This server needs no key.",
         "Layout and setup": "Practice shows the standard gauges.",
-        "Help": "Recording tips, what each measurement means, and your data.",
-        "Privacy": (
-            "Where your recordings are kept, what the app downloads, and who can open them."
-        ),
-        "Benchmarks": (
-            "How the analyzer's measurements compare with recordings whose values are known."
-        ),
+        "Help": "",
+        "Privacy": "",
+        "Benchmarks": "",
     }
     assert [s["title"] for s in rendered["sections"]] == [
         "Display",
@@ -168,18 +164,16 @@ def test_the_summaries_name_changed_values_and_follow_a_layout_reset(
     assert rendered["summaries"]["Layout and setup"] == "Practice shows the standard gauges."
 
 
-def test_the_browser_summaries_name_storage_use_and_the_runtime(more: dict[str, dict]) -> None:
+def test_the_browser_summary_names_storage_use_and_stray_files(more: dict[str, dict]) -> None:
     rendered = more["phone_browser_device"]
     loaded = rendered["snaps"]["loaded"]["summaries"]
     assert loaded["Storage and backup"] == (
         "42 MB used. Not persistent yet. 2 stored files without an entry."
     )
-    assert loaded["Analyzer"] == "Included with the app. Works offline."
     assert rendered["trailingLinks"] == ["Help", "Privacy"]
-    # The device steps then deleted the stray files and removed the runtime; the last storage
-    # reading, after the import, is best-effort again.
+    # The device steps then deleted the stray files; the last storage reading, after the import,
+    # is best-effort again.
     assert rendered["summaries"]["Storage and backup"] == ("42 MB used. Not persistent yet.")
-    assert rendered["summaries"]["Analyzer"] == ("Included with the app. Works offline.")
 
 
 def test_offline_the_help_and_privacy_rows_say_the_guide_waits_for_a_connection(

@@ -112,7 +112,7 @@ export function buildDeviceSections(afterRestore: () => Promise<unknown>, change
   const storage = [
     settingRow(
       'Storage use',
-      'Recordings, results and downloads are stored in this browser.',
+      null,
       el('div', {
         class: 'va-setting__stack',
         children: [
@@ -124,8 +124,7 @@ export function buildDeviceSections(afterRestore: () => Promise<unknown>, change
     ),
     settingRow(
       'Backup',
-      'Export saves your recordings, results, settings and practice records in one .vab file. ' +
-        "Restore adds what is missing on this device and replaces your settings with the backup's.",
+      null,
       el('div', {
         class: 'va-setting__stack',
         children: [
@@ -141,10 +140,7 @@ export function buildDeviceSections(afterRestore: () => Promise<unknown>, change
     deviceUi.unindexedRow,
   ];
   const runtime = [
-    el('p', {
-      class: 'va-caption',
-      text: 'The analyzer is included and works offline. Speaker similarity requires an optional download.',
-    }),
+    el('p', { class: 'va-caption', text: 'The analyzer is included and works offline.' }),
     deviceUi.packages,
   ];
   return { storage, runtime };
@@ -389,10 +385,9 @@ function renderPackages() {
             onChange: changed,
           });
           statusRead.push(controls.ready);
-          row.append(
-            controls.element,
-            el('p', { class: 'va-caption', text: DL.otherPackageHelp(manifest) })
-          );
+          row.append(controls.element);
+          if (manifest)
+            row.append(el('p', { class: 'va-caption', text: DL.otherPackageHelp(manifest) }));
           deviceUi.packages.appendChild(row);
         });
       // Settings is shown once each package's status line is filled in (settings.ts activate).
