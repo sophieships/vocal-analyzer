@@ -117,7 +117,7 @@
       },
       {
         "family": "Spectral & sibilants",
-        "is_family_default": true,
+        "is_family_default": false,
         "key": "alpha_ratio"
       },
       {
@@ -132,7 +132,7 @@
       },
       {
         "family": "Spectral & sibilants",
-        "is_family_default": false,
+        "is_family_default": true,
         "key": "sibilant_cog"
       },
       {
@@ -539,40 +539,18 @@
     ]
   },
   "docs_links": {
-    "alpha_ratio": "/docs/spectral#alpha-ratio",
     "cpps_db": "/docs/quality#cpps",
-    "duration_seconds": "/docs/recording#accepted-files",
     "f0": "/docs/pitch#median-f0",
-    "f0_distribution": "/docs/pitch#distribution",
-    "f0_tilt_coherence": "/docs/pitch#f0-tilt-coherence",
-    "f1_median": "/docs/resonance#formant-medians",
-    "f2_median": "/docs/resonance#formant-medians",
-    "f3_median": "/docs/resonance#formant-medians",
-    "f4_median": "/docs/resonance#formant-medians",
-    "formant_ceiling_hz": "/docs/resonance#formant-search-limit",
     "formant_dispersion": "/docs/resonance#formant-dispersion",
-    "hammarberg_index": "/docs/spectral#hammarberg",
     "hnr_db": "/docs/quality#hnr-clarity",
-    "jitter_local": "/docs/quality#jitter-shimmer",
-    "num_voiced_frames": "/docs/pitch#voiced",
-    "per_vowel_coverage": "/docs/resonance#per-vowel-coverage",
-    "percentage_voiced": "/docs/pitch#voiced",
-    "pitch_dynamism_quotient": "/docs/pitch#relative-pitch-variation",
     "pitch_expressiveness": "/docs/pitch#expressiveness",
     "pitch_range": "/docs/pitch#pitch-range",
     "resonance_f1_f3": "/docs/resonance#resonance-f1f3",
     "resonance_scale": "/docs/resonance#resonance-scale",
-    "sample_rate": "/docs/recording#accepted-files",
-    "shimmer_local": "/docs/quality#jitter-shimmer",
-    "sibilant_cog": "/docs/spectral#sibilant-cog",
-    "sibilant_kurtosis": "/docs/spectral#sibilant-kurtosis",
-    "sibilant_skewness": "/docs/spectral#sibilant-skewness",
-    "sibilant_spread": "/docs/spectral#sibilant-spread",
-    "speaker_similarity": "/docs/speaker-similarity",
-    "spectral_slope": "/docs/spectral#spectral-slope",
+    "sibilant_cog": "/docs/quality#sibilant-cog",
+    "speaker_similarity": "/docs/quality#speaker-similarity",
     "voice_quality": "/docs/quality#voice-quality-h1",
-    "voice_quality_perception": "/docs/quality#voice-quality-estimated",
-    "vtl_cm": "/docs/resonance#apparent-tract-length"
+    "voice_quality_perception": "/docs/quality#voice-quality-estimated"
   },
   "evidence": {
     "metrics": [
@@ -1547,8 +1525,8 @@
     "pitch_expressiveness": "How much your pitch moves while you speak, in semitones. Every reference profile starts with the same band, because expressiveness has no masculine or feminine range; you can change it in Settings.",
     "pitch_range": "The gap in Hz between the 5th and 95th percentiles of voiced pitch, covering the middle 90% of detected pitch values.",
     "pitch_range_v1": "The gap in Hz between the lowest and highest voiced pitches.",
-    "resonance_f1_f3": "How bright or dark your voice sounds from half the spacing between your first three formants (F1 to F3). Shown on the live gauge in Practice, on the Timeline and Compare resonance lanes and on saved-take cards; it omits F4 and can differ from a saved recording's whole-recording resonance.",
-    "resonance_scale": "Overall vocal-tract brightness across varied connected speech, expressed as a dimensionless ratio (1.00\u00d7 is the training mean; higher is brighter, lower is darker). Withheld on sustained vowels, recordings under 3 seconds of voiced speech, or audio below 16 kHz. It is never converted to formant dispersion (Hz) or tract length (cm).",
+    "resonance_f1_f3": "How bright or dark your voice sounds, from half the spacing between your first and third formants. It leaves out the fourth formant, so it can differ from a recording's resonance.",
+    "resonance_scale": "How bright or dark your voice sounds across connected speech. 1.00\u00d7 is an average speaker and higher is brighter. This measurement is experimental.",
     "sample_rate": "The recording's sample rate in Hz.",
     "shimmer_local": "How much the loudness of each vibration differs from the next, as a percentage. It rises with noise and pitch-tracking errors, so read it as a description of this recording.",
     "sibilant_cog": "The average frequency of the hiss in /s/-like sounds. Higher sounds sharper.",

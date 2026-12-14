@@ -4,7 +4,7 @@
 import * as L from './settings-logic';
 import { el } from './shared/dom-helpers';
 import type { Contracts } from './application/contracts';
-import { evidence, docs_links as docsLinks } from './application/catalog.json';
+import { docs_links as docsLinks } from './application/catalog.json';
 import { effectiveBand } from './application/targets';
 import { bandReading } from './band-status';
 import { bandEditor } from './components/band-editor';
@@ -250,11 +250,9 @@ function editorFor(metric: BandMetric): HTMLElement {
     onExplain: (opener) =>
       openExplainSheet(
         {
-          key: metric.catalogKey,
           name: metric.name,
           hue: metric.key,
           explanation: metric.explanation,
-          evidence,
           readMore: (docsLinks as Record<string, string>)[metric.catalogKey] ?? null,
         },
         opener

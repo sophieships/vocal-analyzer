@@ -87,6 +87,7 @@ def studio_runs(tmp_path_factory: pytest.TempPathFactory) -> dict:
         {
             "resonance": None,
             "readMore": None,
+            "guideLinks": None,
             "recordingQuality": reports,
             "lowConfidence": None,
             "measured": None,
@@ -162,7 +163,7 @@ def test_all_measurements_opens_in_place_and_back_returns_to_the_reading(
             "rows": [["Pitch range", "9 ST"]],
         },
         {"name": "Resonance", "scales": ["formant_dispersion"], "rows": []},
-        {"name": "Weight & quality", "scales": [], "rows": [["HNR", "18 dB"]]},
+        {"name": "Weight & quality", "scales": [], "rows": [["HNR, clarity", "18 dB"]]},
     ]
     assert out["closed"]["hidden"] is True
     assert out["closed"]["dashboard"] is False
@@ -208,8 +209,7 @@ def test_metric_explanations_link_to_the_user_guide(studio_runs: dict) -> None:
 
     The links arrive after a take is on screen (application.getDocsLinks), and
     Studio re-renders the take with them. A metric the guide has no page for
-    keeps its explanation without a link; the merged jitter / shimmer cell
-    uses jitter's page.
+    keeps its explanation without a link.
     """
     cells = {cell["explain"]: cell for cell in studio_runs["readMore"]}
 
@@ -219,57 +219,56 @@ def test_metric_explanations_link_to_the_user_guide(studio_runs: dict) -> None:
     assert pitch["text"] == (
         "How high or low your voice sits, as the middle of your speaking pitch across a recording."
     )
-    assert pitch["evidence"] == "Evidence: Externally anchored"
-    assert pitch["lit"] == ["externally anchored"]
     assert pitch["closed"] is True
     assert pitch["focusBack"] is True
     assert pitch["links"] == [
         {"text": "Read more", "href": "/docs/pitch#median-f0", "target": "_blank"}
-    ]
-    assert cells["Explain Local jitter / local shimmer"]["links"] == [
-        {
-            "text": "Read more",
-            "href": "/docs/voice-quality#perturbation-measures",
-            "target": "_blank",
-        }
     ]
     no_page = cells["Explain Pitch range"]
     assert no_page["text"] == "Pitch range explained."
     assert no_page["links"] == []
 
 
-def test_saved_length_uses_the_current_label_and_explanation(studio_runs: dict) -> None:
-    length = next(
-        cell
-        for cell in studio_runs["readMore"]
-        if cell["explain"] == "Explain Apparent tract length"
-    )
-    assert length["cell"] == ["Apparent tract length", "17.50 cm", "Derived from dispersion"]
-    assert length["title"] == "Apparent tract length"
-    assert "idealized tube with the same formant spacing" in length["text"]
-    assert length["links"] == [
-        {"text": "Read more", "href": "/docs/resonance#apparent-tract-length", "target": "_blank"}
+def test_all_measurements_rows_each_link_to_their_guide_section(studio_runs: dict) -> None:
+    assert studio_runs["guideLinks"][:4] == [
+        [
+            "Pitch",
+            [
+                ["f0", "/docs/pitch#median-f0"],
+                ["pitch_expressiveness", "/docs/pitch#expressiveness"],
+                ["pitch_range", "/docs/pitch#pitch-range"],
+            ],
+        ],
+        [
+            "Resonance",
+            [
+                ["formant_dispersion", "/docs/resonance#formant-dispersion"],
+                ["resonance_scale", "/docs/resonance#resonance-scale"],
+            ],
+        ],
+        [
+            "Weight & quality",
+            [
+                ["hnr_db", "/docs/quality#hnr-clarity"],
+                ["cpps_db", "/docs/quality#cpps"],
+                ["voice_quality", "/docs/quality#voice-quality-h1"],
+                ["voice_quality_perception", "/docs/quality#voice-quality-estimated"],
+                ["speaker_similarity", "/docs/quality#speaker-similarity"],
+            ],
+        ],
+        ["Spectral & sibilants", [["sibilant_cog", "/docs/quality#sibilant-cog"]]],
     ]
 
 
 def test_rating_cell_shows_its_value_and_its_sheet_says_what_it_is(studio_runs: dict) -> None:
     """The voice-quality rating's cell is its label and value with no caption under it
-    (STUDIO.md revision 2); the explain sheet carries the explanation and the evidence
-    tier's plain sentence."""
+    (STUDIO.md revision 2); the explain sheet carries the explanation."""
     cells = {cell["explain"]: cell for cell in studio_runs["readMore"]}
 
     rating = cells["Explain Voice-quality perception (PVQD)"]
     assert rating["cell"] == ["Voice quality, estimated", "severity 23.4 / 100"]
     assert rating["text"] == (
         "Voice-quality perception (PVQD) explained. Typically off by about 9 points."
-    )
-    assert rating["evidence"] == "Evidence: Externally validated perception"
-    assert rating["evidenceSentence"] == (
-        "A predicted listener rating, checked against expert ratings of recorded voices."
-    )
-    pitch = cells["Explain pitch"]
-    assert pitch["evidenceSentence"] == (
-        "Compared with reference measurements from outside the project."
     )
 
 

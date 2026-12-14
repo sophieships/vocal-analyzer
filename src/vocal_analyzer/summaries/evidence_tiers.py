@@ -1,4 +1,4 @@
-"""Canonical evidence tiers shared by display, benchmark reports and docs.
+"""Canonical evidence tiers shared by display and benchmark reports.
 
 Jitter/shimmer have frozen independent openSMILE eGeMAPSv02 comparator
 exports for synthetic gold-standard rows (cross-tool acoustic agreement only).
@@ -9,8 +9,7 @@ reproducibility references, not independent measurements. PVQD perception is
 PVQD-internal speaker-grouped held-out evidence, not cross-corpus validation.
 """
 
-# What each tier means, in the words the explain sheet and the user guide show a learner.
-# The guide renders each description as ``{{ evidence_<tier with underscores> }}``.
+# What each tier means, in plain words.
 EVIDENCE_TIER_DEFINITIONS: dict[str, dict[str, str]] = {
     "externally anchored": {
         "label": "Externally anchored",

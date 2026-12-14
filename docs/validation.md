@@ -248,11 +248,12 @@ finds a difference but either setup token is missing, the result is
 
 ## Runtime evidence status
 
-The API and dashboard surface these tiers per metric in completed analysis
-payloads as `evidence_status`. This is separate from per-recording
-`metric_evidence` confidence: confidence describes whether a measurement in a
-specific recording is degraded, while `evidence_status` describes the
-benchmark or documentation support behind the metric family.
+The API returns these tiers per metric in completed analysis payloads as
+`evidence_status`; the web app does not show them on a saved recording. This is
+separate from per-recording `metric_evidence` confidence: confidence describes
+whether a measurement in a specific recording is degraded, while
+`evidence_status` describes the benchmark or documentation support behind the
+metric family.
 
 Saved pitch stays visible. Estimated SNR below 30 dB or clipping on at
 least 0.1% of samples lowers confidence to moderate. Both together lower it

@@ -114,7 +114,7 @@ _FAMILY_DEFAULT_KEYS: Final[dict[MetricFamily, str]] = {
     MetricFamily.PITCH: "f0",
     MetricFamily.RESONANCE: "formant_dispersion",
     MetricFamily.WEIGHT_QUALITY: "hnr_db",
-    MetricFamily.SPECTRAL: "alpha_ratio",
+    MetricFamily.SPECTRAL: "sibilant_cog",
 }
 
 # Import-time guards: a default must be a real tagged key in its own family,

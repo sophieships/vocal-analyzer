@@ -39,15 +39,14 @@ test('the live resonance gauge names itself Experimental beside its name; pitch 
   assert.deepEqual(nameRow('pitch'), ['Pitch']);
 });
 
-test("the resonance gauge's Explain names the same tier as its chip and describes the live estimate", async (t) => {
+test("the resonance gauge's Explain describes the live estimate and links to its guide section", async (t) => {
   const { doc } = await setup(t);
   doc.querySelector('.va-practice__gauge[data-metric="resonance"] .va-explain').click();
   const sheet = doc.querySelector('.va-explain-sheet');
   assert.equal(sheet.querySelector('.va-sheet__title').textContent, 'Resonance (F1–F3)');
-  assert.equal(sheet.querySelector('.va-evidence__label').textContent, 'Evidence: Experimental');
   assert.match(
     sheet.querySelector('.va-sheet__body').textContent,
-    /^How bright or dark your voice sounds from half the spacing between your first three formants/
+    /^How bright or dark your voice sounds, from half the spacing between your first and third formants/
   );
   assert.equal(
     sheet.querySelector('.va-explain-sheet__links a').getAttribute('href'),
