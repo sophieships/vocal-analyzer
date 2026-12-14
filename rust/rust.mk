@@ -20,11 +20,12 @@ RUST_LIB_LINTS := -D warnings -F unfulfilled_lint_expectations \
 .PHONY: rust-check
 rust-check: ## Check Rust formatting, run Clippy with warnings denied (native and wasm32) and run the Rust tests
 	cd rust && cargo fmt --all --check
-	cd rust && cargo clippy --locked --workspace --all-targets -- -D warnings
-	cd rust && cargo clippy --locked --workspace --lib --no-deps -- $(RUST_LIB_LINTS)
+	cd rust && cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
+	cd rust && cargo clippy --locked --workspace --all-features --lib --no-deps -- $(RUST_LIB_LINTS)
 	cd rust && cargo clippy --locked -p vocal-core -p vocal-core-wasm --lib --no-deps \
 		--target wasm32-unknown-unknown -- $(RUST_LIB_LINTS)
 	cd rust && cargo test --locked --workspace
+	cd rust && cargo test --locked -p vocal-core --features resonance-replay --lib --test resonance_snapshot replay
 
 .PHONY: rust-wasm
 rust-wasm: ## Build the WebAssembly core (vocal_core_wasm.wasm under CARGO_TARGET_DIR)

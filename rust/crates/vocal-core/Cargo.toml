@@ -8,6 +8,17 @@ license.workspace = true
 publish.workspace = true
 include = ["src/**", "tests/**", "assets/pvqd_voice_quality_v4.json"]
 
+[features]
+resonance-replay = []
+
+[[example]]
+name = "contrast"
+required-features = ["resonance-replay"]
+
+[[example]]
+name = "speech_scale"
+required-features = ["resonance-replay"]
+
 [dependencies]
 libm.workspace = true
 # Pin the frame header API shared with nanomp3. Disable wide for scalar native/WASM parity.

@@ -10,8 +10,8 @@ pub mod calibration;
 
 use crate::json::{Json, object};
 use crate::resonance_scale::{
-    FLOOR_DB, MAX_HARMONICS, MAX_SHIFT, MIN_HARMONICS, N_BINS, N_FFT, NUM_SHIFTS, argmin,
-    curve_shape, du, harmonic_spectrum, harmonic_window, u0,
+    FLOOR_DB, MAX_HARMONICS, MAX_SHIFT, MIN_HARMONICS, N_BINS, N_FFT, NUM_SHIFTS, du,
+    harmonic_spectrum, harmonic_window, u0,
 };
 use crate::rounding::python_round;
 
@@ -21,13 +21,6 @@ pub const SNAPSHOT_MAX_SUPPORT_DIST_BINS: f64 = 1.5;
 pub const SNAPSHOT_MIN_SUPPORTED: usize = 5;
 pub const SNAPSHOT_MIN_LOW_SUPPORTED: usize = 2;
 pub const SNAPSHOT_HOP_S: f64 = 0.020;
-
-/// Rust replay controls. The live bindings retain per-shift support and unweighted calibration.
-#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
-pub struct SnapshotAblation {
-    pub common_support: bool,
-    pub weighted_tilt: bool,
-}
 
 /// Peak-snapped harmonic frequencies and relative levels for one voiced frame.
 #[derive(Debug, Clone, PartialEq)]
@@ -265,17 +258,25 @@ impl SnapshotMatch {
 
 /// Match one frame's peak-snapped harmonics against `snapshot` using `1/f_k` weighting <= 4.2 kHz.
 pub fn match_harmonics(obs: &PeakHarmonics, snapshot: &PersonalSnapshot) -> SnapshotMatch {
-    match_on_grid(obs, snapshot, false, &mut [f64::INFINITY; NUM_SHIFTS])
+    match_on_grid(obs, snapshot, |_| true, &mut [f64::INFINITY; NUM_SHIFTS])
 }
 
 /// Also report the RMS gap in dB to the best distinct local minimum on the shift grid.
-pub fn match_harmonics_with(
+#[cfg(feature = "resonance-replay")]
+pub fn match_replay(
     obs: &PeakHarmonics,
     snapshot: &PersonalSnapshot,
-    ablation: SnapshotAblation,
+    common_support: bool,
 ) -> (SnapshotMatch, Option<f64>) {
+    use crate::resonance_scale::{argmin, curve_shape};
+
     let mut costs = [f64::INFINITY; NUM_SHIFTS];
-    let result = match_on_grid(obs, snapshot, ablation.common_support, &mut costs);
+    let eligible = |bin| {
+        !common_support
+            || (-MAX_SHIFT..=MAX_SHIFT)
+                .all(|s| snapshot.supported_level(bin - f64::from(s)).is_some())
+    };
+    let result = match_on_grid(obs, snapshot, eligible, &mut costs);
     let gap = result
         .shift_pct
         .and_then(|_| curve_shape(&costs)?.competitor)
@@ -286,7 +287,7 @@ pub fn match_harmonics_with(
 fn match_on_grid(
     obs: &PeakHarmonics,
     snapshot: &PersonalSnapshot,
-    common_support: bool,
+    include: impl Fn(f64) -> bool,
     costs: &mut [f64; NUM_SHIFTS],
 ) -> SnapshotMatch {
     let u_hi = libm::log(SNAPSHOT_F_HI_MATCH_HZ);
@@ -304,10 +305,7 @@ fn match_on_grid(
         .filter_map(|(u, level)| {
             in_band += 1;
             let bin = (u - u0_val) * inv_du;
-            if common_support
-                && !(-MAX_SHIFT..=MAX_SHIFT)
-                    .all(|s| snapshot.supported_level(bin - f64::from(s)).is_some())
-            {
+            if !include(bin) {
                 return None;
             }
             Some((

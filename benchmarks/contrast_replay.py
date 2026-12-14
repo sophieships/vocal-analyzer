@@ -3,9 +3,9 @@
 Run ``python -m benchmarks.contrast_replay`` from a checkout with the native binding
 and web development dependencies. Use ``--sessions 0`` for synthetic controls alone.
 The SVD inputs are the paired-vowel cache from the vocal weight benchmark.
-For native-only changes, build the contrast example with
-``cd rust && cargo build --release --locked -p vocal-core --example contrast``.
-Add ``--ablate`` to compare those changes on the same clips in both orders.
+Run ``make bench-resonance-replay`` to build and check the research examples.
+Then add ``--ablate`` to compare shared pitch, weighted tilt and common support
+together against the original fit on the same clips in both orders.
 """
 
 from __future__ import annotations
@@ -14,12 +14,14 @@ import argparse
 import base64
 import hashlib
 import json
+import os
 import subprocess
 from collections import Counter, defaultdict
 from collections.abc import Iterator
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass
 from itertools import chain
+from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -33,6 +35,7 @@ from benchmarks.validation import avid, csl, svd
 from benchmarks.validation.svd_cohorts import contrast_sessions
 from vocal_analyzer.benchmark_reader.paths import CORPUS_DIR, REPO_ROOT
 
+EXAMPLES = Path(os.environ.get("CARGO_TARGET_DIR", REPO_ROOT / "rust/target")) / "release/examples"
 RATE = 48_000
 HOP = 960
 LIBRARY = json.loads(
@@ -167,7 +170,7 @@ def _experiment(pair: Pair, process: subprocess.Popen[str]) -> dict[str, list[di
     assert process.stdin and process.stdout
     glide = _blocks(pair.glide)
     a, b = (_blocks(x, RATE * 2 // 5) for x in (pair.first, pair.second))
-    program = REPO_ROOT / "rust/target/release/examples/contrast"
+    program = EXAMPLES / "contrast"
     decisions: dict[str, list[dict[str, Any]]] = defaultdict(list)
     for first, second in ((a, b), (b, a)):
         result = subprocess.run(

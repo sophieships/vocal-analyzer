@@ -3,7 +3,7 @@
 //! then the preprocessed mono recording. The first two arrays have FRAME_COUNT entries.
 use std::io::{self, Read};
 use vocal_core::json::{Json, object};
-use vocal_core::resonance_scale_batch::{Estimate, measure_variants};
+use vocal_core::resonance_scale_batch::{Estimate, measure_bands};
 
 fn result(estimate: Estimate) -> Json {
     match estimate {
@@ -23,11 +23,7 @@ fn main() {
     let input: Vec<_> = words.iter().map(|&word| f64::from_le_bytes(word)).collect();
     let (times, rest) = input.split_at(frames);
     let (pitch, samples) = rest.split_at(frames);
-    let [baseline, prominence, low] = measure_variants(samples, rate, times, pitch).unwrap();
-    let report = object([
-        ("baseline", result(baseline)),
-        ("prominence", result(prominence)),
-        ("low_band", result(low)),
-    ]);
+    let [baseline, low] = measure_bands(samples, rate, times, pitch).unwrap();
+    let report = object([("baseline", result(baseline)), ("low_band", result(low))]);
     println!("{}", report.dump(false).unwrap());
 }
