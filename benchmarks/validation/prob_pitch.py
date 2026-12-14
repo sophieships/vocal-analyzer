@@ -93,6 +93,7 @@ class Clip:
     sound: parselmouth.Sound
     reference: Track
     high: Track | None = None
+    low: Track | None = None
     on_estimate_grid: bool = False
 
 
@@ -120,9 +121,15 @@ def _ptdb(selection: dict[str, str]) -> Iterator[Clip]:
             # Require independent closure evidence for high F0, where EGG noise can
             # produce coincident short-period peaks in both correlation methods.
             cycles = egg_f0.egg_reference(raw.values[0], raw.sampling_frequency, times)
-            high = agreement_labels(cycles.f0_hz, labels)
-            keep = high >= 250
-            yield Clip(_sound(mic), Track(times, labels), Track(times[keep], high[keep]))
+            verified = agreement_labels(cycles.f0_hz, labels)
+            high = verified >= 250
+            low = (verified >= 60) & (verified <= 100)
+            yield Clip(
+                _sound(mic),
+                Track(times, labels),
+                high=Track(times[high], verified[high]),
+                low=Track(times[low], verified[low]),
+            )
 
 
 def _arctic(snr_db: float | None = None) -> Iterator[Clip]:
@@ -202,8 +209,10 @@ def _track(frames: list[dict]) -> Track:
     )
 
 
-def _packets(audio: np.ndarray, rate: int) -> Iterator[tuple[float, float | None, list[dict]]]:
-    smoother = core.FixedLagPitchSmoother(rate)
+def _packets(
+    audio: np.ndarray, rate: int, **bounds: float
+) -> Iterator[tuple[float, float | None, list[dict]]]:
+    smoother = core.FixedLagPitchSmoother(rate, **bounds)
     packet = rate // 50
     for start in range(0, audio.size, packet):
         chunk = audio[start : start + packet]
@@ -241,7 +250,9 @@ def _latency(rate: int) -> None:
         _timing(rate, replay(audio, rate))
 
 
-def _timing(rate: int, packets: Iterator[tuple[float, float | None, list[dict]]]) -> None:
+def packet_timing(
+    packets: Iterator[tuple[float, float | None, list[dict]]],
+) -> tuple[float, set[int], list[float], list[float]]:
     first = None
     packet_delays = set()
     delays = []
@@ -258,6 +269,11 @@ def _timing(rate: int, packets: Iterator[tuple[float, float | None, list[dict]]]
             packet_delays.add(round(1000 * (arrival - frame["time_s"])))
             delays.append(1000 * (ready - frame["time_s"]))
     assert first is not None
+    return first, packet_delays, delays, costs
+
+
+def _timing(rate: int, packets: Iterator[tuple[float, float | None, list[dict]]]) -> None:
+    first, packet_delays, delays, costs = packet_timing(packets)
     print(
         f"{rate} Hz, {len(costs)} packets, first output {1000 * first:.3f} ms, "
         f"center to packet {' or '.join(map(str, sorted(packet_delays)))} ms, "

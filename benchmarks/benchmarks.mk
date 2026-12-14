@@ -93,6 +93,15 @@ bench-prob-pitch-cache: ## Populate the pitch comparison cache, including resear
 bench-prob-pitch: ## Compare Praat, Viterbi and fixed-lag pitch on cached corpora
 	uv run python -m benchmarks.validation.prob_pitch
 
+.PHONY: bench-pitch-voicing-cache
+bench-pitch-voicing-cache: ## Cache only the EGG development targets and the competing voices
+	uv run python -m benchmarks.validation.prob_pitch_cache --voicing
+
+.PHONY: bench-pitch-voicing
+bench-pitch-voicing: ## Score pitch and voicing against EGG and filtered Praat (PRAAT=...)
+	$(if $(PRAAT),,$(error Set PRAAT to the Praat 7.0.03 executable))
+	uv run python -m benchmarks.validation.pitch_voicing "$(PRAAT)"
+
 .PHONY: bench-neural-pitch
 bench-neural-pitch: ## Score the SwiftF0 pitch candidate beside shipped pitch (NEURAL_PITCH_ARGS="--take ID=PATH ...")
 	uv run --extra neural --group pitch-bench python -m benchmarks.neural_pitch $(NEURAL_PITCH_ARGS)
