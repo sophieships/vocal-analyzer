@@ -29,6 +29,12 @@ VOCAL_ANALYZER_RUN_LONG_SAVE=1 make web-e2e E2E_RELEASE="$E2E_RELEASE" E2E_ARGS=
 VOCAL_ANALYZER_RUN_THROTTLE=1 make web-e2e E2E_RELEASE="$E2E_RELEASE" E2E_ARGS='practice-throttled.spec.mjs --project=chromium --workers=1'
 ```
 
+The [Practice Save measurements](PRACTICE_SAVE.md) cover prepared and
+immediate saves, recovery, delayed preview, a locked vowel baseline, the
+two-minute guided warmup and the five-minute limit. The offline retry
+test closes the page after the first analysis checkpoint and reopens the
+app without a server.
+
 The offline import test caches the app in two fresh profiles on separate local ports, then stops both servers.
 It imports a public CMU ARCTIC MP3, exports a backup, and restores it in the second profile.
 After reload it checks the pitch, audio bytes and playback. The long run also needs FFmpeg to
