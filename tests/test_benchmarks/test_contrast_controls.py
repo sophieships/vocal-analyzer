@@ -37,3 +37,17 @@ def test_timing_and_aspiration_controls_share_the_first_take():
     assert not np.array_equal(repeat.second, changed.second)
     assert not np.array_equal(repeat.second, breathy_repeat.second)
     assert not np.array_equal(breathy.second, breathy_repeat.second)
+
+
+def test_high_oo_pulse_and_contour_edits_keep_the_original_transfer_poles():
+    from benchmarks.paired_vowel_challenge import hold
+    from benchmarks.tube.corpus import QUALITIES, _source
+
+    tube = tract(SHAPES["u"], 15.5)
+    original, poles = hold(tube, _source("a", QUALITIES["modal"]), 320, 0, 0, "same")
+    edited, after = hold(tube, _source("b", QUALITIES["breathy"]), 320, 0.6, 1, "alternate")
+    assert original.shape == edited.shape == (53_760,)
+    assert not original[:7680].any()
+    assert edited[960:7680].any()
+    assert len(poles) == 3
+    np.testing.assert_array_equal(after, poles)

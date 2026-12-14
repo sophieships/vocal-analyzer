@@ -14,7 +14,7 @@ import pytest
 
 from benchmarks import range_reader
 from benchmarks.models import ArchiveSpec
-from benchmarks.validation import csl, egg_f0, svd, svd_cohorts, svd_reference
+from benchmarks.validation import csl, egg_f0, svd, svd_cohorts, svd_reference, svd_repeats
 
 RATE = 50_000
 
@@ -104,6 +104,28 @@ def test_svd_repeated_sessions_and_edits_inherit_the_speakers_partition() -> Non
         "later": "final",
         "later-pitch-edit": "final",
     }
+
+
+def test_repeat_sessions_follow_development_speakers_in_numeric_order() -> None:
+    rows = [
+        _overview(session, speaker, "w", "1975-01-01")
+        for session, speaker in [
+            ("19", "first"),
+            ("8", "first"),
+            ("23", "first"),
+            ("10", "second"),
+            ("20", "second"),
+            ("30", "third"),
+            ("40", "third"),
+        ]
+    ]
+    catalog = svd_cohorts.Allocation(
+        rows=rows,
+        members=_members("8", "19", "10", "20", "30", "40"),
+        split={"8": "development", "10": "validation", "30": "final"},
+        report={},
+    )
+    assert svd_repeats.repeat_groups(catalog) == [["8", "19"]]
 
 
 def test_select_sessions_balances_cells_and_keeps_one_session_per_speaker() -> None:

@@ -181,3 +181,7 @@ median pitch in all 72 trials.
 Run `make web-test` for the five-frame window, gap handling and confidence
 checks. Run `make web-e2e E2E_ARGS="--project=chromium --project=firefox practice-vowel-calibration.spec.mjs"`
 for lock, stop, fresh audio and clear in the browser and installed apps.
+
+The [same-note comparison](PAIRED_VOWELS.md) uses the same development
+performances to check a separate research method that compares two holds
+directly.

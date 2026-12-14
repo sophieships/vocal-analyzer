@@ -4,10 +4,11 @@ from __future__ import annotations
 
 import csv
 import hashlib
-import io
 import zipfile
 from collections import defaultdict
 from collections.abc import Iterable, Mapping
+from dataclasses import dataclass
+from itertools import pairwise
 from pathlib import Path
 
 from benchmarks.range_reader import RangeReader
@@ -52,18 +53,53 @@ def _verified(path: Path, expected: str) -> bytes:
     return data
 
 
-def audit(overview: Path, directory: Path) -> dict[str, object]:
+@dataclass(repr=False)
+class Allocation:
+    rows: list[dict[str, str]]
+    members: dict[str, zipfile.ZipInfo]
+    split: dict[str, str]
+    report: dict[str, object]
+
+
+class _MemberReader(RangeReader):
+    """Fetch the header and compressed payload together without reading the next member."""
+
+    def __init__(self, directory: Path) -> None:
+        url = f"https://zenodo.org/api/records/{svd.ZENODO_RECORD}/files/data.zip/content"
+        super().__init__(url, 17_881_176_281, tail=_verified(directory, DIRECTORY_SHA256))
+        self.stops: dict[int, int] = {}
+        self.start = 0
+        self.payload = b""
+
+    def _fetch(self, start: int, end: int) -> bytes:
+        if start in self.stops:
+            self.payload = super()._fetch(start, self.stops[start] - 1)
+            self.start = start
+        if not self.start <= start <= end < self.start + len(self.payload):
+            raise ValueError("Read outside the selected SVD member")
+        return self.payload[start - self.start : end + 1 - self.start]
+
+
+def data_archive(directory: Path) -> zipfile.ZipFile:
+    reader = _MemberReader(directory)
+    archive = zipfile.ZipFile(reader)
+    offsets = sorted(info.header_offset for info in archive.infolist())
+    reader.stops = dict(pairwise([*offsets, archive.start_dir]))
+    return archive
+
+
+def speech_digest(members: Mapping[str, zipfile.ZipInfo], names: Iterable[str]) -> str:
+    return digest(f"{n}\t{members[n].CRC:08x}\t{members[n].file_size}" for n in names)
+
+
+def allocation(overview: Path, archive: zipfile.ZipFile) -> Allocation:
     rows = list(
         csv.DictReader(_verified(overview, OVERVIEW_SHA256).decode("utf-8-sig").splitlines())
     )
     people = {r["AufnahmeID"]: r["SprecherID"] for r in rows}
     if len(people) != len(rows) or not all(people.values()):
         raise ValueError("Incomplete or ambiguous SVD session identities")
-    # ZIP64 offsets refer to the entire archive. Only the central directory is needed.
-    url = f"https://zenodo.org/api/records/{svd.ZENODO_RECORD}/files/data.zip/content"
-    index = RangeReader(url, 17_881_176_281, tail=_verified(directory, DIRECTORY_SHA256))
-    with io.BufferedReader(index) as stream, zipfile.ZipFile(stream) as archive:
-        entries = archive.infolist()
+    entries = archive.infolist()
     members = {info.filename.removeprefix("data/"): info for info in entries}
     if len(members) != len(entries):
         raise ValueError("Duplicate SVD archive paths")
@@ -93,19 +129,17 @@ def audit(overview: Path, directory: Path) -> dict[str, object]:
     for part in ("development", "validation", "final"):
         sessions = [s for s, group in split.items() if group == part]
         names = [svd.member_names(s, task)[0] for s in sessions for task in svd.TASKS]
-        signatures = []
         for name in names:
             info = members[name]
             if len(owners[info.CRC, info.file_size]) != 1:
                 raise ValueError("An SVD speech member may have multiple owners")
-            signatures.append(f"{name}\t{info.CRC:08x}\t{info.file_size}")
         groups[part] = {
             "speakers": len({people[s] for s in sessions}),
             "speech_members": len(names),
-            "speech_manifest_sha256": digest(signatures),
+            "speech_manifest_sha256": speech_digest(members, names),
         }
     egg = {r["session"] for r in svd.read_sessions() if svd.session_tasks(r)}
-    return {
+    report = {
         "historical_speakers": len(used),
         "historical_egg_overlap": [len(egg.intersection(group)) for group in (pilot, replay)],
         "outside_replay": len({people[r["session"]] for r in eligible} - used),
@@ -114,3 +148,4 @@ def audit(overview: Path, directory: Path) -> dict[str, object]:
         "assignment_sha256": fingerprint,
         "partitions": groups,
     }
+    return Allocation(rows, members, split, report)
