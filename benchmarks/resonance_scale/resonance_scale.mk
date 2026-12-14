@@ -37,3 +37,11 @@ bench-paired-challenge: build-paired-vowels ## Cross source, pitch and tract cha
 bench-paired-performances: build-paired-vowels $(NODE_DEPS) ## Compare public SVD development holds and exact copies (SVD_METADATA=...)
 	$(if $(SVD_METADATA),,$(error Set SVD_METADATA to the directory with voice_data.csv and data.tail))
 	uv run python -m benchmarks.paired_vowel_performances "$(SVD_METADATA)"
+
+.PHONY: build-paired-worker
+build-paired-worker:
+	cd rust && cargo build --locked --release -p vocal-core --features resonance-replay --example paired_vowels --target wasm32-unknown-unknown
+
+.PHONY: bench-paired-browser
+bench-paired-browser: build-paired-vowels build-paired-worker $(NODE_DEPS) ## Compare paced worker arrivals with native paired vowel readings
+	uv run python -m benchmarks.paired_browser "$(CARGO_TARGET_DIR)/wasm32-unknown-unknown/release/examples/paired_vowels.wasm"
