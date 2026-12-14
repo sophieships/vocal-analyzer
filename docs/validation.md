@@ -315,10 +315,11 @@ MDC95 for a single sentence is 26 Hz in median F0 and 157–183 Hz in formant di
 48 s of sentences it is 7.6 Hz and 94 Hz. The matched-sentence pilot covers three speakers on different days.
 Device replay tests separately measure false progress with known and unknown setups.
 
-Compare and Progress use the 3.7 s same-sentence and 48 s MDC95 values as interim floors for pitch
-and formant dispersion. Both interpolate by the shorter recording's length. Compare
-labels smaller differences **steady** only across compatible methods and setups. Expressiveness shows the
-measurement without a direction label. For the [resonance scale](../benchmarks/RESONANCE_SCALE.md#result),
+The [same-session replay](../benchmarks/NO_CHANGE.md#pitch-and-dispersion-decisions)
+found that the interpolated pitch and dispersion thresholds exceeded the 5% false
+direction objective. Compare shows both values without labeling a change or calling
+the difference steady. Progress plots the readings without an estimated Hz threshold.
+For the [resonance scale](../benchmarks/RESONANCE_SCALE.md#result),
 the shorter usable voiced duration determines the threshold. It ranges from 6.12 log percent
 for short readings to 3.21 for long ones on the current saved engine.
 

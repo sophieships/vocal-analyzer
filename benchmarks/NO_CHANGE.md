@@ -2,11 +2,9 @@
 
 `make bench-no-change` measures how far the metrics listed in `METRICS` in
 `benchmarks/no_change.py` move between recordings of a voice that did not change. Each estimator change can report the minimal detectable change
-(MDC95) it leaves beside its accuracy. The harness reports; it gates nothing. The project's
-change rule: a metric changed when the difference exceeds how far the same passage varies
-between days for the same voice on the same setup. Compare applies the 3.7 s and 48 s
-same-session MDC95 values as interim floors for pitch and formant dispersion
-([`docs/validation.md`](../docs/validation.md#no-change-repeatability)). The matched-sentence pilot below estimates variation across days.
+(MDC95) it leaves beside its accuracy. The [decision replay](#pitch-and-dispersion-decisions) checks how
+often a same-session threshold would label a voice as changed. The matched-sentence
+pilot below estimates variation across days.
 
 - **Strata** (`benchmarks/no_change_strata.py`). A stratum is a list of groups; a group is one
   speaker's recordings that should measure the same.
@@ -91,6 +89,99 @@ end to end, 14 s voiced on average, 60 recordings from 25 speakers.
 - Formant dispersion separates speakers weakly at sentence length: the SD of speaker means is
   1.2 to 1.5 times the SEM, against 4.9 to 5.1 for median F0. At 48 s the ratios are 2.8 and 17.
 
+## Pitch and dispersion decisions
+
+**Run** — `5ed8f6806`, December 14, 2026, default analysis key `7e8fad3d6f8688d9`.
+In a clean checkout, run `make bench-cache-link` and then
+`make bench-no-change NO_CHANGE_ARGS="--workers 2 --cache-dir $(mktemp -d)"`.
+Use the default groups above and seed 1376. All 848 source recordings and 480
+concatenations produced both measurements. Count each single sentence once,
+excluding the duplicate `duration_k1` row.
+
+To verify the input version, take each corpus's selected source files from
+`corpus_strata`. Sort their lowercase SHA-256 hex digests, concatenate without
+separators, then hash the ASCII result with SHA-256.
+
+| Source | Files | Digest |
+|---|---:|---|
+| CMU ARCTIC 0.95 | 160 | `00c33d527915e13ab4f5a9def98cb31ccfb66b918f230cb138efe16ffc3bff00` |
+| PTDB-TUG expansion selection | 400 | `8e83f7cf0937c214689b35852045163d2a45966a92daa40b536475b3a02f52f6` |
+| RAVDESS 1188976 | 288 | `c210ed98bd6945521866d28b986e6ae727774db3601e3ed55ade49fea6a0fa50` |
+
+### Repeat differences
+
+Each cell gives the median and 95th percentile of absolute differences, then the
+estimated MDC95, all in Hz. Pair the two same-text repetitions in order. For
+the other rows, take every unordered pair within each speaker's group in
+member order. Reuse of speakers and sentences across rows makes the rows
+dependent. These data measure same-session variation, including text effects.
+
+| Material | Mean seconds | Speakers | Pairs | Median pitch | Whole-recording dispersion |
+|---|---:|---:|---:|---|---|
+| Same sentence | 3.70 | 24 | 144 | 5.95 / 29.9 / 26.4 | 46.1 / 247.7 / 203.5 |
+| Different sentences | 6.17 | 25 | 6,280 | 5.70 / 23.0 / 22.4 | 49.4 / 239.4 / 211.8 |
+| Two sentences | 12.34 | 25 | 1,500 | 3.80 / 15.3 / 15.2 | 33.2 / 212.2 / 185.5 |
+| Four sentences | 24.67 | 25 | 340 | 3.30 / 10.0 / 10.0 | 21.5 / 167.0 / 152.4 |
+| Eight sentences | 47.93 | 25 | 50 | 1.95 / 7.73 / 7.59 | 12.6 / 89.6 / 100.7 |
+
+### Replay the former rule
+
+Use the cached values for `audio_info.duration_seconds`, `pitch.median` and
+`formants.whole_recording.formant_dispersion_hz`. At the revision above, pass
+each pair through Compare's `channelRead` and `deltaWords` with identical
+methods, high pitch confidence and matching synthetic 16 kHz capture summaries.
+This isolates the decision rule. The source files do not identify microphones.
+
+Use the shorter actual duration, clamped to 3.7–48 seconds. Interpolate
+linearly in log time and log Hz between 26.6 and 7.56 Hz for pitch and 157 and
+94 Hz for dispersion. Below the limit the rule returned “steady”. At or above
+it, count higher or lower in Tracking only, or moved inside, toward or away
+with bands of 165–255 and 1175–1300 Hz. Equal band distances and differences
+in distance that round to zero can still produce “steady”.
+
+Each cell reports false directions as a percentage of all pairs, with a 95%
+speaker bootstrap interval. For each row and metric, sample as many speakers
+as observed with replacement 2,000 times, retaining each speaker's complete
+pair counts. Take the 2.5th and 97.5th percentiles of the pooled rates.
+Use one NumPy `default_rng(1376)` in the order different sentences, same
+sentence, two, four and eight, with one draw matrix per row shared across
+both metrics and display modes. Keep speakers in first occurrence order.
+Dispersion gave the same counts in both modes.
+
+| Material | Pitch, Tracking only | Pitch, band | Dispersion, both modes |
+|---|---|---|---|
+| Same sentence | 11 / 144 = 7.6% [2.8, 13.9] | 5 / 144 = 3.5% [0.7, 6.9] | 16 / 144 = 11.1% [5.6, 18.8] |
+| Different sentences | 423 / 6,280 = 6.7% [3.8, 10.9] | 150 / 6,280 = 2.4% [0.9, 4.6] | 851 / 6,280 = 13.6% [8.6, 19.8] |
+| Two sentences | 92 / 1,500 = 6.1% [3.0, 10.4] | 44 / 1,500 = 2.9% [0.8, 6.2] | 178 / 1,500 = 11.9% [6.7, 18.8] |
+| Four sentences | 17 / 340 = 5.0% [2.2, 9.2] | 7 / 340 = 2.1% [0.3, 4.7] | 43 / 340 = 12.6% [6.3, 20.7] |
+| Eight sentences | 3 / 50 = 6.0% [0, 16.0] | 0 / 50 = 0% [0, 0] | 3 / 50 = 6.0% [0, 15.6] |
+
+With matching setups every remaining pair was called steady. The zero-event
+interval is degenerate because resampling cannot create an unobserved event.
+Changing one microphone identifier or omitting it withheld all 8,314 decisions
+per metric and mode. Low pitch confidence alone withheld all pitch decisions
+and left dispersion unchanged. Progress still showed a numerical variation
+note on every pair except low-confidence pitch, even across setup gaps.
+
+For controls, replace the second value with the first plus or minus 40 Hz
+for pitch or 250 Hz for dispersion. Keep both durations. No control was
+nonpositive. Tracking only named the correct sign on all 16,628 controls per
+metric with matching setups. In band mode, compare the distance to the band
+before and after, counting entry separately. The displayed category agreed
+with the unrounded category on 16,598 pitch and 16,627 dispersion controls.
+Changing or omitting the microphone identifier withheld every control.
+These are changes to measured inputs and test only the display logic.
+
+### Decision
+
+The criterion required correct Tracking only directions on the controls and
+a 95% upper limit on the false-direction rate of at most 5% in every row. Neither metric met
+it. Compare now shows both values without calling the pair steady or assigning
+a direction. Progress keeps the points and omits the interpolated Hz estimate.
+Withholding all judgments provides no detection capability. A replacement
+needs separate validation on independent speakers. The [resonance scale](RESONANCE_SCALE.md)
+uses different measurements and a separate voiced-duration study.
+
 ## Matched sentence on different days
 
 The [Saarbrücken Voice Database](https://doi.org/10.5281/zenodo.16874898)
@@ -116,7 +207,6 @@ unordered stratum and three groups of session IDs (22, 1359), (46, 1579, 1605) a
 All seven fell short of the voiced time needed for resonance scale. The pilot mixes
 session effects with possible voice and setup changes. The small sample and shorter
 sentences preclude a direct estimate of the additional effect of elapsed days.
-Compare and Progress retain their same-session floors.
 
 ## Device replay and direction
 

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import test, { type TestContext } from 'node:test';
 import { trendDomain, trendSection, type TrendInput } from '../../web/app/progress/trend';
-import { compareEligible, uncertainty } from '../../web/app/progress/trend-math';
+import { compareEligible, scaleUncertainty } from '../../web/app/progress/trend-math';
 import context from '../fixtures/web/take_context.json';
 import { validate } from '../../web/app/application/contracts';
 
@@ -156,14 +156,41 @@ test('untagged uploads leave chart gaps but keep Blind takes since the microphon
   assert.match(summaries[0], /Blind carryover in spontaneous speech · 3 takes/);
 });
 
-test('variation uses only the latest two visible recordings and their shorter duration', () => {
-  const sessions = [
-    { id: 'a', timestamp: '2026-01-01', duration_seconds: 1 },
-    { id: 'b', timestamp: '2026-02-01', duration_seconds: 48 },
-    { id: 'c', timestamp: '2026-03-01', duration_seconds: 60 },
-  ];
-  assert.match(uncertainty('f0', sessions)!, /7\.6 Hz/);
-  assert.match(uncertainty('formant_dispersion', sessions)!, /94 Hz/);
-  assert.match(uncertainty('f0', sessions.slice(0, 2))!, /26\.6 Hz/);
-  assert.equal(uncertainty('pitch_expressiveness', sessions), null);
+test('pitch and resonance show both points without a change estimate at either duration boundary', (t) => {
+  const audio_info = { sample_rate: 16000, setup_fingerprint: 'a'.repeat(32) };
+  for (const duration_seconds of [3.69, 3.71, 47.99, 48.01]) {
+    const draw = renderTrend(t, [
+      {
+        id: 'a',
+        timestamp: '2026-01-01',
+        audio_info,
+        duration_seconds,
+        headlines: { f0: 130, formant_dispersion: 980 },
+      },
+      {
+        id: 'b',
+        timestamp: '2026-01-31',
+        audio_info,
+        duration_seconds: 60,
+        headlines: { f0: 170, formant_dispersion: 1230 },
+      },
+    ]);
+    for (const field of ['f0', 'formant_dispersion']) {
+      const { chart } = draw(field);
+      assert.deepEqual(path(chart), ['M', 'L']);
+      assert.equal(chart.querySelectorAll('.va-trend-chart__dot').length, 2);
+      assert.match(chart.textContent!, /over time/);
+      assert.doesNotMatch(chart.textContent!, /measurement variation/);
+    }
+  }
+});
+
+test('resonance scale still uses the shorter voiced time of the latest pair', () => {
+  const sessions = [1, 40, 45].map((resonance_scale_voiced_s, i) => ({
+    id: String(i),
+    timestamp: '2026-01-0' + (i + 1),
+    resonance_scale_voiced_s,
+  }));
+  assert.match(scaleUncertainty(sessions)!, /3.2%/);
+  assert.match(scaleUncertainty(sessions.slice(0, 2))!, /6.1%/);
 });
