@@ -48,7 +48,8 @@ export function contrastPrompt() {
 export function contrastTake(exercise: ExerciseDefinitionView | null) {
   const sequence = exercise?.sequences?.find((item) => item.id === 'darker-brighter');
   if (!sequence) return null;
-  const parts = sequence.segments.map(({ title }) => ({
+  const parts = sequence.segments.map(({ id, title }) => ({
+    id,
     title,
     pitch: [] as number[],
     pitchedS: 0,
@@ -59,14 +60,15 @@ export function contrastTake(exercise: ExerciseDefinitionView | null) {
   // Pitch packets lag the switch. Wait for the first frame attributed to B to freeze A.
   const firstNote = () => (first ??= contrastNote(a.pitch, a.pitchedS));
   return {
-    add(index: number, pitch: number | null, resonance: number | null, seconds: number) {
+    addPitch(index: number, pitch: number, seconds: number) {
       const part = parts[index];
-      if (!part) return;
-      if (pitch != null) {
-        part.pitch.push(pitch);
-        part.pitchedS += seconds;
-      }
-      if (resonance != null) part.resonance.push(resonance);
+      part.pitch.push(pitch);
+      part.pitchedS += seconds;
+    },
+    addResonance(value: number, captureEnd: number, currentId: string, boundary: number) {
+      // The LPC median retains 30 ms frames ending up to 300 ms before this hop ends.
+      if (currentId === a.id || captureEnd <= boundary + 1e-9) a.resonance.push(value);
+      else if (captureEnd >= boundary + 0.33 - 1e-9) b.resonance.push(value);
     },
     note() {
       const window = firstNote();
@@ -84,8 +86,7 @@ export function contrastTake(exercise: ExerciseDefinitionView | null) {
       });
     },
     get caption() {
-      const note = firstNote();
-      const match = typeof note === 'string' ? note : contrastNote(b.pitch, b.pitchedS, note);
+      const match = contrastNote(b.pitch, b.pitchedS, firstNote());
       const caption = RESONANCE_F1_F3_NAME + ' and pitch are live medians for each part.';
       const missing = parts.some((part) => !part.resonance.length);
       const tip = typeof match === 'string' ? ' ' + noteRetry[match] : '';

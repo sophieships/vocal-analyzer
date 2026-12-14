@@ -4,7 +4,7 @@ import { chooseSetting } from '../web_golden/practice-take-settings.mjs';
 import { boot, drain, storedTake } from './practice-registry-fixture.mjs';
 import { library } from './practice-pitch-target-fixture.mjs';
 
-async function contrast(t, phone) {
+async function contrast(t, phone, pitchDelayS = 0) {
   const c = await boot(t);
   c.phone.matches = phone;
   c.bodies.exercises = library(180, 'history');
@@ -17,8 +17,10 @@ async function contrast(t, phone) {
   c.sound = async (pitch, resonance, count = 1, reasons = []) => {
     for (let i = 0; i < count; i++) {
       c.clients.at(-1).cb.onPacket({
+        timestamp_s: c.clock.capture,
+        input: { duration_s: 0.02, clipping_fraction: 0 },
         frame: {
-          timestamp_s: c.clock.capture,
+          timestamp_s: Math.max(0, c.clock.capture - pitchDelayS),
           duration_s: 0.02,
           voiced: pitch != null,
           f0_hz: pitch,
@@ -92,17 +94,53 @@ test('B checks the note from A even when both notes fit the pitch band', async (
   await c.discard();
 });
 
+test('one semitone in either direction counts as the same note in the drill and recap', async (t) => {
+  const c = await contrast(t, false);
+  const { ui, state } = c.hooks;
+  state.resonanceUnit = 'vtl_cm';
+  for (const [a, b, outside] of [
+    [125, 132.43288679491192, 132.44],
+    [132.43288679491192, 125, 124.99],
+  ]) {
+    await c.start();
+    await c.sound(a, 1000, 16);
+    await c.click(ui.contrast.next);
+    await c.sound(outside, 1100, 8);
+    assert.equal(ui.guardrail.hidden, false);
+    await c.sound(b, 1100, 15);
+    assert.equal(ui.guardrail.hidden, true);
+    await c.stop('semitone-' + a);
+    await c.click(ui.skipRatingBtn);
+    assert.doesNotMatch(ui.recapPanel.textContent, /Hold each|Repeat both sounds/);
+    assert.match(ui.summaryStats.textContent, /A · Darker17\.5 cm.*B · Brighter15\.9 cm/);
+    await c.discard();
+  }
+});
+
+test('a missing B asks for a longer hold even when A has no steady note', async (t) => {
+  const c = await contrast(t, false);
+  const { ui } = c.hooks;
+  await c.start();
+  await c.sound(140, 1000, 11);
+  await c.sound(200, 1000, 10);
+  await c.stop('unsteady');
+  await c.click(ui.skipRatingBtn);
+  assert.match(ui.recapPanel.textContent, /Hold each “ah” a little longer/);
+  await c.discard();
+});
+
 test('a late A packet can complete the reference without carrying its warning into B', async (t) => {
   const c = await contrast(t, true);
   const { ui } = c.hooks;
   await c.start();
-  await c.sound(140, 940, 12);
+  await c.sound(140, null, 12);
   assert.equal(ui.guardrail.hidden, false);
   c.clock.capture += 0.1;
   await c.click(ui.contrast.next);
   assert.equal(ui.guardrail.hidden, true);
   c.clock.capture -= 0.1;
-  await c.sound(140, 940, 5);
+  await c.sound(140, null, 4);
+  await c.sound(140, 940);
   assert.equal(ui.guardrail.hidden, true);
   await c.sound(140, 1000, 20);
   assert.equal(ui.guardrail.hidden, true, 'B can match A outside the profile band');
@@ -110,6 +148,30 @@ test('a late A packet can complete the reference without carrying its warning in
   assert.equal(ui.guardrail.hidden, false);
   await c.stop('delayed');
   await c.click(ui.skipRatingBtn);
+  assert.match(ui.summaryStats.textContent, /A · Darker940 HzPitch 140 Hz/);
+  assert.doesNotMatch(ui.recapPanel.textContent, /Hold each|Repeat both sounds/);
+  await c.discard();
+});
+
+test('delayed A pitch counts while resonance spanning the switch belongs to neither part', async (t) => {
+  const c = await contrast(t, false, 0.105);
+  const { ui } = c.hooks;
+  await c.start();
+  await c.sound(null, null, 7);
+  await c.sound(180, null, 12);
+  // The switch occurs halfway through the next capture hop.
+  c.clock.capture += 0.01;
+  await c.click(ui.contrast.next);
+  c.clock.capture -= 0.01;
+  await c.sound(180, 750, 16);
+  await c.sound(250, 1120, 1, ['pitch_ambiguous']);
+  await c.sound(180, null, 5);
+  await c.stop('separate-clocks');
+  await c.click(ui.skipRatingBtn);
+  assert.match(
+    ui.summaryStats.textContent,
+    /A · Darker—Pitch 180 HzB · Brighter1120 HzPitch 180 Hz/
+  );
   assert.doesNotMatch(ui.recapPanel.textContent, /Hold each|Repeat both sounds/);
   await c.discard();
 });
@@ -141,8 +203,8 @@ test('Blind keeps both parts behind the rating write and starts the next take at
   assert.equal(ui.guardrail.hidden, true);
   await c.click(ui.contrast.next);
   assert.match(ui.contrast.root.textContent, /B · Brighter/);
-  // The first 300 ms of B still include A in the trailing resonance window.
-  await c.sound(170, 920, 15);
+  // After 320 ms in B, the oldest 30 ms LPC frame can still include A.
+  await c.sound(170, 920, 16);
   await c.sound(175, 1150, 1);
   assert.equal(ui.guardrail.hidden, true);
   await c.stop('blind');
