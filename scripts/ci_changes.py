@@ -214,6 +214,21 @@ def needs_browser_e2e(paths):
     return any(fnmatch.fnmatch(path, pattern) for path in paths for pattern in BROWSER_E2E_PATHS)
 
 
+def needs_release_check(paths):
+    return any(
+        fnmatch.fnmatch(path, pattern)
+        for path in paths
+        for pattern in (
+            "web/deploy/**",
+            "scripts/browser_release.sh",
+            "tests/e2e/release-smoke.mjs",
+            ".github/workflows/browser-pages.yml",
+            "pyproject.toml",
+            "vite.config.*",
+        )
+    )
+
+
 def needs_browser_runtime(paths):
     return any(
         fnmatch.fnmatch(path, pattern) for path in paths for pattern in BROWSER_RUNTIME_PATHS
@@ -264,6 +279,7 @@ if __name__ == "__main__":
         pytest_files, node_files = changed_tests(changed_paths(os.environ["BASE_SHA"], None))
         print("\n".join(pytest_files if sys.argv[2] == "pytest" else node_files))
         sys.exit(0)
+    release = False
     full = True
     artifacts = True
     e2e = True
@@ -272,6 +288,7 @@ if __name__ == "__main__":
     ui = True
     if os.environ["EVENT_NAME"] == "pull_request":
         paths = changed_paths(os.environ["BASE_SHA"], os.environ.get("HEAD_SHA"))
+        release = needs_release_check(paths)
         full = needs_full_suite(paths)
         artifacts = needs_packaged_artifacts(paths)
         e2e = needs_browser_e2e(paths)
@@ -283,4 +300,5 @@ if __name__ == "__main__":
     print(f"e2e={str(e2e).lower()}")
     print(f"runtime={str(runtime).lower()}")
     print(f"rust={str(rust).lower()}")
+    print(f"release={str(release).lower()}")
     print(f"ui={str(ui).lower()}")

@@ -60,6 +60,10 @@ workflow tables, and size limits live in `CONTRIBUTING.md`.
   `.repo-gates.toml` (audited daily into "CI over budget"). Lower budgets with
   `repo-gates ci-audit --workflow ci.yml --update` (no label needed); raising a budget
   requires `ratchet-loosen`.
+- **Approved browser releases:** When the maintainer has approved the exact main commit,
+  preview, production promotion and GitHub publication, run `make browser-release-publish`
+  once with the inputs in `docs/deploy/browser-site.md`. Keep the stages in one job and
+  report its final status. Use the separate preview command for preview-only approval.
 - **Manual workflow checks:** Run a workflow outside PR CI manually on your PR branch at
   most twice per change—never on `main`, never for publish/deploy/storage workflows, and
   never selecting GitHub-hosted runners. Never commit temporary diagnostic workflows.
