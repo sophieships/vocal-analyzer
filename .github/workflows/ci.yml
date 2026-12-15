@@ -47,6 +47,7 @@ jobs:
       pull-requests: read
     outputs:
       full: ${{ steps.filter.outputs.full }}
+      release: ${{ steps.filter.outputs.release }}
       artifacts: ${{ steps.filter.outputs.artifacts }}
       e2e: ${{ steps.filter.outputs.e2e }}
       rust: ${{ steps.filter.outputs.rust }}
@@ -175,6 +176,12 @@ jobs:
             (matrix.python-version == '3.11' && 'validation-comparators' ||
             matrix.python-version == '3.14' && 'web transcribe neural') || '' }}
 
+      - name: Verify the current site can be copied into the next release
+        id: predecessor
+        if: needs.changes.outputs.release == 'true' && github.event.pull_request.head.repo.full_name == github.repository
+        background: true
+        run: make browser-release-preflight
+
       - name: Install the klattwerk reference group
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && matrix.python-version == '3.11'
         # --inexact keeps the extras that ci-test-setup installed.
@@ -254,6 +261,8 @@ jobs:
           diff -u docs/api/openapi.json "$RUNNER_TEMP/openapi.json"
 
       # A wait step always runs, so a failing check above cannot hide a failing test.
+      - wait: predecessor
+
       - name: Wait for the tests with coverage
         wait: tests-coverage
 

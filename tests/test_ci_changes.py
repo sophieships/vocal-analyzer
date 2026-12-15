@@ -11,6 +11,7 @@ from scripts.ci_changes import (
     needs_browser_runtime,
     needs_full_suite,
     needs_packaged_artifacts,
+    needs_release_check,
     needs_rust_core,
     needs_ui_lane,
 )
@@ -206,6 +207,12 @@ def test_frontend_changes_verify_built_and_packaged_app() -> None:
     assert not needs_packaged_artifacts(["docs/deploy/browser-pages-release.md"])
 
 
+def test_release_changes_check_the_deployed_predecessor() -> None:
+    for path in ("web/deploy/check.mjs", "scripts/browser_release.sh", "pyproject.toml"):
+        assert needs_release_check([path])
+    assert not needs_release_check(["web/app/main.ts", "docs/user/en/practice.md"])
+
+
 def test_browser_release_changes_run_browser_tests() -> None:
     for path in (
         "web/app/packages/service-worker.ts",
@@ -307,6 +314,7 @@ def test_a_docs_only_branch_behind_main_skips_the_expensive_work(tmp_path: Path)
         "e2e=false",
         "runtime=false",
         "rust=false",
+        "release=false",
         "ui=true",
     ]
 
