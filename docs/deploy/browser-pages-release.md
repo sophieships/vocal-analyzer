@@ -19,7 +19,7 @@ native/browser evidence. Build the application from that same checkout:
 npm ci
 npm run typecheck
 npm run contracts:test
-node --test tests/test_web/pages-release.test.mjs tests/test_web/worker-evidence.test.mjs
+node --test tests/test_web/pages-release*.test.mjs tests/test_web/worker-evidence.test.mjs
 VITE_APPLICATION_MODE=browser npm run build
 VOCAL_ANALYZER_DATA_DIR=/tmp/vocal-pages-data VOCAL_ANALYZER_CONFIG_DIR=/tmp/vocal-pages-config make docs-browser DOCS_OUTPUT=/tmp/vocal-pages-docs
 curl --fail --location -o /tmp/voxceleb_resnet34_LM.onnx \

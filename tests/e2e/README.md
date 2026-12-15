@@ -77,4 +77,4 @@ make web-e2e-runtime E2E_RUNTIME_DIR=.gate/runtime-artifact/wasm-build/distribut
 make web-e2e-runtime E2E_RELEASE=path/to/browser-pages-SHA E2E_ARGS=--project=firefox
 ```
 
-Non-browser release assembly and verification tests live in `tests/test_web/pages-release.test.mjs`.
+Non-browser release assembly and verification tests live in `tests/test_web/pages-release*.test.mjs`.

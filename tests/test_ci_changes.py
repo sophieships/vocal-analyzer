@@ -211,6 +211,7 @@ def test_browser_release_changes_run_browser_tests() -> None:
         "web/app/packages/service-worker.ts",
         "web/deploy/assemble.mjs",
         "tests/e2e/service-worker.spec.mjs",
+        "tests/test_web/pages-release-previous.test.mjs",
         "tests/test_web/pages-release.test.mjs",
         "vite.config.ts",
         "package-lock.json",
