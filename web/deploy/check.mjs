@@ -4,6 +4,7 @@ import { createReadStream } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
+import { ACOUSTIC_WORKERS, SPEAKER_WORKERS } from './headers.mjs';
 import { checkWorkerEvidence } from './worker-evidence.mjs';
 import {
   checkLimits,
@@ -178,16 +179,24 @@ if (root) {
   assert.match(csp, /connect-src 'self';/);
   assert.match(entry.headers.get('content-type') || '', /^text\/html/);
   await entry.body.cancel();
-  const acousticWorkers = delivery.files.filter((file) =>
-    file.path.startsWith('assets/acoustic-worker/')
-  );
-  assert.ok(acousticWorkers.length, 'Release has no acoustic worker');
-  const speakerWorkers = delivery.files.filter((file) =>
-    file.path.startsWith('assets/speaker-worker/')
-  );
+  const workers = (dir) => delivery.files.filter((file) => file.path.startsWith(dir + '/'));
+  const acousticWorkers = workers(ACOUSTIC_WORKERS);
+  const pyodideWorkers = workers('assets/pyodide-worker');
+  // Only the predecessor copied for open tabs can use the Pyodide worker policy.
+  if (pyodideWorkers.length) {
+    assert.ok(save && !values.evidence && !acousticWorkers.length, 'Unexpected Pyodide worker');
+  } else {
+    assert.ok(acousticWorkers.length, 'Release has no acoustic worker');
+  }
+  const speakerWorkers = workers(SPEAKER_WORKERS);
   assert.ok(speakerWorkers.length, 'Release has no speaker worker');
   for (const [file, scriptPolicy, name] of [
     ...acousticWorkers.map((file) => [file, "script-src 'self' 'wasm-unsafe-eval';", 'Acoustic']),
+    ...pyodideWorkers.map((file) => [
+      file,
+      "script-src 'self' blob: 'unsafe-eval' 'wasm-unsafe-eval';",
+      'Pyodide',
+    ]),
     ...speakerWorkers.map((file) => [
       file,
       "script-src 'self' blob: 'wasm-unsafe-eval';",

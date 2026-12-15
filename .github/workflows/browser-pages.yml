@@ -107,7 +107,7 @@ jobs:
           npm ci
           npm run typecheck
           npm run contracts:test
-          node --test tests/test_web/pages-release.test.mjs tests/test_web/worker-evidence.test.mjs
+          node --test tests/test_web/pages-release*.test.mjs tests/test_web/worker-evidence.test.mjs
           npm run build
           make docs-browser DOCS_OUTPUT="$RUNNER_TEMP/browser-docs"
       # uv builds the Rust binding, a dependency of the package, from rust/.

@@ -83,7 +83,7 @@ BROWSER_E2E_PATHS = (
     "tests/e2e/**",
     # The live worker's WebAssembly module ships in the release.
     "web/vocal-core/**",
-    "tests/test_web/pages-release.test.mjs",
+    "tests/test_web/pages-release*.test.mjs",
     # The tests assemble the release with the browser help pages.
     "docs/user/**",
     "scripts/build_docs.py",
