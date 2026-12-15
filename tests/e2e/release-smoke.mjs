@@ -1,6 +1,6 @@
 // A fresh profile per origin keeps release checks out of the operator's recording library.
 import assert from 'node:assert/strict';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { chromium, webkit } from 'playwright';
 import { workerIdentity } from '../../web/deploy/worker-evidence.mjs';
@@ -38,10 +38,14 @@ async function practiceAndRestore(page, profile, hz) {
   await openSettings(page);
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Export backup' }).click();
-  const file = await (await download).path();
+  const backup = await download;
   const fresh = await profile();
   await openSettings(fresh);
-  await fresh.getByLabel('Backup file').setInputFiles(file);
+  await fresh.getByLabel('Backup file').setInputFiles({
+    name: backup.suggestedFilename(),
+    mimeType: 'application/octet-stream',
+    buffer: await readFile(await backup.path()),
+  });
   await confirmRestore(fresh);
   await expect(fresh.getByText(/^Restored 2 recordings and 1 practice record/)).toBeVisible();
   await fresh.goto(origin + '/#recordings');
