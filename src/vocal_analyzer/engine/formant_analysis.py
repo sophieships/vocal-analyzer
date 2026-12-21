@@ -18,6 +18,7 @@ __all__ = [
     "is_formant_within_ceiling",
     "prepare_formant_analysis",
     "select_formant_ceiling",
+    "validate_formant_ceiling",
 ]
 
 LOW_FORMANT_CEILING_HZ = 5000.0
@@ -26,6 +27,12 @@ HIGH_FORMANT_CEILING_HZ = 5500.0
 
 CORRIDOR_CEILINGS_HZ = tuple(map(int, measure("ceilings")))
 logger = logging.getLogger(__name__)
+
+
+def validate_formant_ceiling(ceiling_hz: float, *, name: str) -> None:
+    """Reject ceilings outside the finite positive frequency range."""
+    if isinstance(ceiling_hz, (bool, np.bool_)) or not math.isfinite(ceiling_hz) or ceiling_hz <= 0:
+        raise ValueError(f"{name} must be positive and finite, got {ceiling_hz}")
 
 
 def is_formant_within_ceiling(value: float, ceiling_hz: float) -> bool:
@@ -61,8 +68,7 @@ class PreparedFormantAnalysis:
     f4_formant: BurgTrack | None = None
 
     def __post_init__(self) -> None:
-        if self.formant_ceiling_hz <= 0:
-            raise ValueError(f"formant_ceiling_hz must be positive, got {self.formant_ceiling_hz}")
+        validate_formant_ceiling(self.formant_ceiling_hz, name="formant_ceiling_hz")
 
     @property
     def f4_refit_adopted(self) -> bool:
@@ -170,8 +176,7 @@ def select_formant_ceiling(
     `< 150.0` -> 5000 Hz, `150.0 <= x < 180.0` -> 5250 Hz, `>= 180.0` -> 5500 Hz.
     """
     if max_formant is not None:
-        if max_formant <= 0:
-            raise ValueError(f"max_formant must be positive, got {max_formant}")
+        validate_formant_ceiling(max_formant, name="max_formant")
         return float(max_formant)
     if pitch_median_hz is None or pitch_median_hz <= 0:
         return HIGH_FORMANT_CEILING_HZ

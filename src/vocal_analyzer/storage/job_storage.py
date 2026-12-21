@@ -21,44 +21,32 @@ from pathlib import Path
 from vocal_analyzer.storage import atomic, deleted_jobs
 from vocal_analyzer.storage.atomic import atomic_write_text
 from vocal_analyzer.storage.delete_intent import (
-    DELETE_INTENT_FILENAME,
     clear_delete_intent,
     mark_delete_intent,
 )
+from vocal_analyzer.storage.job_reclamation import reclaim_orphan_job_dirs
 from vocal_analyzer.storage.job_rows import (
     SCHEMA_VERSION,
+    ActiveJobRow,
     Job,
     JobReadError,
     JobStatus,
     UnsupportedSchemaVersionError,
 )
-from vocal_analyzer.storage.job_trash import (
-    LEGACY_TOMBSTONE_DIRNAME,
-    TRASH_SUFFIX_RE,
-    reclaim_legacy_tombstones,
-    remove_job_dir,
-    remove_trash,
-)
+from vocal_analyzer.storage.job_trash import remove_job_dir
 from vocal_analyzer.storage.legacy_history import legacy_session_dir, settle_legacy_history
 from vocal_analyzer.storage.migrations import migrate_jobs_db
 from vocal_analyzer.storage.paths import DEFAULT_DATA_ROOT
-from vocal_analyzer.storage.session_embeddings import SESSION_EMBEDDING_FILENAME
+from vocal_analyzer.storage.session_embeddings import (
+    SESSION_EMBEDDING_FILENAME,
+    SessionEmbedding,
+    save_session_embedding,
+)
 
 # Compatibility alias: callers may still import/patch DEFAULT_ROOT, while the
 # platform-specific value itself has one canonical definition.
 DEFAULT_ROOT = DEFAULT_DATA_ROOT
 logger = logging.getLogger(__name__)
-
-
-def _dir_entries(directory: Path) -> tuple[Path, ...]:
-    """List a directory the sweep may find absent; unreadable ones are skipped."""
-    try:
-        return tuple(directory.iterdir())
-    except FileNotFoundError:
-        return ()
-    except OSError:
-        logger.warning("Could not inspect %s.", directory, exc_info=True)
-        return ()
 
 
 class JobStorage:
@@ -187,6 +175,21 @@ class JobStorage:
         """Return the private WeSpeaker sidecar path owned by a job."""
         return self._job_dir(job_id) / SESSION_EMBEDDING_FILENAME
 
+    def attempt_is_current(self, job_id: str, attempt: int) -> bool:
+        """Report whether the job still exists and still carries ``attempt``."""
+        row = self._connect().execute("SELECT attempt FROM jobs WHERE id = ?", (job_id,)).fetchone()
+        return row is not None and row["attempt"] == attempt
+
+    def save_session_embedding_if_current(
+        self, job_id: str, attempt: int, embedding: SessionEmbedding
+    ) -> bool:
+        """Hold the writer reservation through the attempt check and atomic sidecar write."""
+        with self._transaction():
+            if not self.attempt_is_current(job_id, attempt):
+                return False
+            save_session_embedding(self.session_embedding_path(job_id), embedding)
+        return True
+
     def _result_path(self, job: Job) -> Path:
         return self._job_dir(job.id) / (job.result_path or "result.json")
 
@@ -219,6 +222,16 @@ class JobStorage:
         """
         return self._delete_row_first(
             job_id, status, remember=by_user, cancel_reruns=by_user and status == "done"
+        )
+
+    def delete_if_unchanged(self, row: ActiveJobRow) -> bool:
+        """Delete the scanned job and its artifacts if its index row still matches."""
+        return self._delete_row_first(
+            row.id,
+            row.status,
+            remember=False,
+            cancel_reruns=False,
+            unchanged=(row.attempt, row.updated_at),
         )
 
     def get(self, job_id: str) -> Job | None:
@@ -288,14 +301,22 @@ class JobStorage:
                 yield pending_id
 
     def _delete_row_first(
-        self, job_id: str, status: JobStatus | None, *, remember: bool, cancel_reruns: bool
+        self,
+        job_id: str,
+        status: JobStatus | None,
+        *,
+        remember: bool,
+        cancel_reruns: bool,
+        unchanged: tuple[int, str] | None = None,
     ) -> bool:
+        attempt, updated_at = unchanged or (None, None)
         retired: list[str] = []
         try:
             with self._transaction() as conn:
                 if not conn.execute(
-                    "DELETE FROM jobs WHERE id = ? AND (? IS NULL OR status = ?)",
-                    (job_id, status, status),
+                    "DELETE FROM jobs WHERE id = ? AND (? IS NULL OR status = ?) "
+                    "AND (? IS NULL OR (attempt = ? AND updated_at = ?))",
+                    (job_id, status, status, attempt, attempt, updated_at),
                 ).rowcount:
                     return False
                 retired.append(job_id)
@@ -360,91 +381,12 @@ class JobStorage:
         return row is not None
 
     def sweep_orphan_job_dirs(self) -> None:
-        """Reclaim job artifacts that positively cannot belong to a live job.
-
-        Four kinds of entry are reclaimed, each on its own evidence:
-
-        - ``<id>.deleting-<nonce>`` trash under ``jobs/`` or ``sessions/``
-          (the exact suffix shape, and only when no row exists under the full
-          name): a delete moved it aside and crashed before finishing its
-          ``rmtree``.
-        - a rowless directory carrying the ``.delete-intent`` marker that
-          ``delete()``/``delete_if_status()`` touch before their row commit:
-          the crash window between commit and rename. The marker is the
-          entire orphan test — a lost/deleted ``jobs.db`` leaves unmarked
-          directories, which are categorically never swept (recoverable via
-          ``migrate --rebuild-index``), no matter how the counts compare.
-          In-flight uploads are likewise unmarked and untouched. Residue a
-          delete never touched (a ``create`` that crashed before its row
-          commit) stays on disk, invisible behind the row-gated readers.
-        - the retired ``.delete-tombstones`` staging queue from installs that
-          predate row-first deletion (restore-aware; see
-          :func:`~vocal_analyzer.storage.job_trash.reclaim_legacy_tombstones`)
-          — deferred entirely while the index has no rows, since its restore
-          decisions need those rows.
-        - ``deleted-jobs/<id>`` receipts once nothing is left that
-          ``migrate --rebuild-index`` could re-index under that id: no
-          ``jobs/<id>`` directory and no ``history.json`` row (after
-          :meth:`settle_legacy_history`, which keeps them all if it fails).
-
-        The scan runs inside one IMMEDIATE transaction so it cannot
-        interleave with an in-flight write transaction; removals happen after
-        it, each re-checking the row (:meth:`_remove_job_dir`) so a same-id
-        recreation is handed its directory back.
-        """
-        legacy_queue = self.jobs_dir / LEGACY_TOMBSTONE_DIRNAME
-        history_ids = self.settle_legacy_history()
-        with self._transaction() as conn:
-            try:
-                entries = tuple(self.jobs_dir.iterdir())
-            except OSError:
-                logger.warning("Could not inspect the jobs directory.", exc_info=True)
-                return
-            trash = [
-                path
-                for path in (*entries, *_dir_entries(self.root / "sessions"))
-                if path.is_dir()
-                and TRASH_SUFFIX_RE.search(path.name)
-                and conn.execute("SELECT 1 FROM jobs WHERE id = ?", (path.name,)).fetchone() is None
-            ]
-            orphans = [
-                path
-                for path in entries
-                if path.is_dir()
-                and not TRASH_SUFFIX_RE.search(path.name)
-                and path.name != LEGACY_TOMBSTONE_DIRNAME
-                and (path / DELETE_INTENT_FILENAME).exists()
-                and conn.execute("SELECT 1 FROM jobs WHERE id = ?", (path.name,)).fetchone() is None
-            ]
-            index_rows = int(conn.execute("SELECT COUNT(*) FROM jobs").fetchone()[0])
-            if history_ids is not None:
-                # Inside the transaction, so a create() or delete() of the
-                # same id cannot land between the directory check and the
-                # unlink.
-                for receipt in _dir_entries(self.root / "deleted-jobs"):
-                    if receipt.name in history_ids or (self.jobs_dir / receipt.name).exists():
-                        continue
-                    with contextlib.suppress(OSError):
-                        receipt.unlink()
-        for path in trash:
-            remove_trash(path)
-        if legacy_queue.is_dir():
-            try:
-                queue_has_entries = any(legacy_queue.iterdir())
-            except OSError:
-                queue_has_entries = False
-            if not queue_has_entries:
-                # main created this dir unconditionally, so every upgrader
-                # has an empty one; removing it needs no restore decisions.
-                with contextlib.suppress(OSError):
-                    legacy_queue.rmdir()
-            elif index_rows == 0:
-                logger.error(
-                    "Deferring legacy deletion-queue reclaim: the index has "
-                    "no rows to base restore decisions on. If jobs.db was "
-                    "lost, run 'vocal-analyzer migrate --rebuild-index'."
-                )
-            else:
-                reclaim_legacy_tombstones(legacy_queue, self._row_exists, self.jobs_dir)
-        for path in orphans:
-            self._remove_job_dir(path)
+        """Reclaim artifacts left by committed deletions."""
+        reclaim_orphan_job_dirs(
+            self.root,
+            self.jobs_dir,
+            self.settle_legacy_history(),
+            transaction=self._transaction,
+            row_exists=self._row_exists,
+            remove_orphan=self._remove_job_dir,
+        )

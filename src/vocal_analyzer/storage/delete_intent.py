@@ -1,11 +1,9 @@
 """The ``.delete-intent`` marker a job delete leaves for the orphan sweep.
 
-``JobStore.delete()`` and ``JobStore.delete_if_status()`` touch the marker
-inside the job directory before their row commit, so the crash window between
-that commit and the directory's removal still leaves positive evidence that a
-delete produced the rowless directory. The sweep reclaims a rowless directory
-only when it carries the marker; a lost index leaves unmarked directories,
-which are never swept.
+``JobStore`` touches the marker inside the job directory before committing a
+row deletion. A crash between that commit and directory removal leaves
+evidence that a delete produced the rowless directory. The sweep reclaims
+only marked directories, preserving unmarked directories after index loss.
 
 A delete that cannot write the marker, or cannot fsync the job directory after
 writing it, raises :class:`DeleteIntentError` before its row commit and leaves

@@ -42,6 +42,7 @@ from vocal_analyzer.engine.constants import (
 from vocal_analyzer.engine.formant_analysis import (
     PreparedFormantAnalysis,
     prepare_formant_analysis,
+    validate_formant_ceiling,
 )
 from vocal_analyzer.engine.formants import FormantAnalysisMode, extract_formants
 from vocal_analyzer.engine.harmonicity import extract_hnr
@@ -141,6 +142,8 @@ class AnalysisConfig:
 
     def __post_init__(self) -> None:
         validate_pitch_bounds(self.pitch_floor, self.pitch_ceiling)
+        if self.max_formant is not None:
+            validate_formant_ceiling(self.max_formant, name="max_formant")
         validate_goal_profile_key(self.goal_profile)
         if self.sibilant_method not in VALID_SIBILANT_ANALYSIS_METHODS:
             raise ValueError(
@@ -394,8 +397,8 @@ def analyze_workspace(
     )
     result = AnalysisResult(
         analysis_method_version=method_versions,
-        audio_info=audio_info,
-        pitch=pitch_result,
+        audio_info=replace(audio_info),
+        pitch=replace(pitch_result),
         formants=formant_result,
         harmonicity=hnr_result,
         intensity=intensity_result,
@@ -411,7 +414,7 @@ def analyze_workspace(
             if voice_quality is not None and not voice_quality.raw_h1_h2_suppressed_at_high_f0
             else None
         ),
-        voiced_times=voiced_info.voiced_times,
+        voiced_times=voiced_info.voiced_times.copy(),
     )
     result.metric_evidence["harmonicity"] = MetricEvidence(
         **stage2("harmonicity", mean_hnr_db=hnr_result.mean_hnr_db)
