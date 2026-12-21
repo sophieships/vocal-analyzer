@@ -136,7 +136,7 @@ export function bandWidthSt(metric: string, band: StatusBand | null | undefined)
  * it rounds to zero. Hz rounds to whole numbers, other units to a tenth.
  * `approx` (low confidence) puts "about" before the number.
  */
-export function distanceText(distance: number, unit: string, approx?: boolean) {
+function distanceText(distance: number, unit: string, approx?: boolean) {
   const rounded = unit === 'Hz' ? Math.round(distance) : Math.round(distance * 10) / 10;
   if (rounded === 0) return null;
   return (approx ? 'about ' : '') + rounded + (unit ? ' ' + unit : '');
