@@ -30,12 +30,15 @@ test('droppable bounded previews retain complete original recording at source ra
   let saved: File | undefined;
   const runtime = createBrowserLiveRuntime({
     runtime: { reserveLive: async () => ({ worker, release() {} }) },
-    finalize: async (file) => {
+    finalize: async (file, settings) => {
+      assert.equal(settings.setup_fingerprint, 'a'.repeat(32));
       saved = file;
       return { job_id: 'saved' };
     },
   });
-  const capture = runtime.startLive(config, (event) => events.push(event));
+  const capture = runtime.startLive({ ...config, setup_fingerprint: 'a'.repeat(32) }, (event) =>
+    events.push(event)
+  );
   await flush();
   worker.reply({ type: 'started', config });
   for (let i = 0; i < 10; i++) capture.sendAudio(new Float32Array(1600).fill(i / 10).buffer);
@@ -283,9 +286,9 @@ class ProtocolWorker implements WorkerPort {
       if (data.type === 'close') this.closeError = undefined;
       return error ? { ...replies[0], type: 'error', error } : replies[0];
     }
-    const { request, bytes } = data as {
+    const { request, audio } = data as {
       request: { jobId: string; requestId: string; generation: number };
-      bytes: ArrayBuffer;
+      audio: Blob;
     };
     this.analyses += 1;
     return {
@@ -294,7 +297,7 @@ class ProtocolWorker implements WorkerPort {
       requestId: request.requestId,
       generation: request.generation,
       type: 'result',
-      result: wavReport(bytes),
+      result: wavReport(await audio.arrayBuffer()),
       artifacts: [],
       heapBytes: this.heapBytes,
     };
@@ -315,7 +318,6 @@ const appConfig = {
 function practice() {
   const workers: ProtocolWorker[] = [];
   const scheduler = new BrowserAnalysisRuntime({
-    manifestUrl: '/manifest.json',
     createWorker: () => {
       const worker = new ProtocolWorker();
       workers.push(worker);

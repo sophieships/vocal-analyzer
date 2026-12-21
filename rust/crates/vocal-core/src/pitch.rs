@@ -82,6 +82,10 @@ fn require_finite(value: f64, error: &'static str) -> Result<(), InvalidArgument
 
 /// The reference's checks on the scalar arguments, in its order; they run before any
 /// sample is read.
+///
+/// # Errors
+/// Rejects a zero sample rate, nonpositive or unordered pitch bounds,
+/// confidence outside 0..=1, negative minimum RMS or non-finite thresholds.
 pub fn validate_pitch_options(
     sample_rate_hz: u32,
     options: &PitchOptions,
@@ -137,30 +141,53 @@ fn hann_windowed(samples: &[f64]) -> Vec<f64> {
 }
 
 /// The non-negative lags of the autocorrelation, through a zero-padded power spectrum.
-fn autocorrelate_nonnegative(samples: &[f64]) -> Vec<f64> {
-    let length = samples.len();
-    let bits = usize::BITS - (2 * length - 1).leading_zeros();
-    let fft_size = 1usize << bits;
-    let spectrum = fft::rfft(samples, fft_size).expect("the FFT size is positive");
+fn autocorrelate_nonnegative(samples: &[f64]) -> Result<Vec<f64>, InvalidArgument> {
+    let fft_size = samples
+        .len()
+        .checked_mul(2)
+        .and_then(usize::checked_next_power_of_two)
+        .ok_or(InvalidArgument("pitch transform length overflow"))?;
+    let spectrum = fft::rfft(samples, fft_size)?;
     let power: Vec<Complex> = spectrum.iter().map(|&bin| bin * bin.conj()).collect();
-    let mut autocorr = fft::irfft(&power, fft_size).expect("the FFT size is positive");
-    autocorr.truncate(length);
-    autocorr
+    let mut autocorr = fft::irfft(&power, fft_size)?;
+    autocorr.truncate(samples.len());
+    Ok(autocorr)
 }
 
-/// Indices `i` in `lo..=hi` where `values[i]` is at least both neighbors, ascending.
-fn local_maxima(values: &[f64], lo: usize, hi: usize) -> Vec<usize> {
-    (lo..=hi)
-        .filter(|&index| values[index] >= values[index - 1] && values[index] >= values[index + 1])
-        .collect()
+#[derive(Clone, Copy)]
+struct LagPeak<'a> {
+    lag: usize,
+    neighbors: &'a [f64; 3],
 }
 
-/// The first index of the largest value among `indices` (`np.argmax`).
-fn first_max(values: &[f64], indices: &[usize]) -> usize {
-    let mut best = indices[0];
-    for &index in &indices[1..] {
-        if values[index] > values[best] {
-            best = index;
+impl LagPeak<'_> {
+    fn height(self) -> f64 {
+        self.neighbors[1]
+    }
+
+    fn interpolated_lag(self) -> f64 {
+        let &[before, at, after] = self.neighbors;
+        let denominator = before - 2.0 * at + after;
+        let lag = self.lag as f64;
+        if denominator.abs() > 1e-12 {
+            lag + 0.5 * (before - after) / denominator
+        } else {
+            lag
+        }
+    }
+}
+
+/// Search positive lags in ascending order. Equal maxima keep the first lag.
+fn strongest_peak(values: &[f64], lo: usize, hi: usize) -> Option<LagPeak<'_>> {
+    let window = values.get(lo.checked_sub(1)?..=hi.checked_add(1)?)?;
+    let mut best: Option<LagPeak> = None;
+    for (offset, neighbors) in window.array_windows::<3>().enumerate() {
+        let &[left, at, right] = neighbors;
+        if at >= left && at >= right && best.is_none_or(|peak| at > peak.height()) {
+            best = Some(LagPeak {
+                lag: lo + offset,
+                neighbors,
+            });
         }
     }
     best
@@ -168,6 +195,10 @@ fn first_max(values: &[f64], indices: &[usize]) -> usize {
 
 /// Normalized autocorrelation of `frame` at the period of `f0_hz`, or 0 when the frame is
 /// no longer than one period.
+///
+/// # Errors
+/// Rejects zero frequency and periods that cannot be rounded to a signed
+/// 64-bit sample count.
 pub fn frame_periodicity_at(
     frame: &[f64],
     sample_rate_hz: u32,
@@ -181,7 +212,8 @@ pub fn frame_periodicity_at(
         return Ok(0.0);
     }
     let lag = lag as usize;
-    let (head, tail) = (&frame[..frame.len() - lag], &frame[lag..]);
+    let (head, _) = frame.split_at(frame.len() - lag);
+    let (_, tail) = frame.split_at(lag);
     let denominator = (dot(head, head) * dot(tail, tail)).sqrt();
     if denominator <= 0.0 {
         return Ok(0.0);
@@ -208,8 +240,9 @@ pub fn has_lower_octave_spectral_support(
         return false;
     }
     let length = samples.len();
-    let spectrum = fft::rfft(&hann_windowed(&centered(samples)), length)
-        .expect("the window holds at least three samples");
+    let Ok(spectrum) = fft::rfft(&hann_windowed(&centered(samples)), length) else {
+        return false;
+    };
     let power: Vec<f64> = spectrum
         .iter()
         .map(|bin| {
@@ -217,7 +250,10 @@ pub fn has_lower_octave_spectral_support(
             magnitude * magnitude
         })
         .collect();
-    if !power[1..].iter().any(|&value| value > 0.0) {
+    let Some((_, non_dc)) = power.split_first() else {
+        return false;
+    };
+    if !non_dc.iter().any(|&value| value > 0.0) {
         return false;
     }
     let rate = f64::from(sample_rate_hz);
@@ -226,21 +262,19 @@ pub fn has_lower_octave_spectral_support(
     let wide = 1.5 * bin_width_hz;
     let relative = 0.04 * lower_f0_hz;
     let band_half_width_hz = if relative > wide { relative } else { wide };
-    let noise_power = median(&power[1..]);
+    let noise_power = median(non_dc);
     let in_band = |frequency: f64, center: f64| (frequency - center).abs() <= band_half_width_hz;
 
-    let harmonic_power: Vec<f64> = (1..=LOWER_OCTAVE_MAX_HARMONIC)
-        .map(|harmonic| {
-            let center = harmonic as f64 * lower_f0_hz;
-            let band: Vec<f64> = frequencies
-                .iter()
-                .zip(&power)
-                .filter(|&(&frequency, _)| in_band(frequency, center))
-                .map(|(_, &value)| value)
-                .collect();
-            sum(&band)
-        })
-        .collect();
+    let harmonic_power: [f64; LOWER_OCTAVE_MAX_HARMONIC] = std::array::from_fn(|index| {
+        let center = (index + 1) as f64 * lower_f0_hz;
+        let band: Vec<f64> = frequencies
+            .iter()
+            .zip(&power)
+            .filter(|&(&frequency, _)| in_band(frequency, center))
+            .map(|(_, &value)| value)
+            .collect();
+        sum(&band)
+    });
 
     // Python's builtin sum before 3.12: sequential from the integer 0. From 3.12 it is
     // compensated; the parity bound covers both orders.
@@ -277,39 +311,36 @@ struct LagRange {
 }
 
 /// The strongest local maximum near `prior_lag` when it nearly ties the global maximum at
-/// `lag_index`; otherwise `lag_index`.
-fn prefer_prior_lag(
-    normalized: &[f64],
-    lag_index: usize,
+/// `best`; otherwise `best`.
+fn prefer_prior_lag<'a>(
+    normalized: &'a [f64],
+    best: LagPeak<'a>,
     prior_lag: f64,
     range: &LagRange,
-) -> usize {
+) -> LagPeak<'a> {
     // int(np.floor(...)) of a positive finite lag; `as` saturates where Python would
     // raise, which no published prior reaches.
     let lo_bound = libm::floor(prior_lag * (1.0 - CONTINUITY_LAG_WINDOW)) as i64;
     let hi_bound = libm::ceil(prior_lag * (1.0 + CONTINUITY_LAG_WINDOW)) as i64;
     let lo = lo_bound.max(range.min_lag as i64);
     let hi = hi_bound.min(range.max_lag as i64);
-    if lo > hi || (lo..=hi).contains(&(lag_index as i64)) {
-        return lag_index;
+    if lo > hi || (lo..=hi).contains(&(best.lag as i64)) {
+        return best;
     }
-    let peaks = local_maxima(normalized, lo as usize, hi as usize);
-    if peaks.is_empty() {
-        return lag_index;
-    }
-    let prior_index = first_max(normalized, &peaks);
-    let prior_value = normalized[prior_index];
-    if prior_value < range.min_confidence {
-        return lag_index;
-    }
-    if prior_value >= CONTINUITY_PREFERENCE * normalized[lag_index] {
-        return prior_index;
-    }
-    lag_index
+    strongest_peak(normalized, lo as usize, hi as usize)
+        .filter(|prior| {
+            prior.height() >= range.min_confidence
+                && prior.height() >= CONTINUITY_PREFERENCE * best.height()
+        })
+        .unwrap_or(best)
 }
 
 /// Estimate preview F0 with FFT-based normalized autocorrelation; `previous_f0_hz` in
 /// `options` engages the octave-flip continuity prior.
+///
+/// # Errors
+/// Rejects non-finite samples, invalid settings as in [`validate_pitch_options`],
+/// and windows that cannot be transformed by [`fft::rfft`].
 pub fn estimate_f0(
     samples: &[f64],
     sample_rate_hz: u32,
@@ -323,6 +354,9 @@ pub fn estimate_f0(
 }
 
 /// `estimate_f0` with `f0_hz` before the reference's `round(f0_hz, 2)`.
+///
+/// # Errors
+/// Rejects the same samples and settings as [`estimate_f0`].
 pub fn estimate_f0_unrounded(
     samples: &[f64],
     sample_rate_hz: u32,
@@ -352,32 +386,26 @@ pub fn estimate_f0_unrounded(
     }
     let (min_lag, max_lag) = (min_lag as usize, max_lag as usize);
 
-    let autocorr = autocorrelate_nonnegative(&hann_windowed(&mono));
-    let energy = autocorr[0];
+    let autocorr = autocorrelate_nonnegative(&hann_windowed(&mono))?;
+    let &energy = autocorr
+        .first()
+        .ok_or(InvalidArgument("empty pitch autocorrelation"))?;
     if energy <= 0.0 || !energy.is_finite() {
         return Ok(unvoiced);
     }
     let normalized: Vec<f64> = autocorr.iter().map(|value| value / energy).collect();
 
-    let peaks = local_maxima(&normalized, min_lag, max_lag);
-    if peaks.is_empty() {
+    let Some(best) = strongest_peak(&normalized, min_lag, max_lag) else {
+        return Ok(unvoiced);
+    };
+    if min_lag >= 2
+        && let Some(shorter) = strongest_peak(&normalized, 1, min_lag - 1)
+        && shorter.height() > best.height().max(0.8)
+    {
         return Ok(unvoiced);
     }
-    let mut lag_index = first_max(&normalized, &peaks);
-    if min_lag >= 2 {
-        let shorter = local_maxima(&normalized, 1, min_lag - 1);
-        if !shorter.is_empty() {
-            let strongest = normalized[first_max(&normalized, &shorter)];
-            let at_lag = normalized[lag_index];
-            let threshold = if at_lag > 0.8 { at_lag } else { 0.8 };
-            if strongest > threshold {
-                return Ok(unvoiced);
-            }
-        }
-    }
 
-    let mut prior_override = false;
-    if let Some(previous) = options.previous_f0_hz
+    let chosen = if let Some(previous) = options.previous_f0_hz
         && previous.is_finite()
         && previous > 0.0
     {
@@ -386,23 +414,13 @@ pub fn estimate_f0_unrounded(
             max_lag,
             min_confidence: options.min_confidence,
         };
-        let preferred = prefer_prior_lag(&normalized, lag_index, rate / previous, &range);
-        prior_override = preferred != lag_index;
-        lag_index = preferred;
-    }
-    let confidence = clamp_confidence(normalized[lag_index]);
-    let mut lag_estimate = lag_index as f64;
-    if 1 <= lag_index && lag_index < normalized.len() - 1 {
-        let (before, at, after) = (
-            normalized[lag_index - 1],
-            normalized[lag_index],
-            normalized[lag_index + 1],
-        );
-        let denominator = before - 2.0 * at + after;
-        if denominator.abs() > 1e-12 {
-            lag_estimate += 0.5 * (before - after) / denominator;
-        }
-    }
+        prefer_prior_lag(&normalized, best, rate / previous, &range)
+    } else {
+        best
+    };
+    let prior_override = chosen.lag != best.lag;
+    let confidence = clamp_confidence(chosen.height());
+    let lag_estimate = chosen.interpolated_lag();
 
     if confidence < options.min_confidence {
         return Ok(PitchEstimate::unvoiced(

@@ -17,13 +17,14 @@ from vocal_analyzer.engine.analyzer import (
     VALID_SPEAKER_SIMILARITY_METHODS,
 )
 from vocal_analyzer.engine.transcription import SUPPORTED_BACKENDS, SUPPORTED_MODELS
-from vocal_analyzer.models.profiles import BUILTIN_PROFILES
+from vocal_analyzer.models.profiles import builtin_goal_profiles
 from vocal_analyzer.models.results import AnalysisResult, FormantResult
-from vocal_analyzer.models.session import SESSION_HEADLINE_KEYS
+from vocal_analyzer.models.session import CAPTURE_FIELDS, SESSION_HEADLINE_KEYS
 from vocal_analyzer.models.timeline import AlignmentData, TimelineData
 from vocal_analyzer.models.transcription import TranscriptResult
 from vocal_analyzer.realtime.models import RealtimeConfig, RealtimePacket
 from vocal_analyzer.summaries.metric_registry import MetricDisplay
+from vocal_analyzer.summaries.passage_vowels import ReadingVowels, VowelBaseline
 from vocal_analyzer.summaries.timeline_resonance import F1F3Resonance
 from vocal_analyzer.web.dto.analysis_settings import AnalysisSettings
 from vocal_analyzer.web.dto.config import AppConfigView, ConfigUpdate
@@ -112,7 +113,7 @@ def build_schema() -> dict:
         "backend": SUPPORTED_BACKENDS,
         "sibilant_method": VALID_SIBILANT_ANALYSIS_METHODS,
         "speaker_similarity_method": VALID_SPEAKER_SIMILARITY_METHODS,
-        "goal_profile": BUILTIN_PROFILES,
+        "goal_profile": builtin_goal_profiles(),
     }.items():
         definitions["AnalysisSettings"]["properties"][key] = {
             "anyOf": [{"enum": list(values)}, {"type": "null"}]
@@ -165,6 +166,11 @@ def build_schema() -> dict:
         "maximum": CHANT_LEVEL_MAX,
     }
     model("PreferencesPatch", PreferencesPatch)
+    for name in ("Preferences", "PreferencesPatch"):
+        references = definitions[name]["properties"]["reference_recordings"]
+        for option in references.get("anyOf", [references]):
+            if option["type"] == "object":
+                option["propertyNames"] = {"enum": list(builtin_goal_profiles())}
     metric = model("MetricDisplay", MetricDisplay)
     definitions["HeadlineMethodVersions"] = {
         "type": "object",
@@ -218,6 +224,8 @@ def build_schema() -> dict:
             "provenance": {"$ref": "#/$defs/ReportProvenance"},
             "timeline": model("Timeline", TimelineData),
             "resonance_f1_f3": model("F1F3Resonance", F1F3Resonance),
+            "reading_vowels": model("ReadingVowels", ReadingVowels),
+            "vowel_baseline": model("VowelBaseline", VowelBaseline),
             "alignment": model("Alignment", AlignmentData),
             "metrics": array(metric),
             "metric_evidence": {
@@ -338,6 +346,15 @@ def build_schema() -> dict:
             "filename": nullable(string),
             "timestamp": string,
             "duration_seconds": nullable(number),
+            "audio_info": obj(
+                {key: definitions["AudioInfo"]["properties"][key] for key in CAPTURE_FIELDS},
+                ["sample_rate"],
+            ),
+            "resonance_scale_voiced_s": number,
+            "pitch_confidence": definitions["MetricEvidence"]["properties"]["confidence"],
+            "pitch_iqr_hz": number,
+            "sibilant_cog_hz": number,
+            "sibilant_duration_s": number,
             "headlines": {
                 "type": "object",
                 "propertyNames": {"enum": list(SESSION_HEADLINE_KEYS)},
@@ -380,7 +397,7 @@ def build_schema() -> dict:
         ["id", "kind"],
     )
     envelope = {
-        "version": {"const": 1},
+        "version": {"const": 2},
         "requestId": {"type": "string", "minLength": 1},
         "jobId": {"type": "string", "minLength": 1},
         "generation": {"type": "integer", "minimum": 0},

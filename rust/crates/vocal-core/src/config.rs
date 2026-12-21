@@ -22,13 +22,14 @@ fn fail<T>(message: impl Into<String>) -> Result<T> {
 pub const REALTIME_CONFIG_SCHEMA: &str = "realtime-config-v1";
 pub const DEFAULT_MIN_LEVEL_DBFS: f64 = -50.0;
 /// `VALID_REALTIME_METRICS`, in the reference's order.
-pub const VALID_REALTIME_METRICS: [&str; 6] = [
+pub const VALID_REALTIME_METRICS: [&str; 7] = [
     "levels",
     "pitch",
     "rolling_pitch",
     "sibilants",
     "quality",
     "resonance",
+    "resonance_scale",
 ];
 const DEFAULT_ENABLED_METRICS: [&str; 5] =
     ["levels", "pitch", "rolling_pitch", "sibilants", "quality"];
@@ -63,11 +64,8 @@ pub struct AnalyzerConfig {
 
 /// `_validate_finite`: a Python `float`, with `-0.0` read as `0.0`.
 fn validate_finite(name: &str, value: &Json) -> Result<f64> {
-    let numeric = match value {
-        Json::Int(value) => *value as f64,
-        Json::BigInt(digits) => digits.parse().expect("an integer literal"),
-        Json::Float(value) => *value,
-        _ => return fail(format!("{name} must be numeric")),
+    let Some(numeric) = value.as_f64() else {
+        return fail(format!("{name} must be numeric"));
     };
     if !numeric.is_finite() {
         return fail(format!("{name} must be finite"));
@@ -273,11 +271,17 @@ fn decimal_cmp(a: &str, b: &str) -> Ordering {
 
 impl AnalyzerConfig {
     /// `RealtimeConfig.from_dict(json.loads(text))`.
+    ///
+    /// # Errors
+    /// Rejects malformed JSON or a configuration rejected by [`Self::from_wire`].
     pub fn from_json(text: &str) -> Result<Self> {
         Self::from_wire(&json::parse(text)?)
     }
 
     /// `RealtimeConfig.from_dict(data)`.
+    ///
+    /// # Errors
+    /// Rejects unsupported schemas, invalid settings and incompatible exercise or metric choices.
     pub fn from_wire(data: &Json) -> Result<Self> {
         let Json::Object(entries) = data else {
             return fail(non_object_error(data));

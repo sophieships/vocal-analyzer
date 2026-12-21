@@ -55,7 +55,7 @@ def test_trend_header_names_the_metric_and_offers_metric_and_range(
     rendered_scenarios: dict[str, str],
 ) -> None:
     trend = _trend(scenario_dom(rendered_scenarios, "progress_trend_history.json"))
-    assert '<h2 class="va-section" id="progress-trend-title">How your pitch has moved</h2>' in trend
+    assert '<h2 class="va-section" id="progress-trend-title">Pitch over time</h2>' in trend
     metric = trend[trend.index('aria-label="Metric"') : trend.index('aria-label="Range"')]
     assert re.findall(r">([^<>]+)</button>", metric) == ["Pitch", "Resonance", "Expressiveness"]
     assert '<button aria-pressed="true" class="va-seg__btn" type="button">Pitch</button>' in metric
@@ -92,12 +92,12 @@ def test_resonance_trend_uses_its_own_domain_and_shows_no_practice(
     """Domain 1050-1425 Hz: 1200 Hz is 8 + (1 - 150/375) * 184 = 118.4, 1250 Hz is
     8 + (1 - 200/375) * 184 = 93.9, and 1000 Hz is under 1050, so it clamps to the bottom, y 192."""
     trend = _trend(scenario_dom(rendered_scenarios, "progress_trend_resonance.json"))
-    assert (
-        '<h2 class="va-section" id="progress-trend-title">How your resonance has moved</h2>'
-        in trend
-    )
+    assert '<h2 class="va-section" id="progress-trend-title">Resonance over time</h2>' in trend
     assert _axis_values(trend) == ["1175", "1300"]
     assert _dots(trend, "recordings") == [("192.0", "under"), ("118.4", None), ("93.9", None)]
+    assert "Recording setup unknown" in _text(trend)
+    assert "Recording setup changed" not in _text(trend)
+    assert re.search(r'line--recordings" d="M[\d.,]+ M[\d.,]+ M[\d.,]+"', trend)
     assert _dots(trend, "practice") == []
     assert (
         '<p class="va-trend__note va-caption">Practice takes show on the pitch view only.</p>'
@@ -227,8 +227,7 @@ def test_trend_breaks_only_the_line_whose_method_changed(
 def test_similarity_is_a_fourth_metric_with_no_band(rendered_scenarios: dict[str, str]) -> None:
     trend = _trend(scenario_dom(rendered_scenarios, "progress_similarity.json"))
     assert (
-        '<h2 class="va-section" id="progress-trend-title">How your voice similarity has moved</h2>'
-        in trend
+        '<h2 class="va-section" id="progress-trend-title">Voice similarity over time</h2>' in trend
     )
     assert (
         '<button aria-pressed="true" class="va-seg__btn" type="button">Similarity</button>' in trend
@@ -238,3 +237,33 @@ def test_similarity_is_a_fourth_metric_with_no_band(rendered_scenarios: dict[str
         "Similarity to your earliest compatible saved voice (“baseline.wav”). Higher means more "
         "alike; it is not a gender score."
     ) in _text(trend)
+
+
+def test_changed_channel_breaks_the_scale_line_and_keeps_both_readings(
+    rendered_scenarios: dict[str, str],
+) -> None:
+    trend = _trend(scenario_dom(rendered_scenarios, "progress_capture.json"))
+    assert _axis_values(trend) == ["0.92\u00d7", "1.00\u00d7"]
+    assert len(_dots(trend, "recordings")) == 2
+    assert 'class="va-trend-chart__setup"' in trend
+    assert re.search(r'line--recordings" d="M[\d.,]+ M[\d.,]+"', trend)
+    assert (
+        "Recording setup changed on Jan 4. One recording captured fewer high frequencies."
+        in _text(trend)
+    )
+    assert "under about 4.3%" in _text(trend)
+    assert "Hear " not in trend
+
+
+def test_untagged_upload_does_not_hide_a_microphone_change(
+    rendered_scenarios: dict[str, str],
+) -> None:
+    trend = _trend(scenario_dom(rendered_scenarios, "progress_mic_change.json"))
+    assert "Pitch over time" in _text(trend)
+    assert trend.count('class="va-trend-chart__setup"') == 1
+    assert "Recording setup unknown" in _text(trend)
+    assert re.search(r'line--recordings" d="M[\d.,]+ M[\d.,]+ M[\d.,]+ L[\d.,]+"', trend)
+    assert (
+        "Recording setup changed on Jan 3. The microphone, browser or saved site data differed."
+        in _text(trend)
+    )

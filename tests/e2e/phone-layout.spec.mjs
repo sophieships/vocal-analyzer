@@ -3,13 +3,7 @@
 // other layout tests.
 import { expect, test } from './fixtures.mjs';
 import { fakeMicrophone, playTone } from './browsers.mjs';
-import {
-  agreeToRuntimeDownload,
-  assembleRelease,
-  chooseFeminineReference,
-  site,
-  takeLogged,
-} from './releases.mjs';
+import { assembleRelease, chooseFeminineReference, site, takeLogged } from './releases.mjs';
 import {
   defineElementNames,
   pageProblems,
@@ -43,8 +37,6 @@ test.use({ baseURL: process.env.E2E_ORIGIN, launchOptions: fakeMicrophone() });
 //   Practice's transport from Start until the recap resolves.
 // A failure lists every problem of the test by text size and element.
 test.describe('phone layout of every route', () => {
-  // Opening a saved report runs on the stand-in Pyodide loader of this release's fixture runtime
-  // (release-fixture.mjs).
   let server;
   test.beforeAll(async () => {
     server = await site(await assembleRelease({ pyodide: true }));
@@ -116,9 +108,9 @@ test.describe('phone layout of every route', () => {
       // The header shows Back to Recordings while a reading is the page.
       shell: 'back',
       async open(page) {
+        await chooseFeminineReference(page);
         await page.goto(`${server.url}#recordings/take-3`);
         const loaded = page.locator('#studio-top .va-reading__title').filter({ hasText: 'take-3' });
-        await agreeToRuntimeDownload(page, loaded);
         await expect(loaded).toBeVisible();
       },
       actions: (page) => [
@@ -141,9 +133,9 @@ test.describe('phone layout of every route', () => {
       shell: 'back',
       backTo: 'take-3',
       async open(page) {
+        await chooseFeminineReference(page);
         await page.goto(`${server.url}#recordings/take-3`);
         const loaded = page.locator('#studio-top .va-reading__title').filter({ hasText: 'take-3' });
-        await agreeToRuntimeDownload(page, loaded);
         await expect(loaded).toBeVisible();
         await page
           .locator('.va-reading__actions[data-place="end"]')

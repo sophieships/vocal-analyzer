@@ -17,14 +17,14 @@ from itertools import product
 
 import numpy as np
 
+from benchmarks import sibilants as engine
+from benchmarks.sibilants import SibilantCandidateFrame, SibilantFrameSpectralView
 from tests.test_rust_core.fft_bound import (
     UNIT_ROUNDOFF,
     WINDOWED_SAMPLE,
     fft_difference_bound,
     gamma,
 )
-from vocal_analyzer.engine import sibilants as engine
-from vocal_analyzer.engine.sibilants import SibilantCandidateFrame, SibilantFrameSpectralView
 
 # Each of libm's and the platform's log, log10 and pow is within one ulp of the true
 # value, so the two differ by two ulps.

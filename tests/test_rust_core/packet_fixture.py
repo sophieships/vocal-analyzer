@@ -1,7 +1,7 @@
 """The committed reference packets, and the rules the binding's packets are held to.
 
-``FIXTURE`` holds the Python reference's packets, from the commit its ``generated_by``
-names. Each stream holds the reference's packets chunk by chunk, and each tied packet
+``FIXTURE`` records the original Python reference with the fixed-lag pitch fields
+updated by the native Rust analyzer. Each stream holds packets chunk by chunk and each tied packet
 its ties: per tie kind, its outcomes other than the reference's, each a
 ``{"section.key": value}`` map of every field that differs from the reference's packet
 when the decision goes that way, or ``None`` where none were computed.

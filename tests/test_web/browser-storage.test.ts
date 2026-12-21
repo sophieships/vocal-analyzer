@@ -59,7 +59,7 @@ test('two connections claim once, fence old generations, cancel, and prevent del
   assert.equal(await other.completeJob('one', newer.generation, 'new', session('one')), false);
   assert.equal((await other.getJob('one')).error?.code, 'CANCELLED');
   await newer.release();
-  await other.retryJob('one');
+  await other.submitHeldJob('one');
   assert.equal((await other.getJob('one')).status, 'queued');
   assert.equal((await other.listJobs()).length, 1);
   const retried = await store.claimJob('one', 'retry');
@@ -426,7 +426,7 @@ test('losing IndexedDB while OPFS survives keeps every recording file and lists 
 
 test('a connection replaced by a newer database version asks the user to reload', async () => {
   const { store, options } = await setup();
-  const upgrade = options.indexedDB.open('vocal-analyzer', 7);
+  const upgrade = options.indexedDB.open('vocal-analyzer', 8);
   await new Promise<void>((resolve, reject) => {
     upgrade.onsuccess = () => {
       upgrade.result.close();

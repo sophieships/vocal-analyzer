@@ -47,11 +47,13 @@ def carry_edited_transcript(
 ) -> None:
     """Copy ``source_id``'s sidecar to ``job_id``, marked as used by ``consumer`` when given.
 
-    A ``job_id`` that already has a sidecar keeps it: it is a copy an earlier run made, or
-    words the person edited on ``job_id`` since, which the copy must not overwrite.
+    Either recording may have been edited after a partial transfer. Keep the latest edit.
     """
     transcript = load_edited_transcript(store, source_id)
-    if transcript is None or edited_transcript_path(store, job_id).exists():
+    if transcript is None:
+        return
+    current = load_edited_transcript(store, job_id)
+    if current is not None and current.edited_at >= transcript.edited_at:
         return
     save_edited_transcript(
         store, job_id, transcript if consumer is None else transcript.consumed(consumer)

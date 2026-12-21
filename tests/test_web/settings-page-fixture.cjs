@@ -286,12 +286,15 @@ function stubApplication(
       if (++configReads === 1 && scenario.throw_first_config) throw new Error('config read failed');
       return Promise.resolve(configDoc);
     },
-    listSessions: async () => ({
-      items: scenario.last
-        ? [{ id: 'last', timestamp: '2025-10-15T12:00:00Z', headlines: scenario.last }]
-        : [],
-      near_margins: { pitch: 1.0, resonance: 0.5, expressiveness: 0.5 },
-    }),
+    listSessions: async () => {
+      if (faults.hold_sessions) await new Promise((resolve) => held.push(resolve));
+      return {
+        items: scenario.last
+          ? [{ id: 'last', timestamp: '2025-10-15T12:00:00Z', headlines: scenario.last }]
+          : [],
+        near_margins: { pitch: 1.0, resonance: 0.5, expressiveness: 0.5 },
+      };
+    },
     updateConfig: async (update) => {
       configUpdates.push(update);
       // The browser application refuses the native Whisper fields.

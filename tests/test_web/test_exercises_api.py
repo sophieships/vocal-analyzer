@@ -23,6 +23,7 @@ def test_exercises_endpoint_returns_default_adaptive_library(client):
         "chant",
         "intonation-arc",
         "resonance-target",
+        "resonance-contrast",
         "phrase-read",
         "carryover-prompt",
     ]
@@ -74,11 +75,10 @@ def test_exercises_endpoint_follows_the_saved_goal_profile(client):
 
 
 def test_exercises_endpoint_derives_targets_from_completed_analysis_history(client, caplog):
-    _seed_job(
-        "done-analysis",
-        status="done",
-        result={"analysis": _FakeAnalysisResult().to_dict()},
-    )
+    older = _FakeAnalysisResult().to_dict()
+    older["pitch"].pop("std_dev_semitones")
+    _seed_job("done-analysis", status="done", result={"analysis": older})
+    _seed_job("missing-analysis", status="done", result={})
     _seed_job(
         "broken-analysis",
         status="done",
@@ -149,3 +149,20 @@ def test_exercises_endpoint_builds_again_only_after_the_history_or_the_anchor_ch
     client.patch("/api/v1/preferences", json={"target_overrides": {"pitch": {"anchor": 185.3}}})
     profile = client.get("/api/v1/exercises").json()["profile"]
     assert (profile["pitch_anchor_hz"], profile["pitch_anchor_source"]) == (185.3, "saved")
+
+
+def test_centered_plan_uses_history_and_the_saved_anchor_against_the_current_band(client):
+    client.put("/api/v1/config", json={"goal_profile": "androgynous_reference"})
+
+    def plan():
+        return client.get("/api/v1/exercises").json()["session_plan"]["plan_id"]
+
+    assert plan() == "guided-balanced"
+    _seed_job("take", status="done", result={"analysis": _FakeAnalysisResult().to_dict()})
+    assert plan() == "guided-settle"
+    client.patch("/api/v1/preferences", json={"target_overrides": {"pitch": {"anchor": 160}}})
+    assert plan() == "guided-balanced"
+    client.patch(
+        "/api/v1/preferences", json={"target_overrides": {"pitch": {"anchor": 160, "low": 165}}}
+    )
+    assert plan() == "guided-lift"

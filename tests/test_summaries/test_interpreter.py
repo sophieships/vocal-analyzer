@@ -270,17 +270,17 @@ def test_summary_profile_override_drives_classification_language() -> None:
     a saved session's summary reflects the same bands its metrics were rebuilt
     through). The stored goal_profile is ignored when a profile is
     passed."""
-    from vocal_analyzer.models.profiles import get_profile
+    from vocal_analyzer.models.profiles import profile_for
 
     # A feminine-profile result summarized through the feminine profile names a
     # reference band; through the tracking-only profile it goes value-only.
     result = _make_result(pitch_median=210.0)
     result.goal_profile = "feminine_reference"
 
-    feminine = generate_summary(result, profile=get_profile("feminine_reference"))
+    feminine = generate_summary(result, profile=profile_for("feminine_reference"))
     assert "reference range" in feminine
 
-    tracking = generate_summary(result, profile=get_profile("custom_tracking_only"))
+    tracking = generate_summary(result, profile=profile_for("custom_tracking_only"))
     assert "reference range" not in tracking
     assert tracking.startswith("Your median pitch is 210 Hz.")
 

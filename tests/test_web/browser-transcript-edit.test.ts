@@ -1,6 +1,6 @@
 // Saving the person's words and re-analyzing with them through the browser application, as the
 // installed PUT /sessions/{id}/transcript and rerun with transcript_source "edited" do. The
-// runtime here stands in for the worker's Python rule; its tests are in test_browser_entry_provenance.py.
+// fixture records the inputs passed to the worker.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createBrowserApplication } from '../../web/app/application/browser';
@@ -8,7 +8,7 @@ import { editToAnalyze } from '../../web/app/application/browser-transcript';
 import { ApplicationError, type Contracts } from '../../web/app/application/contracts';
 import type { AnalysisTask, TranscriptEditInput } from '../../web/app/worker/scheduler';
 import { makeReportProvenance } from './analysis-report-fixture';
-import { agree, report, setup, terminal } from './browser-application-fixture';
+import { report, setup, terminal } from './browser-application-fixture';
 import { makeEditedTranscript } from './transcript-fixture';
 
 type EditedTranscript = Contracts['EditedTranscript'];
@@ -61,7 +61,7 @@ test("a save hands the runtime the session's report and words, and stores what i
   const { app, id, inputs, context } = await editing([first]);
   const words = [{ text: 'hello' }, { text: 'there', start: 0.6, end: 1 }];
 
-  const stored = await app.putSessionTranscript(id, words, agree);
+  const stored = await app.putSessionTranscript(id, words);
 
   assert.deepEqual(inputs, [
     { previous: null, result: (await context.store.getSession(id)).result, words },
@@ -74,9 +74,9 @@ test("a save hands the runtime the session's report and words, and stores what i
 
 test('a later save hands the runtime the stored edit, whose Whisper words the rule keeps', async () => {
   const { app, id, inputs, context } = await editing([first, second]);
-  await app.putSessionTranscript(id, [{ text: 'hello' }, { text: 'there' }], agree);
+  await app.putSessionTranscript(id, [{ text: 'hello' }, { text: 'there' }]);
 
-  await app.putSessionTranscript(id, [{ text: 'hello' }, { text: 'friend' }], agree);
+  await app.putSessionTranscript(id, [{ text: 'hello' }, { text: 'friend' }]);
 
   assert.deepEqual(inputs[1].previous, first);
   assert.equal(
@@ -87,15 +87,20 @@ test('a later save hands the runtime the stored edit, whose Whisper words the ru
   context.store.close();
 });
 
-test('a save that may not use the runtime stores nothing and rejects as cancelled', async () => {
-  const { app, id, inputs, context } = await editing([first]);
-
+test('invalid placement hints reject the save with the installed validation error', async () => {
+  const { app, id, context } = await editing([]);
   await assert.rejects(
-    app.putSessionTranscript(id, [{ text: 'hello' }], async () => false),
-    { code: 'CANCELLED' }
+    app.putSessionTranscript(id, [
+      { text: 'one', start: 1 },
+      { text: 'two', start: 2, end: 1 },
+    ]),
+    {
+      code: 'validation_failed',
+      status: 422,
+      message:
+        "words.0: a word's start and end are given together or not at all; words.1: a word's start must not be after its end",
+    }
   );
-
-  assert.equal(inputs.length, 0);
   assert.equal((await context.store.getSessionRecord(id)).editedTranscript, undefined);
   app.dispose();
   context.store.close();
@@ -103,17 +108,14 @@ test('a save that may not use the runtime stores nothing and rejects as cancelle
 
 test("a refused save keeps the stored edit and rejects with the runtime's error", async () => {
   const { app, id, context } = await editing([first]);
-  await app.putSessionTranscript(id, [{ text: 'hello' }, { text: 'there' }], agree);
+  await app.putSessionTranscript(id, [{ text: 'hello' }, { text: 'there' }]);
   context.editTranscript = async () => {
     throw Object.assign(new Error('each word must be non-empty text without spaces'), {
       code: 'validation_failed',
     });
   };
 
-  await assert.rejects(
-    app.putSessionTranscript(id, [{ text: 'two words' }], agree),
-    /without spaces/
-  );
+  await assert.rejects(app.putSessionTranscript(id, [{ text: 'two words' }]), /without spaces/);
 
   assert.equal(
     (await context.store.getSessionRecord(id)).editedTranscript?.edited_at,
@@ -125,7 +127,7 @@ test("a refused save keeps the stored edit and rejects with the runtime's error"
 
 test("a re-analysis with the person's words analyses the stored edit and names itself in the carried edit", async () => {
   const { app, id, context } = await editing([first]);
-  await app.putSessionTranscript(id, [{ text: 'hello' }, { text: 'there' }], agree);
+  await app.putSessionTranscript(id, [{ text: 'hello' }, { text: 'there' }]);
   const tasks = analysingWords(context);
 
   const { job_id: rerun } = await app.rerunSession(id, {}, 'edited');
@@ -149,11 +151,11 @@ test("a re-analysis with the person's words analyses the stored edit and names i
 
 test('an edit saved while the re-analysis runs is carried as it is, newer than the time the analysis took the words', async () => {
   const { app, id, context } = await editing([first, second]);
-  await app.putSessionTranscript(id, [{ text: 'hello' }, { text: 'there' }], agree);
+  await app.putSessionTranscript(id, [{ text: 'hello' }, { text: 'there' }]);
   const tasks = analysingWords(context);
   const analyze = context.runtime.analyze;
   context.runtime.analyze = async (task) => {
-    await app.putSessionTranscript(id, [{ text: 'hello' }, { text: 'friend' }], agree);
+    await app.putSessionTranscript(id, [{ text: 'hello' }, { text: 'friend' }]);
     return analyze(task);
   };
 
@@ -200,7 +202,7 @@ for (const [ending, stop] of [
 ] as const) {
   test(`a re-analysis with the person's words that ${ending} leaves the recording and its edit as they were`, async () => {
     const { app, id, context } = await editing([first]);
-    const saved = await app.putSessionTranscript(id, [{ text: 'hello' }, { text: 'there' }], agree);
+    const saved = await app.putSessionTranscript(id, [{ text: 'hello' }, { text: 'there' }]);
     await stop(context);
 
     const { job_id: rerun } = await app.rerunSession(id, {}, 'edited');
@@ -218,7 +220,7 @@ for (const [ending, stop] of [
 
 test("a re-analysis with Whisper's words carries the edit unconsumed", async () => {
   const { app, id, context } = await editing([first]);
-  await app.putSessionTranscript(id, [{ text: 'hello' }, { text: 'there' }], agree);
+  await app.putSessionTranscript(id, [{ text: 'hello' }, { text: 'there' }]);
   const tasks = analysingWords(context);
 
   const { job_id: rerun } = await app.rerunSession(id, {});

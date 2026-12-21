@@ -2,6 +2,21 @@
   "_comment": "Inputs the Python API rules and the browser application must both accept or both reject (test_application_contracts.py, browser-application.test.ts).",
   "preferences_patch": [
     {
+      "name": "clear a reference for a known goal",
+      "patch": { "reference_recordings": { "custom_tracking_only": null } },
+      "valid": true
+    },
+    {
+      "name": "unknown reference goal",
+      "patch": { "reference_recordings": { "future_goal": null } },
+      "valid": false
+    },
+    {
+      "name": "missing reference recording",
+      "patch": { "reference_recordings": { "feminine_reference": "not-saved" } },
+      "valid": false
+    },
+    {
       "name": "resonance unit",
       "patch": {
         "display": {

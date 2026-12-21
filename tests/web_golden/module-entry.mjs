@@ -31,7 +31,7 @@ export async function bundleModule(entry, globalName, { mode = 'http' } = {}) {
       {
         name: 'fixture-worker-url',
         setup(builder) {
-          builder.onResolve({ filter: /\?worker&url$/ }, (args) => ({
+          builder.onResolve({ filter: /\?(?:worker&)?url$/ }, (args) => ({
             path: args.path,
             namespace: 'fixture-worker',
           }));

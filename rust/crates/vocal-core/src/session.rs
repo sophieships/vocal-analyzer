@@ -42,6 +42,10 @@ const ACCEPT_PCM: &str = "BrowserRealtimeSession.accept_pcm()";
 
 impl PcmMeta {
     /// `**json.loads(text)` bound to `accept_pcm`'s keyword arguments.
+    ///
+    /// # Errors
+    /// Requires a JSON object containing `timestamp_s` and only supported keys.
+    /// Values are checked by [`accept_pcm`] when used.
     pub fn from_json(text: &str) -> Result<Self> {
         let data = json::parse(text)?;
         let Json::Object(entries) = &data else {
@@ -116,6 +120,10 @@ fn strict_int(name: &str, value: &Json) -> Result<i64> {
 }
 
 /// `accept_pcm`: decode one frame, analyze it, and rewrite each packet's status.
+///
+/// # Errors
+/// Fails on malformed audio, an invalid timestamp or an analysis error. An invalid
+/// queue count fails only after analysis emits a packet, so the audio has been consumed.
 pub fn accept_pcm(
     analyzer: &mut StreamingAnalyzer,
     pcm: &[u8],
@@ -159,6 +167,9 @@ pub fn accept_pcm(
 
 /// `accept_pcm_json`: `json.dumps(accept_pcm(pcm, **json.loads(meta_json)),
 /// allow_nan=False)`.
+///
+/// # Errors
+/// Propagates metadata and [`accept_pcm`] errors. Serialization rejects non-finite values.
 pub fn accept_pcm_json(
     analyzer: &mut StreamingAnalyzer,
     pcm: &[u8],

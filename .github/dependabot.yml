@@ -1,6 +1,5 @@
-# Weekly version updates for the web toolchain, the locked Python tree and the
-# workflow actions. A version is proposed only once it has been out for
-# seven days; security updates ignore the cooldown and are not grouped.
+# Weekly updates for npm, uv, Cargo and GitHub Actions wait seven days after release.
+# Security updates skip the cooldown and grouping.
 version: 2
 updates:
   - package-ecosystem: npm
@@ -36,6 +35,16 @@ updates:
       - dependency-name: klattwerk-analysis
       # Native ONNX Runtime, ONNX Runtime Web, and the speaker package pins move together.
       - dependency-name: onnxruntime
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: cargo
+    directory: /rust
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
     groups:
       minor-and-patch:
         update-types: [minor, patch]

@@ -1,5 +1,7 @@
+import type { AnalysisResult } from '../application/analysis-report-payload';
+import { prepareAudio } from '../application/audio-decode';
 import { ApplicationError, validateSettings } from '../application/contracts';
-import type { AnalysisReport, AnalysisSettings, Contracts } from '../application/contracts';
+import type { AnalysisSettings, Contracts } from '../application/contracts';
 import {
   isCurrentEvent,
   parseWorkerEvent,
@@ -24,13 +26,18 @@ export interface WorkerPort {
   onmessageerror: ((event: MessageEvent<unknown>) => void) | null;
 }
 export interface RuntimeOptions {
-  manifestUrl: string;
-  expectedApplicationSha256?: string;
   createWorker?: () => WorkerPort;
   /** Called when the worker rejects the runtime package it was asked to load. */
   onPackageFailure?: () => void;
 }
+export const captured = new WeakMap<
+  File,
+  { samples: Float32Array<ArrayBuffer>; sampleRate: number }
+>();
 export interface AnalysisTask {
+  pcm?: ReturnType<typeof captured.get>;
+  checkpoint?: Blob;
+  persist?: (blob: Blob) => Promise<boolean>;
   jobId: string;
   requestId: string;
   generation: number;
@@ -44,18 +51,12 @@ export interface AnalysisTask {
   modelProvenance?: AnalysisProvenance['models'];
   /** A re-analysis with the person's words: the edited transcript the analysis uses instead of Whisper's words. */
   editedTranscript?: Contracts['EditedTranscript'];
+  previousReading?: Contracts['AnalysisReport']['reading_vowels'];
   /** The job's input hashes and runtime identity, which the pipeline writes into the report's provenance block. */
   provenance: AnalyzeRequest['provenance'];
 }
-type PresentationTask = Omit<AnalysisTask, 'file' | 'settings' | 'provenance'> & {
-  report: AnalysisReport;
-};
-type ExercisesTask = Pick<
-  AnalysisTask,
-  'jobId' | 'requestId' | 'generation' | 'config' | 'preferences'
-> & { reports: AnalysisReport[] };
 type EditTask = Pick<AnalysisTask, 'jobId' | 'requestId' | 'generation'> & TranscriptEditInput;
-type Result = AnalysisReport | Contracts['ExerciseLibrary'] | Contracts['EditedTranscript'];
+type Result = AnalysisResult | Contracts['EditedTranscript'];
 export interface LiveLease {
   /** Exclusive access ends at release. */
   worker: WorkerPort;
@@ -67,7 +68,7 @@ export interface LiveLease {
 }
 type Progress = (progress: Contracts['JobProgress']) => void;
 type Pending = {
-  task: AnalysisTask | PresentationTask | ExercisesTask | EditTask;
+  task: AnalysisTask | EditTask;
   progress?: Progress;
   resolve: (result: Result) => void;
   reject: (error: unknown) => void;
@@ -80,18 +81,14 @@ type LivePending = {
 };
 const cancelled = () => new ApplicationError('CANCELLED', 'Analysis canceled.');
 /**
- * A worker whose WebAssembly memory has grown past this size after an operation is terminated,
- * and the next operation starts a new one. The memory never shrinks, so an idle worker would keep
- * the peak of its largest analysis.
+ * The reported peak belongs to a disposable batch instance. Retire the worker after
+ * a large allocation to prompt reclamation once the separate live core is free.
  */
 const HEAP_RECYCLE_BYTES = 384 * 2 ** 20;
 /**
  * An operation whose worker sends no event for this long fails, and its worker is terminated, so a
  * hung worker does not hold back queued analyses and live capture. The worker reports progress once
- * per analysis stage. On an iPhone 13 Pro a 180 s take of continuous speech took 253 s to analyze
- * whole, so a continuous 300 s take is estimated at about 420 s whole, and each of its
- * stages takes less; the longest stage of a 120 s take is estimated at about 76 s in headless
- * Chromium, about 190 s for a 300 s take if it grows with duration.
+ * per analysis stage and per candidate ceiling.
  */
 const WORKER_INACTIVITY_MS = 600_000;
 
@@ -99,52 +96,34 @@ const WORKER_INACTIVITY_MS = 600_000;
 export class BrowserAnalysisRuntime {
   private queue: Pending[] = [];
   private active?: Pending;
-  private worker?: WorkerPort;
+  private worker?: {
+    port: WorkerPort;
+    lifetime: AbortController;
+    policy: 'reuse' | 'retire';
+  };
+  private vowelSnapshot?: AbortSignal;
   private epoch = 0;
   private closed = false;
   private live: LivePending[] = [];
   private liveActive = false;
   private inactivity?: ReturnType<typeof setTimeout>;
 
-  constructor(private readonly options: RuntimeOptions) {}
+  constructor(private readonly options: RuntimeOptions = {}) {}
 
-  presentReport(
-    report: AnalysisReport,
-    context: Pick<AnalysisTask, 'config' | 'preferences'>
-  ): Promise<AnalysisReport> {
-    if (this.closed)
-      return Promise.reject(new ApplicationError('WORKER_CLOSED', 'Runtime is closed.'));
-    const id = crypto.randomUUID();
-    return new Promise((resolve, reject) => {
-      this.queue.push({
-        task: { ...context, report, jobId: id, requestId: id, generation: 0 },
-        resolve: (result) => resolve(result as AnalysisReport),
-        reject,
-        detach: () => {},
-      });
-      void this.pump();
+  private prepared?: { id: string; result: Promise<AnalysisResult> };
+  prepare(task: AnalysisTask) {
+    // Discard terminates a running preparation. With a vowel baseline on the same
+    // worker, wait for Save so Discard can leave the calibration in place.
+    if (this.vowelSnapshot) return;
+    const result = this.analyze(task);
+    // A discarded take may never get a subscriber.
+    void result.catch(() => {
+      if (this.prepared?.result === result) this.prepared = undefined;
     });
+    this.prepared = { id: task.jobId, result };
   }
 
-  exercises(
-    reports: AnalysisReport[],
-    context: Pick<AnalysisTask, 'config' | 'preferences'>
-  ): Promise<Contracts['ExerciseLibrary']> {
-    if (this.closed)
-      return Promise.reject(new ApplicationError('WORKER_CLOSED', 'Runtime is closed.'));
-    const id = crypto.randomUUID();
-    return new Promise((resolve, reject) => {
-      this.queue.push({
-        task: { ...context, reports, jobId: id, requestId: id, generation: 0 },
-        resolve: (result) => resolve(result as Contracts['ExerciseLibrary']),
-        reject,
-        detach: () => {},
-      });
-      void this.pump();
-    });
-  }
-
-  /** The edited transcript the Python rule makes of `input.words`; queued behind analyses, after live capture. */
+  /** Time `input.words` after pending analyses and live capture. */
   editTranscript(input: TranscriptEditInput): Promise<Contracts['EditedTranscript']> {
     if (this.closed)
       return Promise.reject(new ApplicationError('WORKER_CLOSED', 'Runtime is closed.'));
@@ -160,26 +139,37 @@ export class BrowserAnalysisRuntime {
     });
   }
 
-  analyze(task: AnalysisTask, progress?: Progress, signal?: AbortSignal): Promise<AnalysisReport> {
+  analyze(task: AnalysisTask, progress?: Progress, signal?: AbortSignal): Promise<AnalysisResult> {
     if (this.closed)
       return Promise.reject(new ApplicationError('WORKER_CLOSED', 'Runtime is closed.'));
     if (signal?.aborted) return Promise.reject(cancelled());
     validateSettings(task.settings);
-    if (
-      this.active?.task.jobId === task.jobId ||
-      this.queue.some((item) => item.task.jobId === task.jobId)
-    ) {
+    const pending =
+      this.active?.task.jobId === task.jobId
+        ? this.active
+        : this.queue.find((item) => item.task.jobId === task.jobId);
+    const abort = () => this.cancel(task.jobId);
+    const detach = () => signal?.removeEventListener('abort', abort);
+    if (this.prepared?.id === task.jobId) {
+      if (pending) {
+        signal?.addEventListener('abort', abort, { once: true });
+        Object.assign(pending, { progress, detach });
+      }
+      const { result } = this.prepared;
+      this.prepared = undefined;
+      return result;
+    }
+    if (pending) {
       return Promise.reject(new ApplicationError('JOB_CONFLICT', 'Job is already queued.'));
     }
     return new Promise((resolve, reject) => {
-      const abort = () => this.cancel(task.jobId);
       signal?.addEventListener('abort', abort, { once: true });
       this.queue.push({
         task,
         progress,
-        resolve: (result) => resolve(result as AnalysisReport),
+        resolve: (result) => resolve(result as AnalysisResult),
         reject,
-        detach: () => signal?.removeEventListener('abort', abort),
+        detach,
       });
       progress?.({
         phase: 'queued',
@@ -192,6 +182,7 @@ export class BrowserAnalysisRuntime {
   }
 
   cancel(jobId: string): void {
+    if (this.prepared?.id === jobId) this.prepared = undefined;
     const index = this.queue.findIndex((item) => item.task.jobId === jobId);
     if (index !== -1) {
       const [pending] = this.queue.splice(index, 1);
@@ -199,7 +190,7 @@ export class BrowserAnalysisRuntime {
       pending.reject(cancelled());
     }
     if (this.active?.task.jobId === jobId) {
-      // Termination interrupts non-yielding native Praat calls and frees their WASM heap.
+      // Termination interrupts synchronous WebAssembly calls and frees their WASM heap.
       this.resetWorker();
       this.finish(undefined, cancelled());
     }
@@ -245,28 +236,60 @@ export class BrowserAnalysisRuntime {
 
   private resetWorker(): void {
     ++this.epoch;
-    this.worker?.terminate();
+    const current = this.worker;
+    current?.port.terminate();
     this.worker = undefined;
+    this.vowelSnapshot = undefined;
+    current?.lifetime.abort();
   }
 
-  private getWorker(): WorkerPort {
+  /** A calibration spans live leases. Its own port keeps replies out of the current job. */
+  openVowelSnapshot(signal: AbortSignal, lost: () => void): MessagePort {
+    if (this.closed) throw new ApplicationError('WORKER_CLOSED', 'Runtime is closed.');
+    if (signal.aborted) throw cancelled();
+    const worker = this.getWorker();
+    // In installed mode the WebSocket owns capture. Calibration alone needs this worker.
+    const standalone = !this.liveActive && !this.active;
+    const { port1, port2 } = new MessageChannel();
+    worker.port.postMessage({ kind: 'vowel-snapshot', port: port2 }, [port2]);
+    worker.lifetime.signal.addEventListener('abort', lost, { signal });
+    this.vowelSnapshot = signal;
+    if (standalone) this.idle();
+    signal.addEventListener(
+      'abort',
+      () => {
+        if (this.vowelSnapshot !== signal) return;
+        this.vowelSnapshot = undefined;
+        if (standalone) worker.policy = 'retire';
+        this.idle();
+      },
+      { signal: worker.lifetime.signal, once: true }
+    );
+    return port1;
+  }
+
+  private getWorker() {
     if (!this.worker) {
       if (!this.options.createWorker && typeof Worker === 'undefined')
         throw new ApplicationError(
           'UNSUPPORTED_BROWSER',
           'This browser cannot start the analyzer.'
         );
-      this.worker =
+      const port =
         this.options.createWorker?.() ??
         new Worker(new URL('./acoustic.worker.ts', import.meta.url), { type: 'module' });
+      this.worker = { port, lifetime: new AbortController(), policy: 'reuse' };
     }
     return this.worker;
   }
 
   /** Clears the last owner's callbacks; a crash while idle drops the worker. */
-  private idle(worker: WorkerPort): void {
-    worker.onmessage = null;
-    worker.onerror = worker.onmessageerror = () => {
+  private idle(): void {
+    const worker = this.worker;
+    if (!worker || this.active || this.liveActive) return;
+    if (worker.policy === 'retire' && !this.vowelSnapshot) return this.resetWorker();
+    worker.port.onmessage = null;
+    worker.port.onerror = worker.port.onmessageerror = () => {
       if (this.worker === worker) this.resetWorker();
     };
   }
@@ -275,7 +298,7 @@ export class BrowserAnalysisRuntime {
     const pending = this.active;
     this.active = undefined;
     clearTimeout(this.inactivity);
-    if (this.worker) this.idle(this.worker);
+    this.idle();
     if (pending) {
       pending.detach();
       if (error) pending.reject(error);
@@ -294,14 +317,14 @@ export class BrowserAnalysisRuntime {
         const worker = this.getWorker();
         let released = false;
         live.resolve({
-          worker,
+          worker: worker.port,
           release: (reusable = false) => {
             if (released) return;
             released = true;
             this.liveActive = false;
             // A worker replaced while leased was already terminated.
             if (this.worker === worker) {
-              if (reusable) this.idle(worker);
+              if (reusable) this.idle();
               else this.resetWorker();
             }
             void this.pump();
@@ -332,37 +355,49 @@ export class BrowserAnalysisRuntime {
     };
     restartLimit();
     try {
-      const worker = this.getWorker();
-      worker.onmessage = ({ data }) => {
+      const owner = this.getWorker();
+      const worker = owner.port;
+      worker.onmessage = ({ data, ports }) => {
         if (!current()) return;
         restartLimit();
         try {
+          const persist = 'file' in pending.task && pending.task.persist;
+          if (data instanceof Blob && ports?.length && persist) {
+            const port = ports[0];
+            void persist(data).then(
+              () => port.postMessage(true),
+              () => port.postMessage(false)
+            );
+            return;
+          }
           const event = parseWorkerEvent(data);
           if (!isCurrentEvent(event, pending.task)) return;
           if (event.type === 'progress') pending.progress?.(event.progress);
-          else if (
-            event.type === 'result' ||
-            event.type === 'exercises-result' ||
-            event.type === 'edit-transcript-result'
-          ) {
-            const expected =
-              'reports' in pending.task
-                ? 'exercises-result'
-                : 'words' in pending.task
-                  ? 'edit-transcript-result'
-                  : 'result';
+          else if (event.type === 'result' || event.type === 'edit-transcript-result') {
+            const expected = 'words' in pending.task ? 'edit-transcript-result' : 'result';
             if (event.type !== expected)
               throw new ApplicationError(
                 'CONTRACT_INVALID',
                 'Worker result does not match the requested operation.'
               );
-            if (event.heapBytes > HEAP_RECYCLE_BYTES) this.resetWorker();
-            this.finish(event.result);
+            if (event.heapBytes > HEAP_RECYCLE_BYTES) owner.policy = 'retire';
+            this.finish(
+              event.type === 'result' && event.reportBlob
+                ? { index: event.result, blob: event.reportBlob }
+                : event.result
+            );
           } else if (event.type === 'cancelled') this.finish(undefined, cancelled());
           else if (event.type === 'error') {
             if (event.error.code === 'PACKAGE_FAILURE') this.options.onPackageFailure?.();
             this.resetWorker();
-            this.finish(undefined, new ApplicationError(event.error.code, event.error.message));
+            this.finish(
+              undefined,
+              new ApplicationError(
+                event.error.code,
+                event.error.message,
+                event.error.code === 'validation_failed' ? 422 : undefined
+              )
+            );
           }
         } catch (error) {
           this.resetWorker();
@@ -385,7 +420,10 @@ export class BrowserAnalysisRuntime {
           new ApplicationError('CONTRACT_INVALID', 'Worker response could not be decoded.')
         );
       };
-      const bytes = 'file' in pending.task ? await pending.task.file.arrayBuffer() : undefined;
+      const audio =
+        'file' in pending.task
+          ? (pending.task.pcm ?? (await prepareAudio(pending.task.file)))
+          : undefined;
       if (!current()) return;
       const { jobId, requestId, generation } = pending.task;
       const identity = { version: WORKER_PROTOCOL_VERSION, jobId, requestId, generation } as const;
@@ -402,7 +440,7 @@ export class BrowserAnalysisRuntime {
               audio: {
                 id: jobId,
                 kind: 'audio',
-                byteLength: bytes!.byteLength,
+                byteLength: audio instanceof Blob ? audio.size : audio!.samples.byteLength,
                 mediaType: pending.task.file.type,
               },
               ...(pending.task.speakerEmbedding
@@ -418,37 +456,26 @@ export class BrowserAnalysisRuntime {
                 ? { editedTranscript: pending.task.editedTranscript }
                 : {}),
             }
-          : 'report' in pending.task
-            ? {
-                ...identity,
-                config: pending.task.config,
-                preferences: pending.task.preferences,
-                type: 'present',
-                report: pending.task.report,
-              }
-            : 'words' in pending.task
-              ? {
-                  ...identity,
-                  type: 'edit-transcript',
-                  previous: pending.task.previous,
-                  result: pending.task.result,
-                  words: pending.task.words,
-                }
-              : {
-                  ...identity,
-                  config: pending.task.config,
-                  preferences: pending.task.preferences,
-                  type: 'exercises',
-                  reports: pending.task.reports,
-                };
+          : {
+              ...identity,
+              type: 'edit-transcript',
+              previous: pending.task.previous,
+              result: pending.task.result,
+              words: pending.task.words,
+            };
       worker.postMessage(
         {
           request: parseWorkerRequest(request),
-          bytes,
-          manifestUrl: this.options.manifestUrl,
-          expectedApplicationSha256: this.options.expectedApplicationSha256,
+          audio,
+          ...('words' in pending.task
+            ? {}
+            : {
+                checkpoint: pending.task.checkpoint,
+                persist: !!pending.task.persist,
+                previousReading: pending.task.previousReading,
+              }),
         },
-        bytes ? [bytes] : []
+        audio && !(audio instanceof Blob) ? [audio.samples.buffer] : []
       );
     } catch (error) {
       if (!current()) return;

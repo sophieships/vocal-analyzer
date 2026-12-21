@@ -1,7 +1,6 @@
 // jsdom harness for correcting the reading's words in place: the transcript rows
 // (web/app/studio/transcript-rows.ts, transcript-editing.ts) driven by transcriptEdits
-// (web/app/studio/transcript-edits.ts) with a fake store, re-analysis and runtime download
-// question, whose answers are `runtime`, one per question. `putFails` fails every save, or each
+// (web/app/studio/transcript-edits.ts) with a fake store and re-analysis. `putFails` fails every save, or each
 // save in turn from a list of answers. A `coarse` mount answers
 // matchMedia('(pointer: coarse)') as a touch screen does. Each case mounts a fresh window and
 // reports what the rows and the fakes saw; tests/test_web/test_studio_transcript_edit_dom.py
@@ -51,13 +50,7 @@ const STORED = {
   ],
 };
 
-function mount({
-  edited = null,
-  runtime = [],
-  putFails = false,
-  coarse = false,
-  report = REPORT,
-} = {}) {
+function mount({ edited = null, putFails = false, coarse = false, report = REPORT } = {}) {
   const dom = new JSDOM(
     '<!doctype html><html><body><section id="card" hidden></section></body></html>',
     { url: 'http://localhost/#recordings/s1', runScripts: 'dangerously', pretendToBeVisual: true }
@@ -74,7 +67,7 @@ function mount({
   window.document.body.appendChild(script);
   const card = window.document.getElementById('card');
   const rows = new window.editModule.TranscriptRows(card);
-  const seen = { puts: [], reanalyses: 0, problems: [], asks: 0, lanes: [], seeks: [] };
+  const seen = { puts: [], reanalyses: 0, problems: [], lanes: [], seeks: [] };
   // What the timeline's words lane is handed each time the rows render (playback.ts wires it).
   rows.onRows((shown) =>
     seen.lanes.push(shown.flatMap((row) => row.words.map((word) => word.text)).join(' '))
@@ -82,11 +75,6 @@ function mount({
   rows.onSeek((time, play) => seen.seeks.push([time, play]));
   const edits = window.editModule.transcriptEdits({
     rows,
-    // The download question: true where the runtime is installed.
-    runtimeAgreed: async () => {
-      seen.asks += 1;
-      return runtime.length ? runtime.shift() : true;
-    },
     put: async (id, words) => {
       seen.puts.push({ id, words });
       if (Array.isArray(putFails) ? putFails.shift() : putFails)
@@ -188,7 +176,6 @@ const cases = {
     await pressAt(window, wordNode(card, 'there'), { offset: 2 });
     return {
       seeks: seen.seeks,
-      asks: seen.asks,
       caret: input(card).selectionStart,
       focused: focused(window),
       ...describe(card),
@@ -244,16 +231,6 @@ const cases = {
     press(window, input(card), 'Escape');
     await settle();
     return { puts: seen.puts.length, ...describe(card) };
-  },
-  async runtimeDeclined() {
-    const { window, card, seen } = mount({ runtime: [false, true] });
-    await pressAt(window, wordNode(card, 'Hi'), { offset: 1 });
-    const declined = input(card)?.value ?? null;
-    await pressAt(window, wordNode(card, 'Hi'), { offset: 1 });
-    const opened = input(card)?.value ?? null;
-    press(window, input(card), 'Escape');
-    await pressAt(window, wordNode(card, 'Moon.'), { offset: 1 });
-    return { declined, opened, asks: seen.asks, puts: seen.puts.length };
   },
   async failedSave() {
     const { window, card, seen } = mount({ putFails: true });

@@ -8,6 +8,7 @@ import numpy as np
 import parselmouth
 import pytest
 
+from benchmarks import f1_bias_measurements as measurements
 from benchmarks import f1_bias_survey as survey
 from benchmarks import f1_bias_trial
 from vocal_analyzer.engine.analyzer import AnalysisConfig, analyze_file
@@ -121,7 +122,7 @@ def test_parameter_table_names_the_explaining_setting() -> None:
 
 def test_production_column_matches_analyze_file(tmp_path: Path) -> None:
     pytest.importorskip("klattwerk")
-    tract = survey.Tract(1150.0, "i")
+    tract = measurements.Tract(1150.0, "i")
     params = sketch_from_targets(
         {"low": 165.0, "high": 165.0}, {"low": 1150.0, "high": 1150.0}, vowel="i", duration_s=1.5
     )
@@ -129,7 +130,7 @@ def test_production_column_matches_analyze_file(tmp_path: Path) -> None:
     wav.write_bytes(render_sketch(params))
     result = analyze_file(wav, AnalysisConfig(enable_voice_quality_perception=False))
 
-    row = survey.survey_render(165.0, tract)
+    row = measurements.survey_render(165.0, tract)
 
     assert row["production"]["ceiling_hz"] == result.formants.whole_recording.formant_ceiling_hz
     expected = [
@@ -238,10 +239,10 @@ def test_burg_pre_emphasis_sets_the_default_only_inside_the_context() -> None:
 
 def test_tilt_sweep_at_zero_tilt_matches_the_production_survey() -> None:
     pytest.importorskip("klattwerk")
-    tract = survey.Tract(1150.0, "i")
+    tract = measurements.Tract(1150.0, "i")
 
-    tilt_row = survey.survey_tilt_render(165.0, tract, 0.0)
-    production = survey.production_errors(survey.survey_render(165.0, tract))
+    tilt_row = measurements.survey_tilt_render(165.0, tract, 0.0)
+    production = survey.production_errors(measurements.survey_render(165.0, tract))
 
     assert tilt_row["pre_emphasis"][0]["value"] == 50.0
     assert tilt_row["pre_emphasis"][0]["errors_hz"] == production

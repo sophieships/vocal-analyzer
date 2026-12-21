@@ -6,20 +6,16 @@ ties: a tied packet passes at the reference's values or with one of a tie's reco
 outcomes applied whole, and fails with part of an outcome, with fields from different
 outcomes of one decision, at any other value, and where no tie in the packet reaches
 the field. The packets are the recorded run's slope rounding and
-valid-bin ties, the constructed F0 rounding tie and the standalone confidence tie; the
-last two also run the binding, with its packet corrupted, through the edge tests'
-comparison.
+valid-bin ties.
 """
 
 from __future__ import annotations
 
 import copy
-import json
 from collections import Counter
 from typing import Any
 
 import pytest
-import vocal_analyzer_core
 
 from tests.test_rust_core.packet_fixture import (
     Comparison,
@@ -27,20 +23,12 @@ from tests.test_rust_core.packet_fixture import (
     packet_fixtures,
     stream_ties,
 )
-from tests.test_rust_core.replay import committed_inputs
-from tests.test_rust_core.test_analyzer_edge_parity import compare_edge
 
 SLOPE = "quality.spectral_slope_db_per_octave"
 
 
 def _stream(case: str, stream: str) -> tuple[list[dict[str, Any]], list[Any], dict[str, Any]]:
     entry = packet_fixtures()["analyzer"][case]["streams"][stream]
-    packets = [packet for chunk in entry["chunks"] for packet in chunk]
-    return packets, stream_ties(entry, len(packets)), entry["carries"]
-
-
-def _edge(name: str) -> tuple[list[dict[str, Any]], list[Any], dict[str, Any]]:
-    entry = packet_fixtures()["edges"][name]
     packets = [packet for chunk in entry["chunks"] for packet in chunk]
     return packets, stream_ties(entry, len(packets)), entry["carries"]
 
@@ -159,104 +147,3 @@ def test_a_carried_field_differing_later_is_a_flip_and_any_other_fails() -> None
     actual[1]["quality"]["periodicity"] = 0.123
     with pytest.raises(AssertionError, match=r"packet 1 differs in quality.periodicity"):
         compare_stream("flipped", packets, actual, ties, carries, 95.0, Comparison())
-
-
-F0_ROUNDING_OUTCOME = {
-    "frame.f0_hz": 220.0,
-    "exercise.observed_value": 220.0,
-    "exercise.error": 347.407940633982,
-}
-
-
-def test_the_f0_rounding_tie_allows_its_forced_packet_whole() -> None:
-    stream = _edge("f0 rounding tie")
-    packets, ties, _carries = stream
-    assert packets[0]["frame"]["f0_hz"] == 220.01
-    assert packets[0]["exercise"]["observed_value"] == 220.01
-    assert packets[0]["exercise"]["error"] == 347.48663130234695
-    assert _outcomes(ties, 0, "analyzer pitch: rounding") == [F0_ROUNDING_OUTCOME]
-    assert _accepts(stream, 0, F0_ROUNDING_OUTCOME)
-    for name, value in [
-        ("frame.f0_hz", 220.0),
-        ("exercise.observed_value", 220.0),
-        ("exercise.error", 347.407940633982),
-        ("frame.f0_hz", 220.02),
-        ("exercise.observed_value", 220.02),
-        ("exercise.score", 0.5),
-        ("frame.voiced", False),
-        ("frame.confidence", "low"),
-        ("rolling.window_duration_s", 999.0),
-        ("rolling.percentage_voiced", 0.5),
-        ("exercise.exercise_id", "wrong-exercise"),
-        ("exercise.timestamp_s", 999.0),
-        ("exercise.target_value", 999.0),
-    ]:
-        assert not _accepts(stream, 0, {name: value}), name
-    assert not _accepts(stream, 0, {**F0_ROUNDING_OUTCOME, "exercise.score": 0.5})
-
-
-def test_the_standalone_tie_allows_the_rejected_frame_whole() -> None:
-    stream = _edge("standalone: at")
-    packets, ties, _carries = stream
-    frame = packets[0]["frame"]
-    assert (frame["voiced"], frame["confidence"], frame["f0_hz"]) == (True, "high", 219.49)
-    rejected = {
-        "frame.voiced": False,
-        "frame.confidence": "unavailable",
-        "frame.reasons": ["live_preview", "insufficient_signal"],
-        "frame.f0_hz": None,
-    }
-    assert _outcomes(ties, 0, "standalone confidence") == [rejected]
-    assert _accepts(stream, 0, rejected)
-    assert not _accepts(stream, 0, {**rejected, "frame.f0_hz": 219.49})
-    assert not _accepts(stream, 0, {"frame.f0_hz": None})
-
-
-def _corrupting_binding(
-    monkeypatch: pytest.MonkeyPatch, before: dict[str, Any], after: dict[str, Any]
-) -> None:
-    """Make the binding's first packet's frame read ``after`` where it reads ``before``."""
-    binding = vocal_analyzer_core.StreamingAnalyzer
-
-    class Corrupted:
-        def __init__(self, *args: Any, **kwargs: Any) -> None:
-            self.actual = binding(*args, **kwargs)
-            self.first = True
-
-        def accept_samples(self, *args: Any, **kwargs: Any) -> str:
-            packets = json.loads(self.actual.accept_samples(*args, **kwargs))
-            if self.first and packets:
-                self.first = False
-                frame = packets[0]["frame"]
-                assert {key: frame[key] for key in before} == before
-                frame.update(after)
-            return json.dumps(packets, allow_nan=False)
-
-    monkeypatch.setattr(vocal_analyzer_core, "StreamingAnalyzer", Corrupted)
-
-
-@pytest.mark.parametrize(
-    ("name", "before", "after"),
-    [
-        # The binding's rejected frame, with the accepted frame's F0.
-        (
-            "standalone: at",
-            {"voiced": False, "confidence": "unavailable", "f0_hz": None},
-            {"f0_hz": 219.49},
-        ),
-        # The forced F0, with the exercise still scoring the reference's.
-        ("f0 rounding tie", {"f0_hz": 220.01}, {"f0_hz": 220.0}),
-    ],
-)
-def test_the_binding_fails_with_fields_from_different_outcomes_of_one_tie(
-    monkeypatch: pytest.MonkeyPatch, name: str, before: dict[str, Any], after: dict[str, Any]
-) -> None:
-    _corrupting_binding(monkeypatch, before, after)
-    with pytest.raises(AssertionError, match=r"packet 0 differs in "):
-        compare_edge(name, committed_inputs()[name], Comparison())
-
-
-def test_the_binding_matches_the_f0_rounding_tie_s_packet() -> None:
-    comparison = Comparison()
-    compare_edge("f0 rounding tie", committed_inputs()["f0 rounding tie"], comparison)
-    assert comparison.ties == Counter({"analyzer pitch: rounding": 1})

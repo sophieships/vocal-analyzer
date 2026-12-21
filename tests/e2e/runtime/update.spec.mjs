@@ -1,6 +1,3 @@
-// Updating from the release under test (N) to a release N+1 whose runtime has another identity:
-// sessions saved with N stay, N+1 installs and analyzes with its own runtime, and N's runtime is
-// removed. N+1 is assembled from the same build and runtime files, with N as its previous release.
 import { expect, test } from '../fixtures.mjs';
 import {
   applicationCaches,
@@ -26,9 +23,7 @@ test('after the update from release N to N+1, saved sessions stay and N+1 analyz
   try {
     await openInstalledApplication(page, server.url);
     expectSpeechMedian(await analyze(page, SPEECH_WAV));
-    await expect
-      .poll(() => installedManifestSha256(page, first.release.runtimeId))
-      .toBe(first.release.runtimeManifestSha256);
+    await expect.poll(() => installedManifestSha256(page, first.release.runtimeId)).toBeNull();
     const next = await update(context, page, server, second);
     await next.evaluate(() => {
       location.hash = '#recordings';
@@ -36,15 +31,10 @@ test('after the update from release N to N+1, saved sessions stay and N+1 analyz
     await expect(libraryRows(next)).toHaveCount(1);
     expectSpeechMedian(await analyze(next, SPEECH_MP3));
     await expect(libraryRows(next)).toHaveCount(2);
-    expect(await installedManifestSha256(next, second.release.runtimeId)).toBe(
-      second.release.runtimeManifestSha256
-    );
+    expect(await installedManifestSha256(next, second.release.runtimeId)).toBeNull();
     await expect
       .poll(() => applicationCaches(next))
-      .toEqual([
-        `vocal-package-v1:${second.release.runtimeId}`,
-        `vocal-shell-v2:${second.shell.version}`,
-      ]);
+      .toEqual([`vocal-shell-v2:${second.shell.version}`]);
   } finally {
     await server.close();
   }

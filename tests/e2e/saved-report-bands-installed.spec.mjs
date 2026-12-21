@@ -29,8 +29,6 @@ test.beforeAll(async ({ browserName, request }) => {
     multipart: { file: backupFile([take], { audio: true }) },
   });
   expect(restored.status()).toBe(200);
-  // The feminine reference's resonance band is 1175-1300 Hz. Chosen here, so the test's one visit
-  // to Settings is its first: each visit draws the band editors again once the recordings load.
   const goal = await request.put(`${app.origin}/api/v1/config`, {
     data: { goal_profile: 'feminine_reference' },
   });
@@ -49,7 +47,6 @@ test('a band edited in Settings redraws the reading left open in Recordings', as
   const sidebar = page.locator('body > aside.va-sidebar');
   await sidebar.getByRole('link', { name: 'Settings', exact: true }).click();
   const resonance = page.locator('.va-band-editor[data-metric="resonance"]');
-  // The editors are drawn again with the last recording's sentence once the recordings load.
   await expect(resonance.locator('.va-band-editor__last')).toBeVisible();
   // The high edge first, so the band stays valid between the two edits.
   const high = resonance.getByRole('spinbutton', { name: 'Resonance band, high edge' });

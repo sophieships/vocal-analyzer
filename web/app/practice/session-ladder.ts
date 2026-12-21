@@ -6,6 +6,7 @@ import * as L from '../practice-logic';
 import { clock } from '../recordings-format';
 import * as SP from '../session-plan-logic';
 import { CONTOUR_H, CONTOUR_W, resetExerciseContour } from './exercise-contour';
+import { LISTEN_FOR, rebuildGauges } from './gauge-panel';
 import { RES_MAX, RES_MIN } from './gauge-defs';
 import { takeBands } from './goal-bands';
 import { registry } from './registry';
@@ -46,8 +47,6 @@ export function railLocked(state: PracticeState) {
 // Free practice HAS scoring (the target-band tallies run on every take) — what
 // it lacks is a script and an exercise contour to chase.
 export const FREE_PRACTICE_COPY = 'Speak naturally inside your band.';
-// What Blind asks the ear to notice when the exercise gives no focus of its own.
-export const LISTEN_FOR = 'Where the sound sits, and whether it feels easy';
 
 // Keep the picker's title and caption in step with the transport select.
 export function updateExerciseInfo(surface: PracticeSurface) {
@@ -70,6 +69,7 @@ export function updateExerciseInfo(surface: PracticeSurface) {
     ui.cueCard.style.display = cue ? '' : 'none';
     ui.listenFor.textContent = cue || LISTEN_FOR;
   }
+  rebuildGauges(surface);
   registry.call('onExerciseChange', exercise, state);
   setupExerciseContour(state, ui); // (re)draw or hide the live contour for this exercise
 }

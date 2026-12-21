@@ -37,6 +37,29 @@ for name in ["index.html", "worker.js", "report.py", "suite.py"]:
     shutil.copyfile(Path(__file__).parent / name, args.output / name)
 shutil.copyfile(root / "web/browser-runtime/operations.py", args.output / "operations.py")
 shutil.copytree(args.runtime_dir, args.output / "runtime", dirs_exist_ok=True)
+core = root / "web/vocal-core"
+shutil.copyfile(core / "vocal_core_wasm.wasm", args.output / "vocal_core_wasm.wasm")
+subprocess.run(
+    [
+        "node",
+        "-e",
+        """
+        require('esbuild').buildSync({
+          entryPoints: [
+            'web/vocal-core/vocal-core.ts',
+            'web/app/application/audio-decode.ts',
+            'web/app/application/audio-length.ts',
+          ],
+          bundle: true, format: 'esm', splitting: true, entryNames: '[name]',
+          define: { 'import.meta.env': '{"VITE_APPLICATION_MODE":"browser"}' },
+          outdir: process.argv[1],
+        });
+        """,
+        args.output.resolve(),
+    ],
+    cwd=root,
+    check=True,
+)
 fixtures = write_fixtures(args.output, root / "spikes/fixtures")
 (args.output / "fixtures.json").write_text(json.dumps(fixtures))
 catalog = json.loads((root / "web/app/application/catalog.json").read_text())

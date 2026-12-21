@@ -104,7 +104,6 @@ function page({ editingMachine, settle }: EditingModule) {
   const session = (sid: string): Session => ({ ...savedSession(sid), filename: sid + '.wav' });
   const host: ReadingHost = {
     pending: () => request('pending', () => false),
-    agreed: () => Promise.resolve(true),
     getSession: (sid) => request('session ' + sid, () => session(sid)),
     sessionAudio: (sid) => request('audio ' + sid, () => ({ url: sid, release() {} })),
     view: {

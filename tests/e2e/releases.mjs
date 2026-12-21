@@ -16,13 +16,14 @@ export const expect = baseExpect.configure({ timeout: 0 });
 // `runtimeOptions.runtimeId`.
 export async function assembleRelease(
   runtimeOptions,
-  { app = process.env.E2E_APP_DIR, previous, revoke, runtimeSource } = {}
+  { app = process.env.E2E_APP_DIR, previous, revoke, runtimeSource, speaker } = {}
 ) {
   const directory = await mkdtemp(resolve(process.env.E2E_WORK_DIR, 'release-'));
   const paths = {
     app,
     docs: process.env.E2E_DOCS_DIR,
     runtime: resolve(directory, 'runtime'),
+    speaker,
     output: resolve(directory, 'release'),
     previous,
     revoke,
@@ -111,10 +112,7 @@ export async function startPracticeTake(page) {
   await expect(page.getByRole('button', { name: 'Stop', exact: true })).toBeVisible();
 }
 
-// Once the take log holds two seconds (a take shorter than one second of audio is not kept), stops
-// the running Practice take and presses the recap's Save and analyze. Saving analyzes the take, so
-// on a device without the runtime Save first asks for the download; this agrees, and the take
-// saves once the download has finished.
+// Wait for two seconds of captured audio before saving a take.
 export async function stopAndSaveTake(page) {
   await takeLogged(page);
   await page.getByRole('button', { name: 'Stop', exact: true }).click();
@@ -125,7 +123,6 @@ export async function stopAndSaveTake(page) {
   const saved = page
     .locator('#practice-view')
     .getByRole('button', { name: 'Open in Recordings', exact: true });
-  await agreeToRuntimeDownload(page, saved);
   await expect(saved).toBeVisible();
 }
 
@@ -188,21 +185,12 @@ export const loggedTakeSeconds = (page) =>
 export const takeLogged = (page, seconds = 2) =>
   expect.poll(() => loggedTakeSeconds(page)).toBeGreaterThanOrEqual(seconds);
 
-// An action that needs the runtime first opens the consent sheet, unless the runtime is installed
-// or the page already asked. Agrees when the sheet opens, with `pressAgree` (a click unless
-// given), and waits until the download's notice has gone, after which the action goes ahead;
-// `started` shows once the action went ahead without asking. True when it agreed.
-export async function agreeToRuntimeDownload(page, started, pressAgree = (agree) => agree.click()) {
-  const agree = page
-    .getByRole('dialog', { name: 'Download the analyzer to this browser?' })
-    .getByRole('button', { name: 'Download and continue' });
-  await expect(agree.or(started).filter({ visible: true }).first()).toBeVisible();
-  if (!(await agree.isVisible())) return false;
-  await pressAgree(agree);
+// Wait for the action and reject regressions to a blocking download prompt.
+export async function expectBundledAnalysis(page, started) {
+  await expect(started.filter({ visible: true }).first()).toBeVisible();
   await expect(
-    page.locator('.va-notice').filter({ hasText: 'Downloading the analyzer' })
-  ).toHaveCount(0, { timeout: 60_000 });
-  return true;
+    page.getByRole('dialog', { name: 'Download the analyzer to this browser?' })
+  ).toHaveCount(0);
 }
 
 // The SHA-256 of the runtime manifest that the worker serves from the installed package, or
@@ -261,4 +249,21 @@ export async function update(context, page, server, next) {
     await updated.evaluate(() => fetch('/release.json').then((response) => response.json()))
   ).toEqual(next.release);
   return updated;
+}
+
+// The runtime files `context` requests: `list` gives each path once in request order and `count`
+// every request. The context sees requests from the page, its workers and the service worker, so
+// a page request that the service worker forwards is seen twice.
+export function watchRuntimeRequests(context, release) {
+  const runtimeBase = release.runtimeManifestUrl.replace(/manifest\.json$/, '');
+  const paths = new Set();
+  let count = 0;
+  context.on('request', (request) => {
+    const { pathname } = new URL(request.url());
+    if (pathname.startsWith(runtimeBase) || pathname.startsWith('/runtime-packages/')) {
+      paths.add(pathname);
+      count += 1;
+    }
+  });
+  return { list: () => [...paths], count: () => count };
 }

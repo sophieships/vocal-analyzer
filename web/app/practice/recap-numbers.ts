@@ -5,8 +5,9 @@
  */
 import { delta } from '../components/delta';
 import { PLACEHOLDER } from '../components/live-gauge';
+import { speechDetails } from '../speech-details';
 import { statCell } from '../components/stat-cell';
-import type * as L from '../practice-logic';
+import * as L from '../practice-logic';
 import { clock } from '../recordings-format';
 import * as SL from '../settings-logic';
 import { el } from '../shared/dom-helpers';
@@ -75,7 +76,7 @@ export function recapNumbers(
   const voiced = clock(state.voicedS) ?? '0:00';
   const { takeTrace, audioS } = state;
   return function render() {
-    const cells = [
+    const cells = state.contrast?.cells(state.resonanceUnit) ?? [
       summary.percentInTarget != null
         ? statCell({
             label: 'Time in your band',
@@ -94,7 +95,7 @@ export function recapNumbers(
         : null;
     if (exercise) cells.push(exercise.cell);
     // Live resonance has no band outside a resonance exercise; the saved analysis measures it.
-    if (!resonanceBand)
+    if (!resonanceBand && !state.contrast)
       cells.push(
         statCell({
           label: 'Resonance',
@@ -107,12 +108,14 @@ export function recapNumbers(
     ui.recapDelta.replaceChildren(
       ...recapDeltas(state, bands.target, exercise?.where ?? 'on the contour').map(delta)
     );
-    const caption = standingCaption(
-      state,
-      takeExercise,
-      takeExercise?.metric === 'formant_dispersion_hz' ? resonanceBand : bands.target,
-      loadFailed
-    );
+    const caption =
+      state.contrast?.caption ??
+      standingCaption(
+        state,
+        takeExercise,
+        takeExercise?.metric === 'formant_dispersion_hz' ? resonanceBand : bands.target,
+        loadFailed
+      );
     ui.recapScales.replaceChildren(
       ...recapScales({
         ...summary,
@@ -125,6 +128,25 @@ export function recapNumbers(
       el('p', { class: 'va-caption', text: caption })
     );
     ui.summaryStats.replaceChildren(...cells);
+    const pitch = state.pitchSamples;
+    const s = state.sibilants;
+    if (pitch.length || s) {
+      const range = pitch.length
+        ? 'Whole take · Pitch range (5th–95th percentile) ' +
+          Math.round(L.percentile(pitch, 0.05)!) +
+          '–' +
+          Math.round(L.percentile(pitch, 0.95)!) +
+          ' Hz. ' +
+          speechDetails(L.percentile(pitch, 0.75)! - L.percentile(pitch, 0.25)!)
+        : '';
+      const brightness = s
+        ? 'Window with the most sibilant sound (up to 2 s) · ' +
+          speechDetails(null, s.center_of_gravity_hz, s.total_duration_s)
+        : '';
+      ui.recapAfterNumbers.append(
+        el('p', { class: 'va-caption', text: [range, brightness].filter(Boolean).join(' ') })
+      );
+    }
     const lane = recapLane(takeTrace, bands.target, audioS, ui.numbersBlock.clientWidth || 640);
     ui.recapLane.replaceChildren(...(lane ? [lane] : []));
   };

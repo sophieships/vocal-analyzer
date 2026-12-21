@@ -1,4 +1,5 @@
 import { applicationMode } from './application/mode';
+import { isSample } from './adapters/sample-recording';
 import type { Contracts } from './application/contracts';
 import type { SessionSummary } from './application/generated';
 import { bandReading } from './band-status';
@@ -36,6 +37,7 @@ export interface RowContext {
   busy: Record<string, boolean>;
   onSelect?: (id: string) => void;
   onToggle(id: string): void;
+  referenceMenu?(id: string, name: string): HTMLElement;
   /** Opens the delete prompt for a recording or a failed analysis. */
   onDelete(id: string, options: { errored: boolean; opener: HTMLButtonElement }): void;
   onRetry?: (id: string) => void;
@@ -61,15 +63,16 @@ function trash(name: string, onPress: (opener: HTMLButtonElement) => void) {
 
 // The median pitch in its status ink over an inline band-scale; the scale's own head is hidden
 // in rows, so the status phrase is read out after the number.
-function pitchValue(
-  value: number | null | undefined,
-  targets: RowContext['targets'],
-  nearMargins: RowContext['nearMargins']
-) {
+function pitchValue(session: SessionSummary, { targets, nearMargins }: RowContext) {
+  const value = session.headlines?.f0;
   if (value == null || !isFinite(value)) return null;
+  const lowConfidence = session.pitch_confidence === 'low';
   const served = targets.pitch;
   const band = served ? { low: served.low, high: served.high } : null;
-  const reading = bandReading('pitch', value, band, 'Hz', { marginSt: nearMargins.pitch });
+  const reading = bandReading('pitch', value, band, 'Hz', {
+    marginSt: nearMargins.pitch,
+    approx: lowConfidence,
+  });
   return el('div', {
     class: 'va-row__value',
     children: [
@@ -78,12 +81,16 @@ function pitchValue(
         attrs: { 'data-status': reading.state },
         text: Math.round(value) + ' Hz',
       }),
-      reading.text ? el('span', { class: 'va-visually-hidden', text: ', ' + reading.text }) : null,
+      el('span', {
+        class: 'va-visually-hidden',
+        text: (lowConfidence ? ', lower confidence, ' : ', ') + reading.text,
+      }),
       bandScale({
         metric: 'pitch',
         size: 'inline',
         label: 'Pitch',
         value,
+        lowConfidence,
         band,
         reading,
         unit: 'Hz',
@@ -134,12 +141,18 @@ export function sessionRow(session: SessionSummary, ctx: RowContext) {
       : null;
   reanalyze?.setAttribute('aria-label', 'Re-analyze ' + name);
   reanalyze?.classList.add('va-row__retry');
+  const remove = ctx.selecting
+    ? null
+    : trash(name, (opener) => ctx.onDelete(session.id, { errored: false, opener }));
   return listRow('done', { 'data-session-id': session.id }, [
     main,
-    reanalyze ?? pitchValue(session.headlines?.f0, ctx.targets, ctx.nearMargins),
-    ctx.selecting
-      ? null
-      : trash(name, (opener) => ctx.onDelete(session.id, { errored: false, opener })),
+    reanalyze ?? pitchValue(session, ctx),
+    remove && !older && !isSample(session.id) && ctx.referenceMenu
+      ? el('div', {
+          class: 'va-row__end va-row__actions',
+          children: [ctx.referenceMenu(session.id, name), remove],
+        })
+      : remove,
   ]);
 }
 

@@ -131,7 +131,7 @@ def test_analysis_measures_wide_band_from_the_recording_rate(preprocess: bool) -
     assert result.sibilants.wide_band is not None
     assert result.sibilants.center_of_gravity_hz == pytest.approx(5_000.0, abs=100.0)
     assert result.sibilants.wide_band.center_of_gravity_hz == pytest.approx(7_250.0, abs=150.0)
-    assert result.analysis_method_version["sibilants.wide_band.center_of_gravity_hz"] == "1"
+    assert result.analysis_method_version["sibilants.wide_band.center_of_gravity_hz"] == "2"
 
 
 def test_analysis_of_a_16_khz_recording_has_no_wide_band() -> None:

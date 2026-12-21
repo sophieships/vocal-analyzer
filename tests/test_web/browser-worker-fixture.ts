@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import { runInNewContext } from 'node:vm';
-import type { WorkerEvent, WorkerRequest } from '../../web/app/application/worker-protocol';
 import { BrowserAnalysisRuntime } from '../../web/app/worker/scheduler';
 import type { AnalysisTask, WorkerPort } from '../../web/app/worker/scheduler';
 
@@ -9,9 +8,11 @@ export class FakeWorker implements WorkerPort {
   onerror: WorkerPort['onerror'] = null;
   onmessageerror: WorkerPort['onmessageerror'] = null;
   terminated = false;
-  messages: { request: WorkerRequest; bytes?: ArrayBuffer }[] = [];
+  // Whatever the scheduler posted; each test reads the fields of the message kind it expects.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- structured-clone boundary
+  messages: any[] = [];
   postMessage(message: unknown, transfer?: Transferable[]) {
-    this.messages.push(structuredClone(message, { transfer }) as (typeof this.messages)[number]);
+    this.messages.push(structuredClone(message, { transfer }));
   }
   terminate() {
     this.terminated = true;
@@ -22,7 +23,7 @@ export class FakeWorker implements WorkerPort {
     const { request } = last;
     this.onmessage?.({
       data: {
-        version: 1,
+        version: 2,
         jobId: request.jobId,
         requestId: request.requestId,
         generation: request.generation,
@@ -85,7 +86,6 @@ export function task(jobId: string): AnalysisTask {
 export function setup() {
   const workers: FakeWorker[] = [];
   const runtime = new BrowserAnalysisRuntime({
-    manifestUrl: 'https://example.test/runtime/manifest.json',
     createWorker: () => {
       const worker = new FakeWorker();
       workers.push(worker);
@@ -95,13 +95,8 @@ export function setup() {
   return { runtime, workers };
 }
 
-/**
- * acoustic.worker.ts bundled with a runtime module that hands it `globalThis.testPython`. The
- * live core's module URL is left empty: these tests send no live request.
- */
-export async function runBundledWorker(
-  globals: { postMessage(event: WorkerEvent): void } & Record<string, unknown>
-) {
+/** Bundle the worker with a stub for its WebAssembly binding. */
+export async function bundledWorker(): Promise<string> {
   const { build } = await import('esbuild');
   const bundled = await build({
     entryPoints: ['web/app/worker/acoustic.worker.ts'],
@@ -113,30 +108,27 @@ export async function runBundledWorker(
       {
         name: 'runtime-test',
         setup(builder) {
-          builder.onResolve({ filter: /^\.\/runtime$/ }, () => ({
-            path: 'runtime',
-            namespace: 'test',
+          builder.onResolve({ filter: /^\.\/live-core$/ }, () => ({
+            path: 'live-core',
+            namespace: 'live-core',
           }));
-          builder.onResolve({ filter: /\.wasm\?url$/ }, () => ({
-            path: 'module-url',
-            namespace: 'module-url',
-          }));
-          builder.onLoad({ filter: /.*/, namespace: 'module-url' }, () => ({
-            contents: 'export default "";',
-          }));
-          builder.onLoad({ filter: /.*/, namespace: 'test' }, () => ({
+          builder.onLoad({ filter: /.*/, namespace: 'live-core' }, () => ({
             contents:
-              'export const getRuntime = async () => globalThis.testPython;\nexport const loadedApplicationSha256 = () => "a".repeat(64);',
+              'export const liveCore = async () => ({ goalProfileJson() {} });\nexport const newCore = async () => ({ goalProfileJson() {}, pitchTrack() {} });\nexport function discardLiveCore() {}',
           }));
         },
       },
     ],
   });
-  const scope: typeof globals & { onmessage?: (event: { data: unknown }) => void } = {
-    ...globals,
-  };
-  runInNewContext(bundled.outputFiles[0].text, scope);
+  return bundled.outputFiles[0].text;
+}
+
+/** Runs the bundled worker with `globals` as its global scope and returns its message handler. */
+export async function runBundledWorker(globals: Record<string, unknown>) {
+  const scope: Record<string, unknown> & { onmessage?: (event: { data: unknown }) => void } =
+    globals;
+  runInNewContext(await bundledWorker(), scope);
   const { onmessage } = scope;
   assert.ok(typeof onmessage === 'function');
-  return (data: unknown) => onmessage({ data });
+  return onmessage;
 }

@@ -61,6 +61,8 @@ impl ExerciseKind {
         }
     }
 
+    /// # Errors
+    /// Rejects exercise kinds outside [`Self::ALL`].
     pub fn from_name(name: &str) -> Result<Self, InvalidArgument> {
         Self::ALL
             .into_iter()
@@ -89,6 +91,8 @@ impl ExerciseMetric {
         }
     }
 
+    /// # Errors
+    /// Rejects metrics other than pitch and formant dispersion in Hz.
     pub fn from_name(name: &str) -> Result<Self, InvalidArgument> {
         [Self::PitchHz, Self::FormantDispersionHz]
             .into_iter()
@@ -112,6 +116,8 @@ impl ErrorUnit {
         }
     }
 
+    /// # Errors
+    /// Rejects tolerance units other than `cents` and `hz`.
     pub fn from_name(name: &str) -> Result<Self, InvalidArgument> {
         [Self::Cents, Self::Hz]
             .into_iter()
@@ -127,9 +133,11 @@ pub struct ExerciseTargetPoint {
     pub value: f64,
 }
 
-/// `ExerciseDefinition.__post_init__`'s checks on `targets`, sorted by `time_s`: an
-/// unscored exercise may prescribe no value, a scored one needs a target, and the targets
-/// run from 0.0 s to at most `duration_s`.
+/// Check targets already sorted by `time_s`.
+///
+/// # Errors
+/// Rejects a scored exercise without targets, a first target away from zero,
+/// or a last target beyond `duration_s`.
 pub fn check_targets(
     targets: &[ExerciseTargetPoint],
     scoring_enabled: bool,
@@ -273,23 +281,6 @@ pub fn score_exercise_frame(
     if exercise.metric == ExerciseMetric::FormantDispersionHz {
         reasons.push("experimental_resonance");
     }
-    // A scored exercise always has targets (`ExerciseConfig`), so `target` is `None`
-    // only on an unscored one.
-    let unscored_reason = if !exercise.scoring_enabled || target.is_none() {
-        Some("uncalibrated_estimator")
-    } else if pitch && !frame.voiced {
-        // Voicing is checked first: a silent frame is "unvoiced" even while a pitch
-        // conflict is unresolved.
-        Some("unvoiced")
-    } else if pitch && frame.pitch_ambiguous {
-        Some("pitch_ambiguous")
-    } else if observed.is_none_or(|value| {
-        exercise.tolerance_unit == ErrorUnit::Cents && !(value.is_finite() && value > 0.0)
-    }) {
-        Some("missing_metric")
-    } else {
-        None
-    };
     let score = |observed_value, error, within_target, score, reasons, reason| ExerciseFrameScore {
         schema_version: EXERCISE_SCORE_SCHEMA_VERSION,
         exercise_id: exercise.id.clone(),
@@ -304,12 +295,25 @@ pub fn score_exercise_frame(
         score,
         reasons,
     };
-    if let Some(code) = unscored_reason {
+    let unscored = |code, mut reasons: Vec<_>| {
         reasons.push(code);
-        return score(None, None, false, 0.0, reasons, None);
+        score(None, None, false, 0.0, reasons, None)
+    };
+    let Some(target) = target.filter(|_| exercise.scoring_enabled) else {
+        return unscored("uncalibrated_estimator", reasons);
+    };
+    // A silent frame is "unvoiced" even while a pitch conflict is unresolved.
+    if pitch && !frame.voiced {
+        return unscored("unvoiced", reasons);
     }
-    let observed = observed.expect("a missing metric is unscored above");
-    let target = target.expect("an exercise without targets is unscored above");
+    if pitch && frame.pitch_ambiguous {
+        return unscored("pitch_ambiguous", reasons);
+    }
+    let Some(observed) = observed.filter(|value| {
+        exercise.tolerance_unit == ErrorUnit::Hz || (value.is_finite() && *value > 0.0)
+    }) else {
+        return unscored("missing_metric", reasons);
+    };
     let policy = exercise.separation_policy();
     if let Some(&(_, reason)) = UNSCORED_REASONS
         .iter()

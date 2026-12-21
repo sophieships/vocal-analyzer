@@ -1,8 +1,5 @@
 // Updates, reloads and package storage through the real service worker and package installer.
 // Each test serves its own releases on its own port, so it has a separate origin and worker.
-// Saving a Practice take installs the release's runtime package, once the test agrees to the
-// download, and leases it for the take's analysis. A live take runs the application's WebAssembly
-// analyzer, which needs no package.
 import { test } from './fixtures.mjs';
 import { cp, mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
@@ -34,7 +31,7 @@ const skipWithoutRuntime = (browserName) =>
     'Playwright WebKit cannot open the application store and package cache together'
   );
 
-test('a hard reload bypasses the worker, and the page is controlled again and loads the runtime', async ({
+test('a hard reload bypasses the worker, and the page is controlled again and analyzes without a package', async ({
   page,
   browserName,
 }) => {
@@ -55,21 +52,19 @@ test('a hard reload bypasses the worker, and the page is controlled again and lo
     await controlled(page);
     await startPracticeTake(page);
     await stopAndSaveTake(page);
-    await expect
-      .poll(() => installedManifestSha256(page, release.release.runtimeId))
-      .toBe(release.release.runtimeManifestSha256);
+    await expect.poll(() => installedManifestSha256(page, release.release.runtimeId)).toBeNull();
   } finally {
     await server.close();
   }
 });
 
-test('a live take holds no runtime lease, the lease ends with each analysis, and a damaged runtime is installed again', async ({
+test('live and saved analysis never acquire or install the separate runtime', async ({
   page,
   browserName,
 }) => {
   skipWithoutRuntime(browserName);
   const release = await assembleRelease();
-  const { runtimeId, runtimeManifestSha256 } = release.release;
+  const { runtimeId } = release.release;
   const server = await site(release);
   try {
     await openInstalledApplication(page, server.url);
@@ -78,32 +73,10 @@ test('a live take holds no runtime lease, the lease ends with each analysis, and
     await takeLogged(page);
     expect(await installedManifestSha256(page, runtimeId)).toBeNull();
     expect(await packageUnused(page, runtimeId)).toBe(true);
-    // Saving the take installs the runtime for its analysis, whose lease ends with it.
     await stopAndSaveTake(page);
-    await expect.poll(() => installedManifestSha256(page, runtimeId)).toBe(runtimeManifestSha256);
-    await expect.poll(() => packageUnused(page, runtimeId)).toBe(true);
-    const asset = `/runtime-packages/${runtimeId}/application.zip`;
-    const assetSha256 = () =>
-      page.evaluate(async (path) => {
-        const hash = await crypto.subtle.digest('SHA-256', await (await fetch(path)).arrayBuffer());
-        return Array.from(new Uint8Array(hash), (byte) => byte.toString(16).padStart(2, '0')).join(
-          ''
-        );
-      }, asset);
-    const verified = await assetSha256();
-    await page.evaluate(
-      async ({ id, path }) => {
-        await (await caches.open(`vocal-package-v1:${id}`)).put(path, new Response('damaged'));
-      },
-      { id: runtimeId, path: asset }
-    );
-    expect(await assetSha256()).not.toBe(verified);
-    await page.reload({ waitUntil: 'commit' });
-    await controlled(page);
-    // The next saved take's analysis leases the runtime, which installs the damaged file again.
-    await startPracticeTake(page);
-    await stopAndSaveTake(page);
-    await expect.poll(assetSha256).toBe(verified);
+    expect(await installedManifestSha256(page, runtimeId)).toBeNull();
+    expect(await packageUnused(page, runtimeId)).toBe(true);
+    expect(await applicationCaches(page, /^vocal-package-/)).toEqual([]);
   } finally {
     await server.close();
   }
@@ -126,7 +99,7 @@ test('updating from release N to N+1 activates the new shell and deletes the old
   }
 });
 
-test('after the update to release N+1, the runtime of release N is removed', async ({
+test('saving on either side of a shell update needs no separate package', async ({
   context,
   page,
   browserName,
@@ -139,24 +112,20 @@ test('after the update to release N+1, the runtime of release N is removed', asy
     await openInstalledApplication(page, server.url);
     await startPracticeTake(page);
     await stopAndSaveTake(page);
-    await expect
-      .poll(() => installedManifestSha256(page, 'runtime-n'))
-      .toBe(first.release.runtimeManifestSha256);
+    await expect.poll(() => installedManifestSha256(page, 'runtime-n')).toBeNull();
     const next = await update(context, page, server, second);
     await startPracticeTake(next);
     await stopAndSaveTake(next);
-    await expect
-      .poll(() => installedManifestSha256(next, 'runtime-n1'))
-      .toBe(second.release.runtimeManifestSha256);
+    await expect.poll(() => installedManifestSha256(next, 'runtime-n1')).toBeNull();
     await expect
       .poll(() => applicationCaches(next))
-      .toEqual([`vocal-package-v1:runtime-n1`, `vocal-shell-v2:${second.shell.version}`]);
+      .toEqual([`vocal-shell-v2:${second.shell.version}`]);
   } finally {
     await server.close();
   }
 });
 
-test('release N+1 replaces a runtime that kept the identity of release N with other contents', async ({
+test('changed package contents do not affect saves through a shell update', async ({
   context,
   page,
   browserName,
@@ -170,21 +139,17 @@ test('release N+1 replaces a runtime that kept the identity of release N with ot
     await openInstalledApplication(page, server.url);
     await startPracticeTake(page);
     await stopAndSaveTake(page);
-    await expect
-      .poll(() => installedManifestSha256(page, first.release.runtimeId))
-      .toBe(first.release.runtimeManifestSha256);
+    await expect.poll(() => installedManifestSha256(page, first.release.runtimeId)).toBeNull();
     const next = await update(context, page, server, second);
     await startPracticeTake(next);
     await stopAndSaveTake(next);
-    await expect
-      .poll(() => installedManifestSha256(next, second.release.runtimeId))
-      .toBe(second.release.runtimeManifestSha256);
+    await expect.poll(() => installedManifestSha256(next, second.release.runtimeId)).toBeNull();
   } finally {
     await server.close();
   }
 });
 
-test('a page of release N installs its runtime after release N+1 replaces the deployment', async ({
+test('an open tab saves a take after release N+1 replaces the deployment', async ({
   page,
   browserName,
 }) => {
@@ -200,9 +165,7 @@ test('a page of release N installs its runtime after release N+1 replaces the de
     await server.deploy(second);
     await startPracticeTake(page);
     await stopAndSaveTake(page);
-    await expect
-      .poll(() => installedManifestSha256(page, 'runtime-n'))
-      .toBe(first.release.runtimeManifestSha256);
+    await expect.poll(() => installedManifestSha256(page, 'runtime-n')).toBeNull();
   } finally {
     await server.close();
   }

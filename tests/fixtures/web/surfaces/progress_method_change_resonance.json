@@ -12,6 +12,7 @@
           "timestamp": "2026-01-08T10:00:00Z",
           "duration_seconds": 30,
           "label": "take-4.wav",
+          "audio_info": {"sample_rate": 16000, "setup_fingerprint": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},
           "headlines": {
             "f0": 184,
             "formant_dispersion": 1180
@@ -27,6 +28,7 @@
           "timestamp": "2026-01-06T10:00:00Z",
           "duration_seconds": 30,
           "label": "take-3.wav",
+          "audio_info": {"sample_rate": 16000, "setup_fingerprint": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},
           "headlines": {
             "f0": 181,
             "formant_dispersion": 1175
@@ -42,6 +44,7 @@
           "timestamp": "2026-01-04T10:00:00Z",
           "duration_seconds": 30,
           "label": "take-2.wav",
+          "audio_info": {"sample_rate": 16000, "setup_fingerprint": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},
           "headlines": {
             "f0": 178,
             "formant_dispersion": 1120
@@ -57,6 +60,7 @@
           "timestamp": "2026-01-02T10:00:00Z",
           "duration_seconds": 30,
           "label": "take-1.wav",
+          "audio_info": {"sample_rate": 16000, "setup_fingerprint": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},
           "headlines": {
             "f0": 175,
             "formant_dispersion": 1110

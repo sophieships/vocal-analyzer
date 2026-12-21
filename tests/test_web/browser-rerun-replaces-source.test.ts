@@ -1,12 +1,14 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { BrowserStore } from '../../web/app/storage/store';
-import { provenance, saved, session, setup } from './browser-store-fixture';
+import { restoreArchive, undoRestore } from '../../web/app/storage/restore';
+import { jobProvenance, provenance, saved, session, setup } from './browser-store-fixture';
 import { makeEditedTranscript } from './transcript-fixture';
 
 test('a completed rerun replaces its source session and takes over its practice-record link', async () => {
   const { store, blobs } = await setup();
   await saved(store, 'source', { input: { record_id: 'take' } });
+  await store.patchPreferences({ reference_recordings: { feminine_reference: 'source' } }, 0);
   await store.createJob({ id: 'rerun', status: 'queued' }, new Blob(['copy']), {
     ...provenance,
     rerun_of: 'source',
@@ -21,6 +23,9 @@ test('a completed rerun replaces its source session and takes over its practice-
     ['rerun']
   );
   assert.equal((await store.getSessionRecord('rerun')).recordId, 'take');
+  assert.deepEqual((await store.getPreferences()).value.reference_recordings, {
+    feminine_reference: 'rerun',
+  });
   await assert.rejects(store.getSession('source'), { code: 'NOT_FOUND' });
   await assert.rejects(
     store.createJob({ id: 'source', status: 'queued' }, new Blob(['again']), provenance),
@@ -89,6 +94,45 @@ async function requestRerun(store: BrowserStore, id: string, requestedAt: string
 
 async function sessionIds(store: BrowserStore) {
   return (await store.listSessionSummaries()).map((row) => row.summary.id);
+}
+
+for (const when of ['claimed', 'failed', 'replaced twice']) {
+  test(`Undo preserves a local recording when its restored retry is ${when}`, async () => {
+    const source = await setup();
+    const { store } = await setup();
+    await practiceTake(store);
+    await saved(source.store, 'source');
+    for (const id of ['first', 'second'])
+      await source.store.createJob({ id, status: 'queued' }, new Blob(['recording']), {
+        ...jobProvenance,
+        rerun_of: 'source',
+      });
+    await restoreArchive(store, await source.store.exportArchive(), { duplicates: 'skip' });
+    source.store.close();
+    for (const id of ['first', 'second']) {
+      await store.submitHeldJob(id);
+      const claim = await store.claimJob(id, 'tab');
+      assert.ok(claim);
+      if (when === 'claimed') await undoRestore(store);
+      if (when === 'failed') {
+        await store.failJob(id, claim.generation, 'tab', {
+          code: 'ANALYSIS_FAILED',
+          message: 'Failed.',
+        });
+      } else {
+        const completed = await store.completeJob(id, claim.generation, 'tab', session(id));
+        assert.equal(completed, when !== 'claimed');
+      }
+      await claim.release();
+      if (when !== 'replaced twice') break;
+    }
+    if (when !== 'claimed') await undoRestore(store);
+    const kept = when === 'replaced twice' ? 'second' : 'source';
+    assert.deepEqual(await sessionIds(store), [kept]);
+    assert.equal((await store.getSessionRecord(kept)).recordId, 'take');
+    assert.equal(await (await store.sessionAudio(kept)).text(), 'recording');
+    store.close();
+  });
 }
 
 async function assertDeleted(store: BrowserStore, id: string) {

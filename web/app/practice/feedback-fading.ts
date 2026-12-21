@@ -70,12 +70,15 @@ export function createFeedbackFading(host: FeedbackFadingHost) {
     return feedback === 'hidden' ? 'blind' : feedback === 'shown' ? 'guide' : null;
   }
 
+  const effectiveMode = () =>
+    host.endingFeedback() ||
+    SP.resolveFeedbackMode(state.feedbackMode, host.stageKind(), forcedFeedback());
+
   function applyFeedbackMode() {
     if (!ui.main || !SP) return;
-    const effective =
-      host.endingFeedback() ||
-      SP.resolveFeedbackMode(state.feedbackMode, host.stageKind(), forcedFeedback());
+    const effective = effectiveMode();
     ui.main.setAttribute('data-fb', effective);
+    if (effective === 'blind' && ui.guardrail) ui.guardrail.hidden = true;
     const forced = forcedFeedback() !== null || SP.stageForcesBlind(host.stageKind());
     FEEDBACK_CHOICES.forEach(function (choice) {
       const btn = ui.feedbackButtons[choice.value];
@@ -144,5 +147,5 @@ export function createFeedbackFading(host: FeedbackFadingHost) {
     });
   }
 
-  return { forcedFeedback, applyFeedbackMode, feedbackControl, setFeedbackMode };
+  return { forcedFeedback, effectiveMode, applyFeedbackMode, feedbackControl, setFeedbackMode };
 }

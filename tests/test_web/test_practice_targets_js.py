@@ -11,6 +11,7 @@ import json
 
 import pytest
 
+from tests.helpers.exercises import exercises_by_id
 from tests.test_web.surface_harness import REPO_ROOT
 
 pytestmark = pytest.mark.xdist_group(name="practice_flow")
@@ -23,13 +24,13 @@ def test_a_goal_saved_in_settings_shows_that_goals_cues_on_return_to_practice(fl
     assert flow["a_goal_saved_in_settings_brings_its_cues"] == {
         "before": {
             "cue": "Keep it bright.",
-            "plan": "Higher pitch: A starter session that works on raising pitch toward your "
-            "band. It changes as you save takes.",
+            "plan": "Higher pitch: Practice raising pitch smoothly. "
+            "The opening hum uses the default anchor.",
         },
         "after": {
             "cue": "Let it go warm and dark.",
-            "plan": "Lower pitch: A starter session that works on lowering pitch toward your "
-            "band. It changes as you save takes.",
+            "plan": "Lower pitch: Practice lowering pitch smoothly. "
+            "The opening hum uses the default anchor.",
         },
         "requests": 2,
     }
@@ -48,9 +49,9 @@ def test_a_goal_saved_in_settings_waits_for_the_take_and_its_recap(flow) -> None
     }
 
 
+@pytest.mark.live_python
 def test_practice_and_home_paint_the_profile_targets_without_the_runtime(flow) -> None:
-    """With the feminine reference saved in the browser store, Practice and
-    paints its targets without touching the analysis runtime."""
+    """Practice loads the complete exercise library without the analysis runtime."""
     case = flow["targets_paint_without_the_runtime"]
     catalog = json.loads((REPO_ROOT / "web/app/application/catalog.json").read_text())
     goal = "feminine_reference"
@@ -58,7 +59,7 @@ def test_practice_and_home_paint_the_profile_targets_without_the_runtime(flow) -
 
     pitch = bands["pitch"]
     assert case["practice"]["targetText"] == f"{pitch['low']}\u2013{pitch['high']} Hz"
-    assert case["practice"]["exercises"] == len(catalog["exercises"][goal]["items"])
+    assert sorted(case["practice"]["exercises"]) == sorted(exercises_by_id())
     assert case["runtimeCalls"] == []
 
 

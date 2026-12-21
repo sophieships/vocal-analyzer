@@ -37,6 +37,9 @@ fn decibels_to_amplitude(decibels: f64) -> f64 {
 }
 
 impl VoicingGate {
+    /// # Errors
+    /// Rejects durations that yield non-finite or unrepresentable history
+    /// lengths or seed sample counts.
     pub fn new(config: VoicingGateConfig, seed_duration_s: f64) -> Result<Self, InvalidArgument> {
         let floor = decibels_to_amplitude(config.min_level_dbfs);
         let capacity = round_to_int(NOISE_FLOOR_WINDOW_S / config.packet_duration_s)?.max(1);
@@ -44,7 +47,8 @@ impl VoicingGate {
         Ok(Self {
             absolute_min_rms: if floor > 1e-4 { floor } else { 1e-4 },
             room_rms: VecDeque::new(),
-            capacity: usize::try_from(capacity).expect("the capacity is at least 1"),
+            capacity: usize::try_from(capacity)
+                .map_err(|_| InvalidArgument("room history exceeds buffer capacity"))?,
             seed_samples,
         })
     }
@@ -59,6 +63,10 @@ impl VoicingGate {
             }
             self.room_rms.push_back(rms);
         }
+    }
+
+    pub(crate) fn needs_seed(&self) -> bool {
+        self.room_rms.is_empty()
     }
 
     /// The linear RMS a frame must clear to read as voiced.

@@ -65,6 +65,7 @@ export function createRecapDecision(host: RecapDecisionHost) {
     writer: host.writer,
     practice,
     revealed: () => {
+      ui.closeComparison?.();
       setButtonKind(ui.saveBtn, 'primary');
       host.showTakeNumbers();
       registry.call('onReveal', state);
@@ -183,9 +184,6 @@ export function createRecapDecision(host: RecapDecisionHost) {
     return 'discarded';
   }
 
-  // Save analyzes the take, so on a device without the analyzer it asks first (SYSTEM-STATES.md
-  // §4). The question takes Save as its opener before the lock. Not now, or a download
-  // given up, leaves the recap as it was, with Save focused.
   function saveSummary() {
     if (deciding || !state.lastSummary) return;
     const s = state.lastSummary;
@@ -318,5 +316,5 @@ export function createRecapDecision(host: RecapDecisionHost) {
       });
   });
 
-  return { resetRatingGate, save: saveSummary, discard: discardSummary };
+  return { resetRatingGate, revealed: rating.shown, save: saveSummary, discard: discardSummary };
 }

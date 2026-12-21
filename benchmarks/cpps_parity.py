@@ -43,9 +43,9 @@ import numpy as np
 import parselmouth
 from parselmouth import praat
 
+from benchmarks import praat_cpps as voice_quality
 from benchmarks.normalize import normalize_manifest
 from benchmarks.suites import manifest_for_subset
-from vocal_analyzer.engine import voice_quality
 from vocal_analyzer.engine.audio import load_audio, preprocess_audio
 
 NO_TIES = "no ties"

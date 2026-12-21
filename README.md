@@ -21,24 +21,19 @@ To see a result without recording anything, open the sample recording at
 To record or upload your own voice, open <https://app.vocal-analyzer.com>. The browser
 version needs no account and installs nothing on your computer, and it analyzes recordings
 on your device: recordings, results and settings stay in the browser's storage and are not
-uploaded. Live practice works right away. Before the first analysis, including saving a
-practice take, it asks to download the analyzer into the browser and shows its size; while
-the analyzer is there, analysis also works offline. A new release downloads only the parts
-of the analyzer that changed, and removing the analyzer in Settings or clearing the site's
-data means downloading it again.
+uploaded. The app includes the analyzer. Once the browser caches the app, you can
+practice, save and analyze recordings offline. Imports can be up to 30 minutes
+and 128 MiB each. Live takes can be up to five minutes.
 
 ## How it is built
 
-- **One analysis engine.** `src/vocal_analyzer/engine/` measures a recording with
-  Parselmouth (Praat) and NumPy and returns one `AnalysisResult`. The web UI, the
-  command line and the benchmark harness all call it, so a recording analyzed with the
-  same settings gives the same numbers on every path. The benchmark harness turns the
-  formant-ceiling search off by default, where the app keeps it on.
+- **Shared measurements.** The installed app, CLI and benchmarks call the Rust
+  estimators through Python. The browser runs those estimators as WebAssembly.
+  The benchmark harness turns the formant-ceiling search off by default, where the
+  app keeps it on.
 - **Two ways to run the web UI.** The TypeScript UI in `web/app/` talks either to a local
-  FastAPI server (the installed app) or to a Web Worker that runs the same Python engine
-  compiled with Pyodide (the browser version, a static site). The browser version
-  analyzes on the user's device; the installed app analyzes on the computer that runs its
-  server, which can be another machine.
+  FastAPI server (the installed app) or to a Web Worker on the user's device (the
+  browser version, a static site).
 - **Live feedback in Rust.** The estimators behind live practice are a Rust crate
   (`rust/crates/vocal-core`) built as a Python binding for the server and as WebAssembly
   for the browser, so both give the same numbers
@@ -78,7 +73,7 @@ breakdowns and the intervals:
 | --- | --- | --- | --- |
 | Pitch against laryngograph-derived reference tracks | PTDB-TUG: 400 read sentences from 10 women and 10 men | 2.6 % of the frames both tracks call voiced are more than 20 % off; on the other frames the mean absolute error is 3.4 Hz. 14 % of the reference's voiced frames are unvoiced in the analyzer's track. | [benchmarks/PTDB_EXPANSION.md](benchmarks/PTDB_EXPANSION.md) |
 | Octave errors against tracks derived from the electroglottograph | Saarbrücken Voice Database: 919 high and gliding vowels from 233 speakers | 0.31 % of high-vowel frames (95 % interval 0.04–0.67 %) and 0.63 % of glide frames | [benchmarks/validation/SVD_EGG.md](benchmarks/validation/SVD_EGG.md) |
-| Voice-quality readout against listener ratings | PVQD: 296 recordings with published CAPE-V ratings; 60 held out from training | Mean absolute error on the 0–100 CAPE-V scale: 13.1 for severity (95 % interval 10.7–15.9), 11.1 averaged over severity, roughness, breathiness and strain | [pvqd_voice_quality_v3_report.json](benchmarks/perception/pvqd_voice_quality_v3_report.json) |
+| Voice-quality readout against listener ratings | PVQD: 296 recordings with published CAPE-V ratings; 60 held out from training | Mean absolute error on the 0–100 CAPE-V scale: 13.7 for severity (95 % interval 11.1–16.4), 11.3 averaged over severity, roughness, breathiness and strain | [pvqd_voice_quality_v4_report.json](benchmarks/perception/pvqd_voice_quality_v4_report.json) |
 | Repeatability of a voice that did not change | 848 recordings of read speech (RAVDESS, PTDB-TUG, CMU ARCTIC) | Two recordings of one sentence each differ in median pitch by more than about 26 Hz 5 % of the time; two 48 s recordings, by more than 7.6 Hz | [benchmarks/NO_CHANGE.md](benchmarks/NO_CHANGE.md) |
 
 [docs/validation.md](docs/validation.md) lists each metric's evidence tier and what each
@@ -171,7 +166,7 @@ Setup, the checks to run before a pull request and the repository conventions ar
 
 ## License
 
-MIT; see [LICENSE](LICENSE). The browser version's analyzer bundles Parselmouth
+MIT; see [LICENSE](LICENSE). The separate legacy browser runtime bundles Parselmouth
 (GPL-3.0-or-later) and the Praat code it includes (GPL-2.0-or-later). The combined analyzer
 is distributed under GPL-3.0-or-later; see
 [`web/browser-runtime/NOTICES.md`](web/browser-runtime/NOTICES.md). Files derived from

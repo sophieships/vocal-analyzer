@@ -326,7 +326,7 @@ def test_a_session_whose_edited_transcript_is_unreadable_is_refused_and_changes_
 def test_a_failure_part_way_takes_the_restore_back(setup, monkeypatch) -> None:
     backup, installed, here = setup
 
-    def disk_full(prefs):
+    def disk_full(prefs, *, replace_unparseable):
         raise OSError(28, "No space left on device")
 
     monkeypatch.setattr(backup_restore, "save_preferences", disk_full)

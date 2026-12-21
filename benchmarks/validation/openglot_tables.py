@@ -7,7 +7,8 @@ from statistics import median
 
 from benchmarks.validation.openglot import MeasurementRow as Row
 from vocal_analyzer.benchmark_reader.metric_lookup import numeric_metric
-from vocal_analyzer.engine.voice_quality_primitives import _SLOPE_HIGH_HZ, _SLOPE_LOW_HZ
+
+_SLOPE_HIGH_HZ, _SLOPE_LOW_HZ = 5000.0, 100.0
 
 PERIODICITY_AND_TILT = (
     ("cpps_db", "CPPS (dB)"),

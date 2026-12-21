@@ -1,5 +1,7 @@
 use vocal_core::pitch::{PITCH_PREVIEW_SOURCE, PitchEstimate};
-use vocal_core::rolling_stats::{RealtimeRollingMetrics, RollingPitchStats, confidence_label};
+use vocal_core::rolling_stats::{
+    PitchFrame, RealtimeRollingMetrics, RollingPitchStats, confidence_label, summarize_frames,
+};
 
 fn estimate(f0_hz: Option<f64>, voiced: bool, prior_override: bool) -> PitchEstimate {
     PitchEstimate {
@@ -89,6 +91,22 @@ fn prior_overrides_count_as_voiced_but_leave_the_distribution() {
     assert_eq!(metrics.percentage_voiced, Some(1.0));
     // Three of four frames are eligible voiced: 0.75 with a 0.9 mean confidence.
     assert_eq!(metrics.confidence, "high");
+}
+
+#[test]
+fn zero_required_frames_cannot_supply_a_pitch_distribution_from_silence() {
+    let silence = PitchFrame {
+        timestamp_s: 0.0,
+        f0_hz: None,
+        voiced: false,
+        confidence: 0.9,
+        window_duration_s: 0.08,
+        ambiguous: false,
+    };
+    let metrics = summarize_frames(&[silence], 2.0, 0, "trailing_window");
+    assert_eq!(metrics.reasons, ["insufficient_voiced_frames"]);
+    assert_eq!(metrics.percentage_voiced, Some(0.0));
+    assert_eq!(metrics.median_f0_hz, None);
 }
 
 #[test]

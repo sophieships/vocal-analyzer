@@ -1,16 +1,30 @@
 """Shared fake formants for engine behavior tests."""
 
+from typing import NamedTuple
+
 import numpy as np
 import pytest
 
-from vocal_analyzer.engine.formant_analysis import (
-    CORRIDOR_CEILINGS_HZ,
-    CORRIDOR_COARSE_STRIDE,
-    _select_formant_analysis_corridor,
-)
-from vocal_analyzer.engine.formant_scoring import _TrackScore
+from vocal_analyzer.engine.formant_analysis import _select_formant_analysis_corridor
+from vocal_analyzer.engine.saved import measure
 
-_COARSE_CANDIDATE_COUNT = len(range(0, len(CORRIDOR_CEILINGS_HZ), CORRIDOR_COARSE_STRIDE))
+
+class _TrackScore(NamedTuple):
+    roughness: float
+    medians: tuple[float, ...]
+    bandwidths: tuple[float, ...]
+
+
+def _score_formant_track(formant, times):
+    rows = np.full((len(times), 10), np.nan)
+    for i in range(3):
+        rows[:, i] = [formant.get_value_at_time(i + 1, t) for t in times]
+        rows[:, i + 5] = [formant.get_bandwidth_at_time(i + 1, t) for t in times]
+    score = measure("score", rows)
+    return _TrackScore(score[0], tuple(score[1:4]), tuple(score[4:7]))
+
+
+_COARSE_CANDIDATE_COUNT = 5
 
 
 def _plausible_score(roughness: float) -> _TrackScore:
@@ -53,7 +67,7 @@ class _CeilingSound:
         self.requested_ceilings: list[float] = []
         self.requested_fits: list[tuple[int, float]] = []
 
-    def to_formant_burg(self, **kwargs):
+    def fit(self, **kwargs):
         ceiling = kwargs["maximum_formant"]
         order = kwargs["max_number_of_formants"]
         self.requested_ceilings.append(ceiling)
@@ -88,7 +102,7 @@ def _search_scored_table(
         widths = (candidate_bandwidths or {}).get(ceiling, (100.0, 100.0, 100.0))
         return _TrackScore(roughness=roughness, medians=medians, bandwidths=widths)
 
-    monkeypatch.setattr("vocal_analyzer.engine.formant_scoring._score_formant_track", fake_score)
+    monkeypatch.setattr("tests.test_engine.formant_helpers._score_formant_track", fake_score)
     sound = _CeilingSound()
     selection = _select_formant_analysis_corridor(
         sound,

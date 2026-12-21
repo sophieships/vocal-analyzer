@@ -2,10 +2,7 @@
 
 from __future__ import annotations
 
-from vocal_analyzer.exercises.library import build_exercise_library
-from vocal_analyzer.exercises.models import ExerciseDefinition
-from vocal_analyzer.exercises.targets import ExerciseTargetProfile
-from vocal_analyzer.models.profiles import FEMININE_REFERENCE
+from tests.helpers.exercises import exercises_by_id
 from vocal_analyzer.realtime.models import RealtimeConfig, RealtimeMetricName
 
 ENABLED_METRICS: tuple[RealtimeMetricName, ...] = (
@@ -18,20 +15,9 @@ ENABLED_METRICS: tuple[RealtimeMetricName, ...] = (
 )
 
 
-def exercise_library(low: float, anchor: float, high: float) -> dict[str, ExerciseDefinition]:
-    """The catalog on a profile, by exercise id."""
-    profile = ExerciseTargetProfile(
-        pitch_anchor_hz=anchor,
-        pitch_low_hz=low,
-        pitch_high_hz=high,
-        history_count=2,
-    )
-    return {item.id: item for item in build_exercise_library(profile, FEMININE_REFERENCE)}
-
-
 def run_config(sample_rate_hz: int) -> RealtimeConfig:
     """Every live metric, and an exercise so the analyzer calls the scorer."""
-    exercise = exercise_library(150.0, 180.0, 220.0)["constant-pitch"]
+    exercise = exercises_by_id()["constant-pitch"]
     return RealtimeConfig(
         sample_rate_hz=sample_rate_hz, enabled_metrics=ENABLED_METRICS, exercise=exercise
     )

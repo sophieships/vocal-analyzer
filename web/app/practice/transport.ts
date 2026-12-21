@@ -52,6 +52,10 @@ export function syncTransport(surface: PracticeSurface) {
     running = takeLive(state),
     deciding = recapPending(state);
   ui.transport.setRunning(running);
+  if (kind !== 'running') {
+    ui.contrast.root.hidden = true;
+    ui.guardrail.hidden = true;
+  }
   setControlLocked(
     btn,
     ['starting', 'stopping', 'recap'].includes(kind) ||
@@ -103,7 +107,11 @@ export function clearSessionPanel(surface: PracticeSurface) {
   surface.figures.release();
   run.recapAudioArtifact?.release();
   run.recapAudioArtifact = null;
+  ui.closeComparison?.();
+  ui.closeComparison = undefined;
   ui.recapPlayer?.clear();
+  state.sibilants = null;
+  state.audibleSibilantS = 0;
   state.pitchSamples = [];
   state.dispersionSamples = [];
   state.trace = [];
@@ -128,6 +136,7 @@ export function clearSessionPanel(surface: PracticeSurface) {
   // take held its frozen ones). startTake() re-freezes right after this runs.
   run.takeGeneration++;
   state.take = null;
+  state.contrast = null;
   run.takeSegmentMachine = run.takeExposure = null;
   if (run.sequenceControls) run.sequenceControls.hidden = true;
   state.feedbackMode = savedFeedbackMode(P.get());
@@ -141,7 +150,6 @@ export function clearSessionPanel(surface: PracticeSurface) {
   registry.call('onReset', state);
 }
 
-// Practice puts the analyzer download notice with the take's notices.
 export function confirmPracticeDownload(ui: PracticeUI, signal?: AbortSignal) {
   return confirmRuntimeDownload(function (notice) {
     ui.noticeSlot.prepend(notice);

@@ -19,7 +19,7 @@ native/browser evidence. Build the application from that same checkout:
 npm ci
 npm run typecheck
 npm run contracts:test
-node --test tests/test_web/pages-release.test.mjs
+node --test tests/test_web/pages-release*.test.mjs tests/test_web/worker-evidence.test.mjs
 VITE_APPLICATION_MODE=browser npm run build
 VOCAL_ANALYZER_DATA_DIR=/tmp/vocal-pages-data VOCAL_ANALYZER_CONFIG_DIR=/tmp/vocal-pages-config make docs-browser DOCS_OUTPUT=/tmp/vocal-pages-docs
 curl --fail --location -o /tmp/voxceleb_resnet34_LM.onnx \
@@ -32,7 +32,14 @@ node web/deploy/assemble.mjs \
   --speaker-package-dir /tmp/vocal-speaker-package \
   --output /tmp/vocal-pages-release \
   --previous-release /tmp/vocal-live-release
-node web/deploy/check.mjs --dir /tmp/vocal-pages-release
+node_modules/.bin/playwright install chromium webkit
+export WORKER_EVIDENCE="$(mktemp -d)"
+export VOCAL_ANALYZER_DATA_DIR="$(mktemp -d)" VOCAL_ANALYZER_CONFIG_DIR="$(mktemp -d)"
+SHA="$(git rev-parse HEAD)"
+make web-e2e-runtime E2E_RELEASE=/tmp/vocal-pages-release \
+  E2E_ARGS="packaged-worker.spec.mjs --project=chromium --project=webkit --workers=1"
+node web/deploy/check.mjs --dir /tmp/vocal-pages-release --evidence "$WORKER_EVIDENCE" --commit "$SHA"
+make web-e2e-rehearsal E2E_RELEASE=/tmp/vocal-pages-release
 ```
 
 `--previous-release` names the assembled directory of the release that is live now.
@@ -95,6 +102,22 @@ file of the live site does not match its `/delivery.json`. The live origin is us
 deployment is a separate manual step, so the most recent artifact need not be the one that
 is live, and workflow artifacts expire. Setting both inputs or neither fails the run.
 `revoke_shell_versions` passes `--revoke` for each listed version.
+
+After assembly, Chromium and WebKit save the public CMU Arctic SLT a0001 WAV through
+the shipped Rust worker. Each browser reloads with the server stopped and checks the
+audio hash and the entire saved report against native Python and Rust. Only
+`analysis.timestamp` and `provenance.runtime` may differ under
+[ADR 0007](../adr/0007-runtime-parity.md). The test checks browser provenance separately.
+
+The [Pages package rehearsal](../../tests/e2e/README.md#pages-package-rehearsal)
+checks populated upgrades and a throttled Practice Save before artifact upload.
+
+Archive `browser-worker-evidence-SHA` from the same run beside the package as
+`SHA.evidence/`. Both artifacts expire together. Each engine records its version, commit,
+release ID and SHA-256 digests of the delivery inventory, WASM and input. A missing,
+failed or mismatched result blocks publication. The release commands check the kept
+package before each deployment and the served preview before promoting that package.
+If a check fails, recover both artifacts together or rerun packaging.
 
 `package_purpose` defaults to `release`, preserving the complete `browser-pages-SHA`
 artifact for 14 days, long enough to run the acceptance gate, deploy it and copy it to
@@ -218,7 +241,7 @@ package with the locally pinned/approved Wrangler version:
 ```sh
 wrangler pages deploy /tmp/vocal-pages-release \
   --project-name "$PAGES_PROJECT" --branch browser-preview
-node web/deploy/check.mjs --url "$PREVIEW_ORIGIN"
+node web/deploy/check.mjs --url "$PREVIEW_ORIGIN" --evidence "$WORKER_EVIDENCE" --commit "$SHA"
 ```
 
 The origin checker downloads all published assets, verifies hashes and reconstructed

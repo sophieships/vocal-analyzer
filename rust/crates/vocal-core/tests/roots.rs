@@ -84,6 +84,13 @@ fn an_lpc_sized_polynomial_recovers_its_nine_pole_pairs() {
 }
 
 #[test]
+fn nonfinite_coefficients_and_overflow_cannot_stall_balancing() {
+    assert!(roots(&[f64::NAN, 1.0]).is_err());
+    assert!(roots(&[1e-300, 0.0, 1e100]).is_err());
+    assert!(roots(&[1.0, 0.0, f64::MAX, f64::MAX]).is_err());
+}
+
+#[test]
 fn badly_scaled_coefficients_still_converge() {
     // Roots 1e-3, 1 and 1e3: the companion matrix spans six orders of magnitude.
     let found = sorted(roots(&polynomial(&[(1e-3, 0.0), (1.0, 0.0), (1e3, 0.0)])).unwrap());

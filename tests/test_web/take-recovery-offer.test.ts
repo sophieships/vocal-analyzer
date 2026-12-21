@@ -43,8 +43,6 @@ test('an interrupted Practice take whose log never got its job id and an interru
       store,
       packages: {} as PackageInstaller,
       release: {} as RuntimeRelease,
-      watchRuntimeDownload: () => () => {},
-      downloadRuntime: async () => {},
       speaker: {} as BrowserSpeakerInference,
       locks: null,
       now: () => Date.now() + 11 * 60_000,
@@ -145,7 +143,7 @@ test('a Save refused because the record was deleted leaves Download and Discard'
 
 // Saving analyzes the take, so on a device without the analyzer Save and analyze asks first
 // (SYSTEM-STATES.md "Take recovery").
-test('Save and analyze asks for the analyzer: Not now saves nothing, agreeing saves once it is downloaded', async () => {
+test('Save and analyze uses the bundled analyzer without a download', async () => {
   const { installDevice } = await import('../../web/app/application/bootstrap');
   const { renderTakeRecovery } = await import('../../web/app/take-recovery');
   let installed = false;
@@ -154,7 +152,6 @@ test('Save and analyze asks for the analyzer: Not now saves nothing, agreeing sa
     runtimeDownloadSize: async () => (installed ? 0 : 16_000_000),
     runtimeInstalled: async () => installed,
     earlierRuntimeStored: async () => false,
-    watchRuntimeDownload: () => () => {},
     downloadRuntime: () =>
       new Promise<void>((done) => {
         downloads.push(() => {
@@ -183,32 +180,10 @@ test('Save and analyze asks for the analyzer: Not now saves nothing, agreeing sa
       (button) => button.textContent === 'Save and analyze'
     )!;
   const sheet = () => document.querySelector('.va-consent');
-  const consent = (label: string) =>
-    [...sheet()!.querySelectorAll('button')].find((button) => button.textContent === label)!;
-
-  save().focus();
   save().click();
-  await until(() => sheet() !== null, 'Save asks first');
-  assert.equal(
-    sheet()!.querySelector('.va-sheet__title')!.textContent,
-    'Download the analyzer to this browser?'
-  );
-  consent('Not now').click();
-  await until(() => save().getAttribute('aria-disabled') !== 'true', 'Not now gives the row back');
-  assert.deepEqual(
-    { sheet: sheet() !== null, saves, focused: document.activeElement === save() },
-    { sheet: false, saves: 0, focused: true }
-  );
-
-  save().click();
-  await until(() => sheet() !== null, 'the next Save asks again');
-  consent('Download and continue').click();
-  await until(() => downloads.length === 1, 'agreeing starts the download');
-  assert.equal(saves, 0);
-  save().click();
+  await until(() => saves === 1, 'the save starts immediately');
   assert.equal(sheet(), null);
-  assert.equal(downloads.length, 1);
-  downloads[0]();
+  assert.equal(downloads.length, 0);
   await until(() => /The take was saved/.test(region.textContent!), 'the row confirms the save');
   assert.equal(saves, 1);
 });

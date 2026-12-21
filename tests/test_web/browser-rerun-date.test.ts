@@ -2,7 +2,15 @@
 import assert from 'node:assert/strict';
 import test, { mock } from 'node:test';
 import { setup, terminal } from './browser-application-fixture';
-import { report, rewriteArchive, session, setup as storeSetup } from './browser-store-fixture';
+import {
+  jobProvenance,
+  report,
+  rewriteArchive,
+  saved,
+  session,
+  setup as storeSetup,
+} from './browser-store-fixture';
+import { restoreArchive } from '../../web/app/storage/restore';
 import { request, transaction } from '../../web/app/storage/database';
 import type { StoredSession } from '../../web/app/storage/types';
 import { practiceRecord } from './practice-record-fixture';
@@ -63,11 +71,47 @@ test('a record links the analysis made later when two analyses of it share a rec
     }
   });
 
-  await store.createPracticeRecord(validate('PracticeRecord', practiceRecord('take')));
+  const created = await store.createPracticeRecord(
+    validate('PracticeRecord', practiceRecord('take'))
+  );
+  assert.equal(created.session_id, 'a-rerun');
 
   assert.deepEqual(
     (await store.listPracticeRecords()).map((row) => [row.id, row.session_id]),
     [['take', 'a-rerun']]
   );
+  store.close();
+});
+
+test('older browser backups use the request date and break exact ties by job ID', async () => {
+  const source = await storeSetup();
+  await saved(source.store, 'original');
+  for (const id of ['a', 'b', 'c']) {
+    const created_at = id === 'c' ? '2026-10-28T20:14:00Z' : '2026-10-28T20:14:01Z';
+    await source.store.createJob(
+      { id, status: 'queued', created_at, timestamp: '2026-09-22T00:00:00Z' },
+      new Blob(['recording']),
+      { ...jobProvenance, rerun_of: 'original' }
+    );
+  }
+  const archive = await source.store.exportArchive();
+  source.store.close();
+  const { store } = await storeSetup();
+  const invalid = await rewriteArchive(archive, (manifest) => {
+    manifest.jobs[0].requested_at = '2026-02-31T00:00:00Z';
+  });
+  await assert.rejects(restoreArchive(store, invalid), { code: 'ARCHIVE_INVALID' });
+  const legacy = await rewriteArchive(archive, (manifest) => {
+    for (const row of manifest.jobs) delete row.requested_at;
+  });
+  await restoreArchive(store, legacy);
+  for (const id of ['b', 'a', 'c']) {
+    await store.submitHeldJob(id);
+    const claim = await store.claimJob(id, 'tab');
+    assert.ok(claim);
+    await store.completeJob(id, claim.generation, 'tab', session(id));
+    await claim.release();
+  }
+  assert.deepEqual(await store.listSessionIds(), ['b']);
   store.close();
 });

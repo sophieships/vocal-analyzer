@@ -3,17 +3,20 @@
 use core::f64::consts::FRAC_PI_4;
 use std::sync::Arc;
 
-use super::{Complex, bluestein, stockham};
+use super::{Complex, InvalidArgument, bluestein, stockham};
 use crate::memo::cached;
 
 /// The primes the Stockham transform has passes for; a length with a larger prime factor
 /// goes through Bluestein. The generic pass's cost per point grows with the prime, and
 /// above 31 it nears what Bluestein's three transforms of four times the length cost.
-const PRIMES: [usize; 11] = [2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31];
+pub(super) const PRIMES: [usize; 11] = [2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31];
+
+// Building a Bluestein kernel runs the same checked transform as the data.
+pub(crate) type Plan = Result<Transform, InvalidArgument>;
 
 /// How one complex length is transformed.
 #[derive(Debug)]
-pub(crate) enum Plan {
+pub(crate) enum Transform {
     /// Stockham passes of `radices`, in order, with `twiddles[t] = exp(-2 pi i t / n)`.
     Stockham {
         radices: Vec<usize>,
@@ -28,52 +31,65 @@ pub(crate) enum Plan {
 }
 
 /// The forward transform in place, `X_k = sum_j x_j exp(-2 pi i jk / n)`.
-pub(crate) fn forward(data: &mut [Complex]) {
+pub(super) fn forward(data: &mut [Complex]) -> Result<(), InvalidArgument> {
     let n = data.len();
     if n <= 1 {
-        return;
+        return Ok(());
     }
     let plan = plan(n);
     match &*plan {
-        Plan::Stockham { radices, twiddles } => stockham::transform(data, radices, twiddles),
-        Plan::Bluestein {
+        Ok(Transform::Stockham { radices, twiddles }) => {
+            stockham::transform(data, radices, twiddles)
+        }
+        Ok(Transform::Bluestein {
             chirp,
             kernel_spectrum,
-        } => bluestein::transform(data, chirp, kernel_spectrum),
+        }) => bluestein::transform(data, chirp, kernel_spectrum),
+        Err(error) => Err(error.clone()),
     }
 }
 
 /// The session's plan for length `n`, computed on a miss.
-pub(crate) fn plan(n: usize) -> Arc<Plan> {
+fn plan(n: usize) -> Arc<Plan> {
     cached(
         |caches| &mut caches.fft_plans,
         n,
-        || match radices(n) {
-            Some(radices) => Plan::Stockham {
-                radices,
-                twiddles: (0..n).map(|index| root(index, n)).collect(),
-            },
-            None => bluestein::plan(n),
+        || {
+            let mut radices = Vec::new();
+            if factor(n, |p| radices.push(p)) {
+                Ok(Transform::Stockham {
+                    radices,
+                    twiddles: (0..n).map(|index| root(index, n)).collect(),
+                })
+            } else {
+                bluestein::plan(n)
+            }
         },
     )
 }
 
-/// The Stockham passes for `n`: radix 4 while 4 divides what is left, then 2, 3, 5 and the
-/// other primes in increasing order; `None` if a prime factor is above 31.
-pub(crate) fn radices(n: usize) -> Option<Vec<usize>> {
-    let mut left = n;
-    let mut radices = Vec::new();
+/// Check a real transform's length without allocating a throwaway plan.
+pub(super) fn supports_stockham(n: usize) -> bool {
+    factor(n, |_| {})
+}
+
+/// Emit radix 4 first, then the remaining primes in increasing order.
+/// A leftover factor requires Bluestein.
+fn factor(mut left: usize, mut emit: impl FnMut(usize)) -> bool {
+    if left == 0 {
+        return false;
+    }
     while left.is_multiple_of(4) {
-        radices.push(4);
+        emit(4);
         left /= 4;
     }
     for prime in PRIMES {
         while left.is_multiple_of(prime) {
-            radices.push(prime);
+            emit(prime);
             left /= prime;
         }
     }
-    (left == 1).then_some(radices)
+    left == 1
 }
 
 /// `exp(-2 pi i t / n)` for `t < n`. The angle `2 pi t / n` is written as `pi/4 * (o +

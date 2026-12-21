@@ -5,7 +5,7 @@ import { validate } from '../../web/app/application/contracts';
 import { createBrowserApplication } from '../../web/app/application/browser';
 import { openBrowserStore } from '../../web/app/storage/store';
 import fixture from '../fixtures/web/take_context.json';
-import { analyzeUntilStopped } from './browser-application-fixture';
+import { analyzeUntilStopped, profileCore } from './browser-application-fixture';
 
 Object.assign(globalThis, { IDBKeyRange });
 export const context = () => structuredClone(validate('TakeContext', fixture));
@@ -36,11 +36,11 @@ export async function storage(t: TestContext, factory = new IDBFactory()) {
     throw new Error('unused');
   };
   const app = createBrowserApplication({
+    core: profileCore,
     store,
     identity: { id: 'test', version: '1' },
-    exercises: unused,
     editTranscript: unused,
-    runtime: { analyze: analyzeUntilStopped, presentReport: unused, cancel() {}, dispose() {} },
+    runtime: { analyze: analyzeUntilStopped, cancel() {}, dispose() {} },
   });
   t.after(() => {
     app.dispose();

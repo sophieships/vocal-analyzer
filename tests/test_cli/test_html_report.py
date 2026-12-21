@@ -513,11 +513,14 @@ def test_html_hides_band_labels_when_classification_off() -> None:
     """Metrics built through a hidden-classification profile drop every
     gender-coding surface (gauges, spectrum, radar, legend) while values
     stay in the detailed sections."""
-    from vocal_analyzer.models.profiles import get_profile, resolve_effective_profile
+    from vocal_analyzer.models.profiles import (
+        profile_for,
+        resolve_goal_profile,
+    )
 
     result = _make_result()
-    hidden_profile = resolve_effective_profile(
-        get_profile(result.goal_profile), show_classification=False
+    hidden_profile = resolve_goal_profile(
+        profile_for(result.goal_profile), show_classification=False
     )
     metrics = build_metric_displays(result, goal_profile=hidden_profile)
     summary = generate_summary(result)

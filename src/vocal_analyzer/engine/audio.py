@@ -17,12 +17,13 @@ import numpy as np
 import parselmouth
 
 from vocal_analyzer.engine import mp3_probe
+from vocal_analyzer.engine.saved import core
 from vocal_analyzer.models.results import AudioInfo
 
 logger = logging.getLogger(__name__)
 
 SUPPORTED_EXTENSIONS = {".wav", ".mp3", ".aiff", ".aif", ".flac", ".m4a"}
-# Praat reads the other supported formats itself; these are transcoded to WAV with ffmpeg.
+# Voice memos are transcoded to WAV with ffmpeg.
 FFMPEG_EXTENSIONS = {".m4a"}
 FFMPEG_MISSING_MESSAGE = (
     "Reading .m4a files needs ffmpeg. Install ffmpeg, or convert the file to WAV."
@@ -58,7 +59,7 @@ class UnusableAudioError(Exception):
 
 
 def load_audio(path: Path) -> parselmouth.Sound:
-    """Load an audio file via parselmouth (Praat).
+    """Load mono audio for Praat analysis.
 
     Supports WAV, MP3, AIFF and FLAC, and M4A when ffmpeg is installed.
     """
@@ -76,10 +77,16 @@ def load_audio(path: Path) -> parselmouth.Sound:
     _check_file_size(path)
 
     try:
-        if path.suffix.lower() == ".flac":
+        with path.open("rb") as handle:
+            head = handle.read(4)
+        if (
+            head.startswith(b"ID3")
+            or int.from_bytes(head[:2], "big") & 0xFFE0 == 0xFFE0
+            or (path.suffix.lower() == ".mp3" and head not in {b"RIFF", b"FORM", b"fLaC"})
+        ):
+            return _load_mp3(path)
+        if head.startswith(b"fLaC") or path.suffix.lower() == ".flac":
             _check_flac_decoded_size(path)
-        if path.suffix.lower() == ".mp3":
-            _check_mp3_decoded_size(path)
         if path.suffix.lower() in FFMPEG_EXTENSIONS:
             sound = _load_with_ffmpeg(path)
         else:
@@ -89,6 +96,17 @@ def load_audio(path: Path) -> parselmouth.Sound:
         return sound
     except (OSError, parselmouth.PraatError) as e:
         raise AudioLoadError(f"Failed to load '{path.name}': {e}") from e
+
+
+def _load_mp3(path: Path) -> parselmouth.Sound:
+    from vocal_analyzer_core import decode_mp3
+
+    _check_mp3_decoded_size(path)
+    try:
+        samples, rate = decode_mp3(path.read_bytes(), MEMORY_BUDGET_BYTES // 8)
+    except ValueError as exc:
+        raise AudioLoadError(f"Failed to load '{path.name}': {exc}") from exc
+    return parselmouth.Sound(samples, sampling_frequency=rate)
 
 
 def ffmpeg_available() -> bool:
@@ -196,12 +214,10 @@ def _scan_mp3(path: Path) -> tuple[int, str] | None:
 def _check_mp3_decoded_size(path: Path) -> None:
     """Reject an MP3 file whose decoded samples exceed the memory budget.
 
-    Praat scans an MP3's frames to count its samples before it allocates and decodes
-    them. Opening the file as a LongSound runs that same scan without decoding, so
-    the budget is checked against the count `parselmouth.Sound` allocates for,
-    whatever frames the file holds (free-format bitrates, tags, damage). Outside the
-    browser the scan runs in a child process because it crashes the process on some
-    malformed files; a file whose scan fails or crashes is refused.
+    Keep the original per-channel Praat budget, including free-format frames.
+    LongSound scans without decoding. Run it in a child process where available
+    because some malformed streams crash the scanner. The shared decoder also
+    bounds the actual mono output independently of this estimate.
     """
     scanned = _scan_mp3(path)
     if scanned is None:
@@ -258,8 +274,12 @@ def preprocess_audio(sound: parselmouth.Sound) -> parselmouth.Sound:
 
     Audio already at or below 16 kHz passes through unchanged — no upsampling.
     """
-    if sound.sampling_frequency > PREPROCESS_TARGET_HZ:
-        return sound.resample(PREPROCESS_TARGET_HZ, 50)
+    rate = round(sound.sampling_frequency)
+    if rate > PREPROCESS_TARGET_HZ:
+        # Subsecond clips also use this resampler outside recording validation.
+        channels = [core.preprocess_saved_audio(x, rate, True, 0.0) for x in sound.values]
+        samples = channels[0] if len(channels) == 1 else np.stack(channels)
+        return parselmouth.Sound(samples, PREPROCESS_TARGET_HZ, sound.xmin)
     return sound
 
 
@@ -277,17 +297,15 @@ def validate_audio(sound: parselmouth.Sound, file_path: Path) -> AudioInfo:
     duration = sound.get_total_duration()
     sample_rate = int(sound.sampling_frequency)
     num_channels = sound.n_channels
-    values = np.asarray(sound.values)
-
-    if values.size == 0:
-        raise UnusableAudioError("Recording is empty and cannot be analyzed.")
-    if not np.isfinite(values).all():
-        raise UnusableAudioError(
-            "Recording contains non-finite sample values and cannot be analyzed."
-        )
-
-    if duration < MIN_DURATION_SECONDS:
-        raise AudioTooShortError(too_short_message(duration, MIN_DURATION_SECONDS))
+    try:
+        for channel in sound.values:
+            core.preprocess_saved_audio(
+                channel, round(sound.sampling_frequency), False, MIN_DURATION_SECONDS
+            )
+    except ValueError as error:
+        if str(error) == "Recording is too short":
+            raise AudioTooShortError(too_short_message(duration, MIN_DURATION_SECONDS)) from error
+        raise UnusableAudioError(str(error)) from error
 
     try:
         mtime = os.path.getmtime(file_path)

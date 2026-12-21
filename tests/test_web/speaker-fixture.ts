@@ -71,7 +71,6 @@ export function withSpeaker(
   saveFails: { error: Error | null } = { error: null }
 ) {
   const acoustic = new BrowserAnalysisRuntime({
-    manifestUrl: 'https://test.invalid/runtime/manifest.json',
     createWorker: () =>
       new FakeWorker((worker) =>
         setImmediate(() =>
@@ -82,7 +81,6 @@ export function withSpeaker(
   const held: Array<() => void> = [];
   let reservations = 0;
   const speaker = new BrowserSpeakerInference({
-    manifestUrl: 'https://test.invalid/runtime/manifest.json',
     runtime: {
       reserveLive: (signal) => {
         reservations += 1;

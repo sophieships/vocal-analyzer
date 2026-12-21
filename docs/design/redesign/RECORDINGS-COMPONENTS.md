@@ -6,7 +6,8 @@ Specifications for the components shared by [Recordings library](LIBRARY.md) and
 
 - Surface `surface.1`, 12 px radius, 56 px minimum height.
 - Shows display name, caption (month-first date, time of day only when another recording shares the day, duration: `"Jul 17, 7:42 pm, 4:11"`), median pitch in status ink over a small inline band-scale, and an always-visible 44 px borderless trash button (`"Delete <name>"`; never hover-only).
-- **Select mode:** Replaces trash with a 24 px checkbox on the left (`line` border, ink fill with check when selected).
+- Beside the trash, a 44 px ellipsis labeled "More actions for <name>" opens the reference controls for a saved recording with a readable analysis. Add a neutral **Reference** chip to the caption when the current goal uses this recording.
+- **Select mode:** Replaces both actions with a 24 px checkbox on the left (`line` border, ink fill with check when selected).
 - **Older analysis:** Appends `"Older analysis"` to the caption and shows Secondary Dense **Re-analyze** in the value slot.
 - **Analyzing / open states:** Active jobs show a progress bar + **Cancel** in the band-scale slot; the currently open recording carries a 2 px outline and `aria-current="page"`.
 

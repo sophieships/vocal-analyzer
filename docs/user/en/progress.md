@@ -22,24 +22,72 @@ One recording can differ from the next for reasons that have nothing to do with 
 
 ## The Progress trend
 
-**Progress** draws one chart, **How your pitch has moved**. It plots **Pitch**, **Resonance** or **Expressiveness** over time. **Range** shows the last **30 days**, the last **90 days** or **All** of your recordings. Your band is the gray lane, and the numbers at its right are its edges. The scale is your band and one band width above and below it, the same as the reading's scales. A recording beyond that scale sits on its edge. With **Tracking only** there is no lane, and the numbers at the right are your lowest and highest value.
+**Progress** opens on **Pitch**. Use **Metric** to switch to **Resonance** or **Expressiveness**.
+
+**Range** shows the last **30 days**, the last **90 days** or **All** of your recordings. Your band is the gray lane, and the numbers at its right are its edges. The scale is your band and one band width above and below it, the same as the reading's scales. A recording beyond that scale sits on its edge. With **Tracking only** there is no lane, and the numbers at the right are your lowest and highest value.
 
 The solid line is your analyzed recordings. On the pitch view, the dashed line shows the median live pitch of each practice day; it comes from the live estimate, not the saved analysis, so it can differ from the recordings line (see [Live numbers are not the saved analysis](/docs/practice#live-numbers-are-not-the-saved-analysis)). Practice is plotted on the pitch view only. A legend appears when both lines are drawn. With one recording the trend reads **Your trend starts with your next recording.**
 
+When **Progress** detects a change in recording setup, the solid line breaks. A dashed vertical line marks the first reading with the new setup. **Recording setup changed** gives the date and reason for the latest break. **Recording setup unknown** means the app can’t verify that the microphone stayed the same. The points remain visible with a gap between them. If you switch microphones and upload a file in between, the chart can still flag the switch.
+
+Your pitch and resonance can vary between takes even when you repeat the same words. Use the chart to find recordings to listen to together.
+
+For **Resonance scale**, a note estimates how much readings can vary on the same setup. It uses the shorter amount of voiced speech in the latest two recordings in view, or the voiced time of the only recording shown.
+
 When an app update changes how a number is measured, the line is not joined across the change and the trend reads **Pitch measurement corrected** or **Resonance measurement corrected**. A step across that break is a change of method, not of your voice.
+
+Under **Pitch**, look for the span of the middle half of your pitch and
+estimated sibilant brightness. Each shows the date of its latest available
+whole-recording measurement.
+A higher centroid means the energy of sounds such as “s” was centered at a
+higher frequency. The microphone and the words you chose can affect it.
+There’s no preferred number.
+
+## Listening in Blind
+
+After you rate a **Blind** take, Practice can show how often the take you rated
+higher also stayed on pitch more often. Look under **Pitch** in **Progress** to see
+this for the dates you selected.
+
+The app compares each rated take with the previous one under the same conditions.
+It counts time on the exercise’s pitch target or in your band. Ties and takes with
+visible feedback don’t count. You’ll see the latest three comparisons and, when
+available, the previous three. Your ear can pick up other changes too, such as
+how bright your voice sounds.
+
+**Next-day Blind retention** counts Blind takes after you practiced the same
+goal in Guide or Glance on an earlier day. Once you use Guide or Glance for
+that goal today, later Blind takes today no longer count toward retention.
+
+**Blind carryover in spontaneous speech** counts
+the Carryover exercise, including when you choose it yourself. Both use saved
+takes with the gauges hidden throughout, even if you skipped the rating.
+
+After three comparable days you’ll see the middle percentage for each day,
+oldest first. Look for how consistently you stayed in your band or followed
+the exercise target. The counts alone can’t tell you whether a change lasted.
+The summaries use takes in your selected dates since the last break
+in the recording setup or pitch measurement. Progress checks for changes even
+when the earlier recording falls outside those dates.
 
 ## Compare
 
-In **Recordings**, press **Select**, choose two recordings and press **Compare**. Two **Phrase, read a line** takes must have used the same passage. If their passages differ, **Reading passages differ** appears and returns you to the list. Earlier reading takes count as standard. The page is titled with the two dates, older first, such as **Compare Oct 9 and Oct 15** (with their names when both are from one day). **Close**, or **Recordings** on a phone, returns to the list.
+To compare several takes with the same recording, open its **More actions** menu (•••) in **Recordings** and choose **Set as reference**. Open another reading and press **Compare**. The two dates stay in order, even when your reference is newer. If you open the reference itself or the app can’t use it, choose the second recording from the list.
+
+Each goal has its own reference. Setting a new one replaces it for that goal. Choose **Remove as reference** to keep the recording and clear the mark. Deleting the recording clears it from every goal that used it.
+
+To choose both recordings yourself, press **Select**, choose two recordings and press **Compare**. Two **Phrase, read a line** takes must have used the same passage. If their passages differ, **Reading passages differ** appears and returns you to the list. Earlier reading takes count as standard. The page is titled with the two dates, older first, such as **Compare Oct 9 and Oct 15** (with their names when both are from one day). **Close**, or **Recordings** on a phone, returns to the list.
 
 - **Hear Oct 9** and **Hear Oct 15** switch the player between the recordings at the same fraction of each one's length, so for two readings of the same passage you hear about the same moment twice.
 - **Over the recording** draws both recordings' pitch and resonance from start to end, the newer recording in full color and the older one paler in the same color.
-- **What moved** shows pitch, resonance and expressiveness on a scale with your band. The solid dot marks the newer recording and the pale dot marks the older one. Pitch and resonance read **steady** when their difference is below the measurement noise threshold. The threshold is lower when both recordings are longer, up to 48 seconds. For a larger change, a line such as **30 Hz toward your band since Oct 9** can show how far the reading moved relative to your band. Expressiveness shows its measured value without a direction label.
+- **Readings** shows pitch, resonance and expressiveness on a scale with your band. The solid dot marks the newer recording and the pale dot marks the older one. The earlier pitch and resonance values appear below their scales with the recording date or name. A difference between two readings alone can’t tell you whether your voice has changed.
+
+**Recording setup changed** means a different microphone or a change in background noise, for example, could explain the difference between readings. **Recording setup unknown** means at least one recording lacks microphone information. In either case you can still listen and see both values. **Compare** leaves out **steady** and any direction of change, including whether the resonance scale got brighter or darker.
 
 **Method changed** appears when the readings use different versions of a measurement. It also appears for resonance when the readings record different formant settings, such as different fixed formant ceilings. **Re-analyze Oct 9 the same way** measures the older recording again with the current version and settings, and Compare opens again with the new reading.
 
 ## Hear the difference
 
-When the trend's range holds an eligible pair at least 14 days apart, **Progress** shows a link such as **Hear Sep 1 against Oct 14** for the pair farthest apart. Two reading takes are eligible when they used the same passage. The link is hidden when there is no eligible pair. Check that both recordings are the same kind of speech before reading the difference.
+**Progress** shows a link such as **Hear Sep 1 against Oct 14** for the two eligible recordings farthest apart on the chart. They must be at least 14 days apart with no known difference in setup. Two reading takes must also use the same passage. If no pair qualifies, the link stays hidden. Check that both recordings are the same kind of speech before reading the difference.
 
 Listen as well as read: the numbers measure sound, not how people hear you. The [Practice recap](/docs/practice#the-recap) asks you to rate each take by ear before it shows the numbers.

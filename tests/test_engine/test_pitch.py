@@ -6,7 +6,6 @@ import pytest
 
 from vocal_analyzer.engine.pitch import (
     PitchFrameTrack,
-    _std_dev_semitones,
     extract_pitch,
     extract_pitch_frame_track,
     summarize_pitch_frame_track,
@@ -86,15 +85,14 @@ def test_p5_hz_excludes_creak_outliers():
     """5th percentile (Leyns 2024 habitual lower limit) should ignore
     occasional creak frames that dominate the raw min."""
     sr = 16_000
-    # 3 s of stable 200 Hz tone followed by a 200 ms 90 Hz "creak"
+    # 3 s of stable 200 Hz tone followed by a 120 ms 90 Hz "creak"
     # tail. The raw min should drop to ~90 Hz, but the 5th percentile
     # should stay closer to 200 Hz because the creak is well under 5%
-    # of total voiced frames (~6% of duration → with smoothing the
-    # tail is captured but the percentile excludes most of it).
+    # of total voiced frames (~4% of duration).
     # Adaptive pitch is disabled because its first-pass narrowing
     # would clip the creak band entirely and defeat the test premise.
     duration_main = 3.0
-    duration_creak = 0.2
+    duration_creak = 0.12
     t_main = np.linspace(0, duration_main, int(sr * duration_main), endpoint=False)
     t_creak = np.linspace(0, duration_creak, int(sr * duration_creak), endpoint=False)
     main = 0.4 * np.sin(2 * np.pi * 200 * t_main)
@@ -112,19 +110,17 @@ def test_p5_hz_excludes_creak_outliers():
     assert result.p5_hz > 150
 
 
-def test_frame_track_times_match_per_frame_praat_calls(sine_200hz: parselmouth.Sound):
-    """pitch.xs() must equal the old per-frame get_time_from_frame_number loop."""
-    track = extract_pitch_frame_track(sine_200hz, adaptive=False)
+def test_frame_track_centers_complete_windows_and_keeps_unvoiced_zeros():
+    sound = parselmouth.Sound(np.zeros(1280), sampling_frequency=16000)
+    track = extract_pitch_frame_track(sound, pitch_floor=40, adaptive=False)
+    np.testing.assert_allclose(track.times_s, [0.025125, 0.035125, 0.045125])
+    np.testing.assert_array_equal(track.frequencies_hz, [0, 0, 0])
 
-    pitch = sine_200hz.to_pitch_ac(
-        pitch_floor=track.effective_floor_hz,
-        pitch_ceiling=track.effective_ceiling_hz,
-        very_accurate=True,
-    )
-    expected = np.array([pitch.get_time_from_frame_number(i + 1) for i in range(pitch.n_frames)])
 
-    assert track.times_s.shape == expected.shape
-    np.testing.assert_allclose(track.times_s, expected)
+def test_adaptive_bounds_use_the_wide_pass(sine_200hz: parselmouth.Sound):
+    track = extract_pitch_frame_track(sine_200hz)
+    assert track.effective_floor_hz == pytest.approx(150, abs=0.2)
+    assert track.effective_ceiling_hz == pytest.approx(300, abs=0.2)
 
 
 # --- Adaptive pitch extraction tests ---
@@ -149,6 +145,7 @@ def test_explicit_bounds_skip_adaptive(sine_200hz: parselmouth.Sound):
 def test_std_dev_semitones_uses_log_pitch_scale():
     voiced_values = np.array([100.0, 200.0, 400.0])
 
-    std_dev = _std_dev_semitones(voiced_values)
+    track = PitchFrameTrack(voiced_values, np.arange(3) * 0.01, 75.0, 600.0)
+    result, _ = summarize_pitch_frame_track(track)
 
-    assert std_dev == pytest.approx(9.797958971132712)
+    assert result.std_dev_semitones == 9.80

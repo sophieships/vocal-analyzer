@@ -12,6 +12,7 @@ from pathlib import Path
 import pytest
 
 from tests.helpers.web_api import _enter_analysis_patches, _run_inline_allow_error
+from vocal_analyzer.engine.analyzer import prepare_analysis_workspace
 from vocal_analyzer.web import analysis_runtime
 
 REPO = Path(__file__).resolve().parents[2]
@@ -170,12 +171,40 @@ def test_held_take_analyses_with_the_ceiling_and_preprocessing_it_was_held_with(
     assert settings["preprocess"] is False
 
 
-def test_upload_refuses_a_formant_ceiling_above_nyquist(client):
+def test_upload_refuses_a_formant_ceiling_above_burg_limit(client):
     response = client.post(
         "/api/v1/jobs",
         files={"file": (WAV.name, BytesIO(WAV.read_bytes()), "audio/wav")},
-        data={"max_formant_hz": "8000.5"},
+        data={"max_formant_hz": "16000.5"},
     )
 
     assert response.status_code == 422, response.text
     assert response.json()["code"] == "validation_failed"
+
+
+def test_held_upload_and_rerun_preserve_the_original_capture_setup(client, monkeypatch):
+    monkeypatch.setattr(
+        "vocal_analyzer.pipeline.prepare_analysis_workspace", prepare_analysis_workspace
+    )
+    monkeypatch.setattr(
+        analysis_runtime,
+        "transcribe_for_analysis",
+        lambda *a, **kw: (None, {"state": "unavailable"}),
+    )
+    job_id = _upload(client, WAV, "audio/wav", mode="hold", setup_fingerprint="b" * 32)
+    assert client.post(f"/api/v1/jobs/{job_id}/analyze").status_code == 202
+    rerun = client.post(f"/api/v1/sessions/{job_id}/jobs", data={"setup_fingerprint": "c" * 32})
+    assert rerun.status_code == 200, rerun.text
+    result = client.get(f"/api/v1/sessions/{rerun.json()['job_id']}").json()["result"]
+    info = result["analysis"]["audio_info"]
+    assert info["setup_fingerprint"] == "b" * 32
+    assert info["effective_bandwidth_hz"] >= 6000
+
+
+def test_upload_rejects_a_device_label_as_a_setup_fingerprint(client):
+    response = client.post(
+        "/api/v1/jobs",
+        files={"file": (WAV.name, WAV.read_bytes(), "audio/wav")},
+        data={"setup_fingerprint": "USB microphone"},
+    )
+    assert response.status_code == 422

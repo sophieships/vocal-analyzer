@@ -26,7 +26,7 @@ def test_compare_reads_resolved_method_versions_from_saved_report() -> None:
     script = f"""
       globalThis.window = globalThis;
       const recFormat = {{dateLabel: () => 'today', displayName: () => 'take.wav'}};
-      const {{sessionHeadlines}} = require('./web/app/application/headlines.ts');
+      const {{captureSummary, sessionHeadlines}} = require('./web/app/application/headlines.ts');
       window.apiClient = {{getSessionAudio: id => '/audio/' + id}};
       {helpers}
       {logic}

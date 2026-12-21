@@ -66,6 +66,9 @@ fn unavailable(reason: &'static str) -> RealtimeResonanceEstimate {
 
 /// One voiced frame's (F1, F2, F3), or `None` when the pitch gate or the LPC pick
 /// rejects it.
+///
+/// # Errors
+/// Propagates invalid pitch or formant analysis inputs.
 pub fn voiced_frame_formants(
     frame: &[f64],
     sample_rate_hz: u32,
@@ -109,10 +112,13 @@ pub fn median_resonance_estimate_unrounded(
     if formant_rows.len() < min_voiced_frames {
         return unavailable("insufficient_voiced_frames");
     }
-    let [f1, f2, f3] = [0, 1, 2].map(|column| {
-        let values: Vec<f64> = formant_rows.iter().map(|row| row[column]).collect();
-        median(&values)
-    });
+    let mut columns = [(); 3].map(|()| Vec::with_capacity(formant_rows.len()));
+    for row in formant_rows {
+        for (column, &value) in columns.iter_mut().zip(row) {
+            column.push(value);
+        }
+    }
+    let [f1, f2, f3] = columns.map(|column| median(&column));
     if !(90.0 < f1 && f1 < f2 && f2 < f3 && f3 < formant_ceiling_hz) {
         return unavailable("insufficient_signal");
     }
@@ -169,6 +175,8 @@ pub struct StreamingResonanceAccumulator {
 }
 
 impl StreamingResonanceAccumulator {
+    /// # Errors
+    /// Rejects invalid rates, window durations, formant ceilings or frame counts.
     pub fn new(sample_rate_hz: u32, config: ResonanceConfig) -> Result<Self, InvalidArgument> {
         if sample_rate_hz == 0 {
             return Err(InvalidArgument("sample_rate_hz must be positive"));
@@ -206,6 +214,9 @@ impl StreamingResonanceAccumulator {
     }
 
     /// Feed decimated samples; LPC-analyze each newly completed sub-frame.
+    ///
+    /// # Errors
+    /// Rejects invalid RMS thresholds and propagates buffer, clock or analysis errors.
     pub fn add_samples(&mut self, samples: &[f32], min_rms: f64) -> Result<(), InvalidArgument> {
         if !min_rms.is_finite() || min_rms < 0.0 {
             return Err(InvalidArgument("min_rms must be finite and non-negative"));

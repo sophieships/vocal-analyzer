@@ -14,8 +14,8 @@ import { IDBFactory } from 'fake-indexeddb';
 
 import { exitOnUnhandledRejection } from './app-shell.mjs';
 import {
-  GUIDED_EXERCISES,
   SAVED_REPORT,
+  profileCore,
   closeWindow,
   runCases,
   deferred,
@@ -301,6 +301,9 @@ const CASES = {
       });
       await ctx.takeToRecap({ jobId: 'job-9' });
       await ctx.click(ctx.ui.saveBtn);
+      // Rebuilding an expired job reads its audio in a separate IndexedDB transaction.
+      for (let i = 0; i < 50 && !ctx.watchers.length && snapshot(ctx).saveDisabled; i++)
+        await drain();
       results[name] = {
         after: snapshot(ctx),
         watched: ctx.watchers.map((w) => w.jobId),
@@ -403,15 +406,14 @@ const CASES = {
         window.structuredClone = (value) => window.JSON.parse(JSON.stringify(value));
         await store.putSetting('app-config', window.JSON.parse('{"goal_profile_chosen": true}'));
         const app = M.createBrowserApplication({
+          core: profileCore,
           store,
           identity: { id: 'praat', version: '1' },
           runtime: {
             analyze: async () => window.JSON.parse(JSON.stringify(SAVED_REPORT)),
-            presentReport: async (report) => report,
             cancel() {},
             dispose() {},
           },
-          exercises: async () => GUIDED_EXERCISES,
         });
         // Node's File: saving a take hashes its bytes, and jsdom's File has no arrayBuffer().
         ({ job_id: heldJobId } = await app.finalizeRecording(
@@ -459,6 +461,8 @@ const CASES = {
     const failed = snapshot(ctx);
     await ctx.click(ctx.ui.saveBtn);
     await settled();
+    // The journal read and completion transaction finish after recap closes.
+    for (let i = 0; i < 50 && !(await hasAnalysis(heldJobId)); i++) await drain();
     return {
       failed,
       saved: snapshot(ctx),

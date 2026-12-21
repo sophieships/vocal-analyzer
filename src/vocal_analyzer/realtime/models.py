@@ -2,13 +2,116 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Mapping
 from dataclasses import dataclass, field
-from math import isfinite
-from typing import Any, Final, Literal, TypeAlias
+from typing import Any, Final
 
 from vocal_analyzer.exercises.models import ExerciseDefinition, ExerciseFrameScore
 from vocal_analyzer.realtime import wire_keys
+from vocal_analyzer.realtime.resonance_models import (
+    RealtimeResonanceEstimate,
+    RealtimeResonanceScaleEstimate,
+)
+from vocal_analyzer.realtime.validation import (
+    REALTIME_REASON_CODES,
+    VALID_REALTIME_CONFIDENCE_LABELS,
+    VALID_REALTIME_METRICS,
+    RealtimeConfidenceLabel,
+    RealtimeMetricName,
+    RealtimeReasonCode,
+)
+from vocal_analyzer.realtime.validation import (
+    coerce_enabled_metrics as _coerce_enabled_metrics,
+)
+from vocal_analyzer.realtime.validation import (
+    coerce_reasons as _coerce_reasons,
+)
+from vocal_analyzer.realtime.validation import (
+    optional_bool as _optional_bool,
+)
+from vocal_analyzer.realtime.validation import (
+    optional_float as _optional_float,
+)
+from vocal_analyzer.realtime.validation import (
+    optional_int as _optional_int,
+)
+from vocal_analyzer.realtime.validation import (
+    optional_mapping as _optional_mapping,
+)
+from vocal_analyzer.realtime.validation import (
+    optional_nested as _optional_nested,
+)
+from vocal_analyzer.realtime.validation import (
+    optional_non_negative as _optional_non_negative,
+)
+from vocal_analyzer.realtime.validation import (
+    optional_number as _optional_number,
+)
+from vocal_analyzer.realtime.validation import (
+    optional_string_sequence as _optional_string_sequence,
+)
+from vocal_analyzer.realtime.validation import (
+    require_bool as _require_bool,
+)
+from vocal_analyzer.realtime.validation import (
+    require_int as _require_int,
+)
+from vocal_analyzer.realtime.validation import (
+    require_mapping as _require_mapping,
+)
+from vocal_analyzer.realtime.validation import (
+    require_nested as _require_nested,
+)
+from vocal_analyzer.realtime.validation import (
+    require_number as _require_number,
+)
+from vocal_analyzer.realtime.validation import (
+    require_string as _require_string,
+)
+from vocal_analyzer.realtime.validation import (
+    validate_bool as _validate_bool,
+)
+from vocal_analyzer.realtime.validation import (
+    validate_confidence as _validate_confidence,
+)
+from vocal_analyzer.realtime.validation import (
+    validate_finite as _validate_finite,
+)
+from vocal_analyzer.realtime.validation import (
+    validate_non_negative as _validate_non_negative,
+)
+from vocal_analyzer.realtime.validation import (
+    validate_positive as _validate_positive,
+)
+from vocal_analyzer.realtime.validation import (
+    validate_probability as _validate_probability,
+)
+from vocal_analyzer.realtime.validation import (
+    validate_strict_int as _validate_strict_int,
+)
+
+__all__ = [
+    "DEFAULT_MIN_LEVEL_DBFS",
+    "REALTIME_CONFIG_SCHEMA",
+    "REALTIME_PACKET_BATCH_TYPE",
+    "REALTIME_PACKET_SCHEMA",
+    "REALTIME_REASON_CODES",
+    "VALID_REALTIME_CONFIDENCE_LABELS",
+    "VALID_REALTIME_METRICS",
+    "RealtimeConfidenceLabel",
+    "RealtimeConfig",
+    "RealtimeFrameMetrics",
+    "RealtimeInputMetrics",
+    "RealtimeMetricName",
+    "RealtimePacket",
+    "RealtimeQualityEstimate",
+    "RealtimeReasonCode",
+    "RealtimeResonanceEstimate",
+    "RealtimeResonanceScaleEstimate",
+    "RealtimeRollingMetrics",
+    "RealtimeSibilantEstimate",
+    "RealtimeStatus",
+]
 
 REALTIME_CONFIG_SCHEMA: Final[str] = "realtime-config-v1"
 REALTIME_PACKET_SCHEMA: Final[str] = "realtime-packet-v2"
@@ -29,64 +132,6 @@ REALTIME_PACKET_BATCH_TYPE: Final[str] = "packet_batch"
 # the gate can be loosened, never fully disabled.
 DEFAULT_MIN_LEVEL_DBFS: Final[float] = -50.0
 
-RealtimeConfidenceLabel: TypeAlias = Literal[
-    "high",
-    "moderate",
-    "low",
-    "unavailable",
-]
-VALID_REALTIME_CONFIDENCE_LABELS: Final[tuple[RealtimeConfidenceLabel, ...]] = (
-    "high",
-    "moderate",
-    "low",
-    "unavailable",
-)
-
-RealtimeReasonCode: TypeAlias = Literal[
-    "live_preview",
-    "pitch_ambiguous",
-    "trailing_window",
-    "warming_up",
-    "insufficient_signal",
-    "insufficient_voiced_frames",
-    "clipping_detected",
-    "low_snr",
-    "queue_backpressure",
-    "dropped_packets",
-    "final_only",
-    "experimental",
-]
-REALTIME_REASON_CODES: Final[tuple[RealtimeReasonCode, ...]] = (
-    "live_preview",
-    "pitch_ambiguous",
-    "trailing_window",
-    "warming_up",
-    "insufficient_signal",
-    "insufficient_voiced_frames",
-    "clipping_detected",
-    "low_snr",
-    "queue_backpressure",
-    "dropped_packets",
-    "final_only",
-    "experimental",
-)
-
-RealtimeMetricName: TypeAlias = Literal[
-    "levels",
-    "pitch",
-    "rolling_pitch",
-    "sibilants",
-    "quality",
-    "resonance",
-]
-VALID_REALTIME_METRICS: Final[tuple[RealtimeMetricName, ...]] = (
-    "levels",
-    "pitch",
-    "rolling_pitch",
-    "sibilants",
-    "quality",
-    "resonance",
-)
 _DEFAULT_ENABLED_METRICS: Final[tuple[RealtimeMetricName, ...]] = (
     "levels",
     "pitch",
@@ -94,215 +139,6 @@ _DEFAULT_ENABLED_METRICS: Final[tuple[RealtimeMetricName, ...]] = (
     "sibilants",
     "quality",
 )
-
-
-def _validate_finite(name: str, value: Any) -> float:
-    if isinstance(value, bool | str | bytes):
-        raise ValueError(f"{name} must be numeric")
-    try:
-        numeric = float(value)
-    except OverflowError as exc:
-        raise ValueError(f"{name} must be finite") from exc
-    except (TypeError, ValueError) as exc:
-        raise ValueError(f"{name} must be numeric") from exc
-    if not isfinite(numeric):
-        raise ValueError(f"{name} must be finite")
-    return 0.0 if numeric == 0 else numeric
-
-
-def _validate_non_negative(name: str, value: float) -> float:
-    value = _validate_finite(name, value)
-    if value < 0:
-        raise ValueError(f"{name} must be non-negative")
-    return value
-
-
-def _validate_positive(name: str, value: float) -> float:
-    value = _validate_finite(name, value)
-    if value <= 0:
-        raise ValueError(f"{name} must be positive")
-    return value
-
-
-def _validate_probability(name: str, value: float) -> float:
-    value = _validate_finite(name, value)
-    if not 0.0 <= value <= 1.0:
-        raise ValueError(f"{name} must be between 0.0 and 1.0")
-    return value
-
-
-def _validate_strict_int(name: str, value: Any) -> int:
-    if isinstance(value, bool) or not isinstance(value, int):
-        raise ValueError(f"{name} must be an integer")
-    return value
-
-
-def _validate_bool(name: str, value: Any) -> bool:
-    if not isinstance(value, bool):
-        raise ValueError(f"{name} must be a boolean")
-    return value
-
-
-def _validate_confidence(value: str) -> RealtimeConfidenceLabel:
-    if value not in VALID_REALTIME_CONFIDENCE_LABELS:
-        raise ValueError(
-            "confidence must be one of "
-            + ", ".join(repr(label) for label in VALID_REALTIME_CONFIDENCE_LABELS)
-        )
-    return value
-
-
-def _coerce_reasons(reasons: Iterable[str]) -> tuple[RealtimeReasonCode, ...]:
-    if reasons is None or isinstance(reasons, str | bytes) or not isinstance(reasons, Iterable):
-        raise ValueError("reasons must be an array of reason codes")
-    coerced: list[RealtimeReasonCode] = []
-    for reason in reasons:
-        if reason not in REALTIME_REASON_CODES:
-            raise ValueError(
-                "reason codes must be one of "
-                + ", ".join(repr(code) for code in REALTIME_REASON_CODES)
-            )
-        coerced.append(reason)
-    return tuple(coerced)
-
-
-def _coerce_enabled_metrics(metrics: Iterable[str]) -> tuple[RealtimeMetricName, ...]:
-    if metrics is None or isinstance(metrics, str | bytes) or not isinstance(metrics, Iterable):
-        raise ValueError("enabled_metrics must be an array of metric names")
-    coerced: list[RealtimeMetricName] = []
-    for metric in metrics:
-        if not isinstance(metric, str):
-            raise ValueError("enabled_metrics must contain strings")
-        if metric not in VALID_REALTIME_METRICS:
-            raise ValueError(
-                "enabled_metrics contains unsupported metrics: "
-                + ", ".join(repr(name) for name in VALID_REALTIME_METRICS)
-            )
-        coerced.append(metric)
-    return tuple(coerced)
-
-
-def _require_string(dto_name: str, data: Mapping[str, Any], key: str) -> str:
-    wire_keys.require_wire_key(dto_name, data, key)
-    value = data[key]
-    if not isinstance(value, str):
-        raise ValueError(f"{dto_name} field {key!r} must be a string")
-    return value
-
-
-def _require_int(dto_name: str, data: Mapping[str, Any], key: str) -> int:
-    wire_keys.require_wire_key(dto_name, data, key)
-    return _validate_strict_int(f"{dto_name} field {key!r}", data[key])
-
-
-def _optional_int(
-    dto_name: str,
-    data: Mapping[str, Any],
-    key: str,
-    default: int,
-) -> int:
-    if key not in data:
-        return default
-    return _require_int(dto_name, data, key)
-
-
-def _require_bool(dto_name: str, data: Mapping[str, Any], key: str) -> bool:
-    wire_keys.require_wire_key(dto_name, data, key)
-    return _validate_bool(f"{dto_name} field {key!r}", data[key])
-
-
-def _optional_bool(
-    dto_name: str,
-    data: Mapping[str, Any],
-    key: str,
-    default: bool,
-) -> bool:
-    if key not in data:
-        return default
-    return _require_bool(dto_name, data, key)
-
-
-def _require_number(dto_name: str, data: Mapping[str, Any], key: str) -> float:
-    wire_keys.require_wire_key(dto_name, data, key)
-    try:
-        return _validate_finite(key, data[key])
-    except ValueError as exc:
-        raise ValueError(f"{dto_name} field {key!r}: {exc}") from exc
-
-
-def _optional_number(
-    dto_name: str,
-    data: Mapping[str, Any],
-    key: str,
-    default: float,
-) -> float:
-    if key not in data:
-        return default
-    return _require_number(dto_name, data, key)
-
-
-def _require_mapping(
-    dto_name: str,
-    data: Mapping[str, Any],
-    key: str,
-) -> Mapping[str, Any]:
-    wire_keys.require_wire_key(dto_name, data, key)
-    value = data[key]
-    if not isinstance(value, Mapping):
-        raise ValueError(f"{dto_name} field {key!r} must be an object")
-    return value
-
-
-def _optional_mapping(
-    dto_name: str,
-    data: Mapping[str, Any],
-    key: str,
-) -> Mapping[str, Any] | None:
-    value = data.get(key)
-    if value is None:
-        return None
-    if not isinstance(value, Mapping):
-        raise ValueError(f"{dto_name} field {key!r} must be an object or null")
-    return value
-
-
-def _optional_string_sequence(
-    dto_name: str,
-    data: Mapping[str, Any],
-    key: str,
-    default: tuple[str, ...],
-) -> tuple[str, ...]:
-    if key not in data:
-        return default
-    value = data[key]
-    if value is None or not isinstance(value, list | tuple):
-        raise ValueError(f"{dto_name} field {key!r} must be an array")
-    items = tuple(value)
-    if not all(isinstance(item, str) for item in items):
-        raise ValueError(f"{dto_name} field {key!r} must contain strings")
-    return items
-
-
-def _optional_float(name: str, value: Any) -> float | None:
-    if value is None:
-        return None
-    return _validate_finite(name, value)
-
-
-def _optional_non_negative(name: str, value: Any) -> float | None:
-    if value is None:
-        return None
-    return _validate_non_negative(name, value)
-
-
-def _require_nested(name: str, value: Any, expected: type) -> None:
-    if not isinstance(value, expected):
-        raise ValueError(f"{name} must be a {expected.__name__}")
-
-
-def _optional_nested(name: str, value: Any, expected: type) -> None:
-    if value is not None and not isinstance(value, expected):
-        raise ValueError(f"{name} must be a {expected.__name__} or None")
 
 
 @dataclass(frozen=True)
@@ -896,76 +732,6 @@ class RealtimeQualityEstimate:
 
 
 @dataclass(frozen=True)
-class RealtimeResonanceEstimate:
-    """Experimental live resonance preview values."""
-
-    confidence: RealtimeConfidenceLabel
-    reasons: tuple[RealtimeReasonCode, ...] = field(default_factory=tuple)
-    f1_median_hz: float | None = None
-    f2_median_hz: float | None = None
-    f3_median_hz: float | None = None
-    formant_dispersion_hz: float | None = None
-
-    def __post_init__(self) -> None:
-        object.__setattr__(self, "confidence", _validate_confidence(self.confidence))
-        object.__setattr__(self, "reasons", _coerce_reasons(self.reasons))
-        for name in (
-            "f1_median_hz",
-            "f2_median_hz",
-            "f3_median_hz",
-            "formant_dispersion_hz",
-        ):
-            object.__setattr__(
-                self,
-                name,
-                _optional_non_negative(name, getattr(self, name)),
-            )
-
-    def to_dict(self) -> dict[str, Any]:
-        return {
-            "confidence": self.confidence,
-            "reasons": list(self.reasons),
-            "f1_median_hz": self.f1_median_hz,
-            "f2_median_hz": self.f2_median_hz,
-            "f3_median_hz": self.f3_median_hz,
-            "formant_dispersion_hz": self.formant_dispersion_hz,
-        }
-
-    @classmethod
-    def from_dict(cls, data: Mapping[str, Any]) -> RealtimeResonanceEstimate:
-        wire_keys.reject_unknown_keys(
-            "RealtimeResonanceEstimate",
-            data,
-            {
-                "confidence",
-                "reasons",
-                "f1_median_hz",
-                "f2_median_hz",
-                "f3_median_hz",
-                "formant_dispersion_hz",
-            },
-        )
-        wire_keys.require_wire_key("RealtimeResonanceEstimate", data, "confidence")
-        return cls(
-            confidence=_validate_confidence(
-                _require_string("RealtimeResonanceEstimate", data, "confidence")
-            ),
-            reasons=_coerce_reasons(
-                _optional_string_sequence(
-                    "RealtimeResonanceEstimate",
-                    data,
-                    "reasons",
-                    (),
-                )
-            ),
-            f1_median_hz=data.get("f1_median_hz"),
-            f2_median_hz=data.get("f2_median_hz"),
-            f3_median_hz=data.get("f3_median_hz"),
-            formant_dispersion_hz=data.get("formant_dispersion_hz"),
-        )
-
-
-@dataclass(frozen=True)
 class RealtimeStatus:
     """Transport and worker status attached to a packet."""
 
@@ -1048,6 +814,7 @@ class RealtimePacket:
     exercise: ExerciseFrameScore | None = None
     status: RealtimeStatus = field(default_factory=RealtimeStatus)
     schema_version: str = REALTIME_PACKET_SCHEMA
+    resonance_scale: RealtimeResonanceScaleEstimate | None = None
 
     def __post_init__(self) -> None:
         if self.schema_version != REALTIME_PACKET_SCHEMA:
@@ -1071,10 +838,11 @@ class RealtimePacket:
         _optional_nested("sibilants", self.sibilants, RealtimeSibilantEstimate)
         _optional_nested("quality", self.quality, RealtimeQualityEstimate)
         _optional_nested("resonance", self.resonance, RealtimeResonanceEstimate)
+        _optional_nested("resonance_scale", self.resonance_scale, RealtimeResonanceScaleEstimate)
         _optional_nested("exercise", self.exercise, ExerciseFrameScore)
 
     def to_dict(self) -> dict[str, Any]:
-        return {
+        payload: dict[str, Any] = {
             "schema_version": self.schema_version,
             "packet_index": self.packet_index,
             "timestamp_s": self.timestamp_s,
@@ -1087,6 +855,9 @@ class RealtimePacket:
             "exercise": self.exercise.to_dict() if self.exercise is not None else None,
             "status": self.status.to_dict(),
         }
+        if self.resonance_scale is not None:
+            payload["resonance_scale"] = self.resonance_scale.to_dict()
+        return payload
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> RealtimePacket:
@@ -1103,6 +874,7 @@ class RealtimePacket:
                 "sibilants",
                 "quality",
                 "resonance",
+                "resonance_scale",
                 "exercise",
                 "status",
             },
@@ -1116,6 +888,7 @@ class RealtimePacket:
         sibilants = _optional_mapping("RealtimePacket", data, "sibilants")
         quality = _optional_mapping("RealtimePacket", data, "quality")
         resonance = _optional_mapping("RealtimePacket", data, "resonance")
+        resonance_scale = _optional_mapping("RealtimePacket", data, "resonance_scale")
         exercise = _optional_mapping("RealtimePacket", data, "exercise")
         return cls(
             schema_version=_require_string("RealtimePacket", data, "schema_version"),
@@ -1130,6 +903,11 @@ class RealtimePacket:
             quality=(RealtimeQualityEstimate.from_dict(quality) if quality is not None else None),
             resonance=(
                 RealtimeResonanceEstimate.from_dict(resonance) if resonance is not None else None
+            ),
+            resonance_scale=(
+                RealtimeResonanceScaleEstimate.from_dict(resonance_scale)
+                if resonance_scale is not None
+                else None
             ),
             exercise=(ExerciseFrameScore.from_dict(exercise) if exercise is not None else None),
             status=RealtimeStatus.from_dict(_require_mapping("RealtimePacket", data, "status")),
