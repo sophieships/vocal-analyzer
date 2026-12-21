@@ -47,6 +47,34 @@ fn timestamps_must_be_finite_and_monotonic() {
     assert!(buffer.append(&[f32::INFINITY], 2.0).is_err());
     assert!(MonoRingBuffer::new(0, 1.0).is_err());
     assert!(MonoRingBuffer::new(10, 0.0).is_err());
+    // The sample count fits i64, but the corresponding f32 allocation cannot.
+    assert!(MonoRingBuffer::new(1, (1_u64 << 61) as f64).is_err());
+}
+
+#[test]
+fn an_unrepresentable_chunk_leaves_the_next_frame_unchanged() {
+    let mut scheduler = FrameScheduler::new(1, 4.0).unwrap();
+    assert!(scheduler.accept(u64::MAX, 3.0).is_err());
+    assert!(scheduler.accept(1 << 62, 3.0).is_err());
+    assert_eq!(
+        scheduler.accept(1, 0.0).unwrap(),
+        [FramePosition {
+            packet_index: 0,
+            sample_index: 0,
+            timestamp_s: 0.0
+        }]
+    );
+    assert!(scheduler.accept(u64::MAX, 3.0).is_err());
+    assert_eq!(scheduler.samples_seen(), 1);
+}
+
+#[test]
+fn the_last_partial_hop_needs_no_position_beyond_the_sample_clock() {
+    let mut scheduler = FrameScheduler::new(1, (1_u64 << 62) as f64).unwrap();
+    let frames = scheduler.accept(u64::MAX, 0.0).unwrap();
+    assert_eq!(frames.len(), 4);
+    assert_eq!(frames[3].sample_index, 3_u64 << 62);
+    assert!(scheduler.accept(0, 0.0).unwrap().is_empty());
 }
 
 #[test]

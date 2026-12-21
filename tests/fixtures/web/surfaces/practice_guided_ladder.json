@@ -20,7 +20,7 @@
         "schema_version": "session-plan-v1",
         "plan_id": "guided-lift",
         "title": "Higher pitch",
-        "rationale": "A starter session that works on raising pitch toward your band. It changes as you save takes.",
+        "rationale": "Practice raising pitch smoothly. The opening hum uses the default anchor.",
         "stages": [
           {"exercise_id": "sovte-warmup", "stage_kind": "warmup", "title": "Warmup, straw hum", "duration_s": 120.0},
           {"exercise_id": "pitch-glide", "stage_kind": "drill", "title": "Pitch glide", "duration_s": 180.0},

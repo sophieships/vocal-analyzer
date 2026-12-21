@@ -1,79 +1,69 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { agree, report, setup, terminal } from './browser-application-fixture';
+import { setup, terminal } from './browser-application-fixture';
 import { createBrowserApplication } from '../../web/app/application/browser';
-import { validate } from '../../web/app/application/contracts';
-import type { AnalysisReport } from '../../web/app/application/contracts';
-import catalog from '../../web/app/application/catalog.json';
 
-test('the exercise library follows the goal profile with and without saved recordings', async () => {
+test('the plan follows the selected goal, saved pitch, anchor and partial band edits', async (t) => {
   const { context } = await setup();
-  const goals: string[] = [];
-  const app = createBrowserApplication({
-    ...context,
-    exercises: async (_reports, { config }) => {
-      goals.push(config.goal_profile);
-      return validate('ExerciseLibrary', catalog.exercises.feminine_reference);
-    },
+  const app = createBrowserApplication(context);
+  t.after(() => {
+    app.dispose();
+    context.store.close();
   });
-  await app.getExercises(agree);
+  const plan = async () => (await app.getExercises()).session_plan.plan_id;
+  await app.updateConfig({ goal_profile: 'feminine_reference' });
+  assert.equal(await plan(), 'guided-lift');
   await app.updateConfig({ goal_profile: 'masculine_reference' });
-  assert.deepEqual(await app.getExercises(agree), catalog.exercises.masculine_reference);
-  const accepted = await app.startAnalysis(
-    new File(['source'], 'voice.wav', { type: 'audio/wav' }),
-    {}
-  );
-  assert.equal(await terminal(app, accepted.job_id), 'done');
-  await app.getExercises(agree);
+  assert.equal(await plan(), 'guided-settle');
   await app.updateConfig({ goal_profile: 'androgynous_reference' });
-  await app.getExercises(agree);
-  assert.deepEqual(goals, ['masculine_reference', 'androgynous_reference']);
-  app.dispose();
-  context.store.close();
+  assert.equal(await plan(), 'guided-balanced');
+  const accepted = await app.startAnalysis(new File(['source'], 'voice.wav'), {});
+  assert.equal(await terminal(app, accepted.job_id), 'done');
+  assert.equal(await plan(), 'guided-settle');
+  await app.patchPreferences({ target_overrides: { pitch: { anchor: 160 } } });
+  assert.equal(await plan(), 'guided-balanced');
+  await app.patchPreferences({ target_overrides: { pitch: { anchor: 160, low: 165 } } });
+  assert.equal(await plan(), 'guided-lift');
+  await app.updateConfig({ goal_profile: 'custom_tracking_only' });
+  assert.equal(await plan(), 'guided-balanced');
 });
 
-test('exercises are built once per saved-session list from the analysis sections only', async () => {
+test('the library is cached until saved summaries change and receives only pitch statistics', async (t) => {
   const { context } = await setup();
-  const personal = validate('ExerciseLibrary', {
-    ...catalog.exercises.feminine_reference,
-    items: catalog.exercises.feminine_reference.items.slice(0, 1),
-  });
-  const requests: AnalysisReport[][] = [];
-  let release = () => {};
-  const held = new Promise<void>((resolve) => {
-    release = resolve;
-  });
-  const app = createBrowserApplication({
-    ...context,
-    exercises: async (reports) => {
-      requests.push(reports);
-      await held;
-      return personal;
-    },
-  });
+  const core = await context.core();
+  const calls = t.mock.method(core, 'exerciseLibraryJson');
+  const app = createBrowserApplication({ ...context, core: async () => core });
+  const histories = () =>
+    calls.mock.calls.map(({ arguments: [request] }) => JSON.parse(request).pitches);
   const first = await app.startAnalysis(
     new File(['source'], 'voice.wav', { type: 'audio/wav' }),
     {}
   );
   assert.equal(await terminal(app, first.job_id), 'done');
-  const concurrent = Promise.all([app.getExercises(agree), app.getExercises(agree)]);
-  release();
-  assert.deepEqual(await concurrent, [personal, personal]);
-  assert.deepEqual(await app.getExercises(agree), personal);
-  assert.deepEqual(requests, [[{ analysis: report.analysis }]]);
+  const [firstRead, concurrent] = await Promise.all([app.getExercises(), app.getExercises()]);
+  assert.deepEqual(firstRead.profile, {
+    pitch_anchor_hz: 200,
+    pitch_low_hz: 180,
+    pitch_high_hz: 220,
+    history_count: 1,
+    pitch_anchor_source: 'history',
+  });
+  assert.deepEqual(concurrent, firstRead);
+  assert.deepEqual(await app.getExercises(), firstRead);
+  assert.deepEqual(histories(), [[{ median: 200, min: 180, max: 220 }]]);
   const second = await app.startAnalysis(
     new File(['source'], 'voice.wav', { type: 'audio/wav' }),
     {}
   );
   assert.equal(await terminal(app, second.job_id), 'done');
-  await app.getExercises(agree);
+  await app.getExercises();
   await app.deleteSession(first.job_id);
-  await app.getExercises(agree);
+  await app.getExercises();
   assert.deepEqual(
-    requests.map((reports) => reports.length),
+    histories().map((pitches) => pitches.length),
     [1, 2, 1]
   );
   app.dispose();
-  await assert.rejects(app.getExercises(agree), { code: 'APPLICATION_CLOSED' });
+  await assert.rejects(app.getExercises(), { code: 'APPLICATION_CLOSED' });
   context.store.close();
 });

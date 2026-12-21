@@ -1,6 +1,6 @@
 /*
  * Where a vowel chain stands: the vowel, the 1-based chain number and the 1-based step. A chain is a
- * segment sequence with the id `chain-<vowel>-<n>` (src/vocal_analyzer/exercises/vowel_chains.py),
+ * segment sequence with the id `chain-<vowel>-<n>` (rust/crates/vocal-core/src/exercise_texts.rs),
  * and its step is the segment the take starts on or the selection's cursor before a take.
  */
 import type { SegmentSequenceView } from '../application/generated';

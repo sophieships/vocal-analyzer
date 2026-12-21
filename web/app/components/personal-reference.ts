@@ -3,7 +3,7 @@
  * voice, drawn without a verdict color, goal band or score. Four variants: none draws nothing;
  * live is a value frozen from the gauge, with the spread its reading had; saved is a value pinned
  * from a saved take; unavailable is a saved take whose audio is gone, so it can be read but not
- * played back. Each mark names its source, its task and the estimator that read it.
+ * played back. Each mark names its source and task.
  */
 import { el, setAttr, setText } from '../shared/dom-helpers';
 import { place, type Domain } from './band-domain';
@@ -16,8 +16,6 @@ export type ReferenceMark =
       value: number;
       spread: Range | null;
       source: string;
-      task: string;
-      estimator: string;
     };
 
 export type ReferenceNodes = { line: HTMLElement; spread: HTMLElement; label: HTMLElement };
@@ -43,10 +41,12 @@ export function drawReference(
   const shown = mark.variant !== 'none';
   for (const node of Object.values(nodes)) if (node.hidden === shown) node.hidden = !shown;
   if (mark.variant === 'none') return;
+  const position = top(mark.value, domain);
   for (const node of [nodes.line, nodes.label]) {
     setAttr(node, 'data-variant', mark.variant);
-    if (node.style.top !== top(mark.value, domain)) node.style.top = top(mark.value, domain);
+    if (node.style.top !== position) node.style.top = position;
   }
+  nodes.label.toggleAttribute('data-below', parseFloat(position) < 50);
   const spread = mark.variant === 'live' ? mark.spread : null;
   if (nodes.spread.hidden !== !spread) nodes.spread.hidden = !spread;
   if (spread) {
@@ -55,5 +55,5 @@ export function drawReference(
     nodes.spread.style.height =
       Math.round((place(high, domain).fraction - place(low, domain).fraction) * 10000) / 100 + '%';
   }
-  setText(nodes.label, [format(mark.value), mark.source, mark.task, mark.estimator].join(' · '));
+  setText(nodes.label, `${format(mark.value)} from ${mark.source}.`);
 }

@@ -3,12 +3,16 @@
 from __future__ import annotations
 
 import logging
-from collections.abc import Mapping
+import sqlite3
+from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Any
 
-from vocal_analyzer.storage.atomic import locked_file, move_aside_unparseable, read_json_for_rewrite
+from vocal_analyzer.models.profiles import builtin_goal_profiles
+from vocal_analyzer.storage.jobs import JobStore
+from vocal_analyzer.storage.preferences import locked_preferences, read_preferences_for_write
 from vocal_analyzer.web import preferences
+from vocal_analyzer.web.analysis_workers import analysis_resources
 from vocal_analyzer.web.layout_types import LayoutBlock
 from vocal_analyzer.web.preferences import (
     SCHEMA_VERSION,
@@ -37,6 +41,7 @@ def apply_patch(
     target_overrides: Mapping[str, TargetOverride | None] | None = None,
     layout: Mapping[str, tuple[LayoutBlock, ...]] | None = None,
     reading_passage: ReadingPassage | None = None,
+    reference_recordings: Mapping[str, str | None] | None = None,
     display: DisplayPrefs | Mapping[str, str] | None = None,
     surface_display: SurfaceDisplayPatch | None = None,
 ) -> Preferences:
@@ -63,6 +68,15 @@ def apply_patch(
                 new_overrides.pop(metric, None)
             else:
                 new_overrides[metric] = override
+
+    references = dict(current.reference_recordings)
+    for goal, recording in (reference_recordings or {}).items():
+        if goal not in builtin_goal_profiles():
+            raise ValueError(f"Unknown goal profile: {goal}.")
+        if recording is None:
+            references.pop(goal, None)
+        else:
+            references[goal] = recording
 
     new_layout = dict(current.layout)
     if layout is not None:
@@ -106,6 +120,7 @@ def apply_patch(
         display=new_display,
         surface_display=new_surface_display,
         reading_passage=reading_passage or current.reading_passage,
+        reference_recordings=references,
     )
 
 
@@ -116,6 +131,7 @@ def persist_preferences_patch(
     display: DisplayPrefs | Mapping[str, str] | None = None,
     surface_display: SurfaceDisplayPatch | None = None,
     reading_passage: ReadingPassage | None = None,
+    reference_recordings: Mapping[str, str | None] | None = None,
     if_match: str | None = None,
     path: Path | None = None,
 ) -> Preferences:
@@ -130,8 +146,8 @@ def persist_preferences_patch(
     """
     # Resolved through the module: tests redirect the path there.
     prefs_path = path or preferences.get_preferences_path()
-    with locked_file(prefs_path):
-        stored, unparseable = read_json_for_rewrite(prefs_path, dict)
+    with locked_preferences(prefs_path):
+        stored, unparseable = read_preferences_for_write(prefs_path)
         current = Preferences() if stored is None else preferences_from_dict(stored)
         if if_match is not None and preferences_etag(current) != if_match:
             raise PreferencesConflictError
@@ -142,8 +158,39 @@ def persist_preferences_patch(
             display=display,
             surface_display=surface_display,
             reading_passage=reading_passage,
+            reference_recordings=reference_recordings,
         )
-        if unparseable:
-            move_aside_unparseable(prefs_path)
-        save_preferences(updated, prefs_path)
+        for recording in (reference_recordings or {}).values():
+            if recording is not None and not analysis_resources.get().job_store.has_saved_session(
+                recording
+            ):
+                raise ValueError("Choose a saved recording as the reference.")
+        save_preferences(updated, prefs_path, replace_unparseable=unparseable)
         return updated
+
+
+def move_recording_references(
+    path: Path, matches: Callable[[str], bool], replacement: str | None
+) -> None:
+    """Move all matching goals in one write while the caller holds the preferences lock."""
+    stored, _ = read_preferences_for_write(path)
+    if stored is None:
+        return
+    current = preferences_from_dict(stored)
+    changes = {
+        goal: replacement
+        for goal, recording in current.reference_recordings.items()
+        if matches(recording)
+    }
+    if changes:
+        save_preferences(apply_patch(current, reference_recordings=changes), path)
+
+
+def clear_deleted_references(store: JobStore) -> None:
+    """Retry after a crash between the committed delete and the preferences write."""
+    try:
+        path = preferences.get_preferences_path()
+        with locked_preferences(path):
+            move_recording_references(path, store.was_deleted, None)
+    except (OSError, sqlite3.Error):
+        logger.exception("Could not clear deleted references. Startup will retry.")

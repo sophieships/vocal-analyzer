@@ -24,6 +24,7 @@ class AppConfigView(BaseDTO):
     supported_backends: tuple[str, ...]
     goal_profile: str
     goal_profile_chosen: bool
+    goal_set_at: float | None = None
     # "legacy_default" while the feminine profile written for someone who never
     # chose a goal is unconfirmed; Home asks them once.
     goal_profile_origin: Literal["legacy_default", "tracking_default"] | None = None

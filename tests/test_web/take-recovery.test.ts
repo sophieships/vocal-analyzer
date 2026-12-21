@@ -1,14 +1,28 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import test, { type TestContext } from 'node:test';
 import { IDBFactory } from 'fake-indexeddb';
-import { ApplicationError, validate } from '../../web/app/application/contracts';
+import { ApplicationError } from '../../web/app/application/contracts';
 import { openTakeLog } from '../../web/app/storage/takes';
 import { createTakeRecovery } from '../../web/app/application/take-recovery';
 import { practiceRecord } from '../../web/app/application/take-records';
 import { memoryLocks } from './web-locks-fixture';
-import reportFixture from '../fixtures/web/speech_report.json';
+import { saved as savedSession } from './browser-store-fixture';
+import { request, transaction } from '../../web/app/storage/database';
 import { context, failOnTakeError, storage } from './take-context-fixture';
 import { restoreArchive } from '../../web/app/storage/restore';
+
+async function interruptedPractice(t: TestContext) {
+  const log = await openTakeLog({ indexedDB: new IDBFactory(), locks: null });
+  t.after(() => log.close());
+  const writer = await log.open(
+    context(),
+    { sampleRate: 8000, maxSamples: 80000, settings: {}, label: null },
+    failOnTakeError
+  );
+  writer.append(new ArrayBuffer(48000));
+  await writer.close();
+  return { log, writer };
+}
 
 for (const stopped of [false, true])
   test(`reload ${stopped ? 'after Stop' : 'mid-take'} saves the context identity and chain attribution`, async (t) => {
@@ -38,7 +52,10 @@ for (const stopped of [false, true])
       runtime: { id: 'test', version: '1' },
       models: [],
     };
-    if (stopped)
+    if (stopped) {
+      t.mock.method(reopened, 'read', async () => {
+        throw new Error('The redundant PCM copy is unavailable.');
+      });
       await store.createJob(
         {
           id: 'held-before-reload',
@@ -48,6 +65,7 @@ for (const stopped of [false, true])
         file,
         provenance
       );
+    }
     const recovery = createTakeRecovery(
       reopened,
       async () => {
@@ -74,6 +92,7 @@ for (const stopped of [false, true])
     const records = await store.listPracticeRecords();
     assert.equal(records.length, 1);
     assert.equal(records[0].id, '0f6c7e2a-3b1d-4c5e-9a8b-7d6e5f4a3b2c');
+    assert.equal(records[0].duration_seconds, 3);
     assert.equal(records[0].chain_vowel, 'oo');
     assert.equal(records[0].chain_index, 2);
     assert.equal(records[0].chain_step, 4);
@@ -87,15 +106,7 @@ for (const stopped of [false, true])
 
 test('lost save response retries the persisted linked job once; 422 keeps context and audio', async (t) => {
   const { store, app } = await storage(t);
-  const log = await openTakeLog({ indexedDB: new IDBFactory(), locks: null });
-  t.after(() => log.close());
-  const writer = await log.open(
-    context(),
-    { sampleRate: 8000, maxSamples: 80000, settings: {}, label: null },
-    failOnTakeError
-  );
-  writer.append(new ArrayBuffer(48000));
-  await writer.close();
+  const { log, writer } = await interruptedPractice(t);
   let finalized = 0,
     mode = 'refused';
   const recovery = createTakeRecovery(
@@ -106,7 +117,7 @@ test('lost save response retries the persisted linked job once; 422 keeps contex
         {
           id: 'linked-analysis',
           status: 'held',
-          input: { record_id: '0f6c7e2a-3b1d-4c5e-9a8b-7d6e5f4a3b2c' },
+          input: { record_id: writer.id },
         },
         new Blob(['audio']),
         { settings: {}, config: {}, profile: {}, runtime: { id: 'test', version: '1' }, models: [] }
@@ -129,18 +140,15 @@ test('lost save response retries the persisted linked job once; 422 keeps contex
       },
     }
   );
-  await assert.rejects(recovery.save('0f6c7e2a-3b1d-4c5e-9a8b-7d6e5f4a3b2c'), { status: 422 });
-  assert.equal(
-    (await log.read('0f6c7e2a-3b1d-4c5e-9a8b-7d6e5f4a3b2c')).chunks[0].byteLength,
-    48000
-  );
+  await assert.rejects(recovery.save(writer.id), { status: 422 });
+  assert.equal((await log.read(writer.id)).chunks[0].byteLength, 48000);
   mode = 'lost';
-  await assert.rejects(recovery.save('0f6c7e2a-3b1d-4c5e-9a8b-7d6e5f4a3b2c'), {
+  await assert.rejects(recovery.save(writer.id), {
     code: 'NETWORK_ERROR',
   });
   assert.equal((await recovery.list()).length, 1);
   mode = 'saved';
-  await recovery.save('0f6c7e2a-3b1d-4c5e-9a8b-7d6e5f4a3b2c');
+  await recovery.save(writer.id);
   assert.equal(finalized, 1);
   assert.equal((await store.listPracticeRecords()).length, 1);
   assert.equal((await store.listPracticeRecords())[0].session_id, 'linked-analysis');
@@ -166,7 +174,8 @@ test('expired analysis reuploads with identity and label; failed upload keeps au
     analysis = 'expired';
   const recovery = createTakeRecovery(
     log,
-    async (_file, _settings, mode, label, recordId) => {
+    async (file, _settings, mode, label, recordId) => {
+      assert.equal(file.size, 48044);
       calls.push([mode, label, recordId]);
       if (fail) throw new Error('upload offline');
       analysis = 'replacement';
@@ -265,15 +274,7 @@ test('recap owns the take until release; discard deletes linked audio before rem
 
 test('recovery gives a saved record whose analysis was deleted a new analysis', async (t) => {
   const { store, app } = await storage(t);
-  const log = await openTakeLog({ indexedDB: new IDBFactory(), locks: null });
-  t.after(() => log.close());
-  const writer = await log.open(
-    context(),
-    { sampleRate: 8000, maxSamples: 80000, settings: {}, label: null },
-    failOnTakeError
-  );
-  writer.append(new ArrayBuffer(48000));
-  await writer.close();
+  const { log, writer } = await interruptedPractice(t);
   await log.update(writer.id, { practice: { self_rating: 4 } });
   await app.createPracticeRecord(practiceRecord(context(), 3, { self_rating: 4 }));
   const recovery = createTakeRecovery(
@@ -345,50 +346,63 @@ test('owned discard uses the recap job and accepts an already deleted job', asyn
   assert.equal((await log.list()).length, 0);
 });
 
-test('recovery accepts the completed session and practice record restored from backup', async (t) => {
-  const source = await storage(t),
-    target = await storage(t);
-  await source.store.createJob(
-    {
-      id: 'restored',
-      status: 'queued',
-      input: { record_id: '0f6c7e2a-3b1d-4c5e-9a8b-7d6e5f4a3b2c' },
-    },
-    new Blob(['audio']),
-    { settings: {}, config: {}, profile: {}, runtime: { id: 'test', version: '1' }, models: [] }
-  );
-  const claim = await source.store.claimJob('restored', 'source');
-  await source.store.completeJob('restored', claim!.generation, 'source', {
-    id: 'restored',
-    filename: 'take.wav',
-    label: null,
-    timestamp: '2026-10-19T00:00:00Z',
-    has_audio: true,
-    result: validate('AnalysisReport', reportFixture),
-  });
-  await claim!.release();
-  await source.app.createPracticeRecord(practiceRecord(context(), 3));
-  await restoreArchive(target.store, await source.store.exportArchive());
-  assert.equal((await target.store.getSession('restored')).has_audio, true);
-  assert.equal((await target.store.listJobs()).length, 0);
+test('a null session cannot release the recording log, even if publishing the replacement is interrupted', async (t) => {
+  const { store, app } = await storage(t);
   const log = await openTakeLog({ indexedDB: new IDBFactory(), locks: null });
   t.after(() => log.close());
-  const writer = await log.open(
-    context(),
+  const writer = log.begin(
     { sampleRate: 8000, maxSamples: 80000, settings: {}, label: null },
     failOnTakeError
   );
   writer.append(new ArrayBuffer(48000));
   await writer.close();
-  await log.update(writer.id, { jobId: 'restored' });
-  const recovery = createTakeRecovery(
-    log,
-    (...args) => target.app.finalizeRecording(...args),
-    target.app
+  await log.update(writer.id, { jobId: 'lost' });
+  await transaction(store.database, ['sessions'], 'readwrite', (tx) =>
+    request(tx.objectStore('sessions').put(null, 'lost'))
   );
+  const recovery = createTakeRecovery(log, app.finalizeRecording, app);
+  const interrupted = t.mock.method(log, 'update', async () => {
+    throw new Error('log write failed');
+  });
+  await assert.rejects(recovery.save(writer.id), /log write failed/);
+  assert.equal((await recovery.file(writer.id)).size, 48044);
+  interrupted.mock.restore();
+  const { job_id } = await recovery.save(writer.id);
+  const wav = await store.jobAudio(job_id);
+  assert.equal(wav.size, 48044);
+  assert.equal(new DataView(await wav.arrayBuffer()).getUint32(40, true) / 2, 24000);
+  assert.deepEqual(await store.listPracticeRecords(), []);
+  assert.equal((await store.listJobs()).length, 1);
+  assert.equal((await log.list()).length, 0);
+});
+
+test('recovery accepts a restored Practice session only when it owns readable audio', async (t) => {
+  const source = await storage(t),
+    target = await storage(t);
+  await savedSession(source.store, 'restored', {
+    input: { record_id: context().record_id },
+  });
+  await source.app.createPracticeRecord(practiceRecord(context(), 3));
+  await restoreArchive(target.store, await source.store.exportArchive());
+  assert.equal((await target.store.getSession('restored')).has_audio, true);
+  assert.equal((await target.store.listJobs()).length, 0);
+  const { log, writer } = await interruptedPractice(t);
+  await log.update(writer.id, { jobId: 'restored' });
+  const recovery = createTakeRecovery(log, target.app.finalizeRecording, target.app);
+  const missing = t.mock.method(target.store.blobs, 'get', async () => {
+    throw new DOMException('Missing', 'NotFoundError');
+  });
+  await assert.rejects(recovery.save(writer.id), {
+    code: 'RECORDING_UNREADABLE',
+  });
+  assert.equal((await recovery.file(writer.id)).size, 48044);
+  missing.mock.restore();
   const saved = await recovery.save(writer.id);
   assert.equal(saved.job_id, 'restored');
-  assert.equal((await target.store.listPracticeRecords())[0].session_id, 'restored');
+  assert.deepEqual(
+    (await target.store.listPracticeRecords()).map((r) => r.session_id),
+    ['restored']
+  );
   assert.equal((await log.list()).length, 0);
 });
 
@@ -412,15 +426,7 @@ const deletes = {
 for (const runtime of ['browser', 'http'] as const)
   test(`${runtime}: a take whose saved record the user deleted deletes its held analysis, and recovery then drops it`, async (t) => {
     const { store, app } = await storage(t);
-    const log = await openTakeLog({ indexedDB: new IDBFactory(), locks: null });
-    t.after(() => log.close());
-    const writer = await log.open(
-      context(),
-      { sampleRate: 8000, maxSamples: 80000, settings: {}, label: null },
-      failOnTakeError
-    );
-    writer.append(new ArrayBuffer(48000));
-    await writer.close();
+    const { log } = await interruptedPractice(t);
     const finalized: string[] = [];
     let lose = true;
     const recovery = createTakeRecovery(
@@ -485,17 +491,9 @@ for (const runtime of ['browser', 'http'] as const)
 
 test('a recovered take whose record was deleted before its first save leaves no analysis', async (t) => {
   const { store, app } = await storage(t);
-  const log = await openTakeLog({ indexedDB: new IDBFactory(), locks: null });
-  t.after(() => log.close());
-  const writer = await log.open(
-    context(),
-    { sampleRate: 8000, maxSamples: 80000, settings: {}, label: null },
-    failOnTakeError
-  );
-  writer.append(new ArrayBuffer(48000));
-  await writer.close();
+  const { log, writer } = await interruptedPractice(t);
   await app.createPracticeRecord(practiceRecord(context(), 3));
-  await app.deletePracticeRecord('0f6c7e2a-3b1d-4c5e-9a8b-7d6e5f4a3b2c');
+  await app.deletePracticeRecord(writer.id);
   const requests: string[] = [];
   const recovery = createTakeRecovery(
     log,
@@ -525,13 +523,13 @@ test('a recovered take whose record was deleted before its first save leaves no 
       },
     }
   );
-  await assert.rejects(recovery.save('0f6c7e2a-3b1d-4c5e-9a8b-7d6e5f4a3b2c'), {
+  await assert.rejects(recovery.save(writer.id), {
     code: 'practice_record_deleted',
   });
   assert.deepEqual(requests, ['finalize hold', 'create']);
   assert.equal((await store.listJobs()).length, 0);
   assert.equal((await store.listPracticeRecords()).length, 0);
-  await assert.rejects(recovery.save('0f6c7e2a-3b1d-4c5e-9a8b-7d6e5f4a3b2c'), {
+  await assert.rejects(recovery.save(writer.id), {
     code: 'practice_record_deleted',
   });
   assert.equal(requests.length, 2);

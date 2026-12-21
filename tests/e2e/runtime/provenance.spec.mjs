@@ -6,32 +6,17 @@ import { readFileSync } from 'node:fs';
 import { expect, test } from '../fixtures.mjs';
 import { ROOT } from '../release-fixture.mjs';
 import { chooseFeminineReference } from '../releases.mjs';
+import { storedSessions } from '../seed.mjs';
 import { SPEECH_WAV, analyze } from './studio.mjs';
 
 const sha256 = (path) => createHash('sha256').update(readFileSync(path)).digest('hex');
 
 // The filename and report provenance of every saved session, read from IndexedDB.
 async function savedProvenance(page) {
-  return page.evaluate(
-    () =>
-      new Promise((resolve, reject) => {
-        const opening = indexedDB.open('vocal-analyzer');
-        opening.onerror = () => reject(opening.error);
-        opening.onsuccess = () => {
-          const reading = opening.result.transaction('sessions').objectStore('sessions').getAll();
-          reading.onerror = () => reject(reading.error);
-          reading.onsuccess = () => {
-            opening.result.close();
-            resolve(
-              reading.result.map((row) => ({
-                filename: row.session.filename,
-                provenance: row.session.result.provenance,
-              }))
-            );
-          };
-        };
-      })
-  );
+  return (await storedSessions(page)).map(({ session }) => ({
+    filename: session.filename,
+    provenance: session.result.provenance,
+  }));
 }
 
 test('a WAV and a FLAC upload each save a report whose provenance names the uploaded bytes', async ({
@@ -50,6 +35,7 @@ test('a WAV and a FLAC upload each save a report whose provenance names the uplo
   await analyze(page, SPEECH_FLAC);
   await expect.poll(async () => (await savedProvenance(page)).length).toBe(2);
   const saved = await savedProvenance(page);
+  const release = await page.evaluate(async () => (await fetch('/release.json')).json());
   const wav = saved.find((row) => row.provenance.input_sha256 === sha256(SPEECH_WAV))?.provenance;
   const flac = saved.find((row) => row.provenance.input_sha256 === sha256(SPEECH_FLAC))?.provenance;
   for (const block of [wav, flac]) {
@@ -62,10 +48,10 @@ test('a WAV and a FLAC upload each save a report whose provenance names the uplo
       'stored_sha256',
     ]);
     expect(block.runtime.kind).toBe('browser');
-    expect(block.runtime.application_sha256).toMatch(/^[0-9a-f]{64}$/);
+    expect(block.runtime.application_sha256).toBe(release.releaseId);
     expect(block.runtime.runtime_manifest_sha256).toMatch(/^[0-9a-f]{64}$/);
     // Every versioned field has an explicit entry, including those at method 1.
-    expect(block.method_versions.spread_hz).toBe('4');
+    expect(block.method_versions.spread_hz).toBe('5');
     expect(block.profile.key).toBe('feminine_reference');
   }
   expect(wav.input_sha256).toBe(sha256(SPEECH_WAV));

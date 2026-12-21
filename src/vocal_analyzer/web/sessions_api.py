@@ -5,27 +5,31 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
-import shutil
 import sqlite3
 import uuid
 from dataclasses import replace
+from pathlib import Path
 from typing import Annotated, Final, Literal
 
 from fastapi import APIRouter, Depends, Form
 from fastapi.responses import JSONResponse
 from starlette.responses import FileResponse, Response
 
+from vocal_analyzer.config import load_config
 from vocal_analyzer.models.edited_transcript import utc_now
 from vocal_analyzer.models.session import SESSION_HEADLINE_KEYS
 from vocal_analyzer.storage.delete_intent import DeleteIntentError
 from vocal_analyzer.storage.job_rows import Job
 from vocal_analyzer.storage.job_rows import UnsupportedSchemaVersionError as JobSchemaError
+from vocal_analyzer.storage.preferences import locked_preferences
 from vocal_analyzer.summaries import presentation
+from vocal_analyzer.summaries.passage_vowels import present_vowel_baseline
 from vocal_analyzer.web import (
     analysis_runtime,
     job_maintenance,
     job_records,
     jobs_api,
+    preferences,
     results_view,
     similarity_trajectory,
     transcript_api,
@@ -50,6 +54,7 @@ from vocal_analyzer.web.errors import (
     ApiErrorEnvelope,
     RaisedApiError,
 )
+from vocal_analyzer.web.preferences_patch import clear_deleted_references
 
 sessions_router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -123,6 +128,7 @@ def _list_sessions_sync(limit: int, cursor: str | None) -> JSONResponse:
                 "filename": session.filename,
                 "duration_seconds": session.duration_seconds,
                 "headlines": session.headlines,
+                **session.capture,
                 "method_versions": presentation.headline_method_versions(
                     session.analysis_method_version
                 ),
@@ -218,7 +224,19 @@ async def get_session(session_id: str) -> JSONResponse:
 def _get_session_sync(session_id: str) -> JSONResponse:
     """Synchronous body of ``get_session`` (runs off the event loop)."""
     job = job_records.load_saved_session(session_id)
-    edited = transcript_api.stored_edited_transcript(analysis_runtime._get_job_store(), job.id)
+    store = analysis_runtime._get_job_store()
+    edited = transcript_api.stored_edited_transcript(store, job.id)
+    result = results_view._result_with_live_metrics(job.result, job.id)
+    if result and (reading := result.get("reading_vowels")):
+        config = load_config()
+        result["vowel_baseline"] = present_vowel_baseline(
+            reading,
+            job.id,
+            job.created_at,
+            store.reading_history(),
+            config.goal_profile,
+            config.goal_set_at,
+        )
 
     return JSONResponse(
         {
@@ -226,7 +244,7 @@ def _get_session_sync(session_id: str) -> JSONResponse:
             "label": job.label,
             "timestamp": job.created_at,
             "filename": job.filename,
-            "result": results_view._result_with_live_metrics(job.result, job.id),
+            "result": result,
             "has_audio": _job_has_audio(job),
             "record_id": job.input.get("record_id"),
             "edited_transcript": None if edited is None else edited.to_dict(),
@@ -294,6 +312,16 @@ async def rerun_session(
     ``transcript_source=edited`` analyses with the session's edited transcript instead of
     running Whisper; 422 when the session has none.
     """
+    session = job_records.load_saved_session(session_id)
+    saved = (session.result or {}).get("analysis_settings") or {}
+    audio_info = (session.result or {}).get("analysis", {}).get("audio_info", {})
+    settings = settings.model_copy(
+        update={
+            "setup_fingerprint": audio_info.get("setup_fingerprint"),
+            "passage_id": settings.passage_id or saved.get("passage_id"),
+            "passage_text": settings.passage_text or saved.get("passage_text"),
+        }
+    )
     try:
         plan = analysis_runtime._plan_analysis(settings)
     except ValueError as exc:
@@ -305,7 +333,6 @@ async def rerun_session(
             ),
         ) from exc
 
-    session = job_records.load_saved_session(session_id)
     original = (session.result or {}).get("provenance") or {}
     plan = replace(plan, rerun_of=session_id, input_sha256=original.get("input_sha256"))
     # When the re-run took the edited words: the edit's ``consumed_by.at`` once it finishes.
@@ -326,6 +353,7 @@ async def rerun_session(
         input={
             **settings.model_dump(mode="json", exclude_none=True),
             "rerun_of": plan.rerun_of,
+            "rerun_state": "pending",
             "input_sha256": plan.input_sha256,
             "transcript_source": transcript_source,
             # A job's created_at is its recording's date, so the request is dated here: the
@@ -337,35 +365,45 @@ async def rerun_session(
         filename=original_filename,
         label=session.label,
     )
-    try:
-        # A job's created_at is its recording's date, so the re-run keeps the take's.
-        store.create(replace(job, created_at=session.created_at))
-    except Exception as exc:
-        logger.exception("Failed to persist rerun job for session %s.", session_id)
-        raise RaisedApiError(
-            ApiError(
-                code=CODE_AUDIO_SAVE_FAILED,
-                message="Failed to create re-analysis job.",
-                status=500,
-            ),
-        ) from exc
-
-    try:
-        shutil.copy2(source_audio, rerun_audio)
-    except OSError as exc:
-        store.delete(job_id)
-        logger.exception("Failed to copy session audio for rerun %s.", session_id)
-        raise RaisedApiError(
-            ApiError(
-                code=CODE_AUDIO_SAVE_FAILED,
-                message="Failed to prepare session audio for re-analysis.",
-                status=500,
-            ),
-        ) from exc
-
+    await asyncio.to_thread(_stage_rerun, session, job, source_audio, rerun_audio)
     analysis_runtime._submit_analysis(job_id, rerun_audio, plan, expect=(job.status, job.attempt))
 
     return JSONResponse({"job_id": job_id})
+
+
+def _stage_rerun(session: Job, job: Job, source_audio: Path, rerun_audio: Path) -> None:
+    store = analysis_runtime._get_job_store()
+    with locked_preferences(preferences.get_preferences_path()):
+        if not store.has_saved_session(session.id):
+            raise job_records.session_not_found_error()
+        try:
+            store.create(replace(job, created_at=session.created_at))
+        except (OSError, sqlite3.Error) as exc:
+            logger.exception("Failed to persist rerun job for session %s.", session.id)
+            raise RaisedApiError(
+                ApiError(
+                    code=CODE_AUDIO_SAVE_FAILED,
+                    message="Failed to create re-analysis job.",
+                    status=500,
+                )
+            ) from exc
+        try:
+            store.copy_rerun_audio(job.id, source_audio, rerun_audio)
+        except OSError as exc:
+            logger.exception("Failed to copy session audio for rerun %s.", session.id)
+            raise RaisedApiError(
+                ApiError(
+                    code=CODE_AUDIO_SAVE_FAILED,
+                    message="Failed to prepare session audio for re-analysis.",
+                    status=500,
+                ),
+            ) from exc
+
+
+def _delete_session(session: Job) -> bool:
+    with locked_preferences(preferences.get_preferences_path()):
+        store = analysis_runtime._get_job_store()
+        return store.delete_if_status(session.id, session.status, by_user=True)
 
 
 @sessions_router.delete(
@@ -393,7 +431,7 @@ async def delete_session(session_id: str) -> Response:
 
     store = analysis_runtime._get_job_store()
     try:
-        deleted = store.delete_if_status(session.id, session.status, remember=True)
+        deleted = await asyncio.to_thread(_delete_session, session)
     except DeleteIntentError as exc:
         # The delete stopped before its row commit: the session is intact.
         logger.exception(
@@ -406,6 +444,15 @@ async def delete_session(session_id: str) -> Response:
                 message="Session could not be deleted because its delete-intent "
                 "marker could not be written; the session was retained so you "
                 "can retry.",
+                status=500,
+            ),
+        ) from exc
+    except (OSError, JobSchemaError) as exc:
+        logger.exception("Failed to prepare session %s for deletion.", session.id)
+        raise RaisedApiError(
+            ApiError(
+                code=CODE_SESSION_DELETE_FAILED,
+                message="Could not verify related jobs. The recording was retained.",
                 status=500,
             ),
         ) from exc
@@ -427,6 +474,8 @@ async def delete_session(session_id: str) -> Response:
         ) from exc
     if not deleted:
         raise _delete_lost_race_error(store.get(session.id), was_held=is_held)
+    if is_session:
+        await asyncio.to_thread(clear_deleted_references, store)
     return Response(status_code=204)
 
 

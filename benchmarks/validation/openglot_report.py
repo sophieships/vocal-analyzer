@@ -12,6 +12,7 @@ import parselmouth
 from scipy.fft import next_fast_len, rfft, rfftfreq
 
 from benchmarks.download import download_archive
+from benchmarks.praat_cpps import _CPPS_PITCH_CEILING_HZ, _CPPS_PITCH_FLOOR_HZ
 from benchmarks.reporting import write_json
 from benchmarks.validation import openglot
 from benchmarks.validation.openglot_tables import render_tables
@@ -22,8 +23,6 @@ from vocal_analyzer.engine.formant_analysis import prepare_formant_analysis
 from vocal_analyzer.engine.harmonicity import extract_hnr
 from vocal_analyzer.engine.pitch import extract_pitch
 from vocal_analyzer.engine.voice_quality import (
-    _CPPS_PITCH_CEILING_HZ,
-    _CPPS_PITCH_FLOOR_HZ,
     extract_corrected_voice_quality,
     extract_cpps,
     extract_ltas_measures,
@@ -81,10 +80,9 @@ def _complements(sound: parselmouth.Sound, pitch_floor_hz: float) -> dict[str, f
     }
 
 
-def measure_leg(
-    pressure: parselmouth.Sound, source: parselmouth.Sound | None, f0_hz: float | None
-) -> openglot.MeasurementLeg:
-    """Run the shipped extractors on the pressure clip and measure source controls separately."""
+def measure_pressure(pressure: parselmouth.Sound) -> tuple[dict[str, float | None], float | None]:
+    """Return microphone readings and the separate H1*-A3* diagnostic."""
+    h1_a3 = None
     pitch, voiced = extract_pitch(pressure)
     floor_hz = pitch.effective_floor_hz
     assert floor_hz is not None
@@ -109,7 +107,15 @@ def measure_leg(
         if harmonic:
             pressure_readings["raw_h1_h2_db"] = harmonic.raw_h1_h2_db
             pressure_readings["corrected_h1_h2_db"] = harmonic.corrected_h1_h2_db
+            h1_a3 = harmonic.h1_a3_db
+    return pressure_readings, h1_a3
 
+
+def measure_leg(
+    pressure: parselmouth.Sound, source: parselmouth.Sound | None, f0_hz: float | None
+) -> openglot.MeasurementLeg:
+    """Run the shipped extractors on the pressure clip and measure source controls separately."""
+    pressure_readings, _ = measure_pressure(pressure)
     cpps_f0 = pressure_readings["f0_hz"] if source is None else f0_hz
     leg: openglot.MeasurementLeg = {
         "rate_hz": int(pressure.sampling_frequency),

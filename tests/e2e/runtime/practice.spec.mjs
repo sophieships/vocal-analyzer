@@ -29,7 +29,7 @@ test('a Practice take is saved to the practice log and is listed after a reload'
   await expect(row.locator('button.va-row__main')).toBeVisible();
 });
 
-test('another tab can remove the analyzer during live Practice and Save asks for it again', async ({
+test('removing the optional speaker model in another tab leaves Practice Save available', async ({
   context,
   page,
 }) => {
@@ -51,8 +51,5 @@ test('another tab can remove the analyzer during live Practice and Save asks for
   await stop.click();
   await expect(page.getByRole('region', { name: 'Take recap' })).toBeVisible();
   await page.getByRole('button', { name: 'Save and analyze', exact: true }).press('Enter');
-  const sheet = page.getByRole('dialog', { name: 'Download the analyzer to this browser?' });
-  await expect(sheet).toBeVisible();
-  await sheet.getByRole('button', { name: 'Not now' }).click();
-  await expect(page.getByRole('region', { name: 'Take recap' })).toBeVisible();
+  await expect(page.getByText('The full reading is ready')).toBeVisible();
 });

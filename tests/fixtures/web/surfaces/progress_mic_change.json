@@ -1,0 +1,35 @@
+{
+  "view": "progress",
+  "fetch": {
+    "sessions": {
+      "items": [
+        {
+          "id": "repeat",
+          "timestamp": "2026-01-04T12:00:00Z",
+          "headlines": {"f0": 195},
+          "audio_info": {"sample_rate": 16000, "setup_fingerprint": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}
+        },
+        {
+          "id": "second",
+          "timestamp": "2026-01-03T12:00:00Z",
+          "headlines": {"f0": 190},
+          "audio_info": {"sample_rate": 16000, "setup_fingerprint": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}
+        },
+        {
+          "id": "upload",
+          "timestamp": "2026-01-02T12:00:00Z",
+          "headlines": {"f0": 185},
+          "audio_info": {"sample_rate": 16000}
+        },
+        {
+          "id": "first",
+          "timestamp": "2026-01-01T12:00:00Z",
+          "headlines": {"f0": 180},
+          "audio_info": {"sample_rate": 16000, "setup_fingerprint": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}
+        }
+      ],
+      "next_cursor": null
+    },
+    "practiceRecords": {"items": [], "deleted_ids": []}
+  }
+}

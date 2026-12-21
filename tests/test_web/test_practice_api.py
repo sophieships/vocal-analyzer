@@ -143,7 +143,8 @@ def test_practice_record_accepts_a_bandless_take_via_endpoint(client, tmp_path, 
     assert resp.json()["percent_in_target"] is None
 
 
-def test_practice_record_guided_fields_roundtrip_via_endpoint(client, tmp_path, monkeypatch):
+@pytest.mark.parametrize("mode", ["glance", "blind"])
+def test_practice_record_guided_fields_roundtrip_via_endpoint(client, tmp_path, monkeypatch, mode):
     """The guided-session fields survive the full POST → store → GET path, so a
     refactor that drops a passthrough kwarg in the handler fails loudly."""
     monkeypatch.setattr(
@@ -159,7 +160,7 @@ def test_practice_record_guided_fields_roundtrip_via_endpoint(client, tmp_path, 
             "target_low": 145.0,
             "target_high": 175.0,
             "self_rating": 4,
-            "feedback_mode": "glance",
+            "feedback_mode": mode,
             "stage_kind": "drill",
             "plan_id": "guided-bright",
         },
@@ -167,13 +168,14 @@ def test_practice_record_guided_fields_roundtrip_via_endpoint(client, tmp_path, 
     assert resp.status_code == 201
     body = resp.json()
     assert body["self_rating"] == 4
-    assert body["feedback_mode"] == "glance"
+    assert body["feedback_mode"] == mode
     assert body["stage_kind"] == "drill"
     assert body["plan_id"] == "guided-bright"
 
     item = client.get("/api/v1/practice-records").json()["items"][0]
     assert item["self_rating"] == 4
-    assert item["feedback_mode"] == "glance"
+    assert item["feedback_mode"] == mode
+    assert item["percent_in_target"] == 71.0
     assert item["stage_kind"] == "drill"
     assert item["plan_id"] == "guided-bright"
 

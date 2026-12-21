@@ -133,3 +133,14 @@ def test_analyze_workspace_omits_perception_evidence_on_success(
 
     assert result.voice_quality_perception is expected
     assert "voice_quality_perception" not in result.metric_evidence
+
+
+def test_packaged_model_predicts_on_saved_rust_measurements() -> None:
+    from pathlib import Path
+
+    from vocal_analyzer.engine.analyzer import analyze_file
+
+    result = analyze_file(Path("web/app/sample/sample.wav"))
+    assert result.voice_quality_perception is not None
+    assert result.voice_quality_perception.model_version == "pvqd-perception-v4"
+    assert "voice_quality_perception" not in result.metric_evidence

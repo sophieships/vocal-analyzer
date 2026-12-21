@@ -55,23 +55,6 @@ test('storage names the space used, the protection and stray files', () => {
   );
 });
 
-test('the runtime says whether it is downloaded, and that a download waits while offline', () => {
-  assert.equal(S.runtimeSummary(undefined, true), 'Checking the downloads…');
-  assert.equal(S.runtimeSummary(25.3e6, false), 'Downloaded, 25 MB on this device.');
-  assert.equal(
-    S.runtimeSummary(null, true),
-    'Not downloaded yet; it downloads the first time you analyze.'
-  );
-  assert.equal(
-    S.runtimeSummary(null, false),
-    'Not downloaded yet; it downloads the first time you analyze. Downloads wait for a connection.'
-  );
-  assert.equal(
-    S.runtimeSummary('damaged', true),
-    'Damaged; it downloads again the next time you analyze.'
-  );
-});
-
 test('remote access says whether a key is saved here and whether the server asks for one', () => {
   assert.equal(S.remoteSummary(false, false), 'This server needs no key.');
   assert.equal(

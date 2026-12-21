@@ -21,12 +21,12 @@ Vocal Analyzer comes in two versions with the same Practice, Recordings and acou
 
 | | Browser version | Installed app |
 |---|---|---|
-| Setting up | Open the web page. Practice works at once; your first analysis asks to download the analyzer into the browser and shows its size, and a new release downloads only the parts that changed. | Install it on a computer, run its local server and open the page it serves. |
+| Setting up | Open the web page. The app includes the analyzer. | Install it on a computer, run its local server and open the page it serves. |
 | Where analysis runs | In your browser. Recordings are not uploaded. | On the computer that runs the server. A phone can use it over a private network. |
 | Where recordings are kept | In this browser, for this web address only | In a data folder on that computer |
-| Longest recording analyzed | 5 minutes | No length limit; uploads up to 500 MB |
+| Longest recording analyzed | [Up to 30 minutes](/docs/recording#accepted-files), depending on file size | No length limit; uploads up to 500 MB |
 | Longest live take | 5 minutes | 10 minutes |
-| Without a network | Works once the analyzer is downloaded | Needs the server running; the internet only for the first download of each transcription model |
+| Without a network | Works once the browser has saved the app for offline use | Needs the server running; the internet only for the first download of each transcription model |
 | Transcript | No | Optional extra |
 | Speaker similarity | After a one-time download in Settings | Optional extra |
 | Backups | **Export backup** and **Restore backup** in Settings → **Storage and backup** | A backup file from the server, or a copy of the data folder |

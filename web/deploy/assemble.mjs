@@ -14,7 +14,7 @@ import {
   shellVersion,
   verifyFile,
 } from './release.mjs';
-import { PYODIDE_WORKERS, pagesHeaders, SPEAKER_WORKERS } from './headers.mjs';
+import { ACOUSTIC_WORKERS, pagesHeaders, SPEAKER_WORKERS } from './headers.mjs';
 import { modelPackage } from './model-package.mjs';
 
 const { values } = parseArgs({
@@ -110,8 +110,8 @@ if (applicationMode !== 'browser') {
 const DATA_NOTICES = 'licenses/DATA-NOTICES.md';
 if (!appFiles.some((file) => file.path === DATA_NOTICES))
   throw new Error(`App build has no ${DATA_NOTICES}`);
-if (!appFiles.some((file) => file.path.startsWith(`${PYODIDE_WORKERS}/`)))
-  throw new Error(`App build has no Pyodide worker in ${PYODIDE_WORKERS}/`);
+if (!appFiles.some((file) => file.path.startsWith(`${ACOUSTIC_WORKERS}/`)))
+  throw new Error(`App build has no acoustic worker in ${ACOUSTIC_WORKERS}/`);
 if (!appFiles.some((file) => file.path.startsWith(`${SPEAKER_WORKERS}/`)))
   throw new Error(`App build has no speaker worker in ${SPEAKER_WORKERS}/`);
 for (const file of appFiles) {

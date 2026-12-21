@@ -22,6 +22,7 @@ pub struct ExerciseConfig {
     pub title: String,
     pub summary: String,
     pub cue: String,
+    pub guardrail: Option<&'static str>,
     pub stage_kind: &'static str,
     pub sequences: Vec<SegmentSequence>,
     pub syllable_points: Vec<ExerciseTargetPoint>,
@@ -43,6 +44,9 @@ fn target_point(data: &Json, field: &str) -> Result<ExerciseTargetPoint> {
 
 impl ExerciseConfig {
     /// `ExerciseDefinition.from_dict(data)` for an object `data`.
+    ///
+    /// # Errors
+    /// Rejects malformed fields, unsupported exercise settings and inconsistent targets.
     pub fn from_wire(data: &Json) -> Result<Self> {
         let Some(Json::Array(raw_targets)) = data.get("targets") else {
             return fail("targets must be an array");
@@ -81,6 +85,17 @@ impl ExerciseConfig {
         if schema_version != "exercise-definition-v2" {
             return fail("schema_version must be 'exercise-definition-v2'");
         }
+        let guardrail = match data.get("guardrail") {
+            None | Some(Json::Null) => None,
+            Some(Json::Str(name))
+                if name == "pitch_band"
+                    && metric == "formant_dispersion_hz"
+                    && !scoring_enabled =>
+            {
+                Some("pitch_band")
+            }
+            _ => return fail("a pitch guardrail requires an unscored resonance cue"),
+        };
         let kind = ExerciseKind::from_name(&kind)?;
         let metric = ExerciseMetric::from_name(&metric)?;
         let stage_kind = ["warmup", "drill", "phrase", "carryover"]
@@ -151,6 +166,7 @@ impl ExerciseConfig {
             title,
             summary,
             cue,
+            guardrail,
             stage_kind,
             sequences,
             syllable_points,
@@ -219,6 +235,7 @@ impl ExerciseConfig {
             ("targets", points(&definition.targets)),
             ("summary", text(&self.summary)),
             ("cue", text(&self.cue)),
+            ("guardrail", self.guardrail.map_or(Json::Null, text)),
             ("stage_kind", text(self.stage_kind)),
             ("scoring_enabled", Json::Bool(definition.scoring_enabled)),
             ("tolerance_unit", text(definition.tolerance_unit.as_str())),

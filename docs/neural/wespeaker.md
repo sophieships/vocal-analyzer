@@ -114,7 +114,10 @@ embeddings. The anchor session scores exactly `1.0` against itself.
 The browser build can run the same model as an optional installed package.
 `BrowserSpeakerInference` (`web/app/inference/speaker.ts`) runs the ONNX file
 in a dedicated ONNX Runtime Web worker with the CPU/WASM provider and
-one thread, after the acoustic worker computes the shared features. The
+one thread. The acoustic worker decodes mono PCM and computes the 80-bin
+filterbank in TypeScript. It uses the pinned precision-50 resampling recipe
+above 16 kHz. The trajectory computes cosine scores directly from compatible
+vectors and rounds to six decimal places. Neither operation loads Pyodide. The
 browser release publishes the package under `/models/<manifest-sha256>/` and
 names it in `release.json` as `speakerPackage`
 ([browser release](../deploy/browser-pages-release.md#assemble-a-release)).
@@ -209,7 +212,7 @@ removal keeps enrolled references and history for a later reinstall.
 `spikes/speaker_browser/evidence-firefox.json` (Firefox) record native/browser
 comparisons on the committed public CMU SLT speech fixture and its
 deterministic stereo 44.1 kHz resampling. `prepare.py` compiles the
-production speaker worker; `worker.js` runs it after shared Python feature
+production ONNX worker. The historical probe runs it after Python feature
 extraction. `compare.py` fails unless the feature maximum absolute error is
 at most 1e-4, the normalized embedding error is at most 1e-4, and embedding
 cosine agreement is at least 0.999999.

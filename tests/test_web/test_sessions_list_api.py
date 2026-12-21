@@ -34,7 +34,12 @@ def test_sessions_endpoint(client):
             "has_audio": True,
             "has_analysis": True,
             "record_id": "take-1",
-            "method_versions": {"f0": "1", "formant_dispersion": "1", "pitch_expressiveness": "1"},
+            "method_versions": {
+                "f0": "1",
+                "formant_dispersion": "1",
+                "resonance_scale": "1",
+                "pitch_expressiveness": "1",
+            },
         }
     ]
     # The current target bands accompany the list for the Progress trend.
@@ -85,7 +90,18 @@ def test_sessions_endpoint_includes_methods_with_denormalized_headlines(client):
         filename="voice.wav",
         result={
             "analysis": {
-                "pitch": {"median": 187.5},
+                "pitch": {"median": 187.5, "iqr_hz": 24},
+                "metric_evidence": {
+                    "pitch": {"confidence": "low", "reasons": ["low_snr", "clipping_detected"]}
+                },
+                "sibilants": {"center_of_gravity_hz": 5900, "total_duration_s": 0.31},
+                "audio_info": {
+                    "sample_rate": 16000,
+                    "setup_fingerprint": "a" * 32,
+                    "file_path": "voice.wav",
+                    "effective_bandwidth_hz": 3400,
+                },
+                "resonance_scale": {"voiced_s": 8},
                 "analysis_method_version": {"formants.formant_dispersion_hz": "2"},
             },
             "metrics": [
@@ -106,6 +122,16 @@ def test_sessions_endpoint_includes_methods_with_denormalized_headlines(client):
     assert item["label"] == "voice.wav"
     assert item["filename"] == "voice.wav"
     assert item["duration_seconds"] == 12.5
+    assert item["audio_info"] == {
+        "sample_rate": 16000,
+        "setup_fingerprint": "a" * 32,
+        "effective_bandwidth_hz": 3400,
+    }
+    assert item["resonance_scale_voiced_s"] == 8
+    assert item["pitch_iqr_hz"] == 24
+    assert item["pitch_confidence"] == "low"
+    assert item["sibilant_cog_hz"] == 5900
+    assert item["sibilant_duration_s"] == 0.31
     assert item["headlines"] == {
         "f0": 187.5,
         "formant_dispersion": 1180.0,
@@ -115,6 +141,7 @@ def test_sessions_endpoint_includes_methods_with_denormalized_headlines(client):
     assert item["method_versions"] == {
         "f0": "1",
         "formant_dispersion": "2",
+        "resonance_scale": "1",
         "pitch_expressiveness": "1",
     }
 

@@ -26,13 +26,12 @@ from pathlib import Path
 from types import MappingProxyType
 from typing import Annotated, ClassVar, Literal, get_args
 
-from annotated_types import MaxLen
+from annotated_types import MaxLen, MinLen
 from platformdirs import user_config_dir
 
-from vocal_analyzer.storage.atomic import (
-    atomic_write_text,
-)
+from vocal_analyzer.models.profiles import builtin_goal_profiles
 from vocal_analyzer.storage.paths import config_dir_override
+from vocal_analyzer.storage.preferences import read_preferences, write_preferences
 from vocal_analyzer.web.layout_types import DISPLAY_SURFACES, LAYOUT_SURFACES, LayoutBlock
 from vocal_analyzer.web.ui_catalog import sanitize_layout
 
@@ -41,6 +40,7 @@ logger = logging.getLogger(__name__)
 CONFIG_APP_NAME = "vocal-analyzer"
 PREFERENCES_FILENAME = "preferences.json"
 SCHEMA_VERSION = 2
+RecordingId = Annotated[str, MinLen(1), MaxLen(160)]
 
 # Display-preference vocabularies. Kept here (not in the DTO) so the store is
 # self-validating regardless of which entry point writes it. The Literal types
@@ -202,8 +202,12 @@ class Preferences:
         default_factory=lambda: MappingProxyType({})
     )
     reading_passage: ReadingPassage = DEFAULT_READING_PASSAGE
+    reference_recordings: Mapping[str, RecordingId] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
+        object.__setattr__(
+            self, "reference_recordings", MappingProxyType(dict(self.reference_recordings))
+        )
         if not isinstance(self.target_overrides, MappingProxyType):
             object.__setattr__(
                 self, "target_overrides", MappingProxyType(dict(self.target_overrides))
@@ -232,6 +236,7 @@ class Preferences:
                 for surface, blocks in self.layout.items()
             },
             "display": self.display.to_dict(),
+            "reference_recordings": dict(self.reference_recordings),
             "reading_passage": {
                 "mode": self.reading_passage.mode,
                 "text": self.reading_passage.text,
@@ -395,6 +400,7 @@ def preferences_from_dict(data: dict[str, object]) -> Preferences:
     """Build a Preferences from a raw (already JSON-parsed) document."""
     migrated = _migrate(dict(data))
     parsed_layout = _parse_layout(migrated.get("layout"))
+    references = migrated.get("reference_recordings")
     return Preferences(
         schema_version=SCHEMA_VERSION,
         target_overrides=_parse_target_overrides(migrated.get("target_overrides")),
@@ -402,24 +408,20 @@ def preferences_from_dict(data: dict[str, object]) -> Preferences:
         display=_parse_display(migrated.get("display")),
         surface_display=_parse_surface_display(migrated.get("surface_display")),
         reading_passage=_parse_reading_passage(migrated.get("reading_passage")),
+        reference_recordings={
+            key: recording
+            for key, recording in (references.items() if isinstance(references, dict) else ())
+            if key in builtin_goal_profiles()
+            and isinstance(recording, str)
+            and 0 < len(recording) <= 160
+        },
     )
 
 
 def load_preferences(path: Path | None = None) -> Preferences:
     """Load preferences, returning defaults on a missing or malformed file."""
-    prefs_path = path or get_preferences_path()
-    if not prefs_path.exists():
-        return Preferences()
-    try:
-        with prefs_path.open("r", encoding="utf-8") as handle:
-            data = json.load(handle)
-    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
-        logger.warning("Failed to read preferences file %s (%s); using defaults.", prefs_path, exc)
-        return Preferences()
-    if not isinstance(data, dict):
-        logger.warning("Preferences file %s is not an object; using defaults.", prefs_path)
-        return Preferences()
-    return preferences_from_dict(data)
+    data = read_preferences(path or get_preferences_path())
+    return Preferences() if data is None else preferences_from_dict(data)
 
 
 def preferences_etag(prefs: Preferences) -> str:
@@ -436,19 +438,13 @@ class PreferencesConflictError(Exception):
     """A conditional write named an entity tag that no longer matches the stored preferences."""
 
 
-def save_preferences(prefs: Preferences, path: Path | None = None) -> Path:
-    """Persist preferences as pretty JSON, creating parent dirs as needed."""
-    prefs_path = path or get_preferences_path()
-    # Crash-safe: a kill or full disk mid-save leaves the previous
-    # preferences.json readable rather than a truncated, unparsable file.
-    atomic_write_text(
-        prefs_path,
-        json.dumps(prefs.to_dict(), indent=2, sort_keys=True) + "\n",
+def save_preferences(
+    prefs: Preferences, path: Path | None = None, *, replace_unparseable: bool = False
+) -> Path:
+    """Persist preferences, preserving a malformed original when replacing it after a patch."""
+    return write_preferences(
+        path or get_preferences_path(), prefs.to_dict(), replace_unparseable=replace_unparseable
     )
-    return prefs_path
-
-
-# The SurfaceDisplayPrefs fields a per-field surface_display patch may name.
 
 
 __all__ = [

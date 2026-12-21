@@ -3,7 +3,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert';
 import { readFileSync } from 'node:fs';
-import { jsonResponse } from './boot-fetch.mjs';
+import { defaultBootBodies, jsonResponse } from './boot-fetch.mjs';
 import { sessionPayload } from './studio_app_fixture.mjs';
 
 import {
@@ -71,6 +71,25 @@ export async function compareReadingPassages() {
   records[0].context = context;
   await setHash(window, 'recordings/s2/vs/s1');
   assert.strictEqual(doc.querySelector('#studio-compare h1')?.textContent, 'Compare s2 and s1');
+
+  records[0].context = null;
+  server.handlers.push((method, path) => {
+    if (path === '/api/v1/preferences')
+      return jsonResponse({
+        ...defaultBootBodies().preferences,
+        reference_recordings: { feminine_reference: 's1' },
+      });
+  });
+  const reading = await boot(server, {}, 'recordings/s2');
+  const buttons = reading.doc.querySelectorAll('.va-reading__actions button');
+  [...buttons].find((b) => b.textContent === 'Compare').click();
+  await drain();
+  assert.strictEqual(reading.window.location.hash, '#recordings');
+  assert.match(reading.doc.body.textContent, /Reading passages differ/);
+  assert.strictEqual(
+    libRow(reading.doc, 's2').querySelector('.va-row__main').getAttribute('aria-checked'),
+    'true'
+  );
 }
 
 // Select mode's Compare, with two rows selected, deep-links to #recordings/<a>/vs/<b>; the route opens

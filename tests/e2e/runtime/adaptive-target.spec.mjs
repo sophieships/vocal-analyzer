@@ -1,6 +1,5 @@
 // The golden run of cents scoring and the adaptive pitch target (../adaptive-target.mjs) in the
-// browser release, whose live and saved analysis and exercise library run in the real acoustic
-// runtime, on a 390 px phone at 200% text and at desktop width. The two runs use profiles of their
+// browser release, on a 390 px phone at 200% text and at desktop width. The two runs use profiles of their
 // own and run side by side. The golden scenario runs in Chromium; the engines share its decision
 // code.
 import { readFile } from 'node:fs/promises';
@@ -8,7 +7,6 @@ import { expect, skipFirstRun, test } from '../fixtures.mjs';
 import { RUNS, adaptiveTargetRun, backupBody, press } from '../adaptive-target.mjs';
 import { fakeMicrophone, toneMicrophone } from '../browsers.mjs';
 import { restoreBackup, openSettingsSection, skipWithoutFileSystem } from '../seed.mjs';
-import { runtimePackage } from './studio.mjs';
 
 test.use({ launchOptions: fakeMicrophone() });
 test.describe.configure({ mode: 'parallel' });
@@ -52,14 +50,7 @@ async function newProfile(browser, run) {
 const browserMode = (browser, run) => ({
   origin,
   stored,
-  // With saved recordings the exercise list comes from the analyzer, and no take has been saved
-  // yet to download it, so the analyzer is installed from Settings before the restore.
   async seedHistory(page, file) {
-    await page.goto(`${origin}#settings`);
-    await openSettingsSection(page, 'Analyzer', pressRow(page));
-    const runtime = runtimePackage(page);
-    await press(page, runtime.getByRole('button', { name: 'Install', exact: true }));
-    await expect(runtime.getByRole('status')).toHaveText(/^Installed\. /, { timeout: 240_000 });
     await restoreBackup(page, origin, file, pressRow(page));
   },
   // The export of this profile, imported into a new one.

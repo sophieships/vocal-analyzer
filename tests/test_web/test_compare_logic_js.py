@@ -92,6 +92,60 @@ assert.deepStrictEqual(
   spaced.dispersion, [[0, 1000], [0.1, 1000], [0.2, 1000]], 'the F1-F3 lane smooths the series'
 );
 
+// ── compareResonanceScale: voiced-duration MDC95 floor ───────────────────────
+const makeScaleSide = (scale, voiced_s, version = '2') => ({
+  audio_info: { sample_rate: 16000, setup_fingerprint: 'a'.repeat(32) },
+  headlines: { resonance_scale: scale },
+  method_versions: { resonance_scale: version },
+  metrics: [{ key: 'resonance_scale', extras: voiced_s == null ? {} : { voiced_s } }],
+});
+const shortNoise = C.compareResonanceScale(makeScaleSide(1.0, 7.6), makeScaleSide(1.03, 7.6));
+assert.strictEqual(shortNoise.steady, true, '3% shift at 7.6 s voiced is below 6.12% MDC95');
+assert.ok(Math.abs(shortNoise.mdc95Pct - 6.12) < 1e-6);
+
+const shortReal = C.compareResonanceScale(makeScaleSide(1.0, 7.6), makeScaleSide(1.07, 7.6));
+assert.strictEqual(shortReal.steady, false, '7% shift at 7.6 s voiced exceeds 6.12% MDC95');
+
+const longNoise = C.compareResonanceScale(makeScaleSide(1.0, 33.0), makeScaleSide(1.03, 35.0));
+assert.strictEqual(longNoise.steady, true, '3% shift at >=32.31 s voiced is below 3.21% MDC95');
+assert.ok(Math.abs(longNoise.mdc95Pct - 3.21) < 1e-6);
+
+const longReal = C.compareResonanceScale(makeScaleSide(1.0, 33), makeScaleSide(1.04, 35));
+assert.strictEqual(longReal.steady, false, '4% shift exceeds the long recording threshold');
+
+const mixedLen = C.compareResonanceScale(makeScaleSide(1.0, 7.6), makeScaleSide(1.04, 35.0));
+assert.strictEqual(mixedLen.steady, true, 'uses shorter voiced duration floor');
+
+const unknownLen = C.compareResonanceScale(makeScaleSide(1.0, null), makeScaleSide(1.04, 35.0));
+assert.strictEqual(unknownLen.steady, true, 'missing voiced_s uses conservative 6.12% floor');
+
+const midPoint = C.compareResonanceScale(makeScaleSide(1.0, 15.46), makeScaleSide(1.04, 15.46));
+assert.strictEqual(midPoint.steady, true, '4% shift at 15.46 s voiced is below 4.2% MDC95');
+assert.ok(Math.abs(midPoint.mdc95Pct - 4.2) < 1e-6);
+
+const a = { sample_rate: 15999, effective_bandwidth_hz: 4000, noise_floor_dbfs: -50,
+  estimated_snr_db: 25, setup_fingerprint: 'a'.repeat(32) };
+const b = { sample_rate: 16000, effective_bandwidth_hz: 4001, noise_floor_dbfs: -65,
+  estimated_snr_db: 40, setup_fingerprint: 'b'.repeat(32) };
+for (const [left, right] of [[a,b], [b,a]]) {
+  assert.deepStrictEqual(C.captureMismatches(left, right), [
+    'setup_fingerprint_mismatch', 'sample_rate_mismatch', 'effective_bandwidth_mismatch',
+    'noise_floor_mismatch', 'snr_mismatch',
+  ]);
+}
+assert.deepStrictEqual(C.captureMismatches(b, {sample_rate: 31999, noise_floor_dbfs: -51,
+  estimated_snr_db: 26, effective_bandwidth_hz: 8000}), []);
+assert.deepStrictEqual(C.captureMismatches(undefined, b), []);
+for (const missing of [undefined, { sample_rate: 16000 }, { ...b, setup_fingerprint: null }]) {
+  const known = makeScaleSide(1, 30);
+  const other = { ...makeScaleSide(1.05, 30), audio_info: missing };
+  for (const [left, right] of [[known, other], [other, known], [other, other]]) {
+    const withheld = C.compareResonanceScale(left, right);
+    assert.strictEqual(withheld.deltaPct, null);
+    assert.strictEqual(withheld.steady, false);
+  }
+}
+
 console.log('OK');
 """
 

@@ -261,8 +261,8 @@ def test_practice_guided_session_enters_from_the_entry_button(
     assert '<span class="va-session-header__caption">0 of 3 done</span>' in dom
     assert '<p class="va-caption">Warmup, 2 min</p>' in dom, "the stage's kind and length missing"
     assert '<h2 class="va-exercise-picker__title">Warmup, straw hum</h2>' in dom, "stage not armed"
-    assert "Higher pitch: A starter session" in dom, "plan title missing"
-    assert "raising pitch toward your band" in dom, "plan rationale missing"
+    assert "Higher pitch: Practice raising pitch smoothly." in dom
+    assert "The opening hum uses the default anchor." in dom
 
 
 def test_practice_carryover_stage_forces_blind_over_saved_guide(

@@ -3,7 +3,13 @@
 // tone (playTone in browsers.mjs).
 import { expect, test } from './fixtures.mjs';
 import { fakeMicrophone, playTone } from './browsers.mjs';
-import { assembleRelease, chooseTakeSetting, site, startPracticeTake } from './releases.mjs';
+import {
+  assembleRelease,
+  chooseFeminineReference,
+  chooseTakeSetting,
+  site,
+  startPracticeTake,
+} from './releases.mjs';
 import { skipWithoutFileSystem } from './seed.mjs';
 
 test.use({ launchOptions: fakeMicrophone() });
@@ -74,4 +80,40 @@ test('in Glance, holding Space peeks at the number and releasing it hides it aga
   await expect(stop).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('region', { name: 'Take recap' })).toBeVisible();
+});
+
+test('Glance keeps the pitch warning and the whole contrast plot visible when switching to B', async ({
+  page,
+}) => {
+  await skipWithoutFileSystem(page, server.url);
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.goto(server.url + '#practice');
+  await chooseFeminineReference(page);
+  await page.evaluate(() => {
+    window.e2eTone = [[140, 1]];
+  });
+  await page
+    .getByRole('combobox', { name: 'Exercise', exact: true })
+    .selectOption('resonance-contrast');
+  await chooseTakeSetting(page, 'Feedback', 'Glance');
+  await page.getByRole('button', { name: 'Start', exact: true }).click();
+  await page.mouse.move(1, 1);
+  const zone = page.locator('#practice-view .gauge-zone');
+  const warning = zone.locator('.va-guardrail-space');
+  await expect(warning.getByText('Pitch outside your band')).toBeVisible();
+  await expect(zone.locator('.va-gauge__readout')).toBeHidden();
+  await expect(warning).toHaveCSS('filter', 'none');
+  await expect(warning).toHaveCSS('opacity', '1');
+  const plot = zone.locator('.lg-plot');
+  await expect(plot).toBeInViewport({ ratio: 1 });
+  const next = page.getByRole('button', { name: 'Switch to B' });
+  await next.focus();
+  await page.keyboard.down('Enter');
+  await expect(page.getByText('B · Brighter', { exact: false })).toBeFocused();
+  await page.keyboard.down('Enter');
+  await page.keyboard.up('Enter');
+  const stop = transport(page).getByRole('button', { name: 'Stop', exact: true });
+  await expect(stop).toBeVisible();
+  await expect(plot).toBeInViewport({ ratio: 1 });
+  await stop.click();
 });

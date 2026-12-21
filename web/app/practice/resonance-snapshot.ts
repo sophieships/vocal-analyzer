@@ -13,8 +13,16 @@ import { live_resonance_estimator } from '../application/catalog.json';
 import { button } from '../components/button';
 import { prefs as P } from '../prefs';
 import { dateLabel } from '../recordings-format';
+import { openVowelSnapshot } from '../application/bootstrap';
+import type {
+  SnapshotCalibrationSummary,
+  SnapshotMatchReading,
+  SnapshotReply,
+} from '../application/vowel-snapshot';
+import { createVowelSnapshotEngine } from '../resonance-snapshot-engine';
 import { setControlLocked } from '../shared/control-lock';
 import { el, setText } from '../shared/dom-helpers';
+import { createMachine } from '../shared/machine';
 import { currentChain } from './chain-position';
 import {
   announcement,
@@ -31,8 +39,106 @@ import {
 import { registerPracticeModule } from './registry';
 import type { Gauge, PracticeState } from './types';
 import { takeKind, takeLive } from './take-machine';
+import {
+  formatCalibrationProgress,
+  formatScaleReadout,
+  formatVowelBaselineCaption,
+  formatVowelShiftReadout,
+  medianShift,
+  recentShifts,
+} from './vowel-snapshot-logic';
+
+const vowelError = {
+  unavailable: 'Vowel snapshot is unavailable in this browser.',
+  restarted: 'The analyzer restarted. Calibrate your vowel again.',
+  insufficient: 'Not enough voiced frames to calibrate — hold the vowel for about 1 second.',
+  rate_changed: 'Microphone changed — recalibrate vowel baseline.',
+};
+
+let vowelEngine: ReturnType<typeof createVowelSnapshotEngine>;
+
+type VowelState =
+  | { kind: 'idle' }
+  | { kind: 'calibrating' | 'locking'; id: string; frames: number; task: Task }
+  | {
+      kind: 'locked';
+      id: string;
+      summary: SnapshotCalibrationSummary;
+      task: Task;
+      latest: SnapshotMatchReading | null;
+      recent: readonly number[];
+    }
+  | { kind: 'error'; message: string };
+
+type VowelEvent =
+  | SnapshotReply
+  | { type: 'start_calibration'; id: string; task: Task }
+  | { type: 'lock' }
+  | { type: 'reset_take' }
+  | { type: 'clear' };
+
+const vowelMachine = createMachine<VowelState, VowelEvent>({
+  initial: { kind: 'idle' },
+  step(current, event) {
+    switch (event.type) {
+      case 'start_calibration':
+        return { kind: 'calibrating', frames: 0, id: event.id, task: event.task };
+      case 'progress':
+        return current.kind === 'calibrating' ? { ...current, frames: event.frames } : current;
+      case 'lock':
+        return current.kind === 'calibrating' ? { ...current, kind: 'locking' } : current;
+      case 'locked':
+        if (current.kind !== 'locking') return current;
+        return {
+          kind: 'locked',
+          id: current.id,
+          summary: event.summary,
+          task: current.task,
+          latest: null,
+          recent: [],
+        };
+      case 'error':
+        return { kind: 'error', message: vowelError[event.reason] };
+      case 'match': {
+        if (current.kind !== 'locked' || !event.reading) return current;
+        const recent = recentShifts(current.recent, event.reading);
+        return { ...current, latest: event.reading, recent };
+      }
+      case 'gap':
+      case 'reset_take':
+        if (current.kind === 'locked')
+          return current.latest ? { ...current, latest: null, recent: [] } : current;
+        if (event.type === 'reset_take' && 'id' in current) return { kind: 'idle' };
+        return current;
+      case 'clear':
+        return { kind: 'idle' };
+      default: {
+        const unhandled: never = event;
+        return unhandled;
+      }
+    }
+  },
+  scopes: (s) => ('id' in s ? [s.id] : []),
+  enter(s, _scope, { signal, dispatch }) {
+    if (!('id' in s)) return;
+    vowelEngine = createVowelSnapshotEngine(openVowelSnapshot, signal, (reply) => {
+      if (reply.type !== 'error' && takeKind(state) !== 'running') return;
+      if ('take' in reply && (reply.take !== state.take?.record_id || !sameTask(s.task, task())))
+        return;
+      dispatch(reply);
+      if (reply.type === 'locked')
+        announcer.textContent = formatVowelBaselineCaption(reply.summary, s.task, task());
+      if (reply.type === 'error') announcer.textContent = vowelError[reply.reason];
+      if (reply.type === 'locked' || reply.type === 'error') sync();
+    });
+  },
+});
+vowelMachine.subscribe((s) => {
+  if (!('id' in s)) vowelEngine = undefined;
+});
 
 let state: PracticeState;
+let mainEl: HTMLElement | null = null;
 let reference: Reference = { source: 'none' };
 let records: readonly SavedTake[] = [];
 let gauge: Gauge | null = null;
@@ -41,6 +147,7 @@ let cached: {
   key: string;
   choices: ReturnType<typeof pinChoices>;
 } | null = null;
+
 const control = (label: string, onPress: () => void) =>
   button({ label, kind: 'secondary', dense: true, onPress });
 const takeBtn = control('Snapshot', () => setReference(live()));
@@ -51,6 +158,9 @@ const exploreBtn = control('Pin another take (exploration)', () =>
 const clearBtn = control('Clear', () =>
   setReference(reference.source === 'none' ? null : { source: 'none' })
 );
+const calibrateBtn = control('Calibrate vowel', () => toggleVowelCalibration());
+const clearVowelBtn = control('Clear vowel', () => clearVowelBaseline());
+const liveReadoutText = el('p', { class: 'va-snapshot__live' });
 const captionText = el('p', { class: 'va-snapshot__caption' });
 const reasonText = el('p', { class: 'va-snapshot__reason' });
 const announcer = el('p', { class: 'va-visually-hidden', attrs: { 'aria-live': 'polite' } });
@@ -58,7 +168,11 @@ const announcer = el('p', { class: 'va-visually-hidden', attrs: { 'aria-live': '
 export const resonanceMarkPanel = el('div', {
   class: 'va-snapshot',
   children: [
-    el('div', { class: 'va-snapshot__actions', children: [takeBtn, pinBtn, exploreBtn, clearBtn] }),
+    liveReadoutText,
+    el('div', {
+      class: 'va-snapshot__actions',
+      children: [calibrateBtn, clearVowelBtn, takeBtn, pinBtn, exploreBtn, clearBtn],
+    }),
     captionText,
     reasonText,
     announcer,
@@ -107,6 +221,26 @@ function pinned(source: 'saved' | 'exploration'): Reference | null {
   );
 }
 
+function toggleVowelCalibration() {
+  if (takeKind(state) !== 'running') return;
+  const current = vowelMachine.get();
+  if (current.kind === 'locking') return;
+  if (current.kind === 'calibrating') {
+    vowelMachine.dispatch({ type: 'lock' });
+    vowelEngine?.finishCalibration();
+  } else {
+    announcer.textContent = 'Calibrating vowel baseline. Hold your vowel and glide gently.';
+    vowelMachine.dispatch({ type: 'start_calibration', id: crypto.randomUUID(), task: task() });
+  }
+  sync();
+}
+
+function clearVowelBaseline() {
+  vowelMachine.dispatch({ type: 'clear' });
+  announcer.textContent = 'Vowel baseline cleared';
+  sync();
+}
+
 function setReference(next: Reference | null) {
   if (!next || !gauge) return;
   reference = next;
@@ -116,28 +250,68 @@ function setReference(next: Reference | null) {
 
 function sync() {
   if (!gauge) return;
-  gauge.view.setReference(mark(reference, live_resonance_estimator));
-  setText(captionText, caption(reference, gauge.format));
+  const running = takeLive(state);
+  const vowel = vowelMachine.get();
+  const vowelActive = 'id' in vowel;
+  const nowTask = task();
+  const feedbackMode = mainEl?.getAttribute('data-fb');
+  const hideLiveNumbers = running && (feedbackMode === 'blind' || feedbackMode === 'glance');
+  gauge.view.setReference(
+    state.exercisesById[state.exercise]?.guardrail ? { variant: 'none' } : mark(reference)
+  );
+  const collecting = vowel.kind === 'calibrating' || vowel.kind === 'locking';
+  setText(calibrateBtn, collecting ? 'Lock vowel baseline' : 'Calibrate vowel');
+
+  if (hideLiveNumbers) {
+    setText(
+      liveReadoutText,
+      feedbackMode === 'blind'
+        ? 'Live resonance hidden in Blind mode.'
+        : 'Live resonance hidden in Glance mode.'
+    );
+  } else if (collecting) {
+    setText(liveReadoutText, formatCalibrationProgress(vowel.frames));
+  } else if (vowel.kind === 'locked') {
+    setText(
+      liveReadoutText,
+      sameTask(vowel.task, nowTask)
+        ? formatVowelShiftReadout(medianShift(vowel.recent), vowel.latest)
+        : 'Task changed — recalibrate for this vowel.'
+    );
+  } else if (running) {
+    setText(liveReadoutText, formatScaleReadout(state.live?.resonanceScale));
+  } else {
+    setText(liveReadoutText, '');
+  }
+
+  const markCaption = caption(reference, gauge.format, live_resonance_estimator);
+  const baseline =
+    vowel.kind === 'locked' ? formatVowelBaselineCaption(vowel.summary, vowel.task, nowTask) : '';
+  setText(captionText, [markCaption, baseline].filter(Boolean).join(' '));
+
   const { matched, other, reason } = choices();
   // sync runs on every live repaint, so each property is written only when it changes.
   (
     [
-      [takeBtn, !live()],
-      [pinBtn, !matched],
-      [exploreBtn, !other],
+      [calibrateBtn, takeKind(state) !== 'running' || hideLiveNumbers || vowel.kind === 'locking'],
+      [clearVowelBtn, !vowelActive],
+      [takeBtn, hideLiveNumbers || !live()],
+      [pinBtn, !matched || vowelActive],
+      [exploreBtn, !other || vowelActive],
       [clearBtn, reference.source === 'none'],
     ] as const
   ).forEach(([node, off]) => {
     setControlLocked(node, off);
   });
-  setText(reasonText, reason);
+  setText(reasonText, vowel.kind === 'error' ? vowel.message : vowelActive ? '' : reason);
 }
 
 registerPracticeModule({
   id: 'resonance-snapshot',
   feature: 'The live snapshot reference',
-  build(_slots, practiceState) {
+  build(slots, practiceState) {
     state = practiceState;
+    mainEl = slots.main;
     P.subscribe(() => sync());
   },
   onGaugeBuilt(built, def) {
@@ -152,14 +326,26 @@ registerPracticeModule({
   // A pin of the task the take starts on names the take's reference; the take context freezes it.
   takeContext: () => ({
     snapshot_source_record_id:
-      reference.source === 'saved' && sameTask(reference.task, task()) ? reference.recordId : null,
+      !state.takeDefinition?.guardrail &&
+      reference.source === 'saved' &&
+      sameTask(reference.task, task())
+        ? reference.recordId
+        : null,
   }),
-  onTakeStart: () => sync(),
+  onPcm(samples, sampleRateHz) {
+    const vowel = vowelMachine.get();
+    if (takeKind(state) !== 'running') return;
+    if (!state.take || (vowel.kind !== 'calibrating' && vowel.kind !== 'locked')) return;
+    if (sameTask(vowel.task, task()))
+      vowelEngine?.feedPcm(samples, sampleRateHz, state.take.record_id);
+    else vowelEngine?.skipPcm();
+  },
   onRenderLive: () => sync(),
   onExerciseChange: () => sync(),
   onTransportSync: () => {
     // Stop empties the announcement until the take is rated or skipped (U1-03).
     if (takeKind(state) === 'stopping') announcer.textContent = '';
+    if (takeKind(state) !== 'running') vowelMachine.dispatch({ type: 'reset_take' });
     sync();
   },
   onReset: () => sync(),

@@ -53,7 +53,7 @@ reports how often that happens and what a rule withholding such a reading would 
 engine withholds a scale whose curve has a margin under 0.3
 (`competing_scale_minimum`). The local minima, the competitor, the depth and the margin are
 defined in [docs/design/resonance-scale.md](../docs/design/resonance-scale.md)
-(`engine/resonance_scale_curve.py`); the competitor's scale is kept per condition in
+(`benchmarks/resonance_scale/curve.py`); the competitor's scale is kept per condition in
 `checks.json` under `curves`, with the margin and depth.
 
 - **Stored curve**: each cached reading keeps the cost summed over its frames in 32-bit floats,

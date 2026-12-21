@@ -6,6 +6,9 @@
 //! position across calls, so decimating a stream chunk by chunk yields the same samples
 //! as decimating it whole.
 
+mod saved;
+pub(crate) use saved::{SavedSignal, kaiser_sinc};
+
 use crate::InvalidArgument;
 use crate::numeric::{blackman, sinc, sum};
 
@@ -39,6 +42,9 @@ struct Resampler {
 }
 
 impl StreamingDecimator {
+    /// # Errors
+    /// Both rates must be positive. The filter needs at least three taps
+    /// and must fit in an addressable array.
     pub fn new(
         source_rate_hz: u32,
         target_rate_hz: u32,
@@ -51,19 +57,23 @@ impl StreamingDecimator {
             return Err(InvalidArgument("num_taps must be at least 3"));
         }
         let target_rate_hz = target_rate_hz.min(source_rate_hz);
-        let resampler = (target_rate_hz != source_rate_hz).then(|| {
+        let resampler = if target_rate_hz == source_rate_hz {
+            None
+        } else {
             // Force an odd length for a symmetric (linear-phase) filter.
             let num_taps = num_taps | 1;
+            std::alloc::Layout::array::<f64>(num_taps)
+                .map_err(|_| InvalidArgument("num_taps exceeds addressable memory"))?;
             let cutoff_norm =
                 PASSBAND_FRACTION * f64::from(target_rate_hz) / f64::from(source_rate_hz);
-            Resampler {
+            Some(Resampler {
                 step: f64::from(source_rate_hz) / f64::from(target_rate_hz),
                 taps: design_lowpass(num_taps, cutoff_norm),
                 fir_tail: vec![0.0; num_taps - 1],
                 carry: Vec::new(),
                 pos: 0.0,
-            }
-        });
+            })
+        };
         Ok(Self {
             source_rate_hz,
             target_rate_hz,
@@ -83,6 +93,14 @@ impl StreamingDecimator {
         self.resampler.is_none()
     }
 
+    pub(crate) fn reset(&mut self) {
+        if let Some(resampler) = &mut self.resampler {
+            resampler.fir_tail.fill(0.0);
+            resampler.carry.clear();
+            resampler.pos = 0.0;
+        }
+    }
+
     /// Decimate one input chunk, continuing seamlessly from the last call.
     pub fn process(&mut self, samples: &[f64]) -> Vec<f32> {
         match &mut self.resampler {
@@ -97,37 +115,18 @@ impl Resampler {
         if samples.is_empty() {
             return Vec::new();
         }
-        let filtered = self.filter(samples);
-
-        // Linear-interpolation resample with a carried fractional read head. For integer
-        // ratios (48 kHz to 16 kHz, step 3) every fraction is zero.
         let mut stream = std::mem::take(&mut self.carry);
-        stream.extend_from_slice(&filtered);
-        let limit = stream.len() - 1;
-        // Read-head positions pos, pos + step, (pos + step) + step, ...: each is the
-        // previous one plus one step, as NumPy's add.accumulate computes them. The first
-        // position whose integer part reaches `limit` is carried to the next chunk.
-        let position_count = ((limit as f64 - self.pos) / self.step).ceil() as usize + 2;
-        let mut positions = Vec::with_capacity(position_count);
-        let mut position = self.pos;
-        positions.push(position);
-        for _ in 1..position_count {
-            position += self.step;
-            positions.push(position);
+        self.filter(samples, &mut stream);
+
+        // Accumulate the step in order to match NumPy. Interpolation needs two
+        // samples even at an integer position, so retain a lone left sample.
+        let mut next = self.pos;
+        let mut outputs = Vec::with_capacity((stream.len() as f64 / self.step).ceil() as usize);
+        while let Some(&[left, right, ..]) = stream.get(next as usize..) {
+            let fraction = next - (next as usize) as f64;
+            outputs.push((left * (1.0 - fraction) + right * fraction) as f32);
+            next += self.step;
         }
-        let count = positions
-            .iter()
-            .position(|position| position.floor() >= limit as f64)
-            .unwrap_or(position_count);
-        let outputs = positions[..count]
-            .iter()
-            .map(|&position| {
-                let index = position as usize;
-                let fraction = position - index as f64;
-                (stream[index] * (1.0 - fraction) + stream[index + 1] * fraction) as f32
-            })
-            .collect();
-        let next = positions[count];
         let keep = (next as usize).min(stream.len());
         self.carry = stream.split_off(keep);
         self.pos = next - keep as f64;
@@ -136,22 +135,18 @@ impl Resampler {
 
     /// The anti-alias FIR over the carried tail plus `samples`: NumPy's `valid`
     /// convolution, one output per input sample.
-    fn filter(&mut self, samples: &[f64]) -> Vec<f64> {
+    fn filter(&mut self, samples: &[f64], stream: &mut Vec<f64>) {
         let taps = &self.taps;
         let mut buffered = std::mem::take(&mut self.fir_tail);
         buffered.extend_from_slice(samples);
-        let filtered = buffered
-            .windows(taps.len())
-            .map(|window| {
-                let mut total = 0.0;
-                for (sample, tap) in window.iter().zip(taps.iter().rev()) {
-                    total += sample * tap;
-                }
-                total
-            })
-            .collect();
+        stream.extend(buffered.windows(taps.len()).map(|window| {
+            let mut total = 0.0;
+            for (sample, tap) in window.iter().zip(taps.iter().rev()) {
+                total += sample * tap;
+            }
+            total
+        }));
         self.fir_tail = buffered.split_off(buffered.len() - (taps.len() - 1));
-        filtered
     }
 }
 

@@ -1,11 +1,13 @@
 import { application } from './application/bootstrap';
 import { ApplicationError, type Contracts } from './application/contracts';
-import type { ApplicationOperations } from './application/operations';
 import type { SurfaceDisplayDTO } from './application/generated';
 
 export type Preferences = Contracts['Preferences'];
 export type PreferencesPatch = Contracts['PreferencesPatch'];
-type PreferencesOperations = Pick<ApplicationOperations, 'getPreferences' | 'patchPreferences'>;
+type PreferencesOperations = Pick<
+  typeof application,
+  'getPreferences' | 'patchPreferences' | 'watchRecordingReferences'
+>;
 export interface PrefsStore {
   get(): Preferences | null;
   load(): Promise<Preferences>;
@@ -19,6 +21,7 @@ export function createStore(
 ): PrefsStore {
   const operations = options.operations || {
     getPreferences: () => application.getPreferences(),
+    watchRecordingReferences: application.watchRecordingReferences,
     patchPreferences: (patch: PreferencesPatch) => application.patchPreferences(patch),
   };
   let state: Preferences | null = null;
@@ -119,6 +122,14 @@ export function createStore(
     }
   }
 
+  // A deletion or completed rerun changes the edit revision outside this cache.
+  // Refresh between writes so the next edit uses the revision its form displays.
+  operations.watchRecordingReferences?.(() => {
+    if (!loadPromise && !state) return;
+    writeQueue = writeQueue.then(reload).catch((error: unknown) => {
+      console.warn('The recording references could not be refreshed.', error);
+    });
+  });
   return { load, reload, get: () => state, subscribe, patch };
 }
 

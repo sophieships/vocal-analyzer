@@ -1,15 +1,11 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { starterLibrary } from './browser-application-fixture.ts';
 import test from 'node:test';
 import { boot, drain, plain, storedTake } from './practice-registry-fixture.mjs';
 
-const { exercises } = JSON.parse(
-  readFileSync(new URL('../../web/app/application/catalog.json', import.meta.url))
-);
-
 async function openExercise(t, id) {
   const c = await boot(t);
-  c.bodies.exercises = exercises.feminine_reference;
+  c.bodies.exercises = await starterLibrary();
   await c.activate();
   await c.pick(id);
   return c;

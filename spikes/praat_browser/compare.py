@@ -182,11 +182,14 @@ def compare(native, browser, reference_architecture):
         if actual["status"] != "complete":
             failures.append(f"{fixture}: browser did not complete")
             continue
+        if expected["audio"] != actual["audio"]:
+            failures.append(f"{fixture}: decoded audio differs")
         if expected["settings"] != actual["settings"]:
             failures.append(f"{fixture}: native/browser input settings differ")
             continue
         fixtures[fixture] = {
             "input_settings": expected["settings"],
+            "audio": {"native": expected["audio"], "browser": actual["audio"]},
             "elapsed_seconds": {
                 "native": expected["elapsed_seconds"],
                 "browser": actual["elapsed_seconds"],

@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 
 from benchmarks.resonance_scale.export import artifact_text
-from vocal_analyzer.engine.resonance_scale import templates_from_artifact
+from benchmarks.resonance_scale.reference import templates_from_artifact
 
 PROVENANCE = {"corpus": "made-up speech", "speakers": 2}
 

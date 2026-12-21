@@ -1,20 +1,13 @@
+import { ByteReader, pcmLayout, mp3Layout } from './audio-layout';
+import { prepareAudio } from './audio-decode';
 import { ApplicationError } from './contracts';
 import type { Contracts } from './contracts';
-import { analyzableFile } from './upload-formats';
+import { withoutAudioExtension } from './upload-formats';
+import { BYTES_PER_SAMPLE, WAV_HEADER_BYTES, pcm16, recordingFile } from './wav';
 
-/**
- * The longest recording the browser analyzes, in decoded seconds. Analysis memory grows with the
- * audio's duration, not its file size, and the saved analysis in Pyodide is what this limits:
- * live analysis runs as WebAssembly with flat memory. On an iPhone 13 Pro (6 GB) the
- * saved analysis peaked at 1,666 MB for 120 s and 2,714 MB for 300 s, measured before CPPS was
- * computed in chunks. Chunked CPPS cut the whole-analysis peak in headless Chromium
- * from 1,181 to 777 MB at 120 s and from 2,492 to 1,048 MB at 300 s, so a 300 s analysis on the
- * iPhone is estimated near 1.2 GB, below the 1.7 GB that the earlier 120 s limit accepted on
- * 4 GB iPhones. Live takes stop at this length (the
- * browser's `liveMaxSeconds`), so every take can be analyzed whole, and longer uploads are
- * refused.
- */
-export const ANALYSIS_MAX_SECONDS = 300;
+// Imports may be longer than a live take. Capture also obeys the backup artifact limit.
+export const ANALYSIS_MAX_SECONDS = 1800;
+export const LIVE_MAX_SECONDS = 300;
 
 // A file that rounds to the cap is accepted: MP3 encoders add a few frames of padding.
 const CAP_TOLERANCE_SECONDS = 0.5;
@@ -34,16 +27,96 @@ export function liveLimitMessage(maxSeconds: number): string {
   return `Recording reached the limit of ${durationText(maxSeconds)}.`;
 }
 
-/** Rejects a recording longer than the browser analyzes, before anything is stored. */
-export async function checkAnalysisLength(file: Blob): Promise<void> {
-  const seconds = await audioDurationSeconds(file);
-  if (seconds === null || seconds < ANALYSIS_MAX_SECONDS + CAP_TOLERANCE_SECONDS) return;
-  throw new ApplicationError(
+class AudioTooLong extends ApplicationError {
+  // Keep only the playable prefix while waiting for consent, never the decoded AudioBuffer.
+  prefix?: File;
+}
+
+function checkLength(
+  seconds: number | undefined,
+  fits: boolean,
+  capacity: number | undefined,
+  prefix?: (seconds: number) => File
+) {
+  if (fits && (!seconds || seconds < ANALYSIS_MAX_SECONDS + CAP_TOLERANCE_SECONDS)) return;
+  if (!seconds || !capacity || capacity < 1)
+    throw new ApplicationError('INVALID_AUDIO', 'This recording is too large to back up.');
+  const max = Math.min(ANALYSIS_MAX_SECONDS, Math.floor(capacity));
+  const error = new AudioTooLong(
     'AUDIO_TOO_LONG',
-    `This recording is ${durationText(seconds)} long. The browser analyzes up to ${durationText(ANALYSIS_MAX_SECONDS)} of audio.`,
+    `This recording is ${durationText(seconds)} long. The browser analyzes up to ${durationText(max)} of audio.`,
     undefined,
-    { duration_seconds: seconds, max_seconds: ANALYSIS_MAX_SECONDS }
+    { duration_seconds: seconds, max_seconds: max }
   );
+  error.prefix = prefix?.(max);
+  throw error;
+}
+
+type DecodedAudio = Exclude<Awaited<ReturnType<typeof prepareAudio>>, File>;
+
+function monoWav(file: File, audio: DecodedAudio, seconds?: number) {
+  const { sampleRate, extension } = audio;
+  const samples =
+    seconds === undefined ? audio.samples : audio.samples.subarray(0, seconds * sampleRate);
+  // Requantizing a lossless FLAC to recorder PCM changes even 16-bit input.
+  const lossless = extension === '.flac';
+  // The decoded channel is private. Each two-byte write follows its four-byte
+  // read, so packing the prefix in place never overwrites an unread sample.
+  const data = lossless
+    ? samples
+    : pcm16(samples, new Int16Array(samples.buffer, samples.byteOffset, samples.length));
+  return recordingFile(
+    [data],
+    samples.length,
+    sampleRate,
+    withoutAudioExtension(file.name) + '.wav',
+    lossless ? 'float32' : 'int16'
+  );
+}
+
+/** Check what the backup will store before allocating a converted WAV. */
+export async function analyzableFile(file: File, limit: number): Promise<File> {
+  const checkWav = (
+    frames: number,
+    rate: number,
+    extension: DecodedAudio['extension'],
+    decoded?: DecodedAudio
+  ) => {
+    const width = extension === '.flac' ? Float32Array.BYTES_PER_ELEMENT : BYTES_PER_SAMPLE;
+    const bytes = limit - WAV_HEADER_BYTES;
+    const capacity = bytes / (rate * width);
+    const seconds = frames / rate;
+    // Container timestamps can include encoder padding. Near either limit only
+    // decoded samples can tell us whether a cut is necessary.
+    if (!decoded && extension !== '.flac') {
+      const boundary = Math.min(capacity, ANALYSIS_MAX_SECONDS + CAP_TOLERANCE_SECONDS);
+      if (seconds <= boundary + CAP_TOLERANCE_SECONDS) return;
+    }
+    checkLength(
+      seconds,
+      frames * width <= bytes,
+      capacity,
+      decoded ? (max) => monoWav(file, decoded, max) : undefined
+    );
+  };
+  const audio = await prepareAudio(file, checkWav);
+  if ('samples' in audio) {
+    checkWav(audio.samples.length, audio.sampleRate, audio.extension, audio);
+    return monoWav(file, audio);
+  }
+  const reader = new ByteReader(file);
+  const pcm = await pcmLayout(reader);
+  const mp3 = pcm ? null : await mp3Layout(reader);
+  const seconds = pcm ? pcm.frames / pcm.sampleRate : mp3?.ends.at(-1)?.seconds;
+  const capacity =
+    file.size <= limit
+      ? seconds
+      : pcm
+        ? (limit - (file.size - pcm.frames * pcm.frameBytes) - 1) /
+          (pcm.frameBytes * pcm.sampleRate)
+        : mp3?.ends.filter((e) => e.offset <= limit).at(-1)?.seconds;
+  checkLength(seconds, file.size <= limit, capacity);
+  return file;
 }
 
 /**
@@ -76,266 +149,13 @@ export async function startAnalysisWithinCap(
       ))
     )
       return null;
+    const prefix = error instanceof AudioTooLong ? error.prefix : undefined;
     return application.startAnalysis(
-      await firstSeconds(await analyzableFile(file), maxSeconds),
+      prefix ?? (await firstSeconds(file, maxSeconds)),
       settings,
       file
     );
   }
-}
-
-// Reads byte ranges of a Blob through a 1 MiB window, so walking a long MP3 frame by frame
-// reads the file once instead of once per frame.
-class ByteReader {
-  private start = 0;
-  private window = new Uint8Array(0);
-  constructor(readonly blob: Blob) {}
-  get size() {
-    return this.blob.size;
-  }
-  async bytes(offset: number, length: number): Promise<Uint8Array | null> {
-    if (offset < 0 || offset + length > this.blob.size) return null;
-    if (offset < this.start || offset + length > this.start + this.window.length) {
-      this.start = offset;
-      this.window = new Uint8Array(
-        await this.blob.slice(offset, offset + Math.max(length, 1 << 20)).arrayBuffer()
-      );
-    }
-    return this.window.subarray(offset - this.start, offset - this.start + length);
-  }
-}
-
-const ascii = (bytes: Uint8Array, start = 0, length = bytes.length - start) =>
-  String.fromCharCode(...bytes.subarray(start, start + length));
-
-interface Chunk {
-  id: string;
-  start: number;
-  size: number;
-}
-// RIFF and IFF files are a header followed by chunks: a 4-byte id, a 4-byte size, then the data,
-// padded to an even length. A size that runs past the end (a recorder that never finished
-// writing it) is cut to what the file holds.
-async function chunks(reader: ByteReader, littleEndian: boolean): Promise<Chunk[]> {
-  const found: Chunk[] = [];
-  for (let offset = 12; offset + 8 <= reader.size; ) {
-    const header = (await reader.bytes(offset, 8))!;
-    const declared = new DataView(header.buffer, header.byteOffset, 8).getUint32(4, littleEndian);
-    const size = Math.min(declared, reader.size - offset - 8);
-    found.push({ id: ascii(header, 0, 4), start: offset + 8, size });
-    offset += 8 + size + (size % 2);
-  }
-  return found;
-}
-
-// Where the sample frames are and how long they last, for one uncompressed PCM container.
-interface PcmLayout {
-  kind: 'wav' | 'aiff';
-  chunks: Chunk[];
-  sampleRate: number;
-  frameBytes: number;
-  frames: number;
-  /** Byte offset of the first sample frame inside the sound chunk. */
-  dataOffset: number;
-  soundChunk: Chunk;
-  formatChunk: Chunk;
-}
-
-async function wavLayout(reader: ByteReader): Promise<PcmLayout | null> {
-  const list = await chunks(reader, true);
-  const formatChunk = list.find((chunk) => chunk.id === 'fmt ');
-  const soundChunk = list.find((chunk) => chunk.id === 'data');
-  if (!formatChunk || !soundChunk || formatChunk.size < 16) return null;
-  const format = new DataView((await reader.bytes(formatChunk.start, 16))!.slice().buffer);
-  const sampleRate = format.getUint32(4, true);
-  const frameBytes = format.getUint16(12, true);
-  if (!sampleRate || !frameBytes) return null;
-  return {
-    kind: 'wav',
-    chunks: list,
-    sampleRate,
-    frameBytes,
-    frames: Math.floor(soundChunk.size / frameBytes),
-    dataOffset: 0,
-    soundChunk,
-    formatChunk,
-  };
-}
-
-// AIFF stores the sample rate as an 80-bit IEEE 754 extended float.
-function extended(bytes: Uint8Array): number {
-  const exponent = (((bytes[0] & 0x7f) << 8) | bytes[1]) - 16383;
-  const view = new DataView(bytes.slice().buffer);
-  const mantissa = view.getUint32(2) * 2 ** 32 + view.getUint32(6);
-  return (bytes[0] & 0x80 ? -1 : 1) * mantissa * 2 ** (exponent - 63);
-}
-
-const AIFC_BYTES_PER_SAMPLE: Record<string, number | undefined> = {
-  NONE: 0,
-  sowt: 0,
-  twos: 0,
-  'raw ': 0,
-  fl32: 4,
-  FL32: 4,
-  fl64: 8,
-  FL64: 8,
-};
-
-async function aiffLayout(reader: ByteReader, compressed: boolean): Promise<PcmLayout | null> {
-  const list = await chunks(reader, false);
-  const formatChunk = list.find((chunk) => chunk.id === 'COMM');
-  const soundChunk = list.find((chunk) => chunk.id === 'SSND');
-  if (
-    !formatChunk ||
-    !soundChunk ||
-    formatChunk.size < (compressed ? 22 : 18) ||
-    soundChunk.size < 8
-  )
-    return null;
-  const comm = (await reader.bytes(formatChunk.start, compressed ? 22 : 18))!;
-  const view = new DataView(comm.slice().buffer);
-  const channels = view.getUint16(0);
-  const sampleBits = view.getUint16(6);
-  const sampleRate = extended(comm.subarray(8, 18));
-  // Compressed AIFC data has no fixed frame size, so its duration is not read here.
-  const fixed = compressed ? AIFC_BYTES_PER_SAMPLE[ascii(comm, 18, 4)] : 0;
-  if (fixed === undefined || !channels || !(sampleRate > 0)) return null;
-  const frameBytes = channels * (fixed || Math.ceil(sampleBits / 8));
-  const dataOffset =
-    8 + new DataView((await reader.bytes(soundChunk.start, 4))!.slice().buffer).getUint32(0);
-  const frames = Math.min(
-    view.getUint32(2),
-    Math.floor(Math.max(0, soundChunk.size - dataOffset) / frameBytes)
-  );
-  return {
-    kind: 'aiff',
-    chunks: list,
-    sampleRate,
-    frameBytes,
-    frames,
-    dataOffset,
-    soundChunk,
-    formatChunk,
-  };
-}
-
-async function pcmLayout(reader: ByteReader): Promise<PcmLayout | null> {
-  const head = await reader.bytes(0, 12);
-  if (!head) return null;
-  if (ascii(head, 0, 4) === 'RIFF' && ascii(head, 8, 4) === 'WAVE') return wavLayout(reader);
-  if (ascii(head, 0, 4) === 'FORM' && ['AIFF', 'AIFC'].includes(ascii(head, 8, 4)))
-    return aiffLayout(reader, ascii(head, 8, 4) === 'AIFC');
-  return null;
-}
-
-const MP3_BITRATES_KBPS = {
-  mpeg1: [
-    [],
-    [0, 32, 64, 96, 128, 160, 192, 224, 256, 288, 320, 352, 384, 416, 448],
-    [0, 32, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320, 384],
-    [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320],
-  ],
-  mpeg2: [
-    [],
-    [0, 32, 48, 56, 64, 80, 96, 112, 128, 144, 160, 176, 192, 224, 256],
-    [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160],
-    [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160],
-  ],
-};
-const MP3_SAMPLE_RATES = {
-  3: [44100, 48000, 32000],
-  2: [22050, 24000, 16000],
-  0: [11025, 12000, 8000],
-} as Record<number, number[]>;
-
-interface Mp3Frame {
-  length: number;
-  samples: number;
-  sampleRate: number;
-}
-// Reads one MPEG audio frame header. Free-format bitrates, which carry no frame length, are
-// not read.
-function mp3Frame(header: Uint8Array): Mp3Frame | null {
-  if (header[0] !== 0xff || (header[1] & 0xe0) !== 0xe0) return null;
-  const version = (header[1] >> 3) & 3;
-  const layer = 4 - ((header[1] >> 1) & 3);
-  const bitrateIndex = header[2] >> 4;
-  const rateIndex = (header[2] >> 2) & 3;
-  const padding = (header[2] >> 1) & 1;
-  if (version === 1 || layer === 4 || bitrateIndex === 0 || bitrateIndex === 15 || rateIndex === 3)
-    return null;
-  const mpeg1 = version === 3;
-  const bitrate = MP3_BITRATES_KBPS[mpeg1 ? 'mpeg1' : 'mpeg2'][layer][bitrateIndex] * 1000;
-  const sampleRate = MP3_SAMPLE_RATES[version][rateIndex];
-  if (layer === 1)
-    return {
-      length: (Math.floor((12 * bitrate) / sampleRate) + padding) * 4,
-      samples: 384,
-      sampleRate,
-    };
-  const samples = layer === 3 && !mpeg1 ? 576 : 1152;
-  return {
-    length: Math.floor(((samples / 8) * bitrate) / sampleRate) + padding,
-    samples,
-    sampleRate,
-  };
-}
-
-interface Mp3Layout {
-  /** Byte offset of the first audio frame, after any ID3v2 tag and VBR header frame. */
-  audioStart: number;
-  /** Byte offset where each audio frame ends, and the time at that point. */
-  ends: { offset: number; seconds: number }[];
-  /** The VBR header frame (Xing, Info or VBRI), whose frame count a cut file no longer matches. */
-  vbrHeader: { start: number; end: number } | null;
-}
-
-// Frames are walked from the first header followed by another valid header, so a stray sync
-// word in tag data is not taken for audio. The walk ends at the first byte that is not a frame
-// header (an ID3v1 or APE tag, or trailing data).
-async function mp3Layout(reader: ByteReader): Promise<Mp3Layout | null> {
-  let offset = 0;
-  const head = await reader.bytes(0, 10);
-  if (!head) return null;
-  if (ascii(head, 0, 3) === 'ID3') {
-    offset =
-      10 +
-      (((head[6] & 0x7f) << 21) |
-        ((head[7] & 0x7f) << 14) |
-        ((head[8] & 0x7f) << 7) |
-        (head[9] & 0x7f)) +
-      (head[5] & 0x10 ? 10 : 0);
-  }
-  const searchEnd = Math.min(reader.size, offset + 65536);
-  let first: Mp3Frame | null = null;
-  for (; offset + 4 <= searchEnd; offset++) {
-    const frame = mp3Frame((await reader.bytes(offset, 4))!);
-    const next = frame && (await reader.bytes(offset + frame.length, 4));
-    if (frame && next && mp3Frame(next)) {
-      first = frame;
-      break;
-    }
-  }
-  if (!first) return null;
-  let vbrHeader: Mp3Layout['vbrHeader'] = null;
-  const firstBytes = await reader.bytes(offset, Math.min(first.length, 64));
-  if (firstBytes && ['Xing', 'Info', 'VBRI'].some((tag) => ascii(firstBytes).includes(tag))) {
-    vbrHeader = { start: offset, end: offset + first.length };
-    offset += first.length;
-  }
-  const audioStart = offset;
-  const ends: Mp3Layout['ends'] = [];
-  // Counted in samples: a sum of per-frame seconds drifts from the exact duration.
-  let samples = 0;
-  for (;;) {
-    const header = await reader.bytes(offset, 4);
-    const frame = header && mp3Frame(header);
-    if (!frame || offset + frame.length > reader.size) break;
-    offset += frame.length;
-    samples += frame.samples;
-    ends.push({ offset, seconds: samples / frame.sampleRate });
-  }
-  return ends.length ? { audioStart, ends, vbrHeader } : null;
 }
 
 /**
@@ -359,10 +179,12 @@ function setUint32(bytes: Uint8Array, offset: number, value: number, littleEndia
 }
 
 /**
- * The first `seconds` of a WAV, AIFF or MP3 file in the same format, cut without decoding: whole
- * sample frames for WAV and AIFF, whole MPEG frames for MP3. The other chunks and tags are kept.
+ * Cut WAV, AIFF and MP3 at whole frames with the other chunks and tags kept.
+ * For compressed audio accepted after a header check, encode only the requested prefix.
  */
 export async function firstSeconds(file: File, seconds: number): Promise<File> {
+  const audio = await prepareAudio(file);
+  if ('samples' in audio) return monoWav(file, audio, seconds);
   const reader = new ByteReader(file);
   const name = file.name;
   const pcm = await pcmLayout(reader);

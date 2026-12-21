@@ -1,4 +1,5 @@
-import { ApplicationError, type Contracts, type ErrorInfo } from '../application/contracts';
+import type { Contracts } from '../application/contracts';
+import type { AnalysisFailure } from '../application/job-failure';
 import type { AudioArtifact, TranscriptSource } from '../application/operations';
 import { errorMessage } from '../shared/dom-helpers';
 import type { uploadQueue } from '../upload-queue';
@@ -15,7 +16,6 @@ import { compareArg } from './compare-logic';
  */
 
 type Session = Contracts['Session'];
-type Unopened = 'missing' | 'failed' | 'declined';
 
 export type Reading =
   | { kind: 'library'; closed: boolean }
@@ -25,7 +25,7 @@ export type Reading =
   | { kind: 'open'; id: string; session: Session; audio: 'loading' | 'ready' | 'missing' }
   | { kind: 'reanalyzing'; id: string; session: Session; jobId: string | null }
   | { kind: 'pending'; id: string }
-  | { kind: 'unavailable'; id: string; why: Unopened; error: unknown }
+  | { kind: 'unavailable'; id: string; error: unknown }
   | { kind: 'unanalyzed'; id: string; session: Session }
   | { kind: 'comparing'; a: string; b: string; rerun: { id: string; jobId: string | null } | null };
 
@@ -36,7 +36,7 @@ export type ReadingEvent =
   | { type: 'away' }
   | { type: 'loaded'; session: Session }
   | { type: 'pending' }
-  | { type: 'unopened'; why: Unopened; error: unknown }
+  | { type: 'unopened'; error: unknown }
   | { type: 'audio'; ok: boolean }
   | { type: 'reanalyze'; id: string }
   | { type: 'rerun-started'; jobId: string }
@@ -116,7 +116,7 @@ function step(state: Reading, event: ReadingEvent): Reading {
       return state.kind === 'opening' ? { kind: 'pending', id: state.id } : state;
     case 'unopened':
       return state.kind === 'opening'
-        ? { kind: 'unavailable', id: state.id, why: event.why, error: event.error }
+        ? { kind: 'unavailable', id: state.id, error: event.error }
         : state;
     case 'audio':
       return state.kind === 'open' && state.audio === 'loading'
@@ -224,8 +224,6 @@ function scopes(state: Reading): string[] {
 export interface ReadingHost {
   /** True when `id` is a Practice take still analyzing or failed, once the page adopted its jobs. */
   pending(id: string): Promise<boolean>;
-  /** Asks before the analysis runtime downloads; false when declined, with the stand-in showing it. */
-  agreed(id: string, signal: AbortSignal, again: () => void): Promise<boolean>;
   getSession(id: string): Promise<Session>;
   sessionAudio(id: string): Promise<AudioArtifact>;
   /** The view. `render` draws the reading with its editing open, and both close when `signal` aborts. */
@@ -258,7 +256,7 @@ export interface ReadingHost {
     follow(name: string, verb?: string): HTMLElement;
     step(progress: Pick<Contracts['JobProgress'], 'phase'> | string): void;
     done(node: HTMLElement): void;
-    failed(jobId: string, error: Pick<ErrorInfo, 'code'> | undefined): void;
+    failed(jobId: string, error: AnalysisFailure | undefined): void;
     problem(title: string, caption: string): void;
   };
   name(id: string): string;
@@ -291,7 +289,8 @@ function follow(
       );
     } else if (event.type === 'done') done();
     else if (event.type === 'failed') {
-      host.notices.failed(jobId, entry?.code ? { code: entry.code } : undefined);
+      // Browser job ids are issued only after the audio write commits.
+      host.notices.failed(jobId, entry && { code: entry.code, has_audio: entry.hasJob });
       failed();
     }
   });
@@ -364,18 +363,9 @@ async function opening(host: ReadingHost, id: string, { signal, dispatch }: Effe
       return;
     }
     if (signal.aborted) return;
-    // Download and open, pressed after Not now, opens the recording at its address again.
-    if (!(await host.agreed(id, signal, () => host.navigate('recordings/' + id, true)))) {
-      dispatch({ type: 'unopened', why: 'declined', error: null });
-      return;
-    }
     dispatch({ type: 'loaded', session: await host.getSession(id) });
   } catch (error) {
-    dispatch({
-      type: 'unopened',
-      why: error instanceof ApplicationError && error.status === 404 ? 'missing' : 'failed',
-      error,
-    });
+    dispatch({ type: 'unopened', error });
   }
 }
 
@@ -451,8 +441,7 @@ function enter(host: ReadingHost) {
         host.view.pending(state.id, effects.signal, () => dispatch({ type: 'reload' }));
         return;
       case 'unavailable':
-        if (state.why !== 'declined')
-          host.view.unopened(state.id, state.error, () => dispatch({ type: 'reload' }), close);
+        host.view.unopened(state.id, state.error, () => dispatch({ type: 'reload' }), close);
         return;
       case 'unanalyzed':
         host.view.unanalyzed(state.id, state.session, effects.signal);

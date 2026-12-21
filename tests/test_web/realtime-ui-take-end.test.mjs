@@ -2,7 +2,7 @@
 // finalization limit to Practice, so a save that finishes late still reports its held job.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { microphone } from './realtime-ui-fixture.mjs';
+import { microphone, tick } from './realtime-ui-fixture.mjs';
 
 async function stopped(callbacks) {
   const h = await microphone();
@@ -67,3 +67,66 @@ test('an interruption is reported when the client starts saving the take', async
   h.track.onended?.();
   assert.deepEqual(interruptions, [{ message: 'Live analysis stopped.', cause: 'failure' }]);
 });
+
+test('capture identifies a microphone only by its locally salted setup hash', async () => {
+  const storage = new Map();
+  async function capture(deviceId, sampleRate) {
+    const h = await microphone({ sampleRate });
+    h.track.getSettings = () => ({ deviceId });
+    Object.assign(h.sandbox, {
+      crypto,
+      TextEncoder,
+      localStorage: {
+        getItem: (key) => storage.get(key),
+        setItem: (key, value) => storage.set(key, value),
+      },
+    });
+    const client = h.api.create({});
+    const config = await new Promise((resolve, reject) => {
+      const { startLive } = h.sandbox.__application;
+      h.sandbox.__application.startLive = (start, callback) => {
+        resolve(start);
+        return startLive(start, callback);
+      };
+      client.start().catch(reject);
+    });
+    client.close();
+    assert.ok(!JSON.stringify(config).includes(deviceId));
+    return config.setup_fingerprint;
+  }
+
+  const first = await capture('input-one');
+  assert.match(first, /^[0-9a-f]{32}$/);
+  assert.equal(await capture('input-one', 44100), first);
+  assert.notEqual(await capture('input-two'), first);
+  storage.clear();
+  assert.notEqual(await capture('input-one'), first);
+});
+
+for (const failure of ['rejects', 'hangs']) {
+  test(`recording starts without a fingerprint when device enumeration ${failure}`, async () => {
+    const h = await microphone();
+    h.track.getSettings = () => ({ deviceId: 'default', groupId: 'group' });
+    h.sandbox.crypto = crypto;
+    h.sandbox.navigator.mediaDevices.enumerateDevices = async () => {
+      if (failure === 'rejects') throw new Error('Devices unavailable');
+      return new Promise(() => {});
+    };
+    const client = h.api.create({
+      onStarted: (config) => assert.equal(config.setup_fingerprint, undefined),
+    });
+    const starting = client.start();
+    await tick();
+    if (failure === 'hangs') {
+      const deadline = [...h.timers.values()].find(({ delay }) => delay <= 1000);
+      assert.ok(deadline);
+      deadline.fn();
+      await tick();
+    }
+    h.pcm();
+    await starting;
+    assert.equal(client.getState(), 'running');
+    assert.equal(h.timers.size, 0);
+    client.close();
+  });
+}

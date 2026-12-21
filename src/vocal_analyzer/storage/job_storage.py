@@ -8,8 +8,10 @@ SQLite connections should not cross those thread boundaries.
 from __future__ import annotations
 
 import contextlib
+import hashlib
 import json
 import logging
+import shutil
 import sqlite3
 import threading
 from collections.abc import Iterator
@@ -70,6 +72,16 @@ class JobStorage:
         atomic.mkdir_durable(self.jobs_dir)
         migrate_jobs_db(self._connect())
 
+    def reading_history(self) -> list[dict[str, object]]:
+        """Only the compact per-take medians, without opening any timeline blobs."""
+        return [
+            {"id": row[0], "timestamp": row[1], "reading": json.loads(row[2])}
+            for row in self._connect().execute(
+                "SELECT id, created_at, reading_vowels FROM jobs "
+                "WHERE kind = 'analyze' AND status = 'done' AND reading_vowels IS NOT NULL"
+            )
+        ]
+
     def _connect(self) -> sqlite3.Connection:
         conn = getattr(self._local, "conn", None)
         if conn is None:
@@ -113,6 +125,14 @@ class JobStorage:
         suffix = Path(filename).suffix or ".audio"
         return self._job_dir(job_id) / f"audio{suffix}"
 
+    def copy_rerun_audio(self, job_id: str, source: Path, destination: Path) -> None:
+        """Remove the reserved job and any partial copy if staging fails."""
+        try:
+            shutil.copy2(source, destination)
+        except OSError:
+            self.delete(job_id)
+            raise
+
     def stored_audio_path(self, path: Path) -> str:
         """Return the ``audio_path`` value to persist for an audio file under the root.
 
@@ -147,6 +167,22 @@ class JobStorage:
                 continue
         return None
 
+    def audio_sha256(self, job: Job) -> str | None:
+        """The stored audio bytes may differ from the original upload after decoding or trimming."""
+        path = self.resolve_audio_path(job.id, job.audio_path)
+        if path is None:
+            return None
+        try:
+            with path.open("rb") as audio:
+                return hashlib.file_digest(audio, "sha256").hexdigest()
+        except FileNotFoundError:
+            return None
+
+    def rerun_audio_matches(self, job: Job, source: Job) -> bool:
+        """A restored rerun can claim only the bytes verified during restore."""
+        expected = job.input.get("rerun_sha256")
+        return expected is None or self.audio_sha256(job) == expected == self.audio_sha256(source)
+
     def session_embedding_path(self, job_id: str) -> Path:
         """Return the private WeSpeaker sidecar path owned by a job."""
         return self._job_dir(job_id) / SESSION_EMBEDDING_FILENAME
@@ -177,36 +213,23 @@ class JobStorage:
             json.dumps(job_to_write.to_dict(), indent=2, sort_keys=True),
         )
 
-    def delete_if_status(self, job_id: str, status: JobStatus, *, remember: bool = False) -> bool:
-        """Delete a job (row + on-disk artifacts) only if it still has ``status``.
-
-        Used by the sweeps (held-take watchdog/reconcile, errored retention)
-        and by the session delete route: a concurrent submit (Save/retry) may
-        have just transitioned the job out of ``status``, and deleting it then
-        would pull the audio out from under a queued analysis — hence the
-        status-guarded row DELETE. ``remember`` is as in :meth:`delete`. The
-        row commit happens before any filesystem work, so the directory is
-        only touched for a job this call actually deleted.
+    def delete_if_status(self, job_id: str, status: JobStatus, *, by_user: bool = False) -> bool:
+        """Guard against concurrent Save or retry. A user deleting a saved recording also
+        cancels unfinished replacements in the same transaction as the source deletion.
         """
-        return self._delete_row_first(job_id, " AND status = ?", (status,), remember)
+        return self._delete_row_first(
+            job_id, status, remember=by_user, cancel_reruns=by_user and status == "done"
+        )
 
     def get(self, job_id: str) -> Job | None:
-        # The index row is the source of truth for existence: a directory
-        # without a row is crash residue from a row-first delete (invisible
-        # here and reclaimed by sweep_orphan_job_dirs), and a create()'s blob
-        # only becomes readable once its row commits.
+        # A blob can predate its row commit or survive a committed deletion.
         row = self._connect().execute("SELECT 1 FROM jobs WHERE id = ?", (job_id,)).fetchone()
         if row is None:
             return None
         return self.read_job_blob(job_id)
 
     def read_job_blob(self, job_id: str, *, include_result: bool = True) -> Job | None:
-        """Read a job blob straight from disk, bypassing the index row.
-
-        Only for ``migrate --rebuild-index``, which reconstructs rows from
-        blobs into a fresh database; every other reader must go through
-        :meth:`get` so rowless crash residue stays invisible.
-        """
+        """Bypass the index only for a rebuild or after checking the row in a transaction."""
         path = self._job_path(job_id)
         if not path.exists():
             return None
@@ -233,45 +256,69 @@ class JobStorage:
             )
         return job.with_updates(result=result_payload, updated_at=job.updated_at)
 
-    def delete(self, job_id: str, *, remember: bool = False) -> bool:
-        """Delete a job's index row (with ``remember``, keep its id in
-        ``deleted_jobs``), then reclaim its directory.
+    def was_deleted(self, job_id: str) -> bool:
+        """A missing job alone is insufficient evidence to erase a saved reference."""
+        row = self._connect().execute(
+            "SELECT 1 FROM deleted_jobs d WHERE d.id = ? "
+            "AND NOT EXISTS (SELECT 1 FROM jobs WHERE id = d.id)",
+            (job_id,),
+        )
+        return row.fetchone() is not None
 
-        The row delete commits before any filesystem work, so a crash or a
-        failed ``rmtree`` leaves at most a directory with no index row —
-        invisible to every reader (listing and reads are row-driven) and
-        reclaimed by :meth:`sweep_orphan_job_dirs`. A database failure leaves
-        the job fully intact.
-        """
-        return self._delete_row_first(job_id, "", (), remember)
+    def delete(self, job_id: str, *, remember: bool = False) -> bool:
+        """Retire one job without canceling its successors."""
+        return self._delete_row_first(job_id, None, remember=remember, cancel_reruns=False)
+
+    def _pending_reruns(self, conn: sqlite3.Connection, job_id: str) -> Iterator[str]:
+        # A successor can also have siblings still working on the retired original.
+        owner = self.read_job_blob(job_id, include_result=False)
+        if owner is None:
+            return
+        original = owner.input.get("rerun_of") if owner.inherited_source else None
+        rows = conn.execute(
+            "SELECT id FROM jobs WHERE rerun_of = ? OR "
+            "(rerun_of = ? AND NOT EXISTS (SELECT 1 FROM jobs WHERE id = ?))",
+            (job_id, original, original),
+        )
+        for (pending_id,) in rows:
+            pending = self.read_job_blob(pending_id, include_result=False)
+            if pending is None or pending.input.get("rerun_state") != "pending":
+                continue
+            if self.rerun_audio_matches(pending, owner):
+                yield pending_id
 
     def _delete_row_first(
-        self, job_id: str, condition: str, params: tuple[str, ...], remember: bool = False
+        self, job_id: str, status: JobStatus | None, *, remember: bool, cancel_reruns: bool
     ) -> bool:
-        job_dir = self._job_dir(job_id)
-        mark_delete_intent(job_dir)
+        retired: list[str] = []
         try:
             with self._transaction() as conn:
-                deleted = conn.execute(
-                    f"DELETE FROM jobs WHERE id = ?{condition}", (job_id, *params)
-                ).rowcount
-                if deleted:
+                if not conn.execute(
+                    "DELETE FROM jobs WHERE id = ? AND (? IS NULL OR status = ?)",
+                    (job_id, status, status),
+                ).rowcount:
+                    return False
+                retired.append(job_id)
+                if cancel_reruns:
+                    retired.extend(self._pending_reruns(conn, job_id))
+                    conn.executemany("DELETE FROM jobs WHERE id = ?", ((i,) for i in retired[1:]))
+                for identity in retired:
+                    mark_delete_intent(self._job_dir(identity))
                     if remember:
-                        deleted_jobs.remember(conn, job_id)
-                    receipt = self.deletion_receipt(job_id)
-                    atomic_write_text(receipt, "deleted")
+                        deleted_jobs.remember(conn, identity)
+                    reason = "deleted" if identity == job_id else "canceled"
+                    atomic_write_text(self.deletion_receipt(identity), reason)
         except BaseException:
-            clear_delete_intent(job_dir)
+            for identity in retired:
+                clear_delete_intent(self._job_dir(identity))
+                with contextlib.suppress(OSError):
+                    self.deletion_receipt(identity).unlink(missing_ok=True)
             raise
-        if deleted == 0:
-            # No row: nothing was deleted. A leftover orphan directory (crash
-            # residue) is the sweep's job — never destroy artifacts for a job
-            # this call did not delete.
-            clear_delete_intent(job_dir)
-            return False
-        self._remove_job_dir(job_dir)
-        if legacy_dir := legacy_session_dir(self.root, job_id):
-            self._remove_job_dir(legacy_dir)
+        # The sweep recovers directories stranded after the row commit.
+        for identity in retired:
+            self._remove_job_dir(self._job_dir(identity))
+            if legacy_dir := legacy_session_dir(self.root, identity):
+                self._remove_job_dir(legacy_dir)
         self.settle_legacy_history()
         return True
 

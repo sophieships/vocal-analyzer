@@ -3,6 +3,84 @@
 Measurement-method changes that move stored numbers or a model's evidence tier.
 The evidence tiers themselves are in [validation.md](validation.md).
 
+## Saved pitch confidence
+
+New analyses grade pitch confidence from two recording warnings, low
+signal-to-noise ratio (`low_snr`) and clipping (`clipping_detected`). With
+neither warning, confidence is high. One warning gives moderate confidence
+and both give low confidence. The grade describes recording conditions.
+It does not estimate the probability of a pitch error.
+
+Recordings labels low-confidence pitch readings. Compare keeps both values
+and omits the pitch delta if either reading has low confidence. Progress
+shows each low-confidence reading as an isolated dot.
+
+Earlier reports retain their stored high confidence until reanalysis. The
+pitch estimator and method version are unchanged. See [ADR 0013](adr/0013-one-method-version-per-estimator.md).
+
+## Comparing saved resonance scale readings
+
+The [repeatability run](../benchmarks/RESONANCE_SCALE.md#result) on the Rust engine
+returned 813 scale readings from 840 samples. For long readings the estimated
+threshold rose from 2.6 to 3.21 log percent. Compare now calls a 3% difference
+steady when both recordings have at least 32.31 seconds of usable voiced speech
+and compatible recording setups and methods. This changes the interpretation of
+saved measurements. The stored estimates use the same method versions.
+
+## Saved audio resampling
+
+The clean-room Rust resampler downsamples saved audio above 16 kHz.
+Small differences in the rolloff near 8 kHz can shift the sibilant center
+of gravity. They can also move voicing boundaries, changing which frames
+contribute to pitch and formant measurements. The Rust least-squares fit
+for formant dispersion can round a tie differently by 0.1 Hz.
+
+Each comparison started with an empty normalized-audio cache and covered
+all 296 PVQD recordings. The table gives maximum absolute differences from
+`pvqd-pilot-v0.7-rust` with the formant-ceiling corridor off and
+`pvqd-pilot-corridor-on-v4-rust` with it on. Each maximum uses the
+recordings with a measurement for that metric. Both comparisons had zero
+failures and zero warnings. Method versions are unchanged.
+
+| Measurement | Corridor off | Corridor on |
+| --- | ---: | ---: |
+| Mean pitch (Hz) | 0.3 | 0.3 |
+| Median pitch (Hz) | 0 | 0 |
+| Pitch range (Hz) | 2.3 | 2.3 |
+| Pitch standard deviation (Hz) | 0.1 | 0.1 |
+| Pitch expressiveness (semitones) | 0.02 | 0.02 |
+| Voiced frames (percentage points) | 0.1 | 0.1 |
+| Whole-recording F1, F2, F3, F4 medians (Hz) | 0.9, 1.9, 1.4, 4.8 | 0.9, 1.1, 0.5, 0.1 |
+| Formant dispersion (Hz) | 1.1 | 0.4 |
+| Apparent tract length (cm) | 0.01 | 0.01 |
+| Per-vowel aggregate F1, F2, F3 (Hz) | 0.1, 0.2, 0.1 | 0.3, 1.1, 0.4 |
+| Mean intensity (dB) | 0.34 | 0.34 |
+| Corrected H1\*−H2\* and H1\*−A3\* (dB) | 0.04, 0.07 | 0.05, 0.03 |
+| CPPS (dB) | 0.01 | 0.01 |
+| Jitter and shimmer (percentage points) | 0.052, 0.138 | 0.052, 0.138 |
+| Sibilant center of gravity and spread (Hz) | 0.6, 1.1 | 0.6, 1.1 |
+| Sibilant skewness and kurtosis | 0.005, 0.078 | 0.005, 0.078 |
+
+## Other method changes
+
+- The [saved Rust estimators](design/measurement-methods.md) replace Praat
+  acoustic extraction. Burg uses a Kaiser-windowed FIR resampler and a 10 ms
+  frame grid. Pole assignments can move the corridor winner, corrected
+  harmonics, coherence and whole-recording or per-vowel medians. Dispersion
+  still fits the whole-recording medians. Shimmer now uses interpolated
+  peak-to-peak amplitudes in pulse-centered windows. Jitter uses the decoded
+  pitch contour. CPPS, HNR, intensity, LTAS and its bandwidth estimate
+  also receive new stamps. Sibilants, raw H1–H2, spectral tilt and resonance
+  scale retain their versions. Existing reports keep their original stamps.
+- [PVQD v4](validation-perceptual-models.md) restores predictions for the
+  default saved methods. Its held-out macro MAE rose from 11.06 to 11.27.
+  Only breathiness had lower held-out error. The training cohort includes
+  two recordings without voiced frames and six reduced-order retries.
+- Saved pitch uses the [probabilistic tracker](../benchmarks/validation/PROB_PITCH.md).
+  Median, spread and voiced-frame selection use the Viterbi path. Pitch and
+  expressiveness are method 2 and percentile range is method 3. PVQD v3
+  required Praat pitch and declined these inputs.
+
 - Pitch range (`pitch.range`, method 2) is the 95th minus the 5th percentile of
   voiced F0, with linear interpolation between sorted frames. A single frame can
   set either endpoint of the old minimum-to-maximum span. On the PVQD pilot
@@ -86,7 +164,7 @@ The evidence tiers themselves are in [validation.md](validation.md).
   the retry no longer alters method versions—it records
   `formants.reduced_order_search_ran` as a diagnostic instead, while still
   tagging affected PVQD predictions as `experimental`.
-- `pvqd-perception-v3` is trained on the 16 kHz features production
+- The earlier `pvqd-perception-v3` was trained on the 16 kHz features production
   computes; v2 was trained on 44.1 kHz features. The feature vector
   (`perception-feature-vector-v3`) enters two counts as rates per second of
   recording: `whole_voiced_frames_per_second` and

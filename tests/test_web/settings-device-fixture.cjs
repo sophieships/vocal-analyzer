@@ -222,7 +222,9 @@ async function driveDevice(window, scenario, device, log) {
     packageStatus: Array.from(doc.querySelectorAll('[data-package] section p[role=status]')).map(
       (p) => p.textContent
     ),
-    runtimeHelp: help(RUNTIME_ID),
+    legacyButtons: Array.from(entry(RUNTIME_ID).querySelectorAll('button'))
+      .filter((b) => !b.hidden)
+      .map((b) => b.textContent),
     modelHelp: help(MODEL_ID),
     speakerHelp: help(SPEAKER_ID),
     speakerStatus:
@@ -290,39 +292,11 @@ async function driveDevice(window, scenario, device, log) {
     out.afterUndo = preferencesShown(readsBeforeUndo);
   }
 
-  // The current runtime asks first; Keep it leaves it installed.
   const barText = () =>
     bar && !bar.hidden ? bar.querySelector('.va-undo__text').textContent : null;
   const pressUndo = () => {
     if (barText()) button(bar, 'Undo').click();
   };
-  const runtimeStatus = () => entry(RUNTIME_ID).querySelector('section p[role=status]').textContent;
-  out.runtimeSheets = [];
-  const removeRuntime = async (choice) => {
-    button(entry(RUNTIME_ID), 'Remove').click();
-    await settle();
-    if (doc.querySelector('dialog[open]')) answerSheet(choice, out.runtimeSheets);
-    await settle(24);
-  };
-  await removeRuntime('Keep it');
-  out.runtimeKept = { removed: [...log.removedPackages], status: runtimeStatus() };
-  await removeRuntime('Remove the analyzer');
-  out.inUseStatus = runtimeStatus();
-  device.state.runtimeInUse = false;
-  await removeRuntime('Remove the analyzer');
-  out.afterRemoval = {
-    runtimeHelp: help(RUNTIME_ID),
-    runtimeInstallVisible: !!button(entry(RUNTIME_ID), 'Install'),
-  };
-  // A download that an analysis or the update at startup finishes shows in the open section.
-  if (scenario.device.download_elsewhere) {
-    device.state.finishRuntimeDownload();
-    await settle(24);
-    out.afterDownloadElsewhere = {
-      status: runtimeStatus(),
-      removeVisible: !!button(entry(RUNTIME_ID), 'Remove'),
-    };
-  }
   // An older package goes with the undo bar: Undo keeps it, and the bar ending removes it.
   const modelShown = () => ({
     undoBar: barText(),

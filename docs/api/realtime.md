@@ -183,8 +183,8 @@ the lowest target minus the tolerance to the highest target plus the tolerance.
   "packets": [
     {
       "schema_version": "realtime-packet-v2",
-      "packet_index": 0,
-      "timestamp_s": 0.0,
+      "packet_index": 7,
+      "timestamp_s": 0.14,
       "input": {
         "sample_count": 320,
         "duration_s": 0.02,
@@ -194,7 +194,7 @@ the lowest target minus the tolerance to the highest target plus the tolerance.
         "is_silence": false
       },
       "frame": {
-        "timestamp_s": 0.0,
+        "timestamp_s": 0.035,
         "duration_s": 0.02,
         "voiced": true,
         "confidence": "moderate",
@@ -225,14 +225,15 @@ enabled one is always an object; while it has no estimate its confidence is
 `unavailable` with a reason such as `warming_up` or `insufficient_signal`. Preview packets are transient and are not saved as analysis
 history.
 
-`frame.reasons` includes `pitch_ambiguous` while the F0 continuity prior and the
-frame's strongest period disagree on a *voiced* frame (a silent frame is never
-ambiguous; with pitch enabled it carries `live_preview` and `insufficient_signal`). The contextual period may hold the gauge for at most
-100 ms; if lower spectral evidence persists after that, the free value is
-displayed but remains ambiguous until the conflict clears — at the latest after
-its 1 s budget, or immediately once the reading stops being octave-related to
-the disputed candidate. An ambiguous frame may also arrive as `voiced: true`
-with `f0_hz: null` when its uncorroborated value is withheld from display.
+The packet timestamp starts the capture hop. With pitch enabled,
+`frame.timestamp_s` gives the latest finalized pitch center on the source
+clock. At the default cadence the first seven packets report `warming_up`
+and keep the initial frame timestamp. The eighth packet arrives at 160 ms
+and displays the 35 ms frame. Pitch scores follow that center. Input levels
+and LPC resonance still describe current capture.
+
+`frame.reasons` includes `pitch_ambiguous` on voiced estimates when the
+octave above also has strong periodic evidence within the configured range.
 Clients must exclude every ambiguous pitch from dwell percentages, pitch
 summaries, and exercise scores. Server-side, rolling pitch distributions and
 the rolling-confidence denominator already exclude them, while the rolling

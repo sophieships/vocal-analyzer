@@ -37,6 +37,17 @@ fn feed(live: &mut StreamingAnalyzer, samples: &[f32], start_s: f64) -> Vec<Pack
 }
 
 #[test]
+fn packet_indexes_keep_the_full_unsigned_range_on_the_wire() {
+    let mut packet = feed(&mut analyzer(), &[0.0; 320], 0.0).remove(0);
+    packet.packet_index = u64::MAX;
+    let wire = packet.to_wire();
+    assert_eq!(
+        wire.get("packet_index").unwrap().dump(false).unwrap(),
+        "18446744073709551615"
+    );
+}
+
+#[test]
 fn an_empty_chunk_produces_no_packet_and_moves_nothing() {
     let mut live = analyzer();
     assert!(
@@ -94,26 +105,17 @@ fn the_first_packet_is_warming_up_and_takes_its_latency_from_the_clock() {
     assert_eq!(packet.status.reasons, Vec::<&str>::new());
 }
 
-fn ambiguous_after(silence_s: f64) -> usize {
-    let mut live = analyzer();
-    let low = sine(200.0, 0.4);
-    let mut signal = low.clone();
-    signal.extend(vec![0.0; (silence_s * f64::from(RATE)) as usize]);
-    signal.extend(sine(400.0, 0.2));
-    let packets = feed(&mut live, &signal, 0.0);
-    let onset = (low.len() as f64 / 320.0 + silence_s / 0.02) as usize;
-    packets[onset..]
-        .iter()
-        .filter(|packet| packet.frame.reasons.contains(&"pitch_ambiguous"))
-        .count()
-}
-
 #[test]
-fn silence_past_a_phrase_boundary_clears_the_pitch_prior() {
-    // After a 100 ms pause the 200 Hz prior still holds the octave jump to 400 Hz, and
-    // every held reading is marked ambiguous; after 500 ms the new note locks free.
-    assert!(ambiguous_after(0.1) > 0);
-    assert_eq!(ambiguous_after(0.5), 0);
+fn an_octave_jump_after_silence_uses_the_new_note() {
+    for gap in [1600, 8000] {
+        let mut signal = sine(200.0, 0.4);
+        signal.extend(vec![0.0; gap]);
+        signal.extend(sine(400.0, 0.3));
+        let packets = feed(&mut analyzer(), &signal, 0.0);
+        let settled = &packets.last().unwrap().frame;
+        assert!((settled.f0_hz.unwrap() - 400.0).abs() < 1.0);
+        assert!(!settled.reasons.contains(&"pitch_ambiguous"));
+    }
 }
 
 #[test]

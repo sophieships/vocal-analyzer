@@ -115,7 +115,7 @@ def test_on_a_phone_each_section_opens_in_place_from_its_summary_row(
         "Display": "Resonance in Hz.",
         "Analysis defaults": "Standard for new recordings.",
         "Storage and backup": "Checking storage use…",
-        "Analyzer": "Checking the downloads…",
+        "Analyzer": "Included with the app. Works offline.",
         "Remote access": "This server needs no key.",
         "Layout and setup": "Practice shows the standard gauges.",
         "Help": "Recording tips, what each measurement means, and your data.",
@@ -174,14 +174,12 @@ def test_the_browser_summaries_name_storage_use_and_the_runtime(more: dict[str, 
     assert loaded["Storage and backup"] == (
         "42 MB used. Not persistent yet. 2 stored files without an entry."
     )
-    assert loaded["Analyzer"] == "Downloaded, 25 MB on this device."
+    assert loaded["Analyzer"] == "Included with the app. Works offline."
     assert rendered["trailingLinks"] == ["Help", "Privacy"]
     # The device steps then deleted the stray files and removed the runtime; the last storage
     # reading, after the import, is best-effort again.
     assert rendered["summaries"]["Storage and backup"] == ("42 MB used. Not persistent yet.")
-    assert rendered["summaries"]["Analyzer"] == (
-        "Not downloaded yet; it downloads the first time you analyze."
-    )
+    assert rendered["summaries"]["Analyzer"] == ("Included with the app. Works offline.")
 
 
 def test_offline_the_help_and_privacy_rows_say_the_guide_waits_for_a_connection(

@@ -20,5 +20,5 @@ Architecture Decision Records (ADRs) capture costly-to-reverse design trade-offs
 | [0009](0009-benchmarks-outside-the-product.md) | The benchmark harness stays outside the installed wheel; the wheel ships only `benchmark_reader` and baselines | Accepted |
 | [0010](0010-saved-reports-use-current-bands.md) | Saved reports present under the current goal profile and band overrides while preserving analysis-time provenance | Accepted |
 | [0011](0011-explicit-lifecycles.md) | Client and durable lifecycles use explicit state machines, `AbortSignal` effect scopes, CAS transitions, and boot reconcilers | Accepted |
-| [0012](0012-rust-estimator-core.md) | Live estimators and Practice exercise rules run in one bit-identical Rust core compiled to PyO3 and bare WebAssembly | Accepted (exercise-list migration in progress) |
+| [0012](0012-rust-estimator-core.md) | Live estimators and Practice exercise rules run in one bit-identical Rust core compiled to PyO3 and bare WebAssembly | Accepted |
 | [0013](0013-one-method-version-per-estimator.md) | Method versions depend only on code and settings, never data-dependent branches taken by a recording | Accepted |

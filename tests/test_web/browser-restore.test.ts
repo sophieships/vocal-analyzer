@@ -1,33 +1,18 @@
 // Restoring a backup in the browser version and undoing it (web/app/storage/restore.ts).
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { jobProvenance, saved, setup } from './browser-store-fixture';
+import { jobProvenance, rewriteArchive, saved, session, setup } from './browser-store-fixture';
+import { practiceRecord } from './practice-record-fixture';
+import { makeEditedTranscript } from './transcript-fixture';
+import { editToAnalyze } from '../../web/app/application/browser-transcript';
+import { openBrowserStore } from '../../web/app/storage/store';
 import { restoreArchive, undoRestore } from '../../web/app/storage/restore';
 import { request, transaction } from '../../web/app/storage/database';
 import { validate } from '../../web/app/application/contracts';
 import catalogs from '../../web/app/application/catalog.json';
 
 const none = { sessions: 0, unfinished_analyses: 0, practice_records: 0, speaker_references: 0 };
-const practice = (id: string) =>
-  validate('PracticeRecord', {
-    id,
-    timestamp: '2026-09-22T00:00:00Z',
-    duration_seconds: 5,
-    median_pitch_hz: 200,
-    percent_in_target: null,
-    target_low: null,
-    target_high: null,
-    feedback_mode: 'guide',
-    self_rating: null,
-    session_id: null,
-    plan_id: null,
-    exercise_id: null,
-    stage_kind: null,
-    exercise: null,
-    exercise_adherence: null,
-    median_dispersion_hz: null,
-    dispersion_estimator: null,
-  });
+const practice = (id: string) => validate('PracticeRecord', practiceRecord(id));
 const pitchBand = async (store: Awaited<ReturnType<typeof setup>>['store']) =>
   (await store.getPreferences()).value.target_overrides?.pitch;
 
@@ -132,6 +117,139 @@ test('a setting changed after the restore survives its undo and is named in kept
   source.store.close();
   target.store.close();
 });
+
+for (const [origin, expectedRecord] of [
+  ['imported', 'practice'],
+  ['matching', 'local'],
+  ['second replacement', 'local'],
+  ['collision', undefined],
+  ['different audio', undefined],
+  ['missing audio', undefined],
+  ['different retry', undefined],
+  ['deleted', undefined],
+  ['absent', undefined],
+  ['changed during analysis', undefined],
+] as const) {
+  test(`a restored retry keeps its audio and replaces only a verified source (${origin})`, async () => {
+    const source = await setup();
+    const target = await setup();
+    const pin = { reference_recordings: { masculine_reference: 'original' } };
+    if (origin !== 'absent') {
+      await saved(source.store, 'original', { input: { record_id: 'practice' } });
+      await source.store.putEditedTranscript('original', makeEditedTranscript());
+      await source.store.patchPreferences(pin, 0);
+    }
+    if (origin !== 'imported' && origin !== 'absent') {
+      await saved(target.store, 'original', { input: { record_id: 'local' } });
+      await target.store.putEditedTranscript('original', makeEditedTranscript());
+      const audioId = (await target.store.getSessionRecord('original')).audioId!;
+      if (expectedRecord === 'local') {
+        await saved(source.store, 'other');
+        await target.store.createPracticeRecord(practice('local'));
+        await target.store.patchPreferences(
+          { reference_recordings: { feminine_reference: 'original' } },
+          0
+        );
+      }
+      if (origin === 'different audio') await target.blobs.put(audioId, new Blob(['other']));
+      if (origin === 'missing audio') await target.blobs.remove(audioId);
+      if (origin === 'deleted') await target.store.deleteSession('original');
+    }
+    const bytes = origin === 'different retry' ? 'other' : 'recording';
+    await source.store.createJob(
+      {
+        id: 'retry',
+        status: 'queued',
+        input: { transcript_source: 'edited', record_id: 'unverified' },
+      },
+      new Blob([bytes], { type: 'audio/wav' }),
+      { ...jobProvenance, rerun_of: 'original', input_sha256: 'a'.repeat(64) }
+    );
+    let backup = await source.store.exportArchive();
+    if (origin === 'collision')
+      backup = await rewriteArchive(backup, (manifest) => {
+        manifest.sessions[0].session.timestamp = '2020-01-01T12:00:00Z';
+      });
+    await restoreArchive(target.store, backup, { duplicates: 'skip' });
+    target.store.close();
+    const store = await openBrowserStore(target.options);
+    await store.submitHeldJob('retry');
+    const claim = await store.claimJob('retry', 'tab');
+    assert.ok(claim);
+    const edit = await editToAnalyze(store, claim.job, claim.provenance.rerun_of);
+    const changed = origin === 'changed during analysis';
+    assert.deepEqual(
+      edit?.words.map((word) => word.text),
+      expectedRecord || changed ? ['hello', 'there'] : undefined
+    );
+    if (changed) {
+      const audioId = await store.stageBlob(new Blob(['other']));
+      await transaction(store.database, ['sessions', 'staging'], 'readwrite', async (tx) => {
+        const sessions = tx.objectStore('sessions');
+        const row = await request(sessions.get('original'));
+        await store.publishStaged(tx, [audioId]);
+        await request(sessions.put({ ...row!, audioId }, 'original'));
+      });
+    }
+    await store.completeJob('retry', claim.generation, 'tab', session('retry'));
+    await claim.release();
+    const retry = await store.getSessionRecord('retry');
+    assert.equal(await (await target.blobs.get(retry.audioId!)).text(), bytes);
+    assert.equal(retry.recordId, expectedRecord);
+    assert.equal(!!retry.editedTranscript, !!expectedRecord);
+    const reference = (await store.getPreferences()).value.reference_recordings
+      ?.masculine_reference;
+    assert.equal(
+      reference,
+      expectedRecord ? 'retry' : changed || origin === 'different retry' ? 'original' : undefined
+    );
+    if (!expectedRecord && origin !== 'deleted' && origin !== 'absent') {
+      const original = await store.getSessionRecord('original');
+      assert.equal(original.recordId, 'local');
+      assert.ok(original.editedTranscript);
+      if (origin !== 'missing audio')
+        assert.equal(
+          await (await target.blobs.get(original.audioId!)).text(),
+          changed || origin === 'different audio' ? 'other' : 'recording'
+        );
+    } else await assert.rejects(store.getSession('original'), { code: 'NOT_FOUND' });
+    if (expectedRecord) {
+      let winner = 'retry';
+      if (origin === 'second replacement') {
+        winner = 'next';
+        await store.createJob({ id: winner, status: 'queued' }, new Blob(['recording']), {
+          ...jobProvenance,
+          rerun_of: 'retry',
+        });
+        const next = await store.claimJob(winner, 'tab');
+        assert.ok(next);
+        await store.completeJob(winner, next.generation, 'tab', session(winner));
+        await next.release();
+        await assert.rejects(store.getSession('retry'), { code: 'NOT_FOUND' });
+      }
+      assert.equal((await undoRestore(store)).removed.recordings, 1);
+      store.close();
+      const reopened = await openBrowserStore(target.options);
+      if (origin === 'imported') {
+        await assert.rejects(reopened.getSession('retry'), { code: 'NOT_FOUND' });
+      } else {
+        await assert.rejects(reopened.getSession('other'), { code: 'NOT_FOUND' });
+        const kept = await reopened.getSessionRecord(winner);
+        assert.equal(await (await target.blobs.get(kept.audioId!)).text(), 'recording');
+        assert.deepEqual(
+          kept.editedTranscript?.words.map((word) => word.text),
+          ['hello', 'there']
+        );
+        assert.equal(kept.recordId, 'local');
+        assert.deepEqual((await reopened.getPreferences()).value.reference_recordings, {
+          feminine_reference: winner,
+        });
+      }
+      reopened.close();
+    } else store.close();
+    source.store.close();
+  });
+}
 
 test('a corrupt archive changes nothing, and the last restore can still be undone', async () => {
   const source = await setup();

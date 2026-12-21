@@ -6,6 +6,7 @@ import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
 import test from 'node:test';
 import { liveGauge, type LiveFrame } from '../../web/app/components/live-gauge';
+import { mark } from '../../web/app/practice/snapshot-reference';
 import { bandReading } from '../../web/app/band-status';
 
 const { JSDOM } = createRequire(resolve(import.meta.dirname, '../web_golden/package.json'))(
@@ -163,14 +164,16 @@ test('a moving contour freezes its own domain, draws no zone and places the mark
 test('a live reference at 1100 Hz stays put while a 1200 Hz observation moves', () => {
   const gauge = liveGauge({ metric: 'resonance', name: 'Resonance (F1–F3)', ...hz });
   gauge.setScale({ band: null, near: null, contour: null, fallback: { min: 400, max: 1600 } });
-  gauge.setReference({
-    variant: 'live',
-    value: 1100,
-    spread: { low: 1050, high: 1150 },
-    source: 'snapshot',
-    task: 'ee, step 1',
-    estimator: 'read by lpc',
-  });
+  gauge.setReference(
+    mark({
+      source: 'live',
+      median: 1100,
+      lo: 1050,
+      hi: 1150,
+      task: { vowel: 'ee', step: 1 },
+      pitchHz: 180,
+    })
+  );
   const reading = bandReading('resonance', 1200, null, 'Hz', {
     noBand: 'Live resonance is a rougher estimate, so it has no band.',
   });
@@ -190,45 +193,65 @@ test('a live reference at 1100 Hz stays put while a 1200 Hz observation moves', 
   );
   assert.equal(
     q(gauge, '.lg-ref-label').textContent,
-    '1100 Hz · snapshot · ee, step 1 · read by lpc'
+    '1100 Hz from a live snapshot on “ee” step 1.'
   );
 });
+
+const saved = {
+  source: 'saved',
+  recordId: 'ee',
+  median: 1100,
+  task: { vowel: 'ee', step: 1 },
+  takenAt: 'Oct 1',
+  audio: true,
+} as const;
 
 test('no reference draws nothing, and a saved take without audio draws apart from a playable one', () => {
   const gauge = liveGauge({ metric: 'resonance', name: 'Resonance (F1–F3)', ...hz });
   gauge.setScale({ band: null, near: null, contour: null, fallback: { min: 400, max: 1600 } });
   const line = q(gauge, '.lg-ref');
   assert.deepEqual([line.hidden, q(gauge, '.lg-ref-label').hidden], [true, true]);
-  const saved = {
-    value: 1000,
-    spread: null,
-    source: 'saved take',
-    task: 'ee, step 1',
-    estimator: 'read by lpc',
-  };
-  gauge.setReference({ variant: 'saved', ...saved });
+  gauge.setReference(mark(saved));
   assert.deepEqual(
     [line.hidden, line.getAttribute('data-variant'), q(gauge, '.lg-ref-spread').hidden],
     [false, 'saved', true]
   );
-  gauge.setReference({ variant: 'unavailable', ...saved, source: 'saved take, audio unavailable' });
+  gauge.setReference(mark({ ...saved, audio: false }));
   assert.deepEqual([line.hidden, line.getAttribute('data-variant')], [false, 'unavailable']);
   assert.equal(
     q(gauge, '.lg-ref-label').textContent,
-    '1000 Hz · saved take, audio unavailable · ee, step 1 · read by lpc'
+    '1100 Hz from a saved take without audio on “ee” step 1.'
   );
-  gauge.setReference({ variant: 'none' });
+  gauge.setReference(mark({ source: 'none' }));
   assert.equal(line.hidden, true);
 });
 
-test('resonance is placed by canonical Hz and only then shown in cm', () => {
-  // VTL cm = 17500 / Hz: 1000 Hz reads 17.5 cm.
-  const gauge = liveGauge({
+function resonanceCmGauge() {
+  return liveGauge({
     metric: 'resonance',
     name: 'Resonance (F1–F3)',
     numeral: (v) => (17500 / v).toFixed(1),
     unit: () => 'cm',
   });
+}
+
+test('a saved gauge mark uses the selected units and identifies a different task', () => {
+  const gauge = resonanceCmGauge();
+  const label = q(gauge, '.lg-ref-label');
+  gauge.setReference(mark(saved));
+  assert.equal(label.textContent, '15.9 cm from a saved take on “ee” step 1.');
+  gauge.setReference(mark({ ...saved, source: 'exploration' }));
+  assert.equal(
+    label.textContent,
+    '15.9 cm from a saved take on “ee” step 1, not your current task.'
+  );
+  gauge.setReference(mark({ ...saved, task: { vowel: null, step: null } }));
+  assert.equal(label.textContent, '15.9 cm from a saved take outside a vowel chain.');
+});
+
+test('resonance is placed by canonical Hz and only then shown in cm', () => {
+  // VTL cm = 17500 / Hz: 1000 Hz reads 17.5 cm.
+  const gauge = resonanceCmGauge();
   gauge.setScale({ band: null, near: null, contour: null, fallback: { min: 400, max: 1600 } });
   gauge.render({
     value: 1000,

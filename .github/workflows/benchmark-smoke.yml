@@ -11,6 +11,13 @@ on:
       - "!src/vocal_analyzer/web/**"
       - "!src/vocal_analyzer/cli/**"
       - "!src/vocal_analyzer/storage/**"
+      # The saved engine runs the native Rust binding.
+      - "rust/**"
+      - "!rust/crates/vocal-core-wasm/**"
+      - "!rust/crates/*/tests/**"
+      - "!rust/crates/*/examples/**"
+      - "!rust/rustfmt.toml"
+      - "!rust/clippy.toml"
       - "benchmarks/**"
       - "tests/test_benchmarks/**"
       - "pyproject.toml"
@@ -53,7 +60,7 @@ jobs:
           python-version: "3.11"
 
       - name: Set up uv
-        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: "0.13.5"
 

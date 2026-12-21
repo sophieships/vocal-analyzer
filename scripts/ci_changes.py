@@ -19,6 +19,7 @@ FRONTEND_PATHS = (
 # Dockerfile, compose.yml, scripts/**, and docs/user/** all trigger the
 # workflow; docs-only and unrelated changes need only its lightweight job.
 FULL_PATHS = (
+    ".python-version",
     "src/**",
     "tests/**",
     "benchmarks/**",
@@ -44,6 +45,13 @@ FULL_PATHS = (
     *FRONTEND_PATHS,
 )
 
+# The core embeds the model under rust/crates/vocal-core/assets. Its Python
+# package resource must match those bytes in both parity and packaging jobs.
+CORE_PACKAGE_PATHS = (
+    "rust/**",
+    "src/vocal_analyzer/perception/artifacts/pvqd_voice_quality_v4.json",
+)
+
 ARTIFACT_PATHS = (
     "Dockerfile",
     ".dockerignore",
@@ -58,8 +66,7 @@ ARTIFACT_PATHS = (
     "scripts/check_packaged_docs.py",
     "src/vocal_analyzer/web/docs_router.py",
     "tests/test_packaging.py",
-    # The image builds the Rust binding.
-    "rust/**",
+    *CORE_PACKAGE_PATHS,
     "scripts/install_rustup.sh",
     *FRONTEND_PATHS,
 )
@@ -76,7 +83,7 @@ BROWSER_E2E_PATHS = (
     "tests/e2e/**",
     # The live worker's WebAssembly module ships in the release.
     "web/vocal-core/**",
-    "tests/test_web/pages-release.test.mjs",
+    "tests/test_web/pages-release*.test.mjs",
     # The tests assemble the release with the browser help pages.
     "docs/user/**",
     "scripts/build_docs.py",
@@ -85,6 +92,10 @@ BROWSER_E2E_PATHS = (
 # The browser-runtime workflow builds the runtime and runs the parity matrix, and
 # nothing else, so the selection is what that build and matrix read.
 BROWSER_RUNTIME_PATHS = (
+    "rust/crates/vocal-core/src/goal_profiles.rs",
+    "rust/crates/vocal-core/src/exercise_targets.rs",
+    "rust/crates/*/src/profiles.rs",
+    "web/vocal-core/**",
     "web/browser-runtime/**",
     "spikes/praat_browser/**",
     # The parity fixtures: generated signals, the recorded CMU sample, and the request
@@ -93,6 +104,11 @@ BROWSER_RUNTIME_PATHS = (
     "spikes/fixtures/**",
     "web/app/application/catalog.json",
     "web/app/application/audio-length.ts",
+    "web/app/application/audio-decode.ts",
+    "web/app/application/audio-layout.ts",
+    "web/app/application/upload-formats.ts",
+    "web/app/application/wav.ts",
+    "rust/crates/*/src/mp3.rs",
     "src/vocal_analyzer/__init__.py",
     "src/vocal_analyzer/pipeline.py",
     "src/vocal_analyzer/engine/**",
@@ -135,7 +151,9 @@ SCIENCE_PATHS = (
 
 def needs_ui_lane(paths):
     return not paths or not all(
-        any(fnmatch.fnmatch(path, pattern) for pattern in SCIENCE_PATHS) for path in paths
+        not path.endswith((".ts", ".tsx", ".mts", ".cts"))
+        and any(fnmatch.fnmatch(path, pattern) for pattern in SCIENCE_PATHS)
+        for path in paths
     )
 
 
@@ -145,7 +163,7 @@ def needs_ui_lane(paths):
 # the wire models and what they import), and the files that configure the job: pytest's
 # packages and root conftest, node's module type in package.json, and this selector.
 RUST_CORE_PATHS = (
-    "rust/**",
+    *CORE_PACKAGE_PATHS,
     "web/vocal-core/**",
     # The browser's host of the WebAssembly module.
     "web/app/worker/live-worker.ts",
@@ -156,21 +174,19 @@ RUST_CORE_PATHS = (
     "src/vocal_analyzer/realtime/**",
     "src/vocal_analyzer/web/realtime_sessions.py",
     "src/vocal_analyzer/__init__.py",
-    "src/vocal_analyzer/engine/__init__.py",
-    "src/vocal_analyzer/engine/audio.py",
-    "src/vocal_analyzer/engine/mp3_probe.py",
-    "src/vocal_analyzer/engine/pitch.py",
-    "src/vocal_analyzer/engine/sibilants.py",
-    "src/vocal_analyzer/engine/voicing.py",
+    "src/vocal_analyzer/engine/**",
     "src/vocal_analyzer/exercises/**",
-    "src/vocal_analyzer/models/__init__.py",
-    "src/vocal_analyzer/models/acoustics.py",
-    "src/vocal_analyzer/models/coercion.py",
-    "src/vocal_analyzer/models/profiles.py",
-    "src/vocal_analyzer/models/ranges.py",
-    "src/vocal_analyzer/models/resonance_scale.py",
-    "src/vocal_analyzer/models/results.py",
-    "src/vocal_analyzer/models/sibilant_moments.py",
+    "src/vocal_analyzer/models/**",
+    "src/vocal_analyzer/perception/**",
+    ".python-version",
+    "scripts/generate_resonance_scale_templates_rust.py",
+    "benchmarks/praat_cpps.py",
+    "benchmarks/sibilants.py",
+    "benchmarks/resonance_scale/**",
+    "web/app/sample/sample.wav",
+    "tests/fixtures/perception_analysis_result.json",
+    "tests/helpers/exercises.py",
+    "tests/helpers/interpreter.py",
     "tests/helpers/streaming_audio.py",
     "tests/__init__.py",
     "tests/helpers/__init__.py",
@@ -198,6 +214,21 @@ def needs_browser_e2e(paths):
     return any(fnmatch.fnmatch(path, pattern) for path in paths for pattern in BROWSER_E2E_PATHS)
 
 
+def needs_release_check(paths):
+    return any(
+        fnmatch.fnmatch(path, pattern)
+        for path in paths
+        for pattern in (
+            "web/deploy/**",
+            "scripts/browser_release.sh",
+            "tests/e2e/release-smoke.mjs",
+            ".github/workflows/browser-pages.yml",
+            "pyproject.toml",
+            "vite.config.*",
+        )
+    )
+
+
 def needs_browser_runtime(paths):
     return any(
         fnmatch.fnmatch(path, pattern) for path in paths for pattern in BROWSER_RUNTIME_PATHS
@@ -211,12 +242,13 @@ def changed_paths(base, head):
     def git(*args):
         return subprocess.check_output(["git", *args], text=True).splitlines()
 
+    # Moving a file out of a selected directory must still check the original path.
     if head:
         # Three dots compare the head with its merge base, so commits that landed
         # on the base branch after the PR branched do not count as its changes.
-        return git("diff", "--name-only", f"{base}...{head}")
+        return git("diff", "--no-renames", "--name-only", f"{base}...{head}")
     merge_base = git("merge-base", base, "HEAD")[0]
-    return git("diff", "--name-only", merge_base) + git(
+    return git("diff", "--no-renames", "--name-only", merge_base) + git(
         "ls-files", "--others", "--exclude-standard"
     )
 
@@ -247,6 +279,7 @@ if __name__ == "__main__":
         pytest_files, node_files = changed_tests(changed_paths(os.environ["BASE_SHA"], None))
         print("\n".join(pytest_files if sys.argv[2] == "pytest" else node_files))
         sys.exit(0)
+    release = False
     full = True
     artifacts = True
     e2e = True
@@ -255,6 +288,7 @@ if __name__ == "__main__":
     ui = True
     if os.environ["EVENT_NAME"] == "pull_request":
         paths = changed_paths(os.environ["BASE_SHA"], os.environ.get("HEAD_SHA"))
+        release = needs_release_check(paths)
         full = needs_full_suite(paths)
         artifacts = needs_packaged_artifacts(paths)
         e2e = needs_browser_e2e(paths)
@@ -266,4 +300,5 @@ if __name__ == "__main__":
     print(f"e2e={str(e2e).lower()}")
     print(f"runtime={str(runtime).lower()}")
     print(f"rust={str(rust).lower()}")
+    print(f"release={str(release).lower()}")
     print(f"ui={str(ui).lower()}")

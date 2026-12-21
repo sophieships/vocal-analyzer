@@ -10,6 +10,7 @@ import pytest
 
 from benchmarks import normalize
 from benchmarks.models import ArchiveSpec, CorpusEntry, SuiteManifest
+from vocal_analyzer.engine.audio import preprocess_audio
 
 
 def _manifest() -> SuiteManifest:
@@ -79,7 +80,7 @@ def test_normalize_entry_matches_production_preprocessing_below_16_bit_resolutio
         str(normalize.normalize_entry(manifest, manifest.entries[0], raw))
     )
 
-    in_memory = parselmouth.Sound(str(raw)).resample(16_000, 50)
+    in_memory = preprocess_audio(parselmouth.Sound(str(raw)))
     assert normalized.sampling_frequency == 16_000
     assert np.max(np.abs(normalized.values - in_memory.values)) < 1e-8
     assert np.count_nonzero(normalized.values[0, 8_000:] == 0.0) == 0
@@ -92,7 +93,7 @@ class _FakeSound:
         self,
         *,
         n_channels: int = 1,
-        sampling_frequency: int = 44_100,
+        sampling_frequency: int = 16_000,
         peak: float = 0.5,
     ) -> None:
         self.n_channels = n_channels
@@ -109,16 +110,6 @@ class _FakeSound:
         )
         mono.calls = self.calls
         return mono
-
-    def resample(self, sample_rate: int, precision: int) -> _FakeSound:
-        self.calls.append(f"resample:{sample_rate}:{precision}")
-        result = _FakeSound(
-            n_channels=1,
-            sampling_frequency=sample_rate,
-            peak=float(abs(self.values).max()),
-        )
-        result.calls = self.calls
-        return result
 
     def scale_peak(self, target: float) -> None:
         self.calls.append(f"scale_peak:{target}")
@@ -147,22 +138,17 @@ def test_normalize_entry_converts_stereo_to_mono(monkeypatch, tmp_path: Path) ->
     assert "convert_to_mono" in fake.calls
 
 
-def test_normalize_entry_downsamples_to_the_production_rate(monkeypatch, tmp_path: Path) -> None:
-    fake = _setup(monkeypatch, tmp_path, sampling_frequency=22_050)
-    manifest = _manifest()
-    normalize.normalize_entry(manifest, manifest.entries[0], tmp_path / "raw.wav")
-    assert "resample:16000:50" in fake.calls
-
-
-@pytest.mark.parametrize("sampling_frequency", [16_000, 8_000])
-def test_normalize_entry_keeps_audio_at_or_below_16khz_at_its_rate(
-    monkeypatch, tmp_path: Path, sampling_frequency: int
+@pytest.mark.parametrize(("source", "expected"), [(22050, 16000), (16000, 16000), (8000, 8000)])
+def test_normalize_entry_uses_production_sample_rate(
+    monkeypatch, tmp_path: Path, source: int, expected: int
 ) -> None:
-    fake = _setup(monkeypatch, tmp_path, sampling_frequency=sampling_frequency)
+    monkeypatch.setattr(normalize, "NORMALIZED_DIR", tmp_path / "normalized")
+    monkeypatch.setattr(normalize, "ensure_layout", lambda: None)
+    raw = tmp_path / "raw.wav"
+    parselmouth.Sound(np.zeros(source), source).save(str(raw), parselmouth.SoundFileFormat.WAV)
     manifest = _manifest()
-    normalize.normalize_entry(manifest, manifest.entries[0], tmp_path / "raw.wav")
-    assert not any(c.startswith("resample") for c in fake.calls)
-    assert "save" in fake.calls
+    path = normalize.normalize_entry(manifest, manifest.entries[0], raw)
+    assert parselmouth.Sound(str(path)).sampling_frequency == expected
 
 
 def test_normalize_entry_scales_peak_above_threshold(monkeypatch, tmp_path: Path) -> None:

@@ -6,9 +6,7 @@
 //! database, which differs between the server's Python and Pyodide's. An integer too
 //! large for a float is the reference's `OverflowError`, reported with its message.
 
-use std::fmt::Write;
-
-use crate::json::{Json, WireError, float_repr};
+use crate::json::{Json, WireError, float_repr, write_escape, write_integer};
 
 pub(crate) type Result<T> = std::result::Result<T, WireError>;
 
@@ -37,22 +35,28 @@ pub(crate) fn one_of(value: Option<&Json>, allowed: &[&'static str]) -> Option<&
 
 /// `parsing.finite`.
 pub(crate) fn finite(name: &str, value: Option<&Json>) -> Result<f64> {
-    let numeric = match value {
-        Some(Json::Int(value)) => *value as f64,
-        Some(Json::Float(value)) => *value,
-        Some(Json::BigInt(digits)) => {
-            let value: f64 = digits.parse().expect("an integer literal");
-            if value.is_infinite() {
-                return fail("int too large to convert to float");
-            }
-            value
-        }
-        _ => return fail(format!("{name} must be numeric")),
-    };
+    let numeric = numeric(name, value)?;
     if !numeric.is_finite() {
         return fail(format!("{name} must be finite"));
     }
     Ok(numeric)
+}
+
+pub(crate) fn numeric(name: &str, value: Option<&Json>) -> Result<f64> {
+    let Some(number) = value.and_then(Json::as_f64) else {
+        return fail(format!("{name} must be numeric"));
+    };
+    if number.is_infinite() && matches!(value, Some(Json::BigInt(_))) {
+        return fail("int too large to convert to float");
+    }
+    Ok(number)
+}
+
+pub(crate) fn optional_number(data: &Json, name: &str) -> Result<Option<f64>> {
+    match data.get(name) {
+        None | Some(Json::Null) => Ok(None),
+        value => numeric(name, value).map(Some),
+    }
 }
 
 /// `parsing.string`.
@@ -111,10 +115,9 @@ pub(crate) fn optional_string(
 }
 
 pub(crate) fn has_duplicate<'a>(ids: impl Iterator<Item = &'a String>) -> bool {
-    let ids: Vec<&String> = ids.collect();
-    ids.iter()
-        .enumerate()
-        .any(|(index, id)| ids[..index].contains(id))
+    let mut ids: Vec<_> = ids.collect();
+    ids.sort_unstable();
+    ids.array_windows().any(|[a, b]| a == b)
 }
 
 /// Python's `str(value)` for a value `json.loads` returned.
@@ -152,12 +155,8 @@ fn py_repr(value: &Json, out: &mut String) {
     match value {
         Json::Null => out.push_str("None"),
         Json::Bool(value) => out.push_str(if *value { "True" } else { "False" }),
-        Json::Int(value) => write!(out, "{value}").expect("writing to a String"),
+        Json::Int(value) => write_integer(out, *value),
         Json::BigInt(digits) => out.push_str(digits),
-        Json::Float(value) if value.is_nan() => out.push_str("nan"),
-        Json::Float(value) if value.is_infinite() => {
-            out.push_str(if *value > 0.0 { "inf" } else { "-inf" });
-        }
         Json::Float(value) => out.push_str(&float_repr(*value)),
         Json::Str(text) => repr_str(text, out),
         Json::Array(values) => items(out, values.iter().map(|item| (None, item)), ['[', ']']),
@@ -170,7 +169,7 @@ fn py_repr(value: &Json, out: &mut String) {
 }
 
 /// Python's `repr(str)`.
-fn repr_str(text: &str, out: &mut String) {
+pub(crate) fn repr_str(text: &str, out: &mut String) {
     let quote = if text.contains('\'') && !text.contains('"') {
         '"'
     } else {
@@ -189,16 +188,15 @@ fn repr_str(text: &str, out: &mut String) {
                 out.push(c);
             }
             ' '..='~' => out.push(c),
-            _ if code < 0x7f => write!(out, "\\x{code:02x}").expect("writing to a String"),
             _ if !(c.is_control()
                 || is_py_space(c)
                 || matches!(code, 0xad | 0x200b..=0x200f | 0x2060..=0x2064 | 0xfeff)) =>
             {
                 out.push(c);
             }
-            _ if code < 0x100 => write!(out, "\\x{code:02x}").expect("writing to a String"),
-            _ if code < 0x10000 => write!(out, "\\u{code:04x}").expect("writing to a String"),
-            _ => write!(out, "\\U{code:08x}").expect("writing to a String"),
+            _ if code < 0x100 => write_escape(out, code, 2),
+            _ if code < 0x10000 => write_escape(out, code, 4),
+            _ => write_escape(out, code, 8),
         }
     }
     out.push(quote);

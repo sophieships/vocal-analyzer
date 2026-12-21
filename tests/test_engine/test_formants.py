@@ -174,26 +174,6 @@ def test_extract_formants_rejects_invalid_mode(sine_200hz: parselmouth.Sound):
         extract_formants(sine_200hz, voiced_info=voiced_info, mode="banana")  # type: ignore[arg-type]
 
 
-def test_extract_formants_falls_back_when_per_vowel_detection_raises_praat_error(
-    sine_200hz: parselmouth.Sound,
-    monkeypatch: pytest.MonkeyPatch,
-    caplog: pytest.LogCaptureFixture,
-):
-    _, voiced_info = extract_pitch(sine_200hz)
-
-    def _boom(*_args, **_kwargs):
-        raise parselmouth.PraatError("degenerate audio")
-
-    monkeypatch.setattr(formants_module, "detect_vowel_segments", _boom)
-
-    with caplog.at_level(logging.WARNING):
-        result = extract_formants(sine_200hz, voiced_info=voiced_info, mode="both")
-
-    assert result.whole_recording is not None
-    assert result.per_vowel is None
-    assert "Per-vowel formant analysis unavailable" in caplog.text
-
-
 def test_extract_formants_logs_when_no_usable_vowel_segments_are_found(
     sine_200hz: parselmouth.Sound,
     monkeypatch: pytest.MonkeyPatch,
@@ -301,6 +281,9 @@ def test_extract_formants_uses_aligned_vowels_when_available():
 
 
 def test_extract_formants_mode_both_reuses_one_burg_analysis(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setattr(
+        "vocal_analyzer.engine.formant_analysis.burg", lambda sound, **kw: sound.fit(**kw)
+    )
     call_count = 0
 
     class _FakeFormant(_NarrowBandFormant):
@@ -309,7 +292,7 @@ def test_extract_formants_mode_both_reuses_one_burg_analysis(monkeypatch: pytest
             return values[formant_index]
 
     class _FakeSound:
-        def to_formant_burg(self, **_kwargs):
+        def fit(self, **_kwargs):
             nonlocal call_count
             call_count += 1
             return _FakeFormant()

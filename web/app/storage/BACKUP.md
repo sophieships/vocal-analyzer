@@ -17,7 +17,10 @@ The manifest carries `format: "vocal-analyzer-backup"`, `version: 4`, `sessions`
 
 - **Separate report artifacts:** Each session's analysis report is stored as its own compact `application/json` artifact referenced by `resultId` (rather than inline on `session.result`), keeping the manifest below its 16 MiB cap for libraries of any size. A session saved without an analysis has `resultId: null` and loads with `session.result = null`.
 - **Edited transcripts:** Sessions with user-edited transcripts carry `editedTranscript` (`EditedTranscript` contract, matching installed `edited-transcript.json`). Both readers reject a backup with a malformed `editedTranscript`.
-- **Unfinished `jobs`:** Holds recordings without a saved session (failed, canceled, interrupted, queued, running, or held Practice takes) with their job row, provenance, session ID, and audio reference. Completed jobs are omitted because their session rows carry the recording.
+- **Unfinished `jobs`:** Holds recordings without a saved session (failed, canceled, interrupted, queued, running, or held Practice takes) with their job row, provenance, session ID, and audio reference.
+- **Unfinished reruns.** A retry can replace its source and inherit edits or a Practice link only when the verified stored audio matches in both archive entries. A skipped local source must also match the archived ID, timestamp and stored audio bytes before a retry or reference can use it. An invalid backup reference leaves that goal’s existing local reference in place. The original upload hash can differ after conversion or trimming. A verified retry with `edited` reads the current edits. A retry with a missing, deleted or mismatched source analyzes its own recording independently.
+- **Rerun dates.** Version 4 job rows may include `requested_at`, an ISO 8601 UTC instant with up to six fractional digits. Older readers ignore this additive field. The recording date remains in `job.timestamp`. Older browser exports use `job.created_at` for the request. Older installed exports use it for the recording date, so their requests have unknown times. The latest known request wins, with the lexicographically larger job ID breaking exact ties. Unknown requests rank before known ones and use completion order among themselves.
+- **Finished recordings.** A completed job normally has a session. If the session row is missing or null, export builds the archive entry from the job and any surviving summary. It includes the audio and any report the job still holds. When a session lacks only its report, export takes the report from the single completed job with matching session and audio IDs. It keeps the session’s metadata and edits. Conflicting matches stop export. Without a report, the recording restores with `resultId: null`. If the audio is missing, export stops and names the recording.
 - **Full vs. selective export:** Full exports include all preferences, settings, and jobs. Selective exports (`exportArchive(ids)`) include only the selected sessions, their audio, and their speaker vectors, with empty default preferences and no jobs or other settings.
 - **Older archive versions:** `readArchive()` (`archive-format.ts`) and the installed reader accept versions 1–4 (version 3 stored `session.result` inline; version 1 had no `jobs`). Both rehydrate version-4 report artifacts into `session.result` before row validation. The browser export and restore paths (`session-provenance.ts`) pass older provenance rows through the IndexedDB v5 migration rule and reject invalid provenance with `PROVENANCE_INVALID`. Builds supporting only versions 1–3 reject version-4 archives as unsupported.
 
@@ -39,7 +42,7 @@ Reached via `DeviceOperations.restoreBackup` (`restore.ts`):
 
 ## Restore journal and 60-second undo
 
-Both builds record a version-1 restore journal containing `applied_at`, added session/job/practice-record IDs, added speaker references (`name`, creation time), `replaced` keys, and before/after preferences and config (excluded from exports; overwritten by subsequent restores):
+Both builds record a restore journal (version 2 in the installed app, version 1 in the browser) containing `applied_at`, added session/job/practice-record IDs, added speaker references (`name`, creation time), `replaced` keys, and before/after preferences and config (excluded from exports; overwritten by subsequent restores):
 
 - **Installed server (`last-restore.json` in the data root):** Written whole before the first mutation so crashes, kills, or power loss leave a recoverable record. At startup (before serving requests) and before the next restore:
   - An interrupted (`applying`) journal rolls back using the same rule as Undo: removes added items, restores each replaced preference section and setting that still holds the restored value, keeps and logs any value changed externally (for example via the CLI while the server was down), and removes the journal.
@@ -47,6 +50,12 @@ Both builds record a version-1 restore journal containing `applied_at`, added se
   - A journal written by a newer schema version is logged and left in place untouched.
   - A legacy journal from a build prior to field-level tracking is removed (an `applied` legacy journal counts as expired; an interrupted one restores the saved preferences and config files whole).
 - **Browser (`last-restore` row in the preferences store):** Written atomically inside the restore transaction.
+
+The installed server takes the backup mutex before the preferences lock. It copies the audio first, then merges the offered sections into the latest preferences and rewrites the journal with the actual before and after values while holding the preferences lock. Undo checks for later edits and writes surviving links under the same lock.
+
+In the browser, a rerun or deletion that moves or clears a goal reference advances the preferences revision once. After the transaction commits, the current tab and its peers refresh the preferences they use for edits.
+
+When a restored retry replaces a recording already on the device, the replacement becomes local. The journal drops the retry from its added jobs and updates goal references in both preference snapshots. The browser does this in the completion transaction. The installed server serializes replacement with Undo and writes the journal before retiring the source. If the write fails, the source remains available and startup retries the transfer.
 
 Undo (`POST /api/v1/backup/restore/undo` on installed; `DeviceOperations.undoRestore` in browser) runs the same rule:
 

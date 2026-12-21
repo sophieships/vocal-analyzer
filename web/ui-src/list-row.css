@@ -77,7 +77,10 @@
     border-color: var(--text-1);
     background: var(--text-1);
   }
-  /* The trash: a 44 px icon button without an edge, in text.2 until pressed. */
+  .va-row__actions {
+    display: flex;
+  }
+  .va-row__actions .va-btn--icon,
   .va-row__delete {
     border-color: transparent;
     background: transparent;

@@ -10,17 +10,13 @@ import type { TranscriptRows } from './transcript-rows';
  * once; nothing asks first and nothing re-analyzes on its own. "Re-analyze with your words" in
  * the Transcript header, or the head's Re-analyze, runs one re-analysis with the stored words,
  * the person's once they differ from Whisper's. The rows stay read only until it opens as the
- * new recording, or turn editable again when it does not run. In the browser build the analysis
- * runtime times the stored words, so the first edit asks for its download where it is not
- * installed.
+ * new recording, or turn editable again when it does not run.
  */
 
 type EditedTranscript = Contracts['EditedTranscript'];
 
 interface EditDeps {
   rows: TranscriptRows;
-  /** Resolves true once the analysis runtime may time the words: at once where it is installed, else after the download the person agreed to. */
-  runtimeAgreed(): Promise<boolean>;
   put(sessionId: string, words: TypedWord[]): Promise<EditedTranscript>;
   /** "Re-analyze with your words": the head's Re-analyze. */
   reanalyze(): void;
@@ -30,7 +26,6 @@ interface EditDeps {
 export function transcriptEdits(deps: EditDeps) {
   const editing = deps.rows.editing;
   const hooks = (id: string): EditHooks => ({
-    begin: () => deps.runtimeAgreed(),
     async commit(words) {
       try {
         return await deps.put(id, words);

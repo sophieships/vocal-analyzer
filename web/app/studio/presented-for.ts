@@ -15,7 +15,11 @@ let again: (() => void) | null = null;
 // The preferences are read once loaded: a reading opened at boot is noted before they arrive.
 function inputs(): Promise<string> {
   return Promise.all([application.getConfig(), prefs.load()]).then(([config]) =>
-    JSON.stringify([config.goal_profile ?? null, prefs.get()?.target_overrides ?? null])
+    JSON.stringify([
+      config.goal_profile ?? null,
+      config.goal_set_at ?? null,
+      prefs.get()?.target_overrides ?? null,
+    ])
   );
 }
 

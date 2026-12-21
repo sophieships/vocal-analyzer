@@ -4,6 +4,7 @@ import { studioLibrary } from './studio-library';
 import { compare } from './compare';
 import * as compareLogic from './compare-logic';
 import { recordingOf } from './reading';
+import { isReference } from './recording-reference';
 import { leaveLibrary } from './library-scroll';
 import { studioPages } from './studio-page';
 import { shell } from '../shell';
@@ -12,7 +13,7 @@ import { BenchmarkDashboard } from '../benchmarks';
 import { uploadQueue } from '../upload-queue';
 import { registerPackageWorker } from '../packages/register';
 import { errorMessage } from '../shared/dom-helpers';
-import { application, device } from '../application/bootstrap';
+import { application } from '../application/bootstrap';
 import { applicationMode } from '../application/mode';
 import { collectSettingsObject, getRealtimeConfig } from './realtime-config';
 import { jobProgressText, readingSkeleton, studioNotices } from './studio-notices';
@@ -31,7 +32,6 @@ import { captureSheetsForNavigation } from '../components/sheet';
 import { transcriptEdits } from './transcript-edits';
 import * as bands from './presented-for';
 import { isSample } from '../adapters/sample-recording';
-import { runtimeUsableWithoutAsking } from '../runtime-consent';
 import {
   followedJob,
   openId,
@@ -69,15 +69,6 @@ const notices = studioNotices(noticeSlot, {
 });
 // The browser build runs the analysis in this page, so it can stop one; the server build cannot.
 const cancellable = applicationMode === 'browser';
-if (device) {
-  void device().then(
-    (operations) => {
-      notices.followRuntimeDownload(operations);
-    },
-    // Surfaces that use the application report a storage or release failure themselves.
-    (error) => console.warn('Runtime download status unavailable', error)
-  );
-}
 const mainContent = element<HTMLElement>('main-content');
 const dashboardMain = element<HTMLElement>('dashboard-main');
 const dashboard = element<HTMLElement>('dashboard');
@@ -92,12 +83,10 @@ const playback = createPlayback({
   // Space and the arrows act on the open reading while Recordings shows.
   isActive: () => onRecordings() && ['open', 'reanalyzing'].includes(reading.get().kind),
 });
-// The browser build asks for the analyzer's download at the first edit; its notices go where the reading's do.
 const edits = transcriptEdits({
   rows: playback.transcript,
-  runtimeAgreed: () => runtimeAgreed(),
   problem: notices.problem,
-  put: (id, words) => application.putSessionTranscript(id, words, runtimeUsableWithoutAsking),
+  put: (id, words) => application.putSessionTranscript(id, words),
   reanalyze: reanalyzeOpen,
 });
 playback.transcript.editing.onRerun((shown) => studio.hideReanalyze(shown));
@@ -140,6 +129,8 @@ if (studioLibrary) {
     },
     onOpenLatest: (id) => navigate('recordings/' + id, true),
     onDelete: (sessionIds) => void deletes.now(sessionIds),
+    onProblem: notices.problem,
+    onReference: compare.markReference,
     onReanalyze: (sessionId) => void rerunRow(sessionId),
     onRetry: (jobId) => {
       void retryErroredJob(jobId);
@@ -195,20 +186,24 @@ const retryErroredJob = erroredRetry({
   follow,
 });
 
-const reportStandIn = createReportStandIn({
-  pane: dashboardMain,
-  runtimeAgreed: (place, signal) => runtimeAgreed(place, signal, () => waitForRecordings(signal)),
-  recording: async (sessionId) => ({
-    artifact: await application.sessionAudio(sessionId),
-    filename: studioLibrary.fileOf(sessionId) || 'recording',
-  }),
-});
+const reportStandIn = createReportStandIn(dashboardMain);
 // A Practice take still analyzing opens its panel, which becomes the reading when it finishes.
 const pending = pendingReading({
   show: (node) => reportStandIn.show(node),
   retry: retryErroredJob,
 });
-const comparison = compareFlow({ notices, reportStandIn, close: closeComparison });
+function chooseSecond(id: string) {
+  closeReading();
+  studioLibrary.chooseSecond(id);
+}
+
+const comparison = compareFlow({
+  notices,
+  reportStandIn,
+  close: closeComparison,
+  reference: studioLibrary.reference,
+  chooseSecond,
+});
 const deletes = createSessionDeletes({
   application,
   forgetTake,
@@ -232,13 +227,6 @@ const reading = readingMachine({
   async pending(id) {
     await studioLibrary.activeJobs;
     return pending.has(id);
-  },
-  // The sample's reading is stored presented, so it opens without the analyzer.
-  async agreed(id, signal, again) {
-    if (isSample(id)) return true;
-    const agreed = await reportStandIn.runtimeAgreed(signal, again, id);
-    if (!agreed && !signal.aborted) focusRenderedRoute('recordings', id, dashboardMain);
-    return agreed;
   },
   async getSession(id) {
     const presented = bands.presentedNow();
@@ -288,9 +276,10 @@ const reading = readingMachine({
       showRecording(session);
       signal.addEventListener('abort', () => notices.clearReading(), { once: true });
       reportStandIn.show(
-        notices.unanalyzed(session.has_audio !== false, () =>
-          deletes.deferred(id, { name: nameOf(id) })
-        )
+        notices.unanalyzed(session.has_audio !== false, () => {
+          if (isReference(id)) void studioLibrary.askDelete([id]);
+          else deletes.deferred(id, { name: nameOf(id) });
+        })
       );
       focusRenderedRoute('recordings', id, dashboardMain);
     },
@@ -379,21 +368,6 @@ function showRecording(data: Parameters<typeof recordingOf>[0]) {
 
 // The route applyRoute last showed; null until the boot route is applied.
 let shownRoute: ReturnType<typeof parseRoute> | null = null;
-const waitingForRecordings = new Set<() => void>();
-
-function waitForRecordings(signal: AbortSignal) {
-  if (signal.aborted || (shownRoute?.route === 'recordings' && onRecordings())) return;
-  return new Promise<void>((resolve) => {
-    const listener = new AbortController();
-    const finish = () => {
-      waitingForRecordings.delete(finish);
-      listener.abort();
-      resolve();
-    };
-    waitingForRecordings.add(finish);
-    signal.addEventListener('abort', finish, { signal: listener.signal });
-  });
-}
 
 function routeChanged({ route, arg }: ReturnType<typeof parseRoute>) {
   return shownRoute?.route !== route || shownRoute.arg !== arg;
@@ -429,7 +403,6 @@ function applyRoute(destination: ReturnType<typeof parseRoute>) {
     dispatch(
       pair ? { type: 'route', id: pair.aId, vs: pair.bId } : { type: 'route', id: arg, vs: null }
     );
-    for (const finish of waitingForRecordings) finish();
     if (!arg) {
       if (libraryReady) void libraryReady.then(() => focusRenderedRoute('recordings'));
       else focusRenderedRoute('recordings');
@@ -498,6 +471,15 @@ studio.setHandlers({
   header: shell.setBack,
   back: closeReading,
   reanalyze: reanalyzeOpen,
+  compare() {
+    const id = openId(reading.get());
+    if (!id) return;
+    void studioLibrary.referencePair(id).then((pair) => {
+      if (!onRecordings() || id !== openId(reading.get())) return;
+      if (pair) navigate(compareLogic.compareArg(pair.aId, pair.bId));
+      else chooseSecond(id);
+    });
+  },
 });
 application.getDocsLinks().then(studio.setDocsLinks, (err) => {
   console.warn(
