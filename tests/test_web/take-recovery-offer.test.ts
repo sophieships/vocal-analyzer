@@ -6,7 +6,6 @@ import { IDBFactory } from 'fake-indexeddb';
 import '../web_golden/worker-url.mjs';
 import { createDeviceOperations, type RuntimeRelease } from '../../web/app/application/device';
 import { recordingFile } from '../../web/app/application/wav';
-import type { DeviceOperations } from '../../web/app/application/device';
 import type { PackageInstaller } from '../../web/app/packages/installer';
 import type { BrowserSpeakerInference } from '../../web/app/inference/speaker';
 import type { TakeRecovery } from '../../web/app/application/take-recovery';
@@ -111,13 +110,7 @@ test('a take whose record was deleted is offered for Download and Discard only',
 
 test('a Save refused because the record was deleted leaves Download and Discard', async () => {
   const { ApplicationError } = await import('../../web/app/application/contracts');
-  const { installDevice } = await import('../../web/app/application/bootstrap');
   const { renderTakeRecovery } = await import('../../web/app/take-recovery');
-  // The analyzer is downloaded, so Save asks nothing.
-  const operations = {
-    runtimeDownloadSize: async () => 0,
-  } satisfies Pick<DeviceOperations, 'runtimeDownloadSize'>;
-  installDevice(operations as DeviceOperations);
   const region = renderTakeRecovery([
     {
       description: 'A live take was recorded but not saved.',
@@ -144,23 +137,7 @@ test('a Save refused because the record was deleted leaves Download and Discard'
 // Saving analyzes the take, so on a device without the analyzer Save and analyze asks first
 // (SYSTEM-STATES.md "Take recovery").
 test('Save and analyze uses the bundled analyzer without a download', async () => {
-  const { installDevice } = await import('../../web/app/application/bootstrap');
   const { renderTakeRecovery } = await import('../../web/app/take-recovery');
-  let installed = false;
-  const downloads: (() => void)[] = [];
-  const operations: Partial<DeviceOperations> = {
-    runtimeDownloadSize: async () => (installed ? 0 : 16_000_000),
-    runtimeInstalled: async () => installed,
-    earlierRuntimeStored: async () => false,
-    downloadRuntime: () =>
-      new Promise<void>((done) => {
-        downloads.push(() => {
-          installed = true;
-          done();
-        });
-      }),
-  };
-  installDevice(operations as DeviceOperations);
   let saves = 0;
   const region = renderTakeRecovery([
     {
@@ -183,7 +160,6 @@ test('Save and analyze uses the bundled analyzer without a download', async () =
   save().click();
   await until(() => saves === 1, 'the save starts immediately');
   assert.equal(sheet(), null);
-  assert.equal(downloads.length, 0);
   await until(() => /The take was saved/.test(region.textContent!), 'the row confirms the save');
   assert.equal(saves, 1);
 });

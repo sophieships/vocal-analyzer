@@ -155,13 +155,14 @@ test('backup references to local recordings must identify the same take', async 
     { reference_recordings: { masculine_reference: 'local' } },
     0
   );
-  const archive = await rewriteArchive(await source.store.exportArchive(), (manifest: any) => {
+  const archive = await rewriteArchive(await source.store.exportArchive(), (manifest) => {
     manifest.preferences.reference_recordings = {
       androgynous_reference: 'one',
       masculine_reference: 'two',
       feminine_reference: 'local',
     };
-    const other = manifest.sessions.find((row: any) => row.session.id === 'two');
+    const other = manifest.sessions.find((row) => row.session.id === 'two');
+    assert.ok(other);
     other.session.timestamp = '2020-01-01T12:00:00Z';
   });
   await restoredRecordings(target.store, archive, { duplicates: 'skip' });

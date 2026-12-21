@@ -98,11 +98,11 @@ test('older browser backups use the request date and break exact ties by job ID'
   source.store.close();
   const { store } = await storeSetup();
   const invalid = await rewriteArchive(archive, (manifest) => {
-    manifest.jobs[0].requested_at = '2026-02-31T00:00:00Z';
+    manifest.jobs![0].requested_at = '2026-02-31T00:00:00Z';
   });
   await assert.rejects(restoreArchive(store, invalid), { code: 'ARCHIVE_INVALID' });
   const legacy = await rewriteArchive(archive, (manifest) => {
-    for (const row of manifest.jobs) delete row.requested_at;
+    for (const row of manifest.jobs ?? []) delete row.requested_at;
   });
   await restoreArchive(store, legacy);
   for (const id of ['b', 'a', 'c']) {
