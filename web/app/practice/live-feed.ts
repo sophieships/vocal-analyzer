@@ -157,15 +157,21 @@ export function handlePacket(surface: PracticeSurface, packet: Contracts['Realti
         (sequence) => sequence.id === interval.sequence_id
       )!;
       segmentIndex = sequence.segments.findIndex((segment) => segment.id === interval.segment_id);
-      // Wait out the trailing resonance window after switching to B. Changing feedback
-      // starts another exposure interval, but leaves the segment boundary intact.
-      const overlapsA =
-        segmentIndex === 1 && frame.timestamp_s < run.takeSegmentMachine.visitStart() + 0.3 - 1e-9;
-      state.contrast?.add(segmentIndex, scoredPitchF0, overlapsA ? null : disp, frameS);
+      if (scoredPitchF0 != null) state.contrast?.addPitch(segmentIndex, scoredPitchF0, frameS);
     }
     if (state.contrast) {
+      const currentId = run.takeSegmentMachine.current().id;
+      if (disp != null) {
+        const captureEnd = packet.timestamp_s + packet.input.duration_s;
+        state.contrast.addResonance(
+          disp,
+          captureEnd,
+          currentId,
+          run.takeSegmentMachine.visitStart()
+        );
+      }
       // Delayed A frames still count toward A, but must not light its warning during B.
-      if (interval?.segment_id !== run.takeSegmentMachine.current().id) guardrail = null;
+      if (interval?.segment_id !== currentId) guardrail = null;
       else if (segmentIndex === 1) guardrail = state.contrast.note();
     }
     if (state.take) copyExposure(state.take, run.takeSegmentMachine);

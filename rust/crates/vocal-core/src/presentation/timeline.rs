@@ -59,17 +59,17 @@ pub(super) fn resonance(tracks: &Json) -> Json {
         };
         series.push(Json::Array(vec![time.clone(), value]));
     }
-    let support = if times.len() < 2 {
-        0.
-    } else {
-        let gaps: Vec<_> = times.windows(2).map(|pair| pair[1] - pair[0]).collect();
+    let support = if let [first, .., last] = times.as_slice() {
+        let gaps: Vec<_> = times.array_windows().map(|[a, b]| b - a).collect();
         let typical = median(&gaps);
         let frames: f64 = gaps
             .iter()
             .map(|gap| (gap / typical).round_ties_even().max(1.))
             .sum();
-        let step = (times[times.len() - 1] - times[0]) / frames;
+        let step = (last - first) / frames;
         python_round(values.len() as f64 * step, 3)
+    } else {
+        0.
     };
     if support < 0.5 {
         result(series, support, None, Some("short_support"))

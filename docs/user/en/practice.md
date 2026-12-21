@@ -15,7 +15,7 @@ The app cannot hear strain. Stop if your voice hurts; if hoarseness does not go 
 Press **Settings** beside **Start** to choose what appears while you speak:
 
 - **Guide** shows the live number, your band and the trace.
-- **Glance** dims the gauge and hides the number while keeping the band fill visible; press and hold the gauge or **Hold to peek** to reveal it.
+- **Glance** hides the number but keeps the band fill; press and hold the gauge or **Hold to peek** to reveal it.
 - **Blind** hides the gauge until the recap so you practice by ear. **Carryover, say it like you'd say it** always locks to **Blind**.
 
 ## Exercises
@@ -43,6 +43,8 @@ On **Constant pitch** and **Chant**, the target starts from your recent recordin
 
 Live gauges measure short real-time windows, and live resonance uses **Resonance (F1–F3)** without F4. Saved readings measure the whole recording over F1 to F4, so live values can differ from the saved **Pitch** and **Resonance** numbers.
 
+**Vowel shift** under **Your mark** compares a vowel with a baseline you record by gliding in pitch on it. Pitch alone moves the number, so repeat the vowel at a similar pitch.
+
 ## If the app closes before you save
 
-Live takes stay in the browser you recorded them in until you save or discard them. If the tab closes or crashes first, the app shows a notice when you reopen it, where you can choose **Save and analyze**, **Download** or **Discard**.
+Unsaved live takes stay in the browser you recorded them in, even if the tab crashes; reopen the app to save, download or discard them.

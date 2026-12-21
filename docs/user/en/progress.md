@@ -18,13 +18,13 @@ Day-to-day variation is normal. Record a comparison reading at a steady interval
 
 **Progress** plots your saved recordings over **30 days**, **90 days** or **All** for pitch, resonance, expressiveness and, when available, **Resonance scale** and **Similarity**. Its solid line mixes readings, conversation and saved practice takes. On the pitch view, a dashed line adds the live pitch of each practice day.
 
-For a clean comparison, select two recordings of the same kind of speech in **Recordings** and press **Compare**. You can switch between them while listening, and the page overlays their pitch and **Resonance (F1–F3)** contours. Pitch and resonance differences below measurement noise are labeled **steady**. Neither view tells you whether listeners hear a change.
+For a clean comparison, select two recordings of the same kind of speech in **Recordings** and press **Compare**. You can switch between them while listening, and the page overlays their pitch and **Resonance (F1–F3)** contours. Only **Resonance scale** differences below measurement noise are labeled **steady**; pitch and resonance get no verdict. Neither view tells you whether listeners hear a change.
 
 To compare many takes with the same recording, open its ••• menu in **Recordings** and choose **Set as reference**. **Compare** on any other reading then opens the two together. Each goal has its own reference.
 
 ## Recording setup changed
 
-When the app detects a different microphone, sample rate, bandwidth or noise level, it breaks the trend line and reports **Recording setup changed** (or **Recording setup unknown** when it cannot tell which microphone was used). The numbers may differ because of the setup, so **Compare** shows both values without saying which way they moved. Pitch is affected least; do not read a resonance or voice-quality difference as a change in your voice.
+When the app detects a different microphone, sample rate, bandwidth or noise level, it breaks the trend line and reports **Recording setup changed** (or **Recording setup unknown** when it cannot tell which microphone was used). The numbers may differ because of the setup. Pitch is affected least; do not read a resonance or voice-quality difference as a change in your voice.
 
 ## Method changed
 

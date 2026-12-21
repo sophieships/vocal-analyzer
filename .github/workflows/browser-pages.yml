@@ -57,10 +57,10 @@ jobs:
         run: |
           echo "VOCAL_ANALYZER_DATA_DIR=$RUNNER_TEMP/pages-data" >> "$GITHUB_ENV"
           echo "VOCAL_ANALYZER_CONFIG_DIR=$RUNNER_TEMP/pages-config" >> "$GITHUB_ENV"
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: "0.13.5"
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'
       - name: Require successful runtime evidence from this commit
@@ -107,7 +107,7 @@ jobs:
           npm ci
           npm run typecheck
           npm run contracts:test
-          node --test tests/test_web/pages-release.test.mjs tests/test_web/worker-evidence.test.mjs
+          node --test tests/test_web/pages-release*.test.mjs tests/test_web/worker-evidence.test.mjs
           npm run build
           make docs-browser DOCS_OUTPUT="$RUNNER_TEMP/browser-docs"
       # uv builds the Rust binding, a dependency of the package, from rust/.
@@ -148,6 +148,12 @@ jobs:
           scripts/ci_heavy.sh make web-e2e-runtime E2E_RELEASE="$RUNNER_TEMP/pages-release" \
             E2E_ARGS="packaged-worker.spec.mjs --project=chromium --project=webkit --workers=1"
           node web/deploy/check.mjs --dir "$RUNNER_TEMP/pages-release" --evidence "$WORKER_EVIDENCE" --commit "$GITHUB_SHA"
+      - uses: ./.github/actions/install-ffmpeg
+      - name: Rehearse populated upgrades and Practice Save on the assembled release
+        run: |
+          ffmpeg -version
+          git fetch --no-tags --depth=1 origin "$(cat tests/e2e/v6-revision.txt)"
+          scripts/ci_heavy.sh make web-e2e-rehearsal E2E_RELEASE="$RUNNER_TEMP/pages-release"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: browser-worker-evidence-${{ github.sha }}

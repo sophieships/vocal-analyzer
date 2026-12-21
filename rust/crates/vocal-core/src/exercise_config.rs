@@ -44,6 +44,9 @@ fn target_point(data: &Json, field: &str) -> Result<ExerciseTargetPoint> {
 
 impl ExerciseConfig {
     /// `ExerciseDefinition.from_dict(data)` for an object `data`.
+    ///
+    /// # Errors
+    /// Rejects malformed fields, unsupported exercise settings and inconsistent targets.
     pub fn from_wire(data: &Json) -> Result<Self> {
         let Some(Json::Array(raw_targets)) = data.get("targets") else {
             return fail("targets must be an array");

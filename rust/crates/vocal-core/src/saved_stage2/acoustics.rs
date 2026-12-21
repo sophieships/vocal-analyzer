@@ -6,34 +6,44 @@ fn bandwidth(power: &[f64], nyquist: f64, duration: f64) -> Json {
     if nyquist <= 4000. {
         return Float(nyquist);
     }
-    if nyquist < 7000. || power.len() < 70 || !power[20..70].iter().all(|x| x.is_finite()) {
+    let Some(power) = power.first_chunk::<70>() else {
+        return Null;
+    };
+    let (_, upper) = power.split_at(20);
+    if nyquist < 7000. || !upper.iter().all(|x| x.is_finite()) {
         return Null;
     }
     // Match the level-to-energy conversion before averaging over the LTAS bins.
-    let levels: Vec<_> = power[..70]
-        .iter()
-        .map(|p| 10. * libm::log10(p.max(4e-38)))
-        .collect();
-    let energy: Vec<_> = levels.iter().map(|db| libm::pow(10., db / 10.)).collect();
-    let level = |lo: usize, hi: usize| 10. * libm::log10(mean(&energy[lo..hi]));
-    let reference = level(20, 32);
-    let shoulder = level(32, 40);
+    let levels = power.map(|p| 10. * libm::log10(p.max(4e-38)));
+    let energy = levels.map(|db| libm::pow(10., db / 10.));
+    let level = |band: &[f64]| 10. * libm::log10(mean(band));
+    let (_, upper) = energy.split_at(20);
+    let (mid, high) = upper.split_at(20);
+    let (reference, shoulder) = mid.split_at(12);
+    let (reference, shoulder) = (level(reference), level(shoulder));
     let ceiling = Float(nyquist.min(8000.));
-    if level(40, 46) > reference.max(shoulder) - 6. {
+    let (edge_band, above) = high.split_at(6);
+    if level(edge_band) > reference.max(shoulder) - 6. {
         return ceiling;
     }
-    let floor = level(56, 70);
+    let (transition, _) = above.split_at(8);
+    let (_, floor_band) = high.split_at(16);
+    let floor = level(floor_band);
     let (drop, edge) = (reference - floor, shoulder - floor);
     // Smooth high-frequency noise can mask the sharp drop of a low-pass channel.
-    let tail = &levels[56..70];
-    let diff: Vec<_> = tail.windows(2).map(|w| w[1] - w[0]).collect();
+    let (_, tail) = levels.split_at(56);
+    let diff: Vec<_> = tail.array_windows().map(|[a, b]| b - a).collect();
     let smooth = std(tail).min(std(&diff)) < 0.2_f64.max(0.65 / libm::sqrt(duration));
-    if (drop >= 40. && edge >= 20.) || (smooth && drop >= 8. && level(46, 54) - floor < edge / 3.) {
-        return (22..=40)
+    if (drop >= 40. && edge >= 20.)
+        || (smooth && drop >= 8. && level(transition) - floor < edge / 3.)
+    {
+        let (bands, _) = mid.as_chunks::<2>();
+        return bands
+            .iter()
+            .enumerate()
             .rev()
-            .step_by(2)
-            .find(|&hi| level(hi - 2, hi) >= reference - 6.)
-            .map_or(Null, |hi| Float(((hi - 1) * 100) as f64));
+            .find(|(_, band)| level(*band) >= reference - 6.)
+            .map_or(Null, |(i, _)| Float(((21 + 2 * i) * 100) as f64));
     }
     ceiling
 }

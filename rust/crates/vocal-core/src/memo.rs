@@ -99,8 +99,10 @@ pub fn with_caches<T>(caches: &mut Caches, run: impl FnOnce() -> T) -> T {
     }
     impl Drop for Restore<'_> {
         fn drop(&mut self) {
-            let installed = INSTALLED.replace(self.previous.take());
-            *self.caches = installed.expect("the caches stay installed during the call");
+            let Some(installed) = INSTALLED.replace(self.previous.take()) else {
+                unreachable!("only this guard removes a cache and nested guards restore it first");
+            };
+            *self.caches = installed;
         }
     }
     let previous = INSTALLED.replace(Some(core::mem::take(caches)));

@@ -60,7 +60,7 @@ Cycle-to-cycle perturbation of fundamental period (local jitter, %) and glottal 
 Classification of a metric's validation support in `summaries/evidence_tiers.py` (`externally anchored`, `externally validated perception`, `continuity-tested`, `descriptive only`, or `experimental`). Distinct from per-recording `metric_evidence` confidence.
 
 **MDC95 (minimal detectable change, 95%)**:
-The difference `1.96 × √2 × SEM` exceeded by two recordings of an unchanged voice 5% of the time (`benchmarks/NO_CHANGE.md`). Compare uses the 3.7 s and 48 s MDC95 values as interim floors below which pitch and resonance differences are labeled **steady**.
+The difference `1.96 × √2 × SEM` that two measurements of an unchanged voice exceed about 5% of the time under independent, normally distributed errors. The [repeatability study](benchmarks/NO_CHANGE.md#pitch-and-dispersion-decisions) checks that assumption against observed pairs.
 
 ## Practice and application terms
 

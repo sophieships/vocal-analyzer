@@ -3,6 +3,9 @@ use vocal_core::json::{Json, MAX_DEPTH, float_repr, parse};
 #[test]
 fn floats_take_python_repr_form() {
     let cases = [
+        (f64::NAN, "nan"),
+        (f64::INFINITY, "inf"),
+        (f64::NEG_INFINITY, "-inf"),
         (0.0, "0.0"),
         (-0.0, "-0.0"),
         (1.0, "1.0"),
@@ -41,6 +44,16 @@ fn integer_and_float_literals_stay_distinct() {
         value.dump(true).unwrap(),
         "[1, 1.0, 1.0, 0, 123456789012345678901234567890]"
     );
+}
+
+#[test]
+fn direct_integer_literals_cannot_emit_other_json_values() {
+    for text in ["", "-", "01", "+1", "1.5", "1e3", "1, 2", "NaN"] {
+        assert_eq!(
+            Json::BigInt(text.into()).dump(true).unwrap_err().0,
+            "Invalid integer literal"
+        );
+    }
 }
 
 #[test]

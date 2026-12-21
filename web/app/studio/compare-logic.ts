@@ -44,7 +44,7 @@ export function headlineValue(session: ComparableSession | null | undefined, key
   return v == null || isNaN(v) ? null : Number(v);
 }
 
-export function recordingDuration(side: CompareSide) {
+function recordingDuration(side: CompareSide) {
   return Number(side.timeline?.duration || side.durationSeconds || 0);
 }
 

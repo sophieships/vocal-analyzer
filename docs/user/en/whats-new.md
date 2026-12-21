@@ -13,7 +13,7 @@ category: reference
 - After three aligned readings of one English passage for your current goal in the installed app, **Your vowel baseline** tracks how your vowels shift ([Resonance](/docs/resonance)).
 - **Same pitch, darker then brighter** lets you compare brightness on "ah" while keeping pitch steady ([Practice](/docs/practice)).
 - You can set your own **Reading passage** in Settings, and **Phrase, read a line** displays the standard or custom passage one sentence at a time.
-- **Compare** labels small pitch, resonance and **Resonance scale** differences **steady**, and leaves out change labels when the recording setup changed or is unknown ([Track progress](/docs/progress)).
+- **Compare** no longer labels pitch and resonance differences, because labeled changes also appeared when people repeated one sentence ([Track progress](/docs/progress#what-progress-and-compare-show)).
 
 ## November 2026
 

@@ -80,6 +80,10 @@ pub fn derive_exercise_target_profile(
     }
 }
 
+/// Derive the pitch targets from a saved anchor and recent pitch summaries.
+///
+/// # Errors
+/// Rejects invalid JSON, malformed pitch inputs or non-finite output.
 pub fn exercise_target_profile_json(request: &str) -> Result<String> {
     let data = parse(request)?;
     let profile = targets_from_request(&data)?;

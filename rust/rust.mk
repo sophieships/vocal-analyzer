@@ -10,29 +10,21 @@ BUILT_VOCAL_CORE_WASM := $(CARGO_TARGET_DIR)/wasm32-unknown-unknown/release/voca
 # registry is. Every cargo run for wasm32 gets the flag, so Clippy and builds share one cache.
 export CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_RUSTFLAGS := --remap-path-prefix=$(CARGO_HOME)=/cargo
 
+# Keep production restrictions off test and example targets. Forbid prevents
+# a source attribute from weakening a library check.
+RUST_LIB_LINTS := -D warnings -F unfulfilled_lint_expectations \
+	-F clippy::indexing_slicing -F clippy::unwrap_used -F clippy::expect_used -F clippy::panic \
+	-F clippy::missing_errors_doc -F clippy::missing_panics_doc \
+	-F clippy::missing_safety_doc -F clippy::undocumented_unsafe_blocks
+
 .PHONY: rust-check
 rust-check: ## Check Rust formatting, run Clippy with warnings denied (native and wasm32) and run the Rust tests
 	cd rust && cargo fmt --all --check
 	cd rust && cargo clippy --locked --workspace --all-targets -- -D warnings
-	cd rust && cargo clippy --locked -p vocal-core-wasm --target wasm32-unknown-unknown -- -D warnings
-	$(MAKE) rust-lint
+	cd rust && cargo clippy --locked --workspace --lib --no-deps -- $(RUST_LIB_LINTS)
+	cd rust && cargo clippy --locked -p vocal-core -p vocal-core-wasm --lib --no-deps \
+		--target wasm32-unknown-unknown -- $(RUST_LIB_LINTS)
 	cd rust && cargo test --locked --workspace
-
-.PHONY: rust-lint rust-lint-update
-rust-lint: ## Check and list remaining production Clippy findings by module
-	python3 scripts/rust_lints.py --base "$(BASE_REF)"
-
-	# A change to the tracker must also satisfy the policy it replaces.
-	@set -e; base=$$(git merge-base "$(BASE_REF)" HEAD); \
-	if git cat-file -e "$$base:scripts/rust_lints.py" 2>/dev/null && \
-	   ! git diff --quiet "$$base" -- scripts/rust_lints.py rust/rust.mk; then \
-	    policy=$$(mktemp); trap 'rm -f "$$policy"' EXIT; \
-	    git show "$$base:scripts/rust_lints.py" > "$$policy"; \
-	    python3 "$$policy" --base "$$base"; \
-	fi
-
-rust-lint-update: ## Remove resolved findings from the production Clippy inventory
-	python3 scripts/rust_lints.py --base "$(BASE_REF)" --update
 
 .PHONY: rust-wasm
 rust-wasm: ## Build the WebAssembly core (vocal_core_wasm.wasm under CARGO_TARGET_DIR)

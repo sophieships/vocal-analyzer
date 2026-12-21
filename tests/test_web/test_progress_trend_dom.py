@@ -55,7 +55,7 @@ def test_trend_header_names_the_metric_and_offers_metric_and_range(
     rendered_scenarios: dict[str, str],
 ) -> None:
     trend = _trend(scenario_dom(rendered_scenarios, "progress_trend_history.json"))
-    assert '<h2 class="va-section" id="progress-trend-title">How your pitch has moved</h2>' in trend
+    assert '<h2 class="va-section" id="progress-trend-title">Pitch over time</h2>' in trend
     metric = trend[trend.index('aria-label="Metric"') : trend.index('aria-label="Range"')]
     assert re.findall(r">([^<>]+)</button>", metric) == ["Pitch", "Resonance", "Expressiveness"]
     assert '<button aria-pressed="true" class="va-seg__btn" type="button">Pitch</button>' in metric

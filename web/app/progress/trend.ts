@@ -145,7 +145,7 @@ export function trendSection(input: TrendInput) {
 
   const header = sectionHeader({
     title:
-      transitions.length || unknown || uncertain
+      channel.key === 'f0' || channel.key === 'formant_dispersion' || transitions.length || unknown
         ? channel.label + ' over time'
         : 'How your ' + noun + ' has moved',
     id: 'progress-trend-title',
@@ -256,9 +256,7 @@ export function trendSection(input: TrendInput) {
       'Recording setup unknown. The line breaks where we can’t verify that the microphone stayed the same.'
     );
   if (uncertain) notes.push('Pitch readings with low confidence appear as separate dots.');
-  const variation = recordings.slice(-2).some((p) => p.lowConfidence)
-    ? null
-    : M.uncertainty(channel.key, selected);
+  const variation = resonanceScale ? M.scaleUncertainty(selected) : null;
   if (variation) notes.push(variation);
   if (methodBreaks(recordings)) {
     notes.push(

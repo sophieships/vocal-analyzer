@@ -78,21 +78,17 @@ pub(super) fn features(a: &Json) -> Json {
 fn precise_sum(terms: impl Iterator<Item = f64>) -> f64 {
     let mut parts = Vec::<f64>::new();
     for mut x in terms {
-        let mut next = 0;
-        for i in 0..parts.len() {
-            let mut y = parts[i];
+        parts.retain_mut(|part| {
+            let mut y = *part;
             if x.abs() < y.abs() {
                 std::mem::swap(&mut x, &mut y);
             }
             let s = x + y;
             let error = y - (s - x);
-            if error != 0. {
-                parts[next] = error;
-                next += 1;
-            }
+            *part = error;
             x = s;
-        }
-        parts.truncate(next);
+            error != 0.
+        });
         parts.push(x);
     }
     let mut high = parts.pop().unwrap_or_default();

@@ -32,9 +32,10 @@ function vowels(m: Measure, intervals: Float64Array, rows: Float64Array, ceiling
     const a = intervals[i],
       b = intervals[i + 1],
       step = a + 0.005 - a;
-    const poles: number[] = [];
-    for (let j = 0; j < Math.ceil((b - a) / 0.005); j++)
-      for (let k = 1; k <= 3; k++) poles.push(sample(rows, a + j * step, k));
+    const count = Math.ceil((b - a) / 0.005);
+    const poles = new Float64Array(count * 3);
+    for (let j = 0; j < count; j++)
+      for (let k = 1; k <= 3; k++) poles[j * 3 + k - 1] = sample(rows, a + j * step, k);
     const stable = m('stable', poles, empty, ceiling);
     if (stable.length)
       candidates.push([

@@ -19,7 +19,7 @@ native/browser evidence. Build the application from that same checkout:
 npm ci
 npm run typecheck
 npm run contracts:test
-node --test tests/test_web/pages-release.test.mjs tests/test_web/worker-evidence.test.mjs
+node --test tests/test_web/pages-release*.test.mjs tests/test_web/worker-evidence.test.mjs
 VITE_APPLICATION_MODE=browser npm run build
 VOCAL_ANALYZER_DATA_DIR=/tmp/vocal-pages-data VOCAL_ANALYZER_CONFIG_DIR=/tmp/vocal-pages-config make docs-browser DOCS_OUTPUT=/tmp/vocal-pages-docs
 curl --fail --location -o /tmp/voxceleb_resnet34_LM.onnx \
@@ -39,6 +39,7 @@ SHA="$(git rev-parse HEAD)"
 make web-e2e-runtime E2E_RELEASE=/tmp/vocal-pages-release \
   E2E_ARGS="packaged-worker.spec.mjs --project=chromium --project=webkit --workers=1"
 node web/deploy/check.mjs --dir /tmp/vocal-pages-release --evidence "$WORKER_EVIDENCE" --commit "$SHA"
+make web-e2e-rehearsal E2E_RELEASE=/tmp/vocal-pages-release
 ```
 
 `--previous-release` names the assembled directory of the release that is live now.
@@ -107,6 +108,9 @@ the shipped Rust worker. Each browser reloads with the server stopped and checks
 audio hash and the entire saved report against native Python and Rust. Only
 `analysis.timestamp` and `provenance.runtime` may differ under
 [ADR 0007](../adr/0007-runtime-parity.md). The test checks browser provenance separately.
+
+The [Pages package rehearsal](../../tests/e2e/README.md#pages-package-rehearsal)
+checks populated upgrades and a throttled Practice Save before artifact upload.
 
 Archive `browser-worker-evidence-SHA` from the same run beside the package as
 `SHA.evidence/`. Both artifacts expire together. Each engine records its version, commit,

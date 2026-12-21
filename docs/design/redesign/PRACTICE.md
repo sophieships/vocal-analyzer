@@ -93,10 +93,12 @@ direction or running time in the band. Blind hides both the flag and gauge,
 keeping the A/B instructions.
 
 After rating or Skip, the recap shows median live resonance and pitch for each
-part alongside the whole take's pitch standing and trace. Frames crossing a
-segment boundary count toward neither part. Exclude the first 300 ms of B
-from its resonance median because the trailing window can still contain A.
-Pitch counts immediately. Missing readings stay empty. The A/B medians last
+part alongside the whole take's pitch standing and trace. Use the delayed
+pitch frame to assign pitch and the capture hop to assign resonance. Pitch
+frames crossing the switch count toward neither part. Resonance counts for A
+through the last hop ending at or before the switch. Wait for 330 ms of B
+before counting resonance because the 300 ms median can include a 30 ms LPC
+frame at its oldest edge. Missing readings stay empty. The A/B medians last
 only for this recap. Check B against the same window and coverage rules as
 A, including whether B's median falls in A's window. If either part is too
 short, ask the learner to hold each “ah” longer. If the notes differ or too

@@ -155,6 +155,8 @@ pub const BUILTIN_PROFILES: [GoalProfile; 4] = [
     },
 ];
 
+/// # Errors
+/// Returns the list of valid keys in the error if `key` names no built-in profile.
 pub fn get_profile(key: &str) -> Result<GoalProfile> {
     if let Some(profile) = BUILTIN_PROFILES
         .into_iter()
@@ -172,6 +174,8 @@ pub fn get_profile(key: &str) -> Result<GoalProfile> {
     ))
 }
 
+/// # Errors
+/// Rejects any key outside the built-in profile catalog.
 pub fn validate_profile_key(key: &str) -> Result<&'static str> {
     Ok(get_profile(key)?.key)
 }
@@ -247,6 +251,9 @@ impl GoalProfile {
 }
 
 /// Both bindings use the same JSON input and Python-compatible float encoding.
+///
+/// # Errors
+/// Rejects malformed requests, unknown actions or profiles, and invalid field types.
 pub fn goal_profile_json(request: &str) -> Result<String> {
     let data = parse(request)?;
     let Some(Json::Str(action)) = data.get("action") else {

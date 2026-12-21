@@ -2,7 +2,6 @@ import { contextKey } from '../practice/take-context';
 import { exerciseName } from '../recordings-format';
 import type { Contracts } from '../application/contracts';
 import type { SessionSummary } from '../application/generated';
-import { mdc95Hz } from '../metric-words';
 import { captureMismatches, resonanceScaleMdc95Pct } from '../studio/compare-logic';
 import { readingPair } from '../studio/reading-pair';
 export type PracticeRecord = Pick<Contracts['PracticeRecord'], 'id' | 'timestamp'> &
@@ -228,34 +227,20 @@ export function compareEligible(
   return best;
 }
 
-// Like Compare, use the shorter of the two recordings (usable voiced time for scale).
-export function uncertainty(field: string, sessions: SessionSummary[]) {
+export function scaleUncertainty(sessions: SessionSummary[]) {
   if (!sessions.length) return null;
   const latest = sessions.slice(-2);
-  const scale = field === 'resonance_scale';
-  const duration = Math.min(
-    ...latest.map((s) => (scale ? s.resonance_scale_voiced_s : s.duration_seconds) ?? 0)
-  );
-  let amount: string;
-  if (scale) {
-    amount = resonanceScaleMdc95Pct(duration).toFixed(1) + '%';
-  } else if (field === 'f0' || field === 'formant_dispersion') {
-    const hz = mdc95Hz(field === 'f0' ? 'pitch' : 'resonance', duration);
-    amount =
-      Number(hz.toFixed(1)) + ' Hz' + (field === 'formant_dispersion' ? ' in formant spacing' : '');
-  } else return null;
+  const duration = Math.min(...latest.map((s) => s.resonance_scale_voiced_s ?? 0));
   const variation =
     'Even on the same setup, differences under about ' +
-    amount +
-    ' can come from measurement variation.';
+    resonanceScaleMdc95Pct(duration).toFixed(1) +
+    '% can come from measurement variation.';
   if (!duration) return variation + ' This estimate assumes short recordings.';
-  const basis = scale ? 'voiced time' : 'recording length';
   return (
     variation +
     ' This estimate uses ' +
     (latest.length === 1
-      ? 'this recording’s ' + (scale ? 'voiced time' : 'length')
-      : 'the shorter ' + basis + ' of the latest two recordings') +
-    '.'
+      ? 'this recording’s voiced time.'
+      : 'the shorter voiced time of the latest two recordings.')
   );
 }

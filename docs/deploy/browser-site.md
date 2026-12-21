@@ -4,7 +4,51 @@ The browser version is a static release on Cloudflare Pages.
 [Browser release on Cloudflare Pages](browser-pages-release.md) describes how a release is
 built and checked; this page covers where it is served and how to update it.
 
-## Update the live site
+## Publish an approved browser and GitHub release
+
+Use a clean checkout at the approved tip of `origin/main`. Run `make sync`, `make web-install`
+and `make web-e2e-install` first. Use Node 24, FFmpeg, GitHub CLI with workflow, tag and
+release access, and the Cloudflare credentials below. Keep the reviewed release notes
+outside the checkout. Confirm a backup and recovery plan for any database upgrade.
+
+After approval for the exact commit, preview, live site and GitHub release, run one command.
+Use the full 40-character commit ID and the version from `pyproject.toml` with a `v` prefix.
+
+```sh
+make browser-release-publish RELEASE_SHA="$approved_commit" RELEASE_TAG="$approved_tag" RELEASE_NOTES="$notes_file"
+```
+
+- The command checks the revision, tag and public text before dispatch. It runs local
+  verification, native and WebAssembly checks and the application tests alongside the CI
+  build. The command reuses a complete, unexpired CI package or runtime for the same main commit. The release directory
+  keeps the package and both browser evidence files.
+- The preview deployment runs alongside the package runtime suite. Chromium and WebKit
+  check the report, audio, playback and offline import in disposable profiles. Chromium
+  also saves a simulated microphone take and restores a backup into a fresh profile.
+  The evidence directory holds screenshots and request summaries. Physical phones still
+  need a separate check.
+- Before promotion, the checkout, main revision and served preview must still match.
+  Both deployments wait for the release, delivery and shell manifests to match the
+  package before checking all assets. The same browser checks run on production before
+  the command pushes the annotated tag and publishes the GitHub release.
+- The command reports elapsed time at each stage. On macOS it also requests one
+  desktop notification on success or failure. When running unattended, wrap the whole
+  command in the job runner once. No stage depends on a chat session waking up.
+
+On failure, check the last stage and the live version before retrying with the same
+inputs. A production check can fail after the site changes. The command keeps the
+deployment when its release descriptor matches, checks it again, and refuses to move
+a tag. If interrupted, confirm no release is running before removing a leftover
+`.publishing` lock in the release directory. Follow the
+[recovery procedure](browser-pages-release.md#updates-and-rollback) if the site needs
+repair. This command never deploys the installed service.
+
+Release tooling and version pull requests in this repository also run
+`make browser-release-preflight`. It reads the live files into temporary storage
+using the candidate checker so a change that breaks copying the previous site fails
+before release day. It has no deployment step.
+
+## Preview and promotion as separate steps
 
 Two commands publish `origin/main` to `https://app.vocal-analyzer.com`. They need `gh`,
 Node and the Cloudflare credentials (`CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`) in

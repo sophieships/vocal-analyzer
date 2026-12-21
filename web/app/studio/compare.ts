@@ -332,14 +332,13 @@ function overlaySection(model: CompareModel) {
   };
 }
 
-function movedRow(model: CompareModel, key: string, durationSeconds: number, mismatch: boolean) {
+function readingRow(model: CompareModel, key: string, mismatch: boolean) {
   const channel = CHANNEL_DISPLAY[key];
   const newer = C.headlineValue(model.b, key);
   const older = C.headlineValue(model.a, key);
   if (newer == null && older == null) return null;
   const lowOlder = key === 'f0' && model.a.pitch_confidence === 'low';
   const lowNewer = key === 'f0' && model.b.pitch_confidence === 'low';
-  const valuesOnly = mismatch || lowOlder || lowNewer;
   const { read, band, reading } = channelRead(
     key,
     newer,
@@ -350,10 +349,6 @@ function movedRow(model: CompareModel, key: string, durationSeconds: number, mis
     { approx: lowNewer }
   );
   const changed = C.methodChanged(model.a, model.b, key);
-  const words =
-    valuesOnly || changed || older == null || newer == null
-      ? null
-      : HL.deltaWords(read, Math.abs(newer - older), durationSeconds, dateOf(model, 'a'));
   return el('div', {
     class: 'va-compare__row',
     attrs: { 'data-metric': read.metric },
@@ -372,7 +367,7 @@ function movedRow(model: CompareModel, key: string, durationSeconds: number, mis
         format:
           read.unit === 'cm' ? (hz: number) => HL.valueText(SL.vtlCm(hz) ?? 0, 'cm') : undefined,
       }),
-      valuesOnly && read.prior != null
+      read.prior != null && (mismatch || key !== 'pitch_expressiveness')
         ? el('p', {
             class: 'va-caption',
             text:
@@ -388,9 +383,7 @@ function movedRow(model: CompareModel, key: string, durationSeconds: number, mis
             olderMethodTake(model, key),
             'The two recordings were measured with different analysis versions or settings.'
           )
-        : words
-          ? delta(words)
-          : null,
+        : null,
     ],
   });
 }
@@ -482,10 +475,9 @@ function resonanceScaleRow(model: CompareModel, mismatch: boolean) {
   });
 }
 
-function movedSection(model: CompareModel) {
-  const duration = Math.min(C.recordingDuration(model.a), C.recordingDuration(model.b));
+function readingsSection(model: CompareModel) {
   const setup = C.setupWarning(model.a.audio_info, model.b.audio_info);
-  const rows = KEYS.map((key) => movedRow(model, key, duration, !!setup)).filter(
+  const rows = KEYS.map((key) => readingRow(model, key, !!setup)).filter(
     (row): row is HTMLDivElement => row !== null
   );
   const scaleRow = resonanceScaleRow(model, !!setup);
@@ -496,9 +488,9 @@ function movedSection(model: CompareModel) {
   ]);
   return el('section', {
     class: 'va-compare__moved',
-    attrs: { 'aria-label': 'What moved' },
+    attrs: { 'aria-label': 'Readings' },
     children: [
-      sectionHeader({ title: 'What moved', controls: [legend] }),
+      sectionHeader({ title: 'Readings', controls: [legend] }),
       setup
         ? el('div', {
             class: 'va-compare__method',
@@ -551,7 +543,7 @@ function render(model: CompareModel) {
       el('div', { class: 'va-compare__head', children: [heading, close] }),
       play.node,
       overlay.node,
-      movedSection(model),
+      readingsSection(model),
     ],
   });
   state = {
