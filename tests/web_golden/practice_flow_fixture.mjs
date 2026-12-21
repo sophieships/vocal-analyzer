@@ -7,6 +7,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { VirtualConsole } from 'jsdom';
+import { tsImport } from 'tsx/esm/api';
 
 import { bootAppShell, holdTimeouts, installClock } from './app-shell.mjs';
 import { savedNotice } from './saved-notice.mjs';
@@ -15,6 +16,11 @@ import { chooseSetting } from './practice-take-settings.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = resolve(HERE, '..', '..');
+export const { profileCore } = await tsImport(
+  '../test_web/browser-application-fixture.ts',
+  import.meta.url
+);
+
 // The guided-ladder exercise library and its served three-stage session plan, shared with the
 // surface_render scenarios: the served Pitch glide and Resonance target (unscored, no targets,
 // its vowel chains left out) and test items for the warmup, phrase and carryover kinds.

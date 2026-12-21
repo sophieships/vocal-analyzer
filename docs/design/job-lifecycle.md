@@ -90,10 +90,16 @@ Executor submission failures mark only the newly reserved attempt as errored.
 
 A completed rerun replaces its source session after its `done` write
 ([ADR 0004](../adr/0004-provenance-stamp.md)). After startup reconciliation, the
-boot sweep `finish_rerun_replacements` finds each done rerun whose source is
-still saved, through the indexed `rerun_of` column, and finishes its
-replacement, so a crash between the two writes leaves both sessions only until
-the next start.
+boot sweep `finish_rerun_replacements` uses the indexed `rerun_of` column to
+find a saved original or multiple completed reruns of the same recording.
+The newest request inherits the practice record, edited transcript and
+reference selections before the older sessions are deleted. A failed
+preferences write leaves those sessions in place for the next startup.
+
+An explicit deletion records the session ID in `deleted_jobs` before clearing
+its reference selections. If the preferences write fails, startup retries
+the cleanup for confirmed deletions. A missing index row alone does not
+clear a selection.
 
 Completion persists result and done status in one store operation. Progress and
 terminal metadata changes do not load or reserialize an existing result; the

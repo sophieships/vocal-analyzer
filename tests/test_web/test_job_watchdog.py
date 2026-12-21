@@ -136,8 +136,9 @@ def test_retention_sweep_preserves_changed_error_and_audio(
     assert job is not None
     assert (job.status, job.attempt) == ("error", 3 if retry else 1)
     assert job.updated_at == updated_at
-    assert audio.parent.is_dir()
     assert audio.read_bytes() == b"recorded audio"
+    assert not (audio.parent / ".delete-intent").exists()
+    assert not store.deletion_receipt("retry").exists()
 
 
 def test_a_submitted_job_waits_queued_until_its_worker_ends(client, analysis_executor, monkeypatch):

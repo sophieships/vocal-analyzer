@@ -1,0 +1,636 @@
+{
+  "empty": [
+    {
+      "pitches": []
+    },
+    {
+      "pitch_anchor_hz": 180.0,
+      "pitch_low_hz": 160.0,
+      "pitch_high_hz": 200.0,
+      "history_count": 0,
+      "pitch_anchor_source": "default"
+    }
+  ],
+  "saved": [
+    {
+      "pitches": [],
+      "saved_pitch_anchor_hz": 185.3
+    },
+    {
+      "pitch_anchor_hz": 185.3,
+      "pitch_low_hz": 165.3,
+      "pitch_high_hz": 205.3,
+      "history_count": 0,
+      "pitch_anchor_source": "saved"
+    }
+  ],
+  "saved below range": [
+    {
+      "pitches": [],
+      "saved_pitch_anchor_hz": 58.3
+    },
+    {
+      "pitch_anchor_hz": 60.0,
+      "pitch_low_hz": 60.0,
+      "pitch_high_hz": 84.0,
+      "history_count": 0,
+      "pitch_anchor_source": "saved"
+    }
+  ],
+  "saved above range": [
+    {
+      "pitches": [],
+      "saved_pitch_anchor_hz": 720.5
+    },
+    {
+      "pitch_anchor_hz": 700.0,
+      "pitch_low_hz": 676.0,
+      "pitch_high_hz": 700.0,
+      "history_count": 0,
+      "pitch_anchor_source": "saved"
+    }
+  ],
+  "integer saved": [
+    {
+      "pitches": [],
+      "saved_pitch_anchor_hz": 185
+    },
+    {
+      "pitch_anchor_hz": 185,
+      "pitch_low_hz": 165.0,
+      "pitch_high_hz": 205.0,
+      "history_count": 0,
+      "pitch_anchor_source": "saved"
+    }
+  ],
+  "integer at bound": [
+    {
+      "pitches": [],
+      "saved_pitch_anchor_hz": 60
+    },
+    {
+      "pitch_anchor_hz": 60.0,
+      "pitch_low_hz": 60.0,
+      "pitch_high_hz": 84.0,
+      "history_count": 0,
+      "pitch_anchor_source": "saved"
+    }
+  ],
+  "saved supplies low": [
+    {
+      "pitches": [
+        {
+          "median": 0,
+          "min": 250,
+          "max": 255
+        }
+      ],
+      "saved_pitch_anchor_hz": 155
+    },
+    {
+      "pitch_anchor_hz": 155,
+      "pitch_low_hz": 155,
+      "pitch_high_hz": 255.0,
+      "history_count": 1,
+      "pitch_anchor_source": "saved"
+    }
+  ],
+  "saved supplies high": [
+    {
+      "pitches": [
+        {
+          "median": 0,
+          "min": 50,
+          "max": 90
+        }
+      ],
+      "saved_pitch_anchor_hz": 155
+    },
+    {
+      "pitch_anchor_hz": 155,
+      "pitch_low_hz": 60.0,
+      "pitch_high_hz": 155,
+      "history_count": 1,
+      "pitch_anchor_source": "saved"
+    }
+  ],
+  "observed equals saved": [
+    {
+      "pitches": [
+        {
+          "median": 0,
+          "min": 155,
+          "max": 190
+        }
+      ],
+      "saved_pitch_anchor_hz": 155
+    },
+    {
+      "pitch_anchor_hz": 155,
+      "pitch_low_hz": 155.0,
+      "pitch_high_hz": 190.0,
+      "history_count": 1,
+      "pitch_anchor_source": "saved"
+    }
+  ],
+  "zero": [
+    {
+      "pitches": [
+        {
+          "median": 0,
+          "min": 0,
+          "max": 0
+        }
+      ]
+    },
+    {
+      "pitch_anchor_hz": 180.0,
+      "pitch_low_hz": 160.0,
+      "pitch_high_hz": 200.0,
+      "history_count": 1,
+      "pitch_anchor_source": "default"
+    }
+  ],
+  "saved with unvoiced history": [
+    {
+      "pitches": [
+        {
+          "median": 0,
+          "min": 0,
+          "max": 0
+        }
+      ],
+      "saved_pitch_anchor_hz": 225.25
+    },
+    {
+      "pitch_anchor_hz": 225.25,
+      "pitch_low_hz": 205.25,
+      "pitch_high_hz": 245.25,
+      "history_count": 1,
+      "pitch_anchor_source": "saved"
+    }
+  ],
+  "even history": [
+    {
+      "pitches": [
+        {
+          "median": 210,
+          "min": 170,
+          "max": 240
+        },
+        {
+          "median": 190,
+          "min": 160,
+          "max": 225
+        }
+      ]
+    },
+    {
+      "pitch_anchor_hz": 200.0,
+      "pitch_low_hz": 165.0,
+      "pitch_high_hz": 232.5,
+      "history_count": 2,
+      "pitch_anchor_source": "history"
+    }
+  ],
+  "odd history": [
+    {
+      "pitches": [
+        {
+          "median": 205,
+          "min": 160,
+          "max": 205
+        },
+        {
+          "median": 95,
+          "min": 85,
+          "max": 110
+        },
+        {
+          "median": 191,
+          "min": 150,
+          "max": 230
+        }
+      ]
+    },
+    {
+      "pitch_anchor_hz": 191.0,
+      "pitch_low_hz": 150.0,
+      "pitch_high_hz": 205.0,
+      "history_count": 3,
+      "pitch_anchor_source": "history"
+    }
+  ],
+  "saved moves history": [
+    {
+      "pitches": [
+        {
+          "median": 210,
+          "min": 170,
+          "max": 240
+        },
+        {
+          "median": 190,
+          "min": 160,
+          "max": 225
+        }
+      ],
+      "saved_pitch_anchor_hz": 183.125
+    },
+    {
+      "pitch_anchor_hz": 183.12,
+      "pitch_low_hz": 151.08,
+      "pitch_high_hz": 212.88,
+      "history_count": 2,
+      "pitch_anchor_source": "saved"
+    }
+  ],
+  "scale from bounded history": [
+    {
+      "pitches": [
+        {
+          "median": 30,
+          "min": 20,
+          "max": 80
+        }
+      ],
+      "saved_pitch_anchor_hz": 175.0
+    },
+    {
+      "pitch_anchor_hz": 175.0,
+      "pitch_low_hz": 60.0,
+      "pitch_high_hz": 233.33,
+      "history_count": 1,
+      "pitch_anchor_source": "saved"
+    }
+  ],
+  "scale to bounded anchor": [
+    {
+      "pitches": [
+        {
+          "median": 300,
+          "min": 150,
+          "max": 350
+        }
+      ],
+      "saved_pitch_anchor_hz": 900.0
+    },
+    {
+      "pitch_anchor_hz": 700.0,
+      "pitch_low_hz": 350.0,
+      "pitch_high_hz": 700.0,
+      "history_count": 1,
+      "pitch_anchor_source": "saved"
+    }
+  ],
+  "independent positive values": [
+    {
+      "pitches": [
+        {
+          "median": 0,
+          "min": 150,
+          "max": 0
+        },
+        {
+          "median": 167,
+          "min": -1,
+          "max": 250
+        },
+        {
+          "median": -50,
+          "min": 130,
+          "max": 210
+        }
+      ]
+    },
+    {
+      "pitch_anchor_hz": 167.0,
+      "pitch_low_hz": 140.0,
+      "pitch_high_hz": 230.0,
+      "history_count": 3,
+      "pitch_anchor_source": "history"
+    }
+  ],
+  "no median": [
+    {
+      "pitches": [
+        {
+          "median": 0,
+          "min": 150,
+          "max": 250
+        }
+      ],
+      "saved_pitch_anchor_hz": 205.0
+    },
+    {
+      "pitch_anchor_hz": 205.0,
+      "pitch_low_hz": 150.0,
+      "pitch_high_hz": 250.0,
+      "history_count": 1,
+      "pitch_anchor_source": "saved"
+    }
+  ],
+  "missing low": [
+    {
+      "pitches": [
+        {
+          "median": 189,
+          "min": 0,
+          "max": 230
+        }
+      ],
+      "saved_pitch_anchor_hz": 169.0
+    },
+    {
+      "pitch_anchor_hz": 169.0,
+      "pitch_low_hz": 149.0,
+      "pitch_high_hz": 205.66,
+      "history_count": 1,
+      "pitch_anchor_source": "saved"
+    }
+  ],
+  "missing high": [
+    {
+      "pitches": [
+        {
+          "median": 175,
+          "min": 120,
+          "max": 0
+        }
+      ]
+    },
+    {
+      "pitch_anchor_hz": 175.0,
+      "pitch_low_hz": 120.0,
+      "pitch_high_hz": 195.0,
+      "history_count": 1,
+      "pitch_anchor_source": "history"
+    }
+  ],
+  "reversed limits": [
+    {
+      "pitches": [
+        {
+          "median": 148,
+          "min": 185,
+          "max": 111
+        }
+      ]
+    },
+    {
+      "pitch_anchor_hz": 148.0,
+      "pitch_low_hz": 111.0,
+      "pitch_high_hz": 185.0,
+      "history_count": 1,
+      "pitch_anchor_source": "history"
+    }
+  ],
+  "anchor below observed": [
+    {
+      "pitches": [
+        {
+          "median": 70,
+          "min": 150,
+          "max": 160
+        }
+      ]
+    },
+    {
+      "pitch_anchor_hz": 70.0,
+      "pitch_low_hz": 70.0,
+      "pitch_high_hz": 160.0,
+      "history_count": 1,
+      "pitch_anchor_source": "history"
+    }
+  ],
+  "anchor above observed": [
+    {
+      "pitches": [
+        {
+          "median": 650,
+          "min": 121,
+          "max": 175
+        }
+      ]
+    },
+    {
+      "pitch_anchor_hz": 650.0,
+      "pitch_low_hz": 121.0,
+      "pitch_high_hz": 650.0,
+      "history_count": 1,
+      "pitch_anchor_source": "history"
+    }
+  ],
+  "narrow at lower edge": [
+    {
+      "pitches": [
+        {
+          "median": 10,
+          "min": 12,
+          "max": 40
+        }
+      ]
+    },
+    {
+      "pitch_anchor_hz": 60.0,
+      "pitch_low_hz": 60.0,
+      "pitch_high_hz": 84.0,
+      "history_count": 1,
+      "pitch_anchor_source": "history"
+    }
+  ],
+  "narrow at upper edge": [
+    {
+      "pitches": [
+        {
+          "median": 701,
+          "min": 700,
+          "max": 700
+        }
+      ]
+    },
+    {
+      "pitch_anchor_hz": 700.0,
+      "pitch_low_hz": 676.0,
+      "pitch_high_hz": 700.0,
+      "history_count": 1,
+      "pitch_anchor_source": "history"
+    }
+  ],
+  "exact minimum span": [
+    {
+      "pitches": [
+        {
+          "median": 165,
+          "min": 160,
+          "max": 184
+        }
+      ]
+    },
+    {
+      "pitch_anchor_hz": 165.0,
+      "pitch_low_hz": 160.0,
+      "pitch_high_hz": 184.0,
+      "history_count": 1,
+      "pitch_anchor_source": "history"
+    }
+  ],
+  "just below minimum span": [
+    {
+      "pitches": [
+        {
+          "median": 165,
+          "min": 160,
+          "max": 183.9999
+        }
+      ]
+    },
+    {
+      "pitch_anchor_hz": 165.0,
+      "pitch_low_hz": 153.0,
+      "pitch_high_hz": 177.0,
+      "history_count": 1,
+      "pitch_anchor_source": "history"
+    }
+  ],
+  "ties to even": [
+    {
+      "pitches": [
+        {
+          "median": 180.125,
+          "min": 140.375,
+          "max": 215.625
+        }
+      ]
+    },
+    {
+      "pitch_anchor_hz": 180.12,
+      "pitch_low_hz": 140.38,
+      "pitch_high_hz": 215.62,
+      "history_count": 1,
+      "pitch_anchor_source": "history"
+    }
+  ],
+  "round near lower bound": [
+    {
+      "pitches": [
+        {
+          "median": 60.005,
+          "min": 59.995,
+          "max": 106.015
+        }
+      ]
+    },
+    {
+      "pitch_anchor_hz": 60.01,
+      "pitch_low_hz": 60.0,
+      "pitch_high_hz": 106.02,
+      "history_count": 1,
+      "pitch_anchor_source": "history"
+    }
+  ],
+  "round near upper bound": [
+    {
+      "pitches": [
+        {
+          "median": 699.995,
+          "min": 630.685,
+          "max": 700.05
+        }
+      ]
+    },
+    {
+      "pitch_anchor_hz": 700.0,
+      "pitch_low_hz": 630.68,
+      "pitch_high_hz": 700.0,
+      "history_count": 1,
+      "pitch_anchor_source": "history"
+    }
+  ],
+  "nan and negative infinity": [
+    {
+      "pitches": [
+        {
+          "median": "NaN",
+          "min": "-Infinity",
+          "max": "NaN"
+        },
+        {
+          "median": 155,
+          "min": 0,
+          "max": 0
+        }
+      ]
+    },
+    {
+      "pitch_anchor_hz": 155.0,
+      "pitch_low_hz": 135.0,
+      "pitch_high_hz": 175.0,
+      "history_count": 2,
+      "pitch_anchor_source": "history"
+    }
+  ],
+  "positive infinity": [
+    {
+      "pitches": [
+        {
+          "median": "Infinity",
+          "min": 210,
+          "max": "Infinity"
+        }
+      ]
+    },
+    {
+      "pitch_anchor_hz": 700.0,
+      "pitch_low_hz": 210.0,
+      "pitch_high_hz": 700.0,
+      "history_count": 1,
+      "pitch_anchor_source": "history"
+    }
+  ],
+  "nonfinite saved": [
+    {
+      "pitches": [
+        {
+          "median": 120,
+          "min": 80,
+          "max": 140
+        }
+      ],
+      "saved_pitch_anchor_hz": "NaN"
+    },
+    {
+      "pitch_anchor_hz": 700.0,
+      "pitch_low_hz": 466.67,
+      "pitch_high_hz": 700.0,
+      "history_count": 1,
+      "pitch_anchor_source": "saved"
+    }
+  ],
+  "negative infinite saved": [
+    {
+      "pitches": [],
+      "saved_pitch_anchor_hz": "-Infinity"
+    },
+    {
+      "pitch_anchor_hz": 60.0,
+      "pitch_low_hz": 60.0,
+      "pitch_high_hz": 84.0,
+      "history_count": 0,
+      "pitch_anchor_source": "saved"
+    }
+  ],
+  "positive infinite saved": [
+    {
+      "pitches": [],
+      "saved_pitch_anchor_hz": "Infinity"
+    },
+    {
+      "pitch_anchor_hz": 700.0,
+      "pitch_low_hz": 676.0,
+      "pitch_high_hz": 700.0,
+      "history_count": 0,
+      "pitch_anchor_source": "saved"
+    }
+  ]
+}

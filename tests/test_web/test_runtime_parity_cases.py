@@ -3,7 +3,7 @@
 The inputs and the expected values are in tests/fixtures/web/runtime-parity-cases.json, which
 runtime-parity-cases.test.ts reads for the browser build. The installed side runs on the real
 FastAPI app with the analysis patched as in test_api.py. The browser side of the current-band case
-runs in node from here, because it presents through the worker's Python (``present_json``).
+runs in Node against the same saved report and current preferences.
 """
 
 from __future__ import annotations
@@ -12,7 +12,6 @@ import copy
 import json
 import os
 import subprocess
-import sys
 from contextlib import ExitStack
 from pathlib import Path
 from unittest.mock import patch
@@ -73,7 +72,7 @@ def test_installed_a_saved_report_re_presents_under_the_current_band(client):
 @pytest.mark.requires_node
 @pytest.mark.live_python
 def test_browser_a_saved_report_re_presents_under_the_current_band(client, tmp_path):
-    """The browser build stores the installed server's report and presents it as the worker does."""
+    """The browser presents the installed server's report using the bundled core."""
     analyzed, _, presented = _represented(client)
     fixture = tmp_path / "parity.json"
     fixture.write_text(json.dumps({"report": analyzed, "installed": presented}))
@@ -88,7 +87,7 @@ def test_browser_a_saved_report_re_presents_under_the_current_band(client, tmp_p
         ],
         capture_output=True,
         text=True,
-        env={**os.environ, "VA_PARITY_FIXTURE": str(fixture), "VA_PYTHON": sys.executable},
+        env={**os.environ, "VA_PARITY_FIXTURE": str(fixture)},
     )
 
     assert completed.returncode == 0, completed.stdout + completed.stderr

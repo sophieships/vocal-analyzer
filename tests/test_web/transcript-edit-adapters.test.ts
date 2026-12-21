@@ -1,8 +1,8 @@
 // One scenario through both ApplicationOperations adapters: save the person's words, reopen the
 // recording, re-analyze with them, and open the new recording, whose edit names the job that used
 // it. The HTTP adapter talks to a stub of the installed routes as test_transcript_api.py and the
-// rerun tests pin them; the browser adapter runs on the in-memory browser store, with a runtime
-// standing in for the worker's Python (test_browser_entry_provenance.py has the real rule).
+// rerun tests pin them. The browser adapter uses the worker timing rule.
+import { applyTranscriptEdit } from '../../web/app/worker/transcript-edit';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createBrowserApplication } from '../../web/app/application/browser';
@@ -90,8 +90,17 @@ async function browser(): Promise<Adapter> {
   const seen: string[] = [];
   context.editTranscript = async (input) => {
     seen.push('edit ' + JSON.stringify(input.words.map((word) => word.text)));
-    return edit;
+    return applyTranscriptEdit(input);
   };
+  context.runtime.analyze = async () => ({
+    ...report,
+    transcript: {
+      segments: edit.whisper_words,
+      full_text: 'hello world',
+      model_name: 'tiny',
+      vowel_formants: [],
+    },
+  });
   const app = createBrowserApplication(context);
   const { job_id: id } = await app.startAnalysis(
     new File(['source'], 'take.wav', { type: 'audio/wav' }),
@@ -127,10 +136,7 @@ async function browser(): Promise<Adapter> {
 /** The scenario: what each step answered, with the runtime questions the adapter asked. */
 async function edited(adapter: Adapter) {
   const { app, id } = adapter;
-  const saved = await app.putSessionTranscript(id, typed, async () => {
-    adapter.seen.push('runtime asked');
-    return true;
-  });
+  const saved = await app.putSessionTranscript(id, typed);
   const reopened = (await app.getSession(id)).edited_transcript;
   const { job_id: rerun } = await app.rerunSession(id, {}, 'edited');
   await adapter.finish(rerun);
@@ -146,6 +152,7 @@ for (const [name, open] of [
     const adapter = await open();
     const { rerun, saved, reopened, carried } = await edited(adapter);
 
+    assert.deepEqual(saved.words, edit.words);
     assert.deepEqual(reopened, saved);
     assert.deepEqual(carried?.words, saved.words);
     assert.deepEqual(carried?.whisper_words, saved.whisper_words);
@@ -161,14 +168,10 @@ test('the installed adapter sends the words and the source and never asks about 
   assert.deepEqual(adapter.seen, ['PUT ["hello","there"]', 'POST transcript_source=edited']);
 });
 
-test('the browser adapter asks about the runtime before it times the words, and analyses the saved ones', async () => {
+test('the browser adapter times the words and analyzes the saved ones', async () => {
   const adapter = await browser();
   const { carried } = await edited(adapter);
-  assert.deepEqual(adapter.seen, [
-    'runtime asked',
-    'edit ["hello","there"]',
-    'analyze ["hello","there"]',
-  ]);
+  assert.deepEqual(adapter.seen, ['edit ["hello","there"]', 'analyze ["hello","there"]']);
   // The fixture clock reads 1000 ms when the job takes the words.
   assert.equal(carried?.consumed_by?.at, '1970-01-01T00:00:01.000Z');
   adapter.close();

@@ -4,6 +4,8 @@ import { createReadStream } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
+import { ACOUSTIC_WORKERS, SPEAKER_WORKERS } from './headers.mjs';
+import { checkWorkerEvidence } from './worker-evidence.mjs';
 import {
   checkLimits,
   inventory,
@@ -14,7 +16,13 @@ import {
 } from './release.mjs';
 
 const { values } = parseArgs({
-  options: { dir: { type: 'string' }, url: { type: 'string' }, save: { type: 'string' } },
+  options: {
+    dir: { type: 'string' },
+    url: { type: 'string' },
+    save: { type: 'string' },
+    evidence: { type: 'string' },
+    commit: { type: 'string' },
+  },
 });
 if (Boolean(values.dir) === Boolean(values.url))
   throw new Error('Choose --dir RELEASE_DIRECTORY or --url ORIGIN [--save NEW_DIRECTORY]');
@@ -37,7 +45,10 @@ if (
   throw new Error('Deployment URL must be an HTTPS origin or a loopback HTTP preview');
 }
 async function response(path) {
-  const result = await fetch(new URL(path, origin), { cache: 'no-store', redirect: 'follow' });
+  const result = await fetch(new URL(path, origin), {
+    cache: 'no-store',
+    redirect: 'follow',
+  });
   assert.equal(result.status, 200, `${path}: HTTP ${result.status}`);
   assert.equal(new URL(result.url).origin, origin.origin, `${path}: unexpected external redirect`);
   assert.equal(result.headers.get('cross-origin-opener-policy'), 'same-origin', `${path}: COOP`);
@@ -74,6 +85,10 @@ assert.equal(release.schema_version, 1);
 assert.equal(delivery.schema_version, 1);
 assert.equal(release.releaseId, delivery.releaseId);
 checkLimits(delivery.files);
+if (values.evidence !== undefined || values.commit !== undefined) {
+  assert.ok(values.evidence && values.commit, 'Provide both --evidence DIRECTORY and --commit SHA');
+  await checkWorkerEvidence(values.evidence, values.commit, release, delivery);
+}
 const shell = await json('/shell-manifest.json');
 assert.equal(shell.version, shellVersion(shell.files), 'Shell version mismatch');
 assert.ok(
@@ -164,15 +179,19 @@ if (root) {
   assert.match(csp, /connect-src 'self';/);
   assert.match(entry.headers.get('content-type') || '', /^text\/html/);
   await entry.body.cancel();
-  const pyodideWorkers = delivery.files.filter((file) =>
-    file.path.startsWith('assets/pyodide-worker/')
-  );
-  assert.ok(pyodideWorkers.length, 'Release has no Pyodide worker');
-  const speakerWorkers = delivery.files.filter((file) =>
-    file.path.startsWith('assets/speaker-worker/')
-  );
+  const workers = (dir) => delivery.files.filter((file) => file.path.startsWith(dir + '/'));
+  const acousticWorkers = workers(ACOUSTIC_WORKERS);
+  const pyodideWorkers = workers('assets/pyodide-worker');
+  // Only the predecessor copied for open tabs can use the Pyodide worker policy.
+  if (pyodideWorkers.length) {
+    assert.ok(save && !values.evidence && !acousticWorkers.length, 'Unexpected Pyodide worker');
+  } else {
+    assert.ok(acousticWorkers.length, 'Release has no acoustic worker');
+  }
+  const speakerWorkers = workers(SPEAKER_WORKERS);
   assert.ok(speakerWorkers.length, 'Release has no speaker worker');
   for (const [file, scriptPolicy, name] of [
+    ...acousticWorkers.map((file) => [file, "script-src 'self' 'wasm-unsafe-eval';", 'Acoustic']),
     ...pyodideWorkers.map((file) => [
       file,
       "script-src 'self' blob: 'unsafe-eval' 'wasm-unsafe-eval';",
@@ -191,7 +210,10 @@ if (root) {
     await worker.body.cancel();
   }
   for (const path of ['/api/v1/sessions', '/no-such-page']) {
-    const missing = await fetch(new URL(path, origin), { cache: 'no-store', redirect: 'manual' });
+    const missing = await fetch(new URL(path, origin), {
+      cache: 'no-store',
+      redirect: 'manual',
+    });
     assert.equal(
       missing.status,
       404,

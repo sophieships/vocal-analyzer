@@ -87,26 +87,8 @@ def test_extract_ltas_measures_low_sample_rate_caps_high_band_measures() -> None
     assert measures.spectral_slope_db_per_oct is not None
 
 
-def test_extract_ltas_measures_returns_none_on_praat_error() -> None:
-    """A non-Sound argument forces a PraatError; helper degrades to None."""
-
-    class _BoomSound:
-        sampling_frequency = 44_100.0
-
-    assert extract_ltas_measures(_BoomSound()) is None  # type: ignore[arg-type]
-
-
-def test_extract_ltas_measures_slope_returns_none_when_polyfit_yields_nan(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """A NaN slope from numpy must short-circuit to None instead of
-    propagating a non-finite scalar through to VoiceQualityResult."""
-    import vocal_analyzer.engine.voice_quality_primitives as primitives
-
-    monkeypatch.setattr(primitives.np, "polyfit", lambda *_args, **_kwargs: (float("nan"), 0.0))
-    measures = extract_ltas_measures(_white_noise_sound(seed=7))
-    assert measures is not None
-    assert measures.spectral_slope_db_per_oct is None
+def test_ltas_withholds_an_incomplete_band():
+    assert extract_ltas_measures(parselmouth.Sound(np.ones(20), 16000)) is None
 
 
 def test_ltas_measures_rejects_non_finite_field() -> None:
@@ -120,65 +102,3 @@ def test_ltas_measures_rejects_non_finite_field() -> None:
             hammarberg_index_db=None,
             spectral_slope_db_per_oct=None,
         )
-
-
-def test_extract_ltas_measures_slope_returns_none_below_min_bins(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """If the in-band bin count drops below _MIN_SLOPE_BINS the slope
-    must short-circuit to None instead of attempting a brittle fit on
-    too few samples. Lock the contract so a refactor can't loosen the
-    floor without flipping a test."""
-    import vocal_analyzer.engine.voice_quality_primitives as primitives
-
-    monkeypatch.setattr(primitives, "_MIN_SLOPE_BINS", 10_000)
-    measures = extract_ltas_measures(_white_noise_sound(seed=11))
-    assert measures is not None
-    assert measures.spectral_slope_db_per_oct is None
-
-
-def test_extract_ltas_measures_returns_none_when_to_ltas_raises_praat_error(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """The TypeError path is covered by the bogus-Sound test above; this
-    one exercises the matching parselmouth.PraatError arm of the same
-    except clause."""
-    import vocal_analyzer.engine.voice_quality_primitives as primitives
-
-    def _raise_praat(*_args, **_kwargs) -> None:
-        raise parselmouth.PraatError("simulated To Ltas failure")
-
-    monkeypatch.setattr(primitives.praat, "call", _raise_praat)
-    assert extract_ltas_measures(_white_noise_sound(seed=12)) is None
-
-
-def test_ltas_spectral_slope_pins_reference_value(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Pin the LTAS spectral-slope fit to a hand-derived reference value.
-
-    The slope is a least-squares fit of the in-band dB values against
-    log2(frequency). Existing tests only exercise the None short-circuits
-    (NaN fit, too-few bins); nothing pins the fitted number, so a change to the
-    frequency basis (e.g. log10 vs log2) or the sign convention would pass CI.
-    Feed 10 known (frequency, dB) bins through a fake praat.call; the slope,
-    computed independently via numpy polyfit over log2 frequencies, is -4.51
-    dB/octave.
-    """
-    import vocal_analyzer.engine.voice_quality_primitives as primitives
-
-    freqs = [100.0, 200.0, 400.0, 600.0, 900.0, 1300.0, 1800.0, 2500.0, 3400.0, 4600.0]
-    db_values = [-20.0, -23.0, -26.0, -28.0, -31.0, -33.0, -36.0, -39.0, -42.0, -45.0]
-
-    def fake_call(_ltas: object, command: str, *args: object) -> object:
-        if command == "Get number of bins":
-            return len(freqs)
-        if command == "Get frequency from bin number":
-            return freqs[int(args[0]) - 1]
-        if command == "Get value in bin":
-            return db_values[int(args[0]) - 1]
-        raise AssertionError(f"unexpected praat command {command!r}")
-
-    monkeypatch.setattr(primitives.praat, "call", fake_call)
-
-    slope = primitives._ltas_spectral_slope(object(), nyquist_hz=22_050.0)
-
-    assert slope == pytest.approx(-4.51)

@@ -13,7 +13,7 @@ import math
 from vocal_analyzer.cli._voice_quality_render import format_hnr, voice_quality_render_parts
 from vocal_analyzer.cli.display import format_optional_hz, safe_strftime
 from vocal_analyzer.engine.vowel_segments import VOWEL_CLASSES, vowel_class_label
-from vocal_analyzer.models.profiles import get_profile
+from vocal_analyzer.models.profiles import profile_for
 from vocal_analyzer.models.ranges import (
     ALL_RANGES,
     FORMANT_DISPERSION_RANGES,
@@ -571,7 +571,7 @@ def _html_header(result: AnalysisResult, label: str | None, *, coding: bool = Tr
     if label:
         title += f" {_esc(label)}"
 
-    profile = get_profile(result.goal_profile)
+    profile = profile_for(result.goal_profile)
     goal_label = (
         profile.display_name
         if coding or profile.key == "custom_tracking_only"

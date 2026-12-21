@@ -3,7 +3,6 @@
 // Each choice and each band saves on commit, with its status beside it.
 import * as L from './settings-logic';
 import { el } from './shared/dom-helpers';
-import { application } from './application/bootstrap';
 import type { Contracts } from './application/contracts';
 import { evidence, docs_links as docsLinks } from './application/catalog.json';
 import { effectiveBand } from './application/targets';
@@ -41,8 +40,6 @@ const state = {
     overrides: {},
     resonanceUnit: 'dispersion_hz',
   } as ProfileInputs,
-  /** The recordings, newest first, without any waiting on an undo bar to be deleted. */
-  sessions: [] as Contracts['SessionList']['items'],
   /** The last recording's headline values by catalog key, or null without one. */
   last: null as Record<string, number | null | undefined> | null,
   margins: {} as NonNullable<Contracts['SessionList']['near_margins']>,
@@ -93,8 +90,13 @@ export function buildProfileSection(): HTMLElement {
   });
 }
 
-/** Shows the saved profile and bands, and reads the last recording for the editors' dots. */
-export function loadProfileSection(inputs: ProfileInputs): Promise<void> {
+export function showProfileSection(
+  inputs: ProfileInputs,
+  sessions: Contracts['SessionList'] | null
+) {
+  const latest = sessions?.items?.find((item) => !pendingDeletes.isPending('session:' + item.id));
+  state.last = latest?.headlines ?? null;
+  state.margins = sessions?.near_margins ?? {};
   // The profile and each band whose save is in flight keep showing that save's value.
   const shown = state.inputs;
   state.inputs = { ...inputs, overrides: { ...inputs.overrides } };
@@ -107,27 +109,6 @@ export function loadProfileSection(inputs: ProfileInputs): Promise<void> {
   }
   renderProfiles();
   renderBands();
-  return application
-    .listSessions()
-    .then(
-      (payload) => {
-        state.sessions = (payload.items || []).filter(
-          (item) => !pendingDeletes.isPending('session:' + item.id)
-        );
-        const latest = state.sessions[0];
-        state.last = latest && latest.headlines ? latest.headlines : null;
-        state.margins = payload.near_margins || {};
-      },
-      (error: unknown) => {
-        console.warn(
-          'Settings: the last recording could not be read; the band editors show no dot.',
-          error
-        );
-        state.sessions = [];
-        state.last = null;
-      }
-    )
-    .then(renderBands);
 }
 
 /** Redraws the bands after the resonance unit changed. */

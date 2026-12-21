@@ -9,12 +9,11 @@ import pytest
 from vocal_analyzer.engine.pitch import VoicedFrameInfo, extract_pitch
 from vocal_analyzer.engine.vowel_segments import (
     _classify_vowel,
-    _expand_and_validate_segment,
     _merge_overlapping,
-    compute_weighted_formants,
     detect_vowel_segments,
     measure_aligned_vowel_segments,
     summarize_by_vowel_class,
+    weighted_summary,
 )
 from vocal_analyzer.models.results import VowelSegment
 from vocal_analyzer.models.timeline import AlignedVowelSegment
@@ -153,7 +152,7 @@ def test_aggregate_of_nested_segments_stays_within_segment_values():
         ),
     ]
 
-    f1, f2, f3 = compute_weighted_formants(_merge_overlapping(segments))
+    f1, f2, f3, _ = weighted_summary(_merge_overlapping(segments))
 
     assert 800.0 <= f1 <= 900.0
     assert 1300.0 <= f2 <= 1400.0
@@ -177,7 +176,7 @@ def test_weighted_formants_ignore_segments_with_non_positive_duration():
         ),
     ]
 
-    assert compute_weighted_formants(segments) == (400.0, 1600.0, 2800.0)
+    assert weighted_summary(segments) == (400.0, 1600.0, 2800.0, 1.0)
 
 
 # --- Weighted formants tests ---
@@ -192,7 +191,7 @@ def test_weighted_formants_basic():
             0.2, 0.3, 0.1, f1=600.0, f2=1800.0, f3=3000.0, stability_score=1.0, vowel_class="open"
         ),
     ]
-    f1, f2, f3 = compute_weighted_formants(segments)
+    f1, f2, f3, _ = weighted_summary(segments)
     assert f1 == 500.0
     assert f2 == 1700.0
     assert f3 == 2900.0
@@ -208,13 +207,14 @@ def test_weighted_formants_stability_bias():
             0.2, 0.3, 0.1, f1=600.0, f2=1800.0, f3=3000.0, stability_score=0.9, vowel_class="open"
         ),
     ]
-    f1, f2, _f3 = compute_weighted_formants(segments)
+    f1, f2, _, stability = weighted_summary(segments)
+    assert stability == 0.5
     assert f1 > 500.0
     assert f2 > 1700.0
 
 
 def test_weighted_formants_empty():
-    assert compute_weighted_formants([]) == (0.0, 0.0, None)
+    assert weighted_summary([]) == (0.0, 0.0, None, 0.0)
 
 
 def test_weighted_formants_zero_stability_falls_back_to_median(
@@ -229,7 +229,7 @@ def test_weighted_formants_zero_stability_falls_back_to_median(
         ),
     ]
     with caplog.at_level(logging.WARNING):
-        f1, f2, f3 = compute_weighted_formants(segments)
+        f1, f2, f3, _ = weighted_summary(segments)
 
     assert f1 == 500.0  # median of 400, 600
     assert f2 == 1700.0
@@ -247,7 +247,7 @@ def test_weighted_formants_with_no_positive_f3_returns_none_for_f3():
         ),
     ]
 
-    f1, f2, f3 = compute_weighted_formants(segments)
+    f1, f2, f3, _ = weighted_summary(segments)
 
     assert f1 == 500.0
     assert f2 == 1700.0
@@ -282,6 +282,7 @@ def test_summarize_by_vowel_class():
     open_summary = next(s for s in summaries if s.vowel_class == "open")
     assert open_summary.count == 2
     assert open_summary.f1_median == 410.0
+    assert type(open_summary.f1_median) is float
 
     front_summary = next(s for s in summaries if s.vowel_class == "close-front")
     assert front_summary.count == 1
@@ -466,31 +467,20 @@ def test_measure_aligned_vowel_segments_excludes_out_of_band_survivors() -> None
     assert unguarded == []
 
 
-def test_expand_and_validate_segment_drops_out_of_band_f3() -> None:
-    """The heuristic detect path guards through _expand_and_validate_segment:
-    an out-of-band F3 is discarded while stable in-band F1/F2 keep the segment."""
+def test_heuristic_segment_drops_out_of_band_f3(monkeypatch) -> None:
+    from vocal_analyzer.engine.intensity import IntensityTrack
 
-    class _FlatIntensity:
-        def get_value(self, _time: float) -> float:
-            return 70.0
-
-    class _FlatSound:
-        def get_total_duration(self) -> float:
-            return 1.0
-
+    times = np.arange(100) * 0.01
+    intensity = IntensityTrack(None, 0.0, 0.01, 70 - 100 * (times - 0.5) ** 2)
+    monkeypatch.setattr(
+        "vocal_analyzer.engine.vowel_segments.intensity_track", lambda *_: intensity
+    )
     formant = _SequenceFormant(
         {1: [500.0] * 400, 2: [1600.0] * 400, 3: [14050.9] * 400},
     )
-
-    segment = _expand_and_validate_segment(
-        0.5,
-        _FlatIntensity(),  # type: ignore[arg-type]
-        formant,  # type: ignore[arg-type]
-        lambda _time: True,
-        _FlatSound(),  # type: ignore[arg-type]
-        ceiling_hz=6500.0,
-    )
-    assert segment is not None
+    sound = parselmouth.Sound(np.ones(16000), 16000)
+    voiced = VoicedFrameInfo(times, np.ones(100, dtype=bool), 100)
+    [segment] = detect_vowel_segments(sound, voiced, formant, ceiling_hz=6500.0)
     assert segment.f1 == 500.0
     assert segment.f3 is None
 

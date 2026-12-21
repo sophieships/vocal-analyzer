@@ -1,15 +1,18 @@
 import type { Contracts } from '../application/contracts';
 import { jobRows, request, type StoreTransaction } from './database';
-import type { Staging, StoredJob, StoredSession } from './types';
+import { protectReplacement } from './restore-journal';
+import type { Staging, StoredJob, SessionRow } from './types';
 
 /** The object stores a transaction that deletes a session must hold. */
 export const SESSION_DELETE_STORES = [
   'sessions',
   'session_summaries',
   'jobs',
+  'analysis_journal',
   'tombstones',
   'staging',
   'settings',
+  'preferences',
 ] as const;
 
 /**
@@ -22,10 +25,12 @@ export async function deleteSessionRows(
   tx: StoreTransaction,
   id: string,
   deletedAt: number | null
-): Promise<StoredSession | undefined> {
+): Promise<SessionRow | undefined> {
   const sessions = tx.objectStore('sessions');
   const row = await request(sessions.get(id));
-  if (deletedAt !== null) await request(tx.objectStore('tombstones').put({ deletedAt }, id));
+  if (deletedAt !== null) {
+    await request(tx.objectStore('tombstones').put({ deletedAt }, id));
+  }
   await request(sessions.delete(id));
   await request(tx.objectStore('session_summaries').delete(id));
   const settings = tx.objectStore('settings');
@@ -41,7 +46,10 @@ export async function deleteSessionRows(
     );
   const jobs = tx.objectStore('jobs');
   const related = (await jobRows(jobs)).filter((job) => job.sessionId === id);
-  for (const job of related) await request(jobs.delete(job.job.id));
+  for (const job of related) {
+    await request(tx.objectStore('analysis_journal').delete(job.job.id));
+    await request(jobs.delete(job.job.id));
+  }
   const ids = new Set(
     [row?.audioId, ...related.map((job) => job.audioId)].filter((value): value is string => !!value)
   );
@@ -55,8 +63,53 @@ export async function deleteSessionRows(
 /** What completing a rerun did to its recording's sessions: the ids it deleted, and the newest session it replaced. */
 interface RerunCompletion {
   discarded: boolean;
-  heir?: StoredSession;
+  heir?: SessionRow;
   deleted: string[];
+}
+
+// Both writers use UTC. Preserve all six fractional digits from the installed app
+// so two requests in the same millisecond still sort by time before job ID.
+function requestOrder(row: StoredJob): string {
+  const date = row.job.created_at;
+  if (!date) return '';
+  const [seconds, fraction = ''] = date.replace(/(Z|[+]00:00)$/, '').split('.');
+  return seconds + fraction.padEnd(6, '0') + row.job.id;
+}
+
+/** Resolve edits and replacement against the same owner. A prior restored sibling
+ * keeps the immutable source blob ID it verified even after retiring that source. */
+export async function checkRerunSource(tx: StoreTransaction, row: StoredJob) {
+  const sourceId = row.provenance.rerun_of;
+  if (!sourceId) return { ownerId: undefined, siblings: [] };
+  const siblings = (await jobRows(tx.objectStore('jobs')))
+    .filter(
+      (other) =>
+        other.job.id !== row.job.id &&
+        other.job.status === 'done' &&
+        other.provenance.rerun_of === sourceId
+    )
+    .sort((a, b) => {
+      const left = requestOrder(a),
+        right = requestOrder(b);
+      return left === right ? 0 : left > right ? 1 : -1;
+    });
+  const sessions = tx.objectStore('sessions');
+  const source = await request(sessions.get(sourceId));
+  const heir = source ? undefined : siblings.at(-1);
+  const owner = heir ? await request(sessions.get(heir.sessionId)) : source;
+  if (
+    row.rerunAudioId &&
+    owner &&
+    (heir
+      ? heir.rerunAudioId !== row.rerunAudioId || owner.audioId !== heir.audioId
+      : owner.audioId !== row.rerunAudioId)
+  ) {
+    delete row.rerunAudioId;
+    row.provenance.rerun_of = null;
+    if (row.job.input) delete row.job.input.transcript_source;
+    return { ownerId: undefined, siblings: [] };
+  }
+  return { ownerId: owner ? (heir?.sessionId ?? sourceId) : undefined, siblings };
 }
 
 /**
@@ -73,28 +126,22 @@ export async function replaceRerunSource(
   row: StoredJob,
   deletedAt: number
 ): Promise<RerunCompletion> {
+  const { ownerId, siblings } = await checkRerunSource(tx, row);
   const sourceId = row.provenance.rerun_of;
   if (!sourceId) return { discarded: false, deleted: [] };
-  const requested = (job: StoredJob) => job.job.created_at ?? '';
-  const siblings = (await jobRows(tx.objectStore('jobs')))
-    .filter(
-      (other) =>
-        other.job.id !== row.job.id &&
-        other.job.status === 'done' &&
-        other.provenance.rerun_of === sourceId
-    )
-    .sort((a, b) => requested(a).localeCompare(requested(b)));
-  const newer = siblings.some((other) => requested(other) > requested(row));
+  const requested = requestOrder(row);
+  const newer = siblings.some((other) => requestOrder(other) > requested);
   const replaced = newer
     ? []
-    : (await request(tx.objectStore('sessions').get(sourceId)))
+    : ownerId === sourceId
       ? [sourceId]
       : siblings.map((other) => other.sessionId);
   if (!replaced.length) {
     await deleteSessionRows(tx, row.sessionId, deletedAt);
     return { discarded: true, deleted: [row.sessionId] };
   }
-  let heir: StoredSession | undefined;
+  await protectReplacement(tx, row.sessionId, replaced, deletedAt);
+  let heir: SessionRow | undefined;
   for (const id of replaced) heir = await deleteSessionRows(tx, id, deletedAt);
   return { discarded: false, heir, deleted: replaced };
 }
@@ -110,9 +157,9 @@ export type EditConsumer = NonNullable<Contracts['EditedTranscript']['consumed_b
  */
 export function carriedFields(
   recordId: unknown,
-  replaced: StoredSession | undefined,
+  replaced: SessionRow | undefined,
   consumer?: EditConsumer
-): Pick<StoredSession, 'recordId' | 'editedTranscript'> {
+): Pick<SessionRow, 'recordId' | 'editedTranscript'> {
   const record = recordId ?? replaced?.recordId;
   const edited = replaced?.editedTranscript;
   return {

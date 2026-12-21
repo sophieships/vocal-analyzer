@@ -8,15 +8,15 @@ from __future__ import annotations
 import parselmouth
 
 from benchmarks.run import analysis_config_for_corridor
-from vocal_analyzer.engine.audio import preprocess_audio
-from vocal_analyzer.engine.pitch import extract_pitch_frame_track, summarize_pitch_frame_track
-from vocal_analyzer.engine.sibilants import (
+from benchmarks.sibilants import (
     aggregate_sibilant_segments,
     detect_sibilant_candidate_frames,
     form_sibilant_segments,
     remeasure_sibilant_segments,
     wide_band_sibilant_moments,
 )
+from vocal_analyzer.engine.audio import preprocess_audio
+from vocal_analyzer.engine.pitch import extract_pitch_frame_track, summarize_pitch_frame_track
 
 
 def sibilant_band_moments(source: parselmouth.Sound) -> dict[str, object] | None:

@@ -6,7 +6,8 @@ import { EMBEDDINGS_KEY, REFERENCES_KEY, addedEmbeddings, addedReferences } from
 import { validatePreferences } from './preferences';
 import type { LegacySessionRow } from './session-provenance';
 import { RECORD_KEY_PREFIX, tombstoneKey } from './types';
-import type { PreferencesSnapshot } from './types';
+import type { BrowserStore, PreferencesSnapshot, SessionRow } from './types';
+import { sha256 } from './blobs';
 import { restoredConfig, same } from './restore-settings';
 import type { ArchivedJob, Manifest } from './archive-format';
 
@@ -25,13 +26,95 @@ export interface RestoreSummary {
   skipped: Counts;
   replaced: string[];
 }
+/** Backup links must identify the same take. Undo checks the surviving local sessions. */
+export async function restoredPreferences(
+  tx: StoreTransaction,
+  value: Preferences,
+  available?: ReadonlyMap<string, string | undefined>,
+  current?: Preferences
+): Promise<Preferences> {
+  if (!value.reference_recordings) return value;
+  const references = { ...value.reference_recordings };
+  for (const [goal, id] of Object.entries(references)) {
+    const found = available ? available.has(id) : await request(tx.objectStore('sessions').get(id));
+    if (found) continue;
+    const previous = current?.reference_recordings?.[goal];
+    if (previous && (await request(tx.objectStore('sessions').get(previous))))
+      references[goal] = previous;
+    else delete references[goal];
+  }
+  return { ...value, reference_recordings: references };
+}
+
+/** Read OPFS outside the transaction. Publication checks the same immutable blob is still attached. */
+export async function verifyAudio(
+  store: BrowserStore,
+  manifest: Manifest,
+  duplicates: 'error' | 'skip'
+) {
+  const digests = new Map(
+    manifest.artifacts.filter((item) => item.byteLength).map((item) => [item.id, item.sha256])
+  );
+  const verified = new Map<string, string>();
+  if (duplicates === 'error') return { verified, digests };
+  const needed = new Set([
+    ...Object.values(manifest.preferences.reference_recordings ?? {}),
+    ...manifest.jobs!.map((row) => row.provenance.rerun_of),
+  ]);
+  for (const { session, audioId } of manifest.sessions) {
+    if (!audioId || !needed.has(session.id)) continue;
+    const local = await store.read<SessionRow>('sessions', session.id);
+    if (!local?.audioId || local.session.timestamp !== session.timestamp) continue;
+    try {
+      const blob = await store.blobs.get(local.audioId);
+      if ((await sha256(blob)) === digests.get(audioId)) verified.set(session.id, local.audioId);
+    } catch (error) {
+      if (!(error instanceof DOMException && error.name === 'NotFoundError')) throw error;
+    }
+  }
+  return { verified, digests };
+}
+
+function restoredJob(
+  row: ArchivedJob,
+  sourceDigest: string | undefined,
+  retryDigest: string | undefined
+): ArchivedJob {
+  const source = row.provenance.rerun_of;
+  if (source == null && row.job.input?.transcript_source == null) return row;
+  const input = { ...row.job.input };
+  // A retry can inherit a Practice link only from its verified source.
+  if (source != null) delete input.record_id;
+  const verified = sourceDigest && sourceDigest === retryDigest;
+  if (!verified) delete input.transcript_source;
+  const { requested_at, ...stored } = row;
+  const job = { ...row.job, input };
+  if (verified) {
+    job.timestamp ??= job.created_at;
+    if (requested_at === undefined) delete job.created_at;
+    else job.created_at = requested_at;
+  }
+  return {
+    ...stored,
+    job,
+    provenance: { ...row.provenance, rerun_of: verified ? source : null },
+  };
+}
+
 /** The restore of `manifest` onto the stores `tx` holds, worked out before any change. */
-export async function plan(tx: StoreTransaction, manifest: Manifest, duplicates: 'error' | 'skip') {
+export async function plan(
+  tx: StoreTransaction,
+  manifest: Manifest,
+  duplicates: 'error' | 'skip',
+  { verified, digests }: Awaited<ReturnType<typeof verifyAudio>>
+) {
   const sessions = tx.objectStore('sessions'),
     settings = tx.objectStore('settings');
   const jobs = await jobRows(tx.objectStore('jobs'));
   const reserved = new Set(jobs.map((row) => row.sessionId));
   const jobIds = new Set(jobs.map((row) => row.job.id));
+  // Only an imported take or a verified duplicate can be pinned or replaced by a retry.
+  const available = new Map<string, string | undefined>();
   const skipped: Counts = {
     sessions: 0,
     unfinished_analyses: 0,
@@ -42,7 +125,8 @@ export async function plan(tx: StoreTransaction, manifest: Manifest, duplicates:
   const acceptable = async (
     kind: 'sessions' | 'unfinished_analyses',
     sessionId: string,
-    jobId?: string
+    timestamp?: string,
+    audioId?: string | null
   ): Promise<boolean> => {
     if (await request(tx.objectStore('tombstones').get(sessionId))) {
       if (duplicates === 'skip') {
@@ -54,12 +138,20 @@ export async function plan(tx: StoreTransaction, manifest: Manifest, duplicates:
         'Backup includes a deleted recording. Import into a fresh profile to restore it.'
       );
     }
+    const local = await request(sessions.get(sessionId));
     if (
+      local ||
       reserved.has(sessionId) ||
-      (jobId !== undefined && jobIds.has(jobId)) ||
-      (await request(sessions.get(sessionId)))
+      (kind === 'unfinished_analyses' && jobIds.has(sessionId))
     ) {
       if (duplicates === 'skip') {
+        if (
+          local?.audioId &&
+          audioId &&
+          local.session.timestamp === timestamp &&
+          local.audioId === verified.get(sessionId)
+        )
+          available.set(sessionId, digests.get(audioId));
         skipped[kind]++;
         return false;
       }
@@ -68,14 +160,19 @@ export async function plan(tx: StoreTransaction, manifest: Manifest, duplicates:
         'Backup contains recordings already saved here. Choose skip duplicates to continue.'
       );
     }
+    if (kind === 'sessions') available.set(sessionId, audioId ? digests.get(audioId) : undefined);
     return true;
   };
   const accepted: LegacySessionRow[] = [];
   for (const row of manifest.sessions)
-    if (await acceptable('sessions', row.session.id)) accepted.push(row);
+    if (await acceptable('sessions', row.session.id, row.session.timestamp, row.audioId))
+      accepted.push(row);
   const acceptedJobs: ArchivedJob[] = [];
   for (const row of manifest.jobs!)
-    if (await acceptable('unfinished_analyses', row.sessionId, row.job.id)) acceptedJobs.push(row);
+    if (await acceptable('unfinished_analyses', row.sessionId))
+      acceptedJobs.push(
+        restoredJob(row, available.get(row.provenance.rerun_of ?? ''), digests.get(row.audioId))
+      );
 
   const backup = new Map(manifest.settings.map((item) => [item.key, item.value]));
   const practice: Array<{ key: string; value: unknown }> = [];
@@ -120,17 +217,15 @@ export async function plan(tx: StoreTransaction, manifest: Manifest, duplicates:
   // them, with the built-in values under the saved ones, and only a section that reads differently
   // is saved, so a built-in value stays built in.
   const read = (value: Preferences) => ({ ...catalogDefaults.preferences, ...value });
-  const sections = Object.keys(manifest.preferences).filter(
+  const incoming = await restoredPreferences(tx, manifest.preferences, available, saved);
+  const sections = Object.keys(incoming).filter(
     (section) =>
       section !== 'schema_version' &&
-      !same(
-        read(manifest.preferences)[section as keyof Preferences],
-        read(saved)[section as keyof Preferences]
-      )
+      !same(read(incoming)[section as keyof Preferences], read(saved)[section as keyof Preferences])
   ) as Array<keyof Preferences>;
   const after = validatePreferences({
     ...saved,
-    ...Object.fromEntries(sections.map((section) => [section, manifest.preferences[section]])),
+    ...Object.fromEntries(sections.map((section) => [section, incoming[section]])),
   });
   const stored = (await request(settings.get('app-config'))) as Partial<AppConfig> | undefined;
   const current: AppConfig = { ...structuredClone(catalogDefaults.config), ...stored };

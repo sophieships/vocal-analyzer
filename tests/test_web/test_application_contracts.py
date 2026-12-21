@@ -172,13 +172,14 @@ def test_the_sample_recording_opens_in_the_client_contract():
 
 
 def test_the_sample_reading_is_presented_as_the_engine_presents_it_today():
-    from vocal_analyzer.models.profiles import get_profile, resolve_effective_profile
+    from vocal_analyzer.models.profiles import (
+        profile_for,
+        resolve_goal_profile,
+    )
     from vocal_analyzer.summaries.presentation import present_report
 
     stored = json.loads(SAMPLE_READING.read_text())
-    profile = resolve_effective_profile(
-        get_profile("feminine_reference"), {}, show_classification=True
-    )
+    profile = resolve_goal_profile(profile_for("feminine_reference"), {}, show_classification=True)
     presented = present_report(stored, profile=profile, show_classification=True)
     assert json.loads(json.dumps(presented)) == stored, SAMPLE_STALE
 

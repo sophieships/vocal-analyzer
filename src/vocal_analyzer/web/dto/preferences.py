@@ -13,6 +13,7 @@ from vocal_analyzer.web.preferences import (
     DEFAULT_TIMELINE_ZOOM,
     FeedbackMode,
     ReadingPassage,
+    RecordingId,
     ResonanceUnit,
     TimelineZoom,
 )
@@ -57,3 +58,4 @@ class PreferencesPatch(BaseDTO):
     display: DisplayPrefsDTO | None = None
     surface_display: dict[str, SurfaceDisplayDTO | None] | None = None
     reading_passage: ReadingPassage | None = None
+    reference_recordings: dict[str, RecordingId | None] | None = None

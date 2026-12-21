@@ -2,6 +2,7 @@ import { contextKey } from '../practice/take-context';
 import { exerciseName } from '../recordings-format';
 import type { Contracts } from '../application/contracts';
 import type { SessionSummary } from '../application/generated';
+import { captureMismatches, resonanceScaleMdc95Pct } from '../studio/compare-logic';
 import { readingPair } from '../studio/reading-pair';
 export type PracticeRecord = Pick<Contracts['PracticeRecord'], 'id' | 'timestamp'> &
   Partial<Contracts['PracticeRecord']>;
@@ -97,7 +98,7 @@ export function median(values: number[]) {
 
 // Local calendar day key ("2026-5-9"), so "one practice session" means one day the same way
 // everywhere.
-function dayKeyOf(ms: number) {
+export function dayKeyOf(ms: number) {
   const d = new Date(ms);
   return d.getFullYear() + '-' + d.getMonth() + '-' + d.getDate();
 }
@@ -197,7 +198,7 @@ export function practiceSeries(clusters: PracticeCluster[], field: string) {
 // The trend's compare link uses the widest compatible pair at least two weeks apart.
 const COMPARE_ELIGIBLE_DAYS = 14;
 export function compareEligible(
-  sessions: Array<Pick<SessionSummary, 'id' | 'timestamp' | 'record_id'>>,
+  sessions: Array<Pick<SessionSummary, 'id' | 'timestamp' | 'record_id' | 'audio_info'>>,
   practice: PracticeRecord[] = []
 ) {
   const compatible = readingPair(practice);
@@ -213,11 +214,33 @@ export function compareEligible(
       const second = points[i];
       const span = second.at - first.at;
       if (span <= widest) break;
-      if (!compatible(first, second)) continue;
+      if (
+        !compatible(first, second) ||
+        captureMismatches(first.audio_info, second.audio_info).length
+      )
+        continue;
       best = { aId: first.id, bId: second.id };
       widest = span;
       break;
     }
   }
   return best;
+}
+
+export function scaleUncertainty(sessions: SessionSummary[]) {
+  if (!sessions.length) return null;
+  const latest = sessions.slice(-2);
+  const duration = Math.min(...latest.map((s) => s.resonance_scale_voiced_s ?? 0));
+  const variation =
+    'Even on the same setup, differences under about ' +
+    resonanceScaleMdc95Pct(duration).toFixed(1) +
+    '% can come from measurement variation.';
+  if (!duration) return variation + ' This estimate assumes short recordings.';
+  return (
+    variation +
+    ' This estimate uses ' +
+    (latest.length === 1
+      ? 'this recording’s voiced time.'
+      : 'the shorter voiced time of the latest two recordings.')
+  );
 }

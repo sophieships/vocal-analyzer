@@ -558,11 +558,14 @@
   .lg-ref-label {
     position: absolute;
     left: var(--space-2);
-    right: var(--space-2);
-    transform: translateY(-100%);
+    right: calc(100% - var(--lg-now, 86%) + var(--bs-live-dot) / 2 + var(--space-2));
+    transform: translateY(calc(-100% - var(--space-1)));
     color: var(--text-2);
     font-size: 0.75rem;
     text-align: right;
     overflow-wrap: anywhere;
+  }
+  .lg-ref-label[data-below] {
+    transform: translateY(var(--space-1));
   }
 }

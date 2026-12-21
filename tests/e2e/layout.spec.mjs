@@ -4,13 +4,7 @@
 // header and the tab bar, and phone-layout.spec.mjs the phone layout of every route. Runs against
 // the assembled browser release (see README.md).
 import { expect, test } from './fixtures.mjs';
-import {
-  agreeToRuntimeDownload,
-  assembleRelease,
-  chooseFeminineReference,
-  chooseTakeSetting,
-  site,
-} from './releases.mjs';
+import { assembleRelease, chooseFeminineReference, chooseTakeSetting, site } from './releases.mjs';
 import { openFoldReading, readingFoldProblems, thirdScaleRevealProblems } from './phone-fold.mjs';
 import { restoreBackup, reportBackup, silentWav, skipWithoutFileSystem } from './seed.mjs';
 
@@ -143,29 +137,20 @@ test('at phone width a running analysis shows its status and Cancel, and the hea
   await skipWithoutFileSystem(page);
   await page.setViewportSize({ width: 375, height: 740 });
   await page.goto('/#recordings');
-  // The first recording downloads the runtime once the consent is agreed, and its analysis ends.
-  await page.locator('#file-input').setInputFiles(silentWav());
-  await agreeToRuntimeDownload(page, page.locator('#studio-notices .va-notice--progress'));
-  await expect(page.locator('#studio-notices .va-notice--progress')).toHaveCount(0);
-  // Holding the installed runtime package's lock then keeps the next analysis waiting for its
-  // runtime. A route cannot hold the download instead: Firefox does not route the service
-  // worker's requests.
-  const { runtimeId } = await (await page.request.get('/release.json')).json();
-  await page.evaluate(
-    (name) =>
-      new Promise((granted) => {
-        void navigator.locks.request(name, () => {
-          granted();
-          return new Promise(() => {});
-        });
-      }),
-    `vocal-package:${runtimeId}`
-  );
+  // Hold the analysis request while inspecting the phone layout.
+  await page.evaluate(() => {
+    const send = Worker.prototype.postMessage;
+    Worker.prototype.postMessage = function (message, transfer) {
+      if (message.request?.type !== 'analyze') return send.call(this, message, transfer);
+    };
+  });
   const second = silentWav();
   second.buffer[44] = 1;
   await page.locator('#file-input').setInputFiles({ ...second, name: 'take-2.wav' });
   const status = page.locator('#studio-notices .va-notice--progress');
-  await expect(status.locator('.va-notice__caption')).toHaveText('Analyzing the recording…');
+  await expect(status.locator('.va-notice__caption')).toHaveText(
+    'Waiting for the analyzer to start…'
+  );
   const cancel = status.getByRole('button', { name: 'Cancel' });
   for (const control of [status, cancel]) {
     await expect(control).toBeInViewport({ ratio: 1 });
@@ -206,8 +191,7 @@ test('at phone width the Progress trend chart labels are at least 11 px', async 
   expect(await chart.locator('text').count()).toBeGreaterThan(0);
 });
 
-// On desktop the page is one window tall and the chart takes the height the title, the controls and
-// the legend leave (PROGRESS.md): at 1920 x 1080 the frame's chart is 801 px.
+// The notes below the chart vary with recording setup and measurement confidence.
 test('at desktop width the Progress chart takes the height the window leaves', async ({ page }) => {
   await skipWithoutFileSystem(page);
   await page.setViewportSize({ width: 1920, height: 1080 });
@@ -223,7 +207,7 @@ test('at desktop width the Progress chart takes the height the window leaves', a
   await expect(chart).toBeVisible();
   // The chart is redrawn at its rendered size after layout, so the drawn height is polled.
   const drawnHeight = () => chart.evaluate((svg) => svg.viewBox.baseVal.height);
-  await expect.poll(drawnHeight).toBeGreaterThan(700);
+  await expect.poll(drawnHeight).toBeGreaterThan(320);
   const box = await chart.boundingBox();
   expect(Math.abs(box.height - (await drawnHeight()))).toBeLessThanOrEqual(1);
   expect(box.width).toBeGreaterThan(1500);
@@ -232,6 +216,9 @@ test('at desktop width the Progress chart takes the height the window leaves', a
     .locator('#progress-view main')
     .evaluate((main) => main.getBoundingClientRect().bottom);
   expect(pageBottom).toBe(1080);
+  // At the same width the chart gets all the extra vertical space.
+  await page.setViewportSize({ width: 1920, height: 1180 });
+  await expect.poll(drawnHeight).toBe(Math.round(box.height) + 100);
   // A shorter window gives the chart less height, down to 320 px.
   await page.setViewportSize({ width: 1280, height: 500 });
   await expect.poll(drawnHeight).toBe(320);
@@ -324,7 +311,7 @@ test("the Today's session entry wraps at phone width and 200% text and stays one
   page,
 }) => {
   await skipWithoutFileSystem(page);
-  // A fresh profile has no recordings, so Practice offers the catalog's feminine plan.
+  // A fresh profile has no recordings, so Practice offers the feminine starter plan.
   const pill = page.getByRole('button', {
     name: "Today's session is ready: Higher pitch",
     exact: true,
@@ -390,7 +377,7 @@ test('Tab draws a visible outline on the Practice exercise picker in forced colo
 test.describe('the phone folds', () => {
   let server;
   test.beforeAll(async () => {
-    server = await site(await assembleRelease({ pyodide: true, exercises: true }));
+    server = await site(await assembleRelease({ pyodide: true }));
   });
   test.afterAll(async () => {
     await server?.close();

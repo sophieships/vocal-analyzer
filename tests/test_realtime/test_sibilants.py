@@ -3,8 +3,8 @@
 import pytest
 from vocal_analyzer_core import SibilantCandidateFrame, StreamingSibilantAccumulator
 
+from benchmarks.sibilants import FRAME_DURATION_S, HOP_DURATION_S
 from tests.helpers.streaming_audio import fricative_like_noise
-from vocal_analyzer.engine.sibilants import FRAME_DURATION_S, HOP_DURATION_S
 
 
 def _candidate(start: float, *, end: float | None = None) -> SibilantCandidateFrame:

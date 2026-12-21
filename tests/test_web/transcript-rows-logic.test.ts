@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { reportWords } from '../../web/app/application/report-words';
 import type { AnalysisReport } from '../../web/app/application/contracts';
 import {
   mostlyOutside,
-  reportWords,
   rowEdited,
   rowsWithin,
   rowWords,

@@ -37,6 +37,23 @@ _DOM_SCENARIOS = {
         "goal_profile": "custom_tracking_only",
         "last": LAST_HEADLINES,
     },
+    "reopen_during_refresh": {
+        "capabilities": _MLX,
+        "last": LAST_HEADLINES,
+        "steps": [
+            {"route": "#progress"},
+            {"faults": {"hold_sessions": True}},
+            {"route": "#settings", "snap": "loading"},
+            {"route": "#progress"},
+            {"faults": {"hold_sessions": False}},
+            {"route": "#settings", "snap": "ready"},
+            {"field": "Pitch band, high edge", "value": "200", "typing": True},
+            {"release": True, "snap": "typed"},
+            {"field": "Pitch band, high edge"},
+            {"route": "#progress"},
+            {"route": "#settings"},
+        ],
+    },
     "band_typed": {
         "capabilities": _MLX,
         "steps": [{"field": "Pitch band, low edge", "value": "150"}],
@@ -127,6 +144,16 @@ def _target_patches(rendered: dict) -> list[dict]:
 
 
 # ── profile ─────────────────────────────────────────────────────────────────
+
+
+def test_settings_ignores_a_late_recording_refresh(settings_page: dict[str, dict]) -> None:
+    rendered = settings_page["reopen_during_refresh"]
+    snaps = rendered["snaps"]
+    assert snaps["loading"]["mainHidden"] is True
+    assert snaps["ready"]["mainHidden"] is False
+    assert snaps["typed"]["editors"]["pitch"]["fields"] == ["165", "200"]
+    assert _target_patches(rendered) == [{"pitch": {"low": 165, "high": 200}}]
+    assert rendered["editors"]["pitch"]["fields"] == ["165", "200"]
 
 
 def test_the_profile_is_a_radio_group_of_the_saved_profiles(settings_page: dict[str, dict]) -> None:

@@ -39,6 +39,10 @@ test('the centered delete prompt wraps Tab in both directions and Escape returns
 
 test('the Explain popover fits below the pitch row on desktop', async ({ page }) => {
   await openSample(page);
+  const row = page
+    .locator('#studio-top .va-band-scale')
+    .filter({ has: page.getByRole('button', { name: 'Explain pitch', exact: true }) });
+  const bounds = await row.boundingBox();
   await pitch(page).click();
   const sheet = page.getByRole('dialog', { name: 'Pitch' });
   await expect(sheet).toBeVisible();
@@ -46,8 +50,8 @@ test('the Explain popover fits below the pitch row on desktop', async ({ page })
   expect(width).toBeCloseTo(360, 0);
   expect(x).toBeGreaterThanOrEqual(625);
   expect(x).toBeLessThanOrEqual(745);
-  expect(y).toBeGreaterThanOrEqual(250);
-  expect(y).toBeLessThanOrEqual(335);
+  expect(y).toBeCloseTo(bounds.y + bounds.height + 8, 0);
+  expect(y + height).toBeLessThanOrEqual(800);
   expect(height).toBeGreaterThanOrEqual(230);
   expect(height).toBeLessThanOrEqual(340);
   await expect(sheet.locator('.va-sheet__handle')).toBeHidden();

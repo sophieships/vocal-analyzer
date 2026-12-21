@@ -1,0 +1,12 @@
+{
+  "baseline_name": "sustained-vowel-corridor-on-v7-prob-pitch",
+  "failures": [],
+  "passed": true,
+  "run_dir": "benchmarks/.artifacts/runs/20261212T100120Z-f8b35f765",
+  "summary": {
+    "failure_count": 0,
+    "warning_count": 0
+  },
+  "total_files": 10,
+  "warnings": []
+}

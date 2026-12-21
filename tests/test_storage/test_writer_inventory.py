@@ -38,18 +38,6 @@ PACKAGE = Path(__file__).parents[2] / "src" / "vocal_analyzer"
 
 # (module, function, operation) -> (count, planned move into storage/)
 WRITERS_UNDER_DATA_DIR: dict[tuple[str, str, str], tuple[int, str]] = {
-    ("web/preferences.py", "save_preferences", "atomic_write_text"): (
-        1,
-        "the preferences writer moves into storage/",
-    ),
-    ("web/preferences_patch.py", "persist_preferences_patch", "locked_file"): (
-        1,
-        "the preferences writer moves into storage/",
-    ),
-    ("web/preferences_patch.py", "persist_preferences_patch", "move_aside_unparseable"): (
-        1,
-        "the preferences writer moves into storage/",
-    ),
     ("config.py", "save_config", "atomic_write_text"): (
         1,
         "config.py (was cli/config.py): the config writer moves into storage/",
@@ -105,10 +93,6 @@ WRITERS_UNDER_DATA_DIR: dict[tuple[str, str, str], tuple[int, str]] = {
     ("web/uploads.py", "_write_bounded_upload", "open"): (
         1,
         "uploads write into the job store's staging path (jobs_api passes a job's audio path)",
-    ),
-    ("web/sessions_api.py", "rerun_session", "shutil.copy2"): (
-        1,
-        "copying a session's audio into a rerun job moves into the job store",
     ),
     ("web/analysis_runtime.py", "submit_analysis_job_from_audio", "locked_file"): (
         1,

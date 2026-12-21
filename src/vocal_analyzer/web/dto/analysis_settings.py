@@ -22,15 +22,17 @@ from vocal_analyzer.engine.analyzer import (
     VALID_SPEAKER_SIMILARITY_METHODS,
     AnalysisConfig,
 )
-from vocal_analyzer.engine.audio import PREPROCESS_TARGET_HZ
 from vocal_analyzer.engine.constants import (
+    FORMANT_CEILING_MAX_HZ,
+    FORMANT_CEILING_MIN_HZ,
     PITCH_CEILING_MAX,
     PITCH_CEILING_MIN,
     PITCH_FLOOR_MAX,
     PITCH_FLOOR_MIN,
 )
 from vocal_analyzer.engine.transcription import SUPPORTED_BACKENDS, SUPPORTED_MODELS
-from vocal_analyzer.models.profiles import validate_profile_key
+from vocal_analyzer.models.profiles import validate_goal_profile_key
+from vocal_analyzer.models.results import SETUP_FINGERPRINT_PATTERN
 from vocal_analyzer.models.speaker import sanitize_name
 from vocal_analyzer.pipeline import resolve_analysis_config
 from vocal_analyzer.web.dto._base import BaseDTO
@@ -91,31 +93,25 @@ class AnalysisSettings(BaseDTO):
         float | None,
         Field(default=None, ge=PITCH_CEILING_MIN, le=PITCH_CEILING_MAX),
     ] = None
-    # A fixed formant ceiling in Hz; ``None`` lets the analyzer choose it. Praat's Burg
-    # tracker resamples to twice the ceiling, so the ceiling is at most the Nyquist
-    # frequency of the rate the analysis preprocesses to.
     max_formant_hz: Annotated[
         float | None,
-        Field(default=None, gt=0, le=PREPROCESS_TARGET_HZ / 2, allow_inf_nan=False),
+        Field(
+            default=None, ge=FORMANT_CEILING_MIN_HZ, le=FORMANT_CEILING_MAX_HZ, allow_inf_nan=False
+        ),
     ] = None
-
-    @field_validator("max_formant_hz", mode="before")
-    @classmethod
-    def _reject_bool_max_formant(cls, value: object) -> object:
-        if isinstance(value, bool):
-            raise ValueError("max_formant_hz must be a number, not a boolean")
-        return value
-
     preprocess: bool | None = None
     formant_mode: Literal["whole", "per_vowel", "both"] | None = None
     adaptive_pitch: bool | None = None
     optimize_formant_ceiling: bool | None = None
     goal_profile: str | None = None
     sibilant_method: str | None = None
-    alignment_backend: Literal["transcript", "mfa"] | None = None
+    passage_id: str | None = Field(default=None, max_length=128)
+    passage_text: str | None = Field(default=None, max_length=2000)
+    alignment_backend: Literal["transcript", "mfa", "ctc_wav2vec2"] | None = None
     alignment_language: str | None = None
     speaker_similarity_method: str | None = None
     speaker_reference: str | None = None
+    setup_fingerprint: str | None = Field(default=None, pattern=SETUP_FINGERPRINT_PATTERN)
     whisper_model: str | None = Field(default=None, validation_alias="model")
     whisper_backend: str | None = Field(default=None, validation_alias="backend")
 
@@ -133,6 +129,8 @@ class AnalysisSettings(BaseDTO):
         "formant_mode",
         "goal_profile",
         "sibilant_method",
+        "passage_text",
+        "passage_id",
         "alignment_backend",
         "alignment_language",
         "speaker_similarity_method",
@@ -194,7 +192,7 @@ class AnalysisSettings(BaseDTO):
         if value is None:
             return None
         # Mirrors the CLI: explicit values must be known built-ins.
-        return validate_profile_key(value)
+        return validate_goal_profile_key(value)
 
     @field_validator("whisper_model")
     @classmethod
@@ -252,7 +250,7 @@ class AnalysisSettings(BaseDTO):
 
     def resolved_alignment_backend(self) -> str:
         """Return the requested alignment backend or the word-timestamp fallback."""
-        return self.alignment_backend or "transcript"
+        return "ctc_wav2vec2" if self.passage_text else self.alignment_backend or "transcript"
 
     def resolved_alignment_language(self) -> str:
         """Return the requested alignment language or the conservative default."""

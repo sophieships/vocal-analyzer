@@ -34,8 +34,8 @@ async function runStep(window, step, faults, held) {
   const doc = window.document;
   if (step.change || step.field) {
     const node = step.field ? field(doc, step.field) : control(doc, step.change);
-    node.value = step.value;
-    node.dispatchEvent(new window.Event('change', { bubbles: true }));
+    if (step.value !== undefined) node.value = step.value;
+    node.dispatchEvent(new window.Event(step.typing ? 'input' : 'change', { bubbles: true }));
   } else if (step.press) {
     buttonNamed(doc, step.press).click();
   } else if (step.undo) {
@@ -72,8 +72,9 @@ async function runStep(window, step, faults, held) {
   } else if (step.faults) {
     Object.assign(faults, step.faults);
   } else if (step.release) {
-    // Answers the config writes `hold_config` kept waiting; later writes are answered at once.
+    // Release the outstanding reads and writes.
     faults.hold_config = false;
+    faults.hold_sessions = false;
     held.splice(0).forEach((answer) => answer());
   }
   if (step.waitMs) await new Promise((r) => setTimeout(r, step.waitMs));

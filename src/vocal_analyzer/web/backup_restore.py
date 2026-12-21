@@ -1,18 +1,4 @@
-"""Backup restore and its undo for the installed app (docs/design/redesign/SETTINGS.md).
-
-A restore adds what the data folder lacks and never replaces a recording: a session, an
-unfinished analysis, a practice record or a speaker reference whose id or name is already
-here (or a recording or practice record that was deleted here) is skipped. Preferences and
-the scalar settings (goal, classification display, analysis defaults) are the only things
-it replaces.
-
-Every row is checked before the first change, so a backup with one bad row changes nothing.
-The change itself is recorded in ``storage/restore_journal.py`` before it starts; if any step
-fails, what was added is removed again and the preferences and settings are put back. Undo
-does the same afterward, except that it keeps each preference section or setting changed
-since the restore. A restore the process stopped part way is rolled back by
-``restore_recovery.py``.
-"""
+"""Installed backup restore and undo (docs/design/redesign/SETTINGS.md)."""
 
 from __future__ import annotations
 
@@ -29,7 +15,12 @@ from vocal_analyzer.models.edited_transcript import EditedTranscript
 from vocal_analyzer.models.results import AnalysisResult
 from vocal_analyzer.models.speaker import sanitize_name
 from vocal_analyzer.storage import deleted_jobs, restore_journal
-from vocal_analyzer.storage.backup_archive import Archive, ArchiveError, copy_artifact
+from vocal_analyzer.storage.backup_archive import (
+    Archive,
+    ArchiveError,
+    copy_artifact,
+    rerun_request_time,
+)
 from vocal_analyzer.storage.edited_transcripts import save_edited_transcript
 from vocal_analyzer.storage.enrollments import (
     delete_enrollment,
@@ -38,10 +29,18 @@ from vocal_analyzer.storage.enrollments import (
 )
 from vocal_analyzer.storage.job_rows import Job
 from vocal_analyzer.storage.jobs import JobStore
+from vocal_analyzer.storage.preferences import locked_preferences
 from vocal_analyzer.storage.restore_journal import RestoreJournal
 from vocal_analyzer.storage.session_embeddings import SessionEmbedding, save_session_embedding
+from vocal_analyzer.web import preferences
 from vocal_analyzer.web.audio_policy import AUDIO_MEDIA_TYPES
-from vocal_analyzer.web.backup_config import copy_setting, read_setting, restored_config
+from vocal_analyzer.web.backup_config import (
+    preference_changes,
+    preferences_for_write,
+    put_back_settings,
+    restored_config,
+)
+from vocal_analyzer.web.jobs_api import JOB_CONTEXT_KEYS
 from vocal_analyzer.web.practice_record import PracticeRecord
 from vocal_analyzer.web.practice_records import (
     add_restored_practice_records,
@@ -50,9 +49,7 @@ from vocal_analyzer.web.practice_records import (
     remove_restored_practice_records,
 )
 from vocal_analyzer.web.preferences import (
-    Preferences,
     load_preferences,
-    preferences_from_dict,
     save_preferences,
 )
 
@@ -93,7 +90,7 @@ class RestorePlan:
     practice: list[PracticeRecord] = field(default_factory=list)
     references: list[dict[str, Any]] = field(default_factory=list)
     skipped: dict[str, int] = field(default_factory=lambda: dict.fromkeys(_KINDS, 0))
-    preferences: Preferences | None = None
+    available: set[str] = field(default_factory=set)
     config: UserConfig | None = None
     replaced: list[str] = field(default_factory=list)
 
@@ -147,7 +144,6 @@ def _session(archive: Archive, row: object) -> _Recording:
         raise _bad(f"Session {job_id} in the backup has no time.")
     # The browser keeps unnamed sessions; here a session is a job with a label.
     label = label.strip() if label and label.strip() else filename or "Restored recording"
-    # A session saved without an analysis has a null result, and Recordings says so.
     audio_listed = session.get("has_audio") is isinstance(artifact, str)
     if not audio_listed or (result is not None and not isinstance(result, dict)):
         raise _bad(f"Session {job_id} in the backup is invalid.")
@@ -182,12 +178,15 @@ def _session(archive: Archive, row: object) -> _Recording:
     return _Recording(job, artifact, _suffix(archive, artifact, filename), edited=edited)
 
 
-def _unfinished(archive: Archive, row: object, now: str) -> _Recording:
+def _unfinished(
+    archive: Archive, row: object, now: str, available: dict[str, str | None]
+) -> _Recording:
     job = row.get("job") if isinstance(row, dict) else None
     provenance = row.get("provenance") if isinstance(row, dict) else None
     if not isinstance(row, dict) or not isinstance(job, dict) or not isinstance(provenance, dict):
         raise _bad("The backup has an invalid unfinished analysis.")
     job_id = _id(job.get("id"), "unfinished analysis")
+    timestamp = job.get("timestamp", job.get("created_at"))
     settings, artifact, error = provenance.get("settings"), row.get("audioId"), job.get("error")
     job_input: dict[str, Any] = job["input"] if isinstance(job.get("input"), dict) else {}
     if (
@@ -196,12 +195,23 @@ def _unfinished(archive: Archive, row: object, now: str) -> _Recording:
         or not isinstance(settings, dict)
         or not isinstance(artifact, str)
         or not isinstance(job.get("created_at"), str)
+        or not isinstance(timestamp, str)
     ):
         raise _bad(f"Unfinished analysis {job_id} in the backup is invalid.")
-    keep = {
-        k: provenance[k] for k in ("rerun_of", "input_sha256") if isinstance(provenance.get(k), str)
-    }
-    if isinstance(job_input.get("record_id"), str):
+    keep = {k: v for k, v in settings.items() if k not in JOB_CONTEXT_KEYS}
+    source, digest = provenance.get("rerun_of"), provenance.get("input_sha256")
+    # A retry inherits Practice ownership and edits only through its verified source.
+    stored = archive.artifacts[artifact].sha256
+    requested_at = rerun_request_time(row) if isinstance(source, str) else None
+    if isinstance(source, str) and available.get(source) == stored:
+        keep.update(rerun_of=source, rerun_sha256=stored, rerun_state="pending")
+        if requested_at is not None:
+            keep["requested_at"] = requested_at
+        if job_input.get("transcript_source") in ("edited", "whisper"):
+            keep["transcript_source"] = job_input["transcript_source"]
+    if "rerun_of" in keep or isinstance(digest, str):
+        keep["input_sha256"] = digest if isinstance(digest, str) else None
+    if source is None and isinstance(job_input.get("record_id"), str):
         keep["record_id"] = job_input["record_id"]
     if job.get("status") == "error" and isinstance(error, dict):
         error = {"code": str(error.get("code")), "message": str(error.get("message"))}
@@ -214,10 +224,10 @@ def _unfinished(archive: Archive, row: object, now: str) -> _Recording:
         status="error",
         phase="error",
         message=None,
-        created_at=job["created_at"],
+        created_at=timestamp,
         # The errored-job retention sweep counts from updated_at, so from the restore.
         updated_at=now,
-        input={**settings, **keep},
+        input=keep,
         error=error,
         label=_optional_str(job.get("label"), "unfinished analysis"),
         filename=filename,
@@ -248,23 +258,45 @@ def plan_restore(archive: Archive, store: JobStore) -> RestorePlan:
         if not isinstance(item, dict) or not isinstance(item.get("key"), str):
             raise _bad("The backup has an invalid setting.")
         settings[item["key"]] = item.get("value")
-    recordings = [_session(archive, row) for row in manifest["sessions"]]
-    recordings += [_unfinished(archive, row, now) for row in manifest["jobs"]]
-    ids = [item.job.id for item in recordings]
-    if len(set(ids)) != len(ids):
-        raise _bad("The backup lists one recording twice.")
     speakers = {
         row.get("session_id"): row.get("speaker")
         for row in _speaker_rows(settings, "speaker-embeddings")
     }
     deleted = {job_id for job_id, _at in deleted_jobs.read_rows(store.db_path)}
-    for item in recordings:
-        if store.get(item.job.id) is not None or item.job.id in deleted:
-            plan.skipped["sessions" if item.job.status == "done" else "unfinished_analyses"] += 1
+    available: dict[str, str | None] = {}
+    ids = []
+    for row in manifest["sessions"]:
+        item = _session(archive, row)
+        job = item.job
+        ids.append(job.id)
+        local = store.get(job.id)
+        span = archive.artifacts.get(item.artifact) if item.artifact else None
+        digest = span.sha256 if span and span.length else None
+        if local is not None or job.id in deleted:
+            if (
+                local is not None
+                and job.id not in deleted
+                and digest
+                and local.created_at == job.created_at
+                and store.has_saved_session(job.id)
+                and store.audio_sha256(local) == digest
+            ):
+                available[job.id] = digest
+            plan.skipped["sessions"] += 1
             continue
-        if item.job.status == "done" and item.job.id in speakers:
-            item.speaker = _speaker(speakers[item.job.id], f"session {item.job.id}")
+        available[job.id] = digest
+        if job.id in speakers:
+            item.speaker = _speaker(speakers[job.id], f"session {job.id}")
         plan.recordings.append(item)
+    for row in manifest["jobs"]:
+        item = _unfinished(archive, row, now, available)
+        ids.append(item.job.id)
+        if item.job.id in deleted or store.get(item.job.id) is not None:
+            plan.skipped["unfinished_analyses"] += 1
+        else:
+            plan.recordings.append(item)
+    if len(set(ids)) != len(ids):
+        raise _bad("The backup lists one recording twice.")
     records = []
     for key, value in settings.items():
         if key.startswith(PRACTICE_PREFIX):
@@ -298,14 +330,10 @@ def plan_restore(archive: Archive, store: JobStore) -> RestorePlan:
                 "speaker": vector,
             }
         )
-    old = load_preferences().to_dict()
-    # Only the sections the backup carries replace this app's.
-    backup_prefs = preferences_from_dict({**old, **manifest["preferences"]})
-    new = backup_prefs.to_dict()
-    plan.replaced = [
-        f"preferences.{key}" for key in new if key != "schema_version" and new[key] != old[key]
-    ]
-    plan.preferences = backup_prefs if plan.replaced else None
+    preview, plan.replaced = preference_changes(
+        load_preferences(), manifest["preferences"], store, available
+    )
+    plan.available = set(preview.reference_recordings.values()).intersection(available)
     current = load_config()
     config, changed = restored_config(current, settings.get("app-config"))
     plan.config = config if changed else None
@@ -340,51 +368,10 @@ def _apply(plan: RestorePlan, store: JobStore) -> None:
             source_sha256=row["source_sha256"],
             created_at=row["created_at"],
         )
-    if plan.preferences is not None:
-        save_preferences(plan.preferences)
-    if plan.config is not None:
-        save_config(plan.config)
-
-
-def _put_back_settings(journal: RestoreJournal) -> list[str]:
-    """Put back each name in ``journal.replaced`` that still has the value the restore
-    wrote, writing each settings file at most once. Returns the names changed since, which
-    are kept."""
-    kept: list[str] = []
-    current_prefs = load_preferences().to_dict()
-    prefs = dict(current_prefs)
-    current_config = load_config()
-    config, values = current_config, asdict(current_config)
-    for name in journal.replaced:
-        kind, key = name.split(".", 1)
-        if kind == "preferences":
-            now = current_prefs.get(key)
-            after, before = journal.preferences_after.get(key), journal.preferences_before.get(key)
-        else:
-            now = read_setting(key, values)
-            after = read_setting(key, journal.config_after)
-            before = read_setting(key, journal.config_before)
-        if now == before:
-            continue
-        if now != after:
-            kept.append(name)
-        elif kind == "preferences":
-            prefs[key] = before
-        else:
-            config = copy_setting(key, journal.config_before, config)
-    if prefs != current_prefs:
-        save_preferences(preferences_from_dict(prefs))
-    if not journal.config_stored and asdict(config) == journal.config_before:
-        restore_journal.remove_restored_config(config_file.get_config_path())
-    elif config != current_config:
-        save_config(config)
-    return kept
 
 
 def undo_journal(journal: RestoreJournal, store: JobStore) -> dict[str, Any]:
-    """Remove what ``journal`` says the restore added and put back each preference section
-    and setting it replaced that still has the value the restore wrote. Returns the counts
-    removed and the names from ``replaced`` that were kept."""
+    """Undo the additions and revert settings that still have their restored values."""
     removed = dict.fromkeys(("recordings", "practice_records", "speaker_references"), 0)
     for job_id in journal.jobs:
         removed["recordings"] += store.delete(job_id)
@@ -394,8 +381,9 @@ def undo_journal(journal: RestoreJournal, store: JobStore) -> dict[str, Any]:
     for name, created_at in journal.references:
         if (name, created_at) in known:
             removed["speaker_references"] += delete_enrollment(name)
-    restore_journal.put_back_legacy_files(journal)
-    kept = _put_back_settings(journal)
+    with locked_preferences(preferences.get_preferences_path()):
+        restore_journal.put_back_legacy_files(journal)
+        kept = put_back_settings(journal, store)
     restore_journal.clear_journal(store.root)
     return {"removed": removed, "kept": kept}
 
@@ -403,7 +391,7 @@ def undo_journal(journal: RestoreJournal, store: JobStore) -> dict[str, Any]:
 def apply_restore(plan: RestorePlan, store: JobStore) -> None:
     """Make the change ``plan`` describes; on any failure, take back what was done. Call
     ``recover_stopped_restore`` before planning."""
-    preferences, config = load_preferences().to_dict(), load_config()
+    before, config = load_preferences().to_dict(), load_config()
     journal = RestoreJournal(
         status="applying",
         created_at=datetime.now(UTC).isoformat(),
@@ -411,8 +399,8 @@ def apply_restore(plan: RestorePlan, store: JobStore) -> None:
         practice_records=tuple(record.id for record in plan.practice),
         references=tuple((row["name"], row["created_at"]) for row in plan.references),
         replaced=tuple(plan.replaced),
-        preferences_before=preferences,
-        preferences_after=preferences if plan.preferences is None else plan.preferences.to_dict(),
+        preferences_before=before,
+        preferences_after=before,
         config_stored=config_file.get_config_path().exists(),
         config_before=asdict(config),
         config_after=asdict(config if plan.config is None else plan.config),
@@ -420,6 +408,29 @@ def apply_restore(plan: RestorePlan, store: JobStore) -> None:
     restore_journal.write_journal(store.root, journal)
     try:
         _apply(plan, store)
+        # The backup mutex precedes the preferences lock. Audio copies and Practice
+        # writes run outside this lock, so the preview can already be stale.
+        path = preferences.get_preferences_path()
+        with locked_preferences(path):
+            current, malformed = preferences_for_write()
+            available = {key for key in plan.available if store.has_saved_session(key)}
+            merged, changed = preference_changes(
+                current, plan.archive.manifest["preferences"], store, available
+            )
+            plan.replaced = changed + [
+                name for name in plan.replaced if name.startswith("settings.")
+            ]
+            journal = replace(
+                journal,
+                replaced=tuple(plan.replaced),
+                preferences_before=current.to_dict(),
+                preferences_after=merged.to_dict(),
+            )
+            if changed:
+                restore_journal.write_journal(store.root, journal)
+                save_preferences(merged, replace_unparseable=malformed)
+        if plan.config is not None:
+            save_config(plan.config)
         applied = replace(journal, status="applied", applied_at=restore_journal.clock().isoformat())
         restore_journal.write_journal(store.root, applied)
     except BaseException:

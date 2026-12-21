@@ -1,4 +1,5 @@
-import type { TargetBandView, TranscriptSegment } from '../application/generated';
+import { reportWords } from '../application/report-words';
+import type { TargetBandView } from '../application/generated';
 import type { AnalysisReport } from '../application/contracts';
 import type { Series } from './timeline-math';
 
@@ -65,13 +66,6 @@ const SENTENCE_END = /[.?!]["'”’)\]]*$/;
 const CLAUSE_END = /[,;:]["'”’)\]]*$/;
 
 type Report = Pick<AnalysisReport, 'transcript' | 'timeline' | 'targets'>;
-
-/** The words a report carries: the transcript's segments, or the timeline's aligned words when it has none. */
-export function reportWords(result: Report): TranscriptSegment[] {
-  const own = result.transcript?.segments;
-  if (own?.length) return own;
-  return result.timeline?.word_segments ?? [];
-}
 
 // The first frame at or after `time` in the time-sorted contour.
 function firstFrameAt(contour: Series, time: number) {

@@ -4,31 +4,34 @@ from __future__ import annotations
 
 import logging
 import math
-from collections.abc import Iterable
 from dataclasses import dataclass
 
 import numpy as np
 import parselmouth
 
 from vocal_analyzer.engine import formant_scoring
+from vocal_analyzer.engine.saved import BurgTrack, burg, measure
+
+__all__ = [
+    "CORRIDOR_CEILINGS_HZ",
+    "PreparedFormantAnalysis",
+    "is_formant_within_ceiling",
+    "prepare_formant_analysis",
+    "select_formant_ceiling",
+    "validate_formant_ceiling",
+]
 
 LOW_FORMANT_CEILING_HZ = 5000.0
 MID_FORMANT_CEILING_HZ = 5250.0
 HIGH_FORMANT_CEILING_HZ = 5500.0
 
-CORRIDOR_CEILINGS_HZ = (4500, 4750, 5000, 5250, 5500, 5750, 6000, 6250, 6500)
-# Coarse-to-fine stride over ``CORRIDOR_CEILINGS_HZ``: the coarse pass samples
-# every ``CORRIDOR_COARSE_STRIDE``-th grid point (2 -> 4500/5000/5500/6000/6500,
-# five Burg evaluations), then a refine pass evaluates the un-sampled 250 Hz
-# neighbors bracketing the coarse winner. The winner is always one of the
-# original nine grid ceilings.
-CORRIDOR_COARSE_STRIDE = 2
+CORRIDOR_CEILINGS_HZ = tuple(map(int, measure("ceilings")))
 logger = logging.getLogger(__name__)
 
 
 def validate_formant_ceiling(ceiling_hz: float, *, name: str) -> None:
     """Reject ceilings outside the finite positive frequency range."""
-    if isinstance(ceiling_hz, bool) or not math.isfinite(ceiling_hz) or ceiling_hz <= 0:
+    if isinstance(ceiling_hz, (bool, np.bool_)) or not math.isfinite(ceiling_hz) or ceiling_hz <= 0:
         raise ValueError(f"{name} must be positive and finite, got {ceiling_hz}")
 
 
@@ -50,22 +53,11 @@ def is_formant_within_ceiling(value: float, ceiling_hz: float) -> bool:
     return math.isfinite(value) and 0.0 < value <= ceiling_hz
 
 
-def is_out_of_band_formant(value: float, ceiling_hz: float) -> bool:
-    """True if a reading is a real frequency above the ceiling (impossible).
-
-    Distinguishes the out-of-band case from an ordinary undefined (NaN)
-    reading so callers can count and warn on only the anomalous drops — an
-    undefined formant is routine, an above-ceiling one signals a defective
-    engine build.
-    """
-    return math.isfinite(value) and value > ceiling_hz
-
-
 @dataclass(frozen=True)
 class PreparedFormantAnalysis:
     """An already-computed Burg formant analysis bundled with the ceiling used to produce it."""
 
-    formant: parselmouth.Formant
+    formant: BurgTrack
     formant_ceiling_hz: float
     # True only when the corridor ceiling search chose the ceiling; a fixed
     # ``max_formant`` or the pitch heuristic leaves it False.
@@ -73,7 +65,7 @@ class PreparedFormantAnalysis:
     reduced_order_search_ran: bool = False
     # The four-formant refit at the same ceiling whose F4 replaces ``formant``'s F4;
     # None when the search adopted no refit.
-    f4_formant: parselmouth.Formant | None = None
+    f4_formant: BurgTrack | None = None
 
     def __post_init__(self) -> None:
         validate_formant_ceiling(self.formant_ceiling_hz, name="formant_ceiling_hz")
@@ -82,7 +74,7 @@ class PreparedFormantAnalysis:
     def f4_refit_adopted(self) -> bool:
         return self.f4_formant is not None
 
-    def formant_for(self, index: int) -> parselmouth.Formant:
+    def formant_for(self, index: int) -> BurgTrack:
         """The Burg analysis that supplies formant *index*."""
         if index == 4 and self.f4_formant is not None:
             return self.f4_formant
@@ -102,7 +94,7 @@ class _CorridorSelection:
     candidates that were scored without error.
     """
 
-    formant: parselmouth.Formant
+    formant: BurgTrack
     formant_ceiling_hz: float
     score: float
     identity: float = 0.0
@@ -110,7 +102,7 @@ class _CorridorSelection:
     plausible: int = 0
     evaluated: int = 0
     reduced_order_search_ran: bool = False
-    f4_formant: parselmouth.Formant | None = None
+    f4_formant: BurgTrack | None = None
 
 
 def _select_formant_analysis_corridor(
@@ -119,232 +111,57 @@ def _select_formant_analysis_corridor(
     *,
     max_number_of_formants: int,
 ) -> _CorridorSelection | None:
-    """Return the lowest-cost corridor candidate via a coarse-to-fine search.
-
-    A coarse pass scores every ``CORRIDOR_COARSE_STRIDE``-th ceiling on the
-    grid, then a refine pass scores the un-sampled 250 Hz neighbors bracketing
-    the coarse winner. Each ceiling and model order is Burg-analyzed and scored
-    at most once (memoized), so the winner is always one of the original
-    ``CORRIDOR_CEILINGS_HZ`` grid points. For a strictly unimodal cost curve
-    this returns the same ceiling as the exhaustive sweep while doing six or
-    seven Burg evaluations per order instead of nine (five coarse, plus one refine
-    neighbor at a grid edge or two in the interior). Bounded drift can only
-    appear where the cost curve is non-unimodal (more than one local minimum)
-    across the grid. If every coarse candidate fails, a rescue pass tries the
-    remaining un-sampled ceilings before giving up, so total failure still
-    means all nine candidates were attempted — identical to the exhaustive
-    sweep's failure behavior.
-
-    A candidate's cost is its ``formant_scoring._score_formant_track`` roughness plus an
-    identity-continuity cost (``formant_scoring.FORMANT_IDENTITY_WEIGHT``) against the
-    consensus of the plausible coarse candidates' track medians, plus a
-    bandwidth cost (``formant_scoring.FORMANT_BANDWIDTH_WEIGHT``) for an F1-F3 slot filled by a
-    broad surplus pole. If the original order's coarse winner has an
-    F1-F3 bandwidth above the existing limit, the search also evaluates one
-    fewer pole pair. Each order refines against its own coarse consensus and
-    retains all its candidates. Final identity costs use each candidate's own
-    order's plausible coarse consensus. Candidates that fail
-    ``formant_scoring._is_plausible_track`` are excluded from ranking. If no
-    scored candidate is plausible, the search ranks all of them by roughness
-    alone and logs a warning rather than failing. Candidates are ranked by
-    ``(cost, grid index, descending model order)``, so an exact tie resolves to
-    the lower ceiling and then the original order. A plausible five-formant
-    winner that ``formant_scoring._has_broad_f4`` flags is refit with four formants
-    at that ceiling. When ``formant_scoring._adopt_f4_refit`` accepts the refit, it
-    supplies F4 and the winner supplies everything else.
-    """
-    scored: dict[tuple[int, int], formant_scoring._CorridorCandidate | None] = {}
-    consensus_by_order: dict[int, formant_scoring.FormantMedians | None] = {}
-
-    def evaluate(order: int, index: int) -> None:
-        """Burg-analyze and score one model order and grid ceiling (memoized).
-
-        Stores ``None`` for a benign per-candidate failure so a later valid
-        ceiling can still win; no ceiling is ever Burg-analyzed or scored twice
-        at the same order within one search.
-        """
-        key = (order, index)
-        if key in scored:
-            return
-
-        ceiling = CORRIDOR_CEILINGS_HZ[index]
+    """Score one fit at a time. Only reconstruct the selected tracks."""
+    scores: list[float] = []
+    while len(decision := measure("corridor", scores, (), max_number_of_formants)) == 2:
+        order, ceiling = map(int, decision)
         try:
-            formant = sound.to_formant_burg(
-                maximum_formant=float(ceiling),
-                max_number_of_formants=order,
-            )
-            track = formant_scoring._score_formant_track(formant, voiced_times)
-        except parselmouth.PraatError:
-            # A Praat failure in either ``to_formant_burg`` (analysis) or
-            # ``get_value_at_time`` inside scoring: a per-candidate problem.
-            # Skip this ceiling and try the next.
-            logger.debug(
-                "Corridor candidate %.0f Hz failed during Burg analysis.",
-                float(ceiling),
-                exc_info=True,
-            )
-            scored[key] = None
-            return
+            score = formant_scoring.score_ceiling(sound, order, ceiling, voiced_times)
         except (TypeError, ValueError, OverflowError):
-            # The numeric/domain failure modes scoring can legitimately raise
-            # (degenerate arrays, overflow). Matches the project's Praat numeric
-            # extraction convention (see ``voice_quality.py`` CPPS handling).
-            # Skip this candidate ceiling and try the next. Anything broader —
-            # a bare ``RuntimeError`` (``PraatError`` is a ``RuntimeError``
-            # subclass and is caught above), ``MemoryError``,
-            # ``KeyboardInterrupt`` — is an unexpected failure and must
-            # propagate rather than be swallowed as a benign "candidate
-            # skipped".
             logger.warning(
-                "Corridor candidate %.0f Hz failed during scoring.",
-                float(ceiling),
-                exc_info=True,
+                "Corridor candidate %.0f Hz failed during scoring.", ceiling, exc_info=True
             )
-            scored[key] = None
-            return
+            score = np.full(10, np.nan)
+        scores.extend((order, ceiling, *score))
 
-        plausible = formant_scoring._is_plausible_track(track.medians, float(ceiling))
-        if not plausible:
-            logger.info(
-                "Corridor candidate %.0f Hz excluded as implausible "
-                "(F1 %.0f Hz, F2 %.0f Hz, F3 %.0f Hz).",
-                float(ceiling),
-                *track.medians,
-            )
-        scored[key] = formant_scoring._CorridorCandidate(
-            formant=formant,
-            formant_ceiling_hz=float(ceiling),
-            track=track,
-            plausible=plausible,
-        )
-
-    def rank(keys: Iterable[tuple[int, int]]) -> tuple[int, int] | None:
-        """Return the best scored model order and grid index among *keys*, or None.
-
-        Plausible candidates rank by roughness plus identity and bandwidth;
-        otherwise they rank by roughness alone. Ties use the grid index, then
-        descending model order.
-        """
-        candidates = [
-            (key, candidate) for key in keys if (candidate := scored.get(key)) is not None
-        ]
-        plausible = [(key, candidate) for key, candidate in candidates if candidate.plausible]
-        if plausible:
-            return min(
-                plausible,
-                key=lambda item: (
-                    formant_scoring._ranking_cost(item[1], consensus_by_order[item[0][0]]),
-                    item[0][1],
-                    -item[0][0],
-                ),
-            )[0]
-        if candidates:
-            return min(
-                candidates,
-                key=lambda item: (item[1].track.roughness, item[0][1], -item[0][0]),
-            )[0]
+    if not len(decision):
+        logger.warning("Corridor ceiling search failed for all %d candidates.", len(scores) // 12)
         return None
-
-    ceiling_count = len(CORRIDOR_CEILINGS_HZ)
-    coarse_indices = range(0, ceiling_count, CORRIDOR_COARSE_STRIDE)
-
-    orders = [max_number_of_formants]
-    for index in coarse_indices:
-        evaluate(max_number_of_formants, index)
-    consensus_by_order[max_number_of_formants] = formant_scoring._consensus_medians(
-        [candidate for candidate in scored.values() if candidate is not None]
+    order, ceiling, roughness, identity, bandwidth, plausible_count, evaluated, retry, refit = (
+        decision.tolist()
     )
-    coarse_best = rank(scored)
-    coarse_winner = scored[coarse_best] if coarse_best is not None else None
-    if coarse_winner is not None and any(
-        width > formant_scoring.FORMANT_BANDWIDTH_LIMIT_HZ
-        for width in coarse_winner.track.bandwidths
-    ):
-        orders.append(max_number_of_formants - 1)
 
-    for order in orders:
-        for index in coarse_indices:
-            evaluate(order, index)
-        consensus_by_order[order] = formant_scoring._consensus_medians(
-            [
-                candidate
-                for index in coarse_indices
-                if (candidate := scored[(order, index)]) is not None
-            ]
-        )
-        coarse_best = rank((order, index) for index in coarse_indices)
-        if coarse_best is not None:
-            # Refine pass: score the un-sampled 250 Hz neighbors that bracket
-            # this order's coarse winner.
-            for neighbor in (coarse_best[1] - 1, coarse_best[1] + 1):
-                if 0 <= neighbor < ceiling_count:
-                    evaluate(order, neighbor)
-        else:
-            # Rescue pass: try the remaining ceilings when this order's whole
-            # coarse pass failed.
-            for index in range(ceiling_count):
-                evaluate(order, index)
+    def track(count: int) -> BurgTrack:
+        return burg(sound, maximum_formant=ceiling, max_number_of_formants=count)
 
-    best_index = rank(scored)
-    if best_index is None:
-        logger.warning(
-            "Corridor ceiling search failed for all %d candidates.",
-            ceiling_count,
-        )
-        return None
-
-    # Count before the F4 refit so that it leaves the search's counts unchanged.
-    evaluated = [candidate for candidate in scored.values() if candidate is not None]
-    plausible_count = sum(candidate.plausible for candidate in evaluated)
-    best = scored[best_index]
-    assert best is not None
-    f4_formant = None
-    order, index = best_index
-    if (
-        order == formant_scoring.F4_RETRY_ORDER
-        and best.plausible
-        and formant_scoring._has_broad_f4(best, voiced_times, in_band=is_formant_within_ceiling)
-    ):
-        evaluate(order - 1, index)
-        refit = scored[order - 1, index]
-        if refit is not None and formant_scoring._adopt_f4_refit(
-            best, refit, voiced_times, in_band=is_formant_within_ceiling
-        ):
-            f4_formant = refit.formant
-
-    if plausible_count == 0:
+    selection = _CorridorSelection(
+        track(int(order)),
+        ceiling,
+        roughness,
+        identity,
+        bandwidth,
+        int(plausible_count),
+        int(evaluated),
+        bool(retry),
+        track(4) if refit else None,
+    )
+    if selection.plausible == 0:
         logger.warning(
             "Corridor ceiling search found no plausible candidate among %d; "
             "ranking by roughness alone.",
-            len(evaluated),
+            selection.evaluated,
         )
-    identity = (
-        formant_scoring._identity_cost(best.track.medians, consensus_by_order[best_index[0]])
-        if best.plausible
-        else 0.0
-    )
-    bandwidth = formant_scoring._bandwidth_cost(best.track.bandwidths) if best.plausible else 0.0
     logger.info(
         "Corridor ceiling search selected %.0f Hz "
         "(roughness %.3f, identity %.3f, bandwidth %.3f, plausible %d/%d).",
-        best.formant_ceiling_hz,
-        best.track.roughness,
-        identity,
-        bandwidth,
-        plausible_count,
-        len(evaluated),
+        selection.formant_ceiling_hz,
+        selection.score,
+        selection.identity,
+        selection.bandwidth,
+        selection.plausible,
+        selection.evaluated,
     )
-    return _CorridorSelection(
-        formant=best.formant,
-        formant_ceiling_hz=best.formant_ceiling_hz,
-        score=best.track.roughness,
-        identity=identity,
-        bandwidth=bandwidth,
-        plausible=plausible_count,
-        evaluated=len(evaluated),
-        reduced_order_search_ran=len(orders) > 1,
-        f4_formant=f4_formant,
-    )
+    return selection
 
 
 def select_formant_ceiling(
@@ -389,7 +206,7 @@ def prepare_formant_analysis(
     heuristic. Falls back to the heuristic when corridor optimization is
     disabled, unavailable, or all candidates fail.
 
-    Raises ``parselmouth.PraatError`` (after logging the ceiling) if Burg
+    Raises ``ValueError`` (after logging the ceiling) if Burg
     analysis fails on the given audio.
     """
     corridor_reason: str | None = None
@@ -429,11 +246,12 @@ def prepare_formant_analysis(
         max_formant=max_formant,
     )
     try:
-        formant = sound.to_formant_burg(
+        formant = burg(
+            sound,
             maximum_formant=formant_ceiling_hz,
             max_number_of_formants=max_number_of_formants,
         )
-    except parselmouth.PraatError:
+    except ValueError:
         logger.warning(
             "Burg formant analysis failed at %.0f Hz ceiling.",
             formant_ceiling_hz,

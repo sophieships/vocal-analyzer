@@ -13,7 +13,7 @@ from rich.text import Text
 from vocal_analyzer.cli._voice_quality_render import format_hnr, voice_quality_render_parts
 from vocal_analyzer.engine.method_versions import method_version
 from vocal_analyzer.engine.vowel_labels import vowel_class_label
-from vocal_analyzer.models.profiles import VoiceGoalProfile, get_profile
+from vocal_analyzer.models.profiles import VoiceGoalProfile, profile_for
 from vocal_analyzer.models.ranges import (
     FORMANT_DISPERSION_RANGES,
     PITCH_RANGES,
@@ -148,7 +148,7 @@ def render_analysis(
     else:
         recorded_line = ""
     analyzed_str = safe_strftime(result.timestamp, "%Y-%m-%d")
-    profile = get_profile(result.goal_profile)
+    profile = profile_for(result.goal_profile)
     goal_label = (
         profile.display_name
         if profile.key == "custom_tracking_only" or any(m.classification for m in metrics)
@@ -413,7 +413,7 @@ def render_history(
     table.add_column("Tilt", width=10, justify="right")
     table.add_column("HNR", width=10, justify="right")
 
-    profile = goal_profile or get_profile("feminine_reference")
+    profile = goal_profile or profile_for("feminine_reference")
     any_marked = False
     previous_rows: list[HistoryRow | None] = [None, *sessions]
     for i, (previous, session) in enumerate(zip(previous_rows, sessions, strict=False), 1):
@@ -495,7 +495,7 @@ def render_markdown(
     if label:
         title += f" {label}"
 
-    profile = get_profile(result.goal_profile)
+    profile = profile_for(result.goal_profile)
     goal_label = (
         profile.display_name
         if profile.key == "custom_tracking_only" or any(m.classification for m in metrics)

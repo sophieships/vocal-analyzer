@@ -51,6 +51,33 @@ After a `git pull`, run `make sync` and `make dev-serve` again; `make sync` rebu
 
 The first analysis with transcription downloads the speech-recognition model; see [Transcription and alignment](/docs/transcription).
 
+## Optional phone aligner
+
+For [your vowel baseline](/docs/resonance#your-vowel-baseline), the installed app needs Whisper to recognize English words and ONNX Runtime to time their sounds. The `transcribe` and `neural` extras provide these dependencies. Both `make sync` and the image built by `make up` include them.
+
+Download the int8 phone model, its vocabulary and the CMU pronunciation dictionary once (about 322 MB in all). Run this command from the repository folder under the account that runs the app. For Docker, replace `uv run python` on the first line with `docker compose exec -T vocal-analyzer python`.
+
+```bash
+uv run python - <<'PYTHON'
+from urllib.request import urlretrieve
+from vocal_analyzer.engine.ctc_alignment import MODEL_VARIANTS, VOCAB
+from vocal_analyzer.engine.neural.cache import resolve_model_path
+from vocal_analyzer.engine.neural.manifest import verify_sha256
+from vocal_analyzer.engine.pronunciation import CMUDICT_MANIFEST, CMUDICT_URL
+
+for url, model in (MODEL_VARIANTS["int8"], VOCAB, (CMUDICT_URL, CMUDICT_MANIFEST)):
+    path = resolve_model_path(model.name, model.version, model.filename)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    download = path.with_suffix(".part")
+    urlretrieve(url, download)
+    verify_sha256(download, model)
+    download.replace(path)
+    print("Verified", model.filename)
+PYTHON
+```
+
+Wait for three **Verified** lines. The command checks each file against the checksum for this release before placing it in the model cache. If you set `VOCAL_ANALYZER_MODEL_CACHE`, use the same setting when you run the command and the app. Whisper downloads its own model on first use.
+
 ## Speaker similarity model
 
 The app never downloads the speaker model; you download it once. The file is `voxceleb_resnet34_LM.onnx` (about 27 MB) from the Hugging Face repository `Wespeaker/wespeaker-voxceleb-resnet34-LM`. Put it here:

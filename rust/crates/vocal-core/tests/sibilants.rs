@@ -3,7 +3,7 @@ use core::f64::consts::PI;
 use vocal_core::InvalidArgument;
 use vocal_core::sibilant_frames::{
     SibilantCandidateFrame, SibilantResult, aggregate_sibilant_segments, build_sibilant_frame_view,
-    decide_sibilant_candidate_frame, form_sibilant_segments,
+    decide_sibilant_candidate_frame, form_sibilant_segments, sibilant_spectral_moments,
 };
 use vocal_core::sibilants::StreamingSibilantAccumulator;
 
@@ -151,6 +151,30 @@ fn a_voiced_frame_is_vetoed() {
             .unwrap()
             .is_some()
     );
+}
+
+#[test]
+fn mismatched_spectrum_lengths_cannot_yield_partial_moments() {
+    let frequencies = [5000.0, 6000.0, 7000.0];
+    assert_eq!(
+        sibilant_spectral_moments(&frequencies, &[1.0, 2.0], 1000.0, 8000.0),
+        None
+    );
+}
+
+#[test]
+fn rejecting_a_candidate_leaves_the_frame_clock_unchanged() {
+    for end in [1.5, f64::NAN] {
+        let mut accumulator = StreamingSibilantAccumulator::new(16_000, 1.0).unwrap();
+        accumulator.add_decision(0.0, 0.025, None).unwrap();
+        assert!(
+            accumulator
+                .add_decision(1.0, 1.025, Some(frame(1.0, end, 6000.0)))
+                .is_err()
+        );
+        accumulator.add_decision(0.02, 0.045, None).unwrap();
+        assert_eq!(accumulator.frame_count(), 2);
+    }
 }
 
 #[test]

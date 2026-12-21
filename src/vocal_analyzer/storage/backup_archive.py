@@ -25,6 +25,7 @@ import re
 import tempfile
 from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
 from typing import IO, Any, Final, cast
 
@@ -48,6 +49,27 @@ class ArchiveError(ValueError):
     def __init__(self, message: str, *, code: str = "archive_invalid") -> None:
         super().__init__(message)
         self.code = code
+
+
+def rerun_request_time(row: dict[str, Any]) -> str | None:
+    """Read a UTC request instant without confusing the installed take date for one."""
+    if "requested_at" in row:
+        value = row["requested_at"]
+    else:
+        runtime = row["provenance"].get("runtime")
+        if not isinstance(runtime, dict) or runtime.get("id") == "installed":
+            return None
+        # Earlier browser exports already kept the request time on the job.
+        value = row["job"]["created_at"]
+    if isinstance(value, str) and re.fullmatch(
+        r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:[.][0-9]{1,6})?(?:Z|[+]00:00)",
+        value,
+    ):
+        try:
+            return datetime.fromisoformat(value).isoformat()
+        except ValueError as exc:
+            raise ArchiveError("Invalid rerun request date.") from exc
+    raise ArchiveError("Invalid rerun request date.")
 
 
 @dataclass(frozen=True)
@@ -172,6 +194,7 @@ class ArtifactSpan:
     offset: int
     length: int
     media_type: str
+    sha256: str
 
 
 @dataclass(frozen=True)
@@ -282,7 +305,9 @@ def read_archive(path: Path) -> Archive:
                 raise ArchiveError(
                     f"Recording checksum failed: {entry['id']}. Use an intact backup."
                 )
-            spans[entry["id"]] = ArtifactSpan(offset, entry["byteLength"], entry["mediaType"])
+            spans[entry["id"]] = ArtifactSpan(
+                offset, entry["byteLength"], entry["mediaType"], entry["sha256"]
+            )
             offset += entry["byteLength"]
     if offset != size:
         raise ArchiveError("Backup contains trailing data.")

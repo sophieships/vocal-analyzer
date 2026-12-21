@@ -39,6 +39,7 @@ export function backupFile(sessions, { audio = false, settings = [], preferences
     format: 'vocal-analyzer-backup',
     version: 1,
     sessions: sessions.map((session) => ({
+      recordId: session.record_id ?? undefined,
       session,
       audioId: audio && session.has_audio ? 'take' : null,
       audioType: audio && session.has_audio ? 'audio/wav' : null,
@@ -68,7 +69,7 @@ export function backupFile(sessions, { audio = false, settings = [], preferences
 
 // A backup of `result` (SPEECH_REPORT unless given) saved as `take-N.wav` (id `take-N`) at each
 // timestamp, each with the silent recording.
-export function reportBackup(timestamps, result = SPEECH_REPORT) {
+export function reportBackup(timestamps, result = SPEECH_REPORT, audio = true) {
   return backupFile(
     timestamps.map((timestamp, index) => ({
       id: `take-${index + 1}`,
@@ -78,7 +79,7 @@ export function reportBackup(timestamps, result = SPEECH_REPORT) {
       has_audio: true,
       result,
     })),
-    { audio: true }
+    { audio }
   );
 }
 
@@ -147,4 +148,46 @@ export async function skipWithoutFileSystem(page, origin = '/') {
       ) ?? false
   );
   test.skip(!works, 'navigator.storage.getDirectory() fails in this browser build');
+}
+
+// The sessions in the application store (web/app/storage/README.md).
+export const storedSessions = (page) =>
+  page.evaluate(async () => {
+    const done = (request) =>
+      new Promise((resolve, reject) => {
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+    const db = await done(indexedDB.open('vocal-analyzer'));
+    try {
+      const rows = await done(db.transaction('sessions').objectStore('sessions').getAll());
+      for (const { session } of rows)
+        if (session.result instanceof Blob)
+          session.result = JSON.parse(await session.result.text());
+      return rows;
+    } finally {
+      db.close();
+    }
+  });
+
+// The single recording in the application’s origin private file system.
+export async function storedAudio(page) {
+  const files = await page.evaluate(async () => {
+    const directory = await (await navigator.storage.getDirectory()).getDirectoryHandle(
+      'vocal-analyzer'
+    );
+    const audio = [];
+    for await (const handle of directory.values()) {
+      if (handle.kind !== 'file') continue;
+      const file = await handle.getFile();
+      const digest = await crypto.subtle.digest('SHA-256', await file.arrayBuffer());
+      const sha256 = Array.from(new Uint8Array(digest), (b) =>
+        b.toString(16).padStart(2, '0')
+      ).join('');
+      audio.push({ bytes: file.size, sha256 });
+    }
+    return audio;
+  });
+  expect(files).toHaveLength(1);
+  return files[0];
 }

@@ -2,12 +2,11 @@
 // rules it shares with the Python API.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { agree, setup } from './browser-application-fixture';
+import { setup } from './browser-application-fixture';
 import { createBrowserApplication } from '../../web/app/application/browser';
 import { openBrowserStore } from '../../web/app/storage/store';
 import ruleCases from '../fixtures/web/contract_rule_cases.json';
-import catalogs from '../../web/app/application/catalog.json';
-import { ApplicationError, validate } from '../../web/app/application/contracts';
+import { ApplicationError } from '../../web/app/application/contracts';
 
 test('browser preferences enforce catalog rules and revision conflicts; practice save is idempotent', async () => {
   const { context } = await setup();
@@ -44,7 +43,7 @@ test('reading targets or exercises does not make a stale preference edit current
   await tab.getPreferences();
   await other.patchPreferences({ display: { resonance_unit: 'vtl_cm' } });
   await tab.getTargets();
-  await tab.getExercises(agree);
+  await tab.getExercises();
   await assert.rejects(tab.patchPreferences({ display: { resonance_unit: 'dispersion_hz' } }), {
     code: 'PREFERENCES_CONFLICT',
   });
@@ -81,20 +80,21 @@ test('browser preference and practice-record rules accept and reject the same in
   context.store.close();
 });
 
-test('with no recordings, a saved pitch anchor builds the exercise list through the runtime', async () => {
-  const { context } = await setup();
-  const prefsSeen: unknown[] = [];
-  const library = validate('ExerciseLibrary', catalogs.exercises.feminine_reference);
-  const app = createBrowserApplication({
-    ...context,
-    exercises: async (_reports, request) => {
-      prefsSeen.push(request.preferences.target_overrides);
-      return library;
-    },
+for (const anchor of [60, 120, 700]) {
+  test(`a saved ${anchor} Hz anchor sets held notes without recordings`, async (t) => {
+    const { context } = await setup();
+    const app = createBrowserApplication(context);
+    t.after(() => {
+      app.dispose();
+      context.store.close();
+    });
+    await app.patchPreferences({ target_overrides: { pitch: { anchor } } });
+    const library = await app.getExercises();
+    assert.equal(library.profile.pitch_anchor_source, 'saved');
+    const note = library.items.find((item) => item.id === 'constant-pitch')!;
+    assert.deepEqual(
+      note.targets.map((point) => point.value),
+      [anchor, anchor]
+    );
   });
-  await app.patchPreferences({ target_overrides: { pitch: { anchor: 120 } } });
-  await app.getExercises(agree);
-  assert.deepEqual(prefsSeen, [{ pitch: { anchor: 120 } }]);
-  app.dispose();
-  context.store.close();
-});
+}

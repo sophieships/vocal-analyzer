@@ -15,6 +15,8 @@ use vocal_core::session::accept_pcm_json;
 use crate::fail;
 
 #[link(wasm_import_module = "vocal_core")]
+// SAFETY: loadVocalCore supplies a no-argument clock returning a JS number.
+// It catches clock exceptions and defers reporting until the Rust call returns.
 unsafe extern "C" {
     /// The host's monotonic clock in milliseconds.
     safe fn now_ms() -> f64;
@@ -82,6 +84,8 @@ pub extern "C" fn analyzer_new() -> *mut Analyzer {
 /// `analyzer` came from [`analyzer_new`] and is not used again.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn analyzer_free(analyzer: *mut Analyzer) {
+    // SAFETY: WasmLiveSession returns the analyzer_new Box once. Its idle
+    // guard rejects release from a clock callback while Rust borrows it.
     drop(unsafe { Box::from_raw(analyzer) });
 }
 
@@ -92,6 +96,8 @@ pub unsafe extern "C" fn analyzer_free(analyzer: *mut Analyzer) {
 /// `analyzer` is a live pointer from [`analyzer_new`].
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn analyzer_config_ptr(analyzer: *const Analyzer) -> *const u8 {
+    // SAFETY: The constructor reads this live Analyzer before any frame
+    // processing. Its config String retains ownership of the UTF-8 bytes.
     unsafe { &*analyzer }.config.as_ptr()
 }
 
@@ -99,6 +105,8 @@ pub unsafe extern "C" fn analyzer_config_ptr(analyzer: *const Analyzer) -> *cons
 /// `analyzer` is a live pointer from [`analyzer_new`].
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn analyzer_config_len(analyzer: *const Analyzer) -> usize {
+    // SAFETY: The host requests the byte count on the same live, immutable
+    // config used for analyzer_config_ptr.
     unsafe { &*analyzer }.config.len()
 }
 
@@ -109,6 +117,8 @@ pub unsafe extern "C" fn analyzer_config_len(analyzer: *const Analyzer) -> usize
 /// `analyzer` is a live pointer from [`analyzer_new`].
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn analyzer_pcm_input(analyzer: *mut Analyzer, len: usize) -> *mut u8 {
+    // SAFETY: WasmLiveSession exclusively holds the live handle for this
+    // frame. The host fills only the len bytes returned by resized.
     resized(&mut unsafe { &mut *analyzer }.pcm, len)
 }
 
@@ -119,6 +129,8 @@ pub unsafe extern "C" fn analyzer_pcm_input(analyzer: *mut Analyzer, len: usize)
 /// `analyzer` is a live pointer from [`analyzer_new`].
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn analyzer_meta_input(analyzer: *mut Analyzer, len: usize) -> *mut u8 {
+    // SAFETY: The live session's PCM write has finished. Its guarded call
+    // now has sole access to resize and fill the metadata Vec.
     resized(&mut unsafe { &mut *analyzer }.meta, len)
 }
 
@@ -129,6 +141,8 @@ pub unsafe extern "C" fn analyzer_meta_input(analyzer: *mut Analyzer, len: usize
 /// `analyzer` is a live pointer from [`analyzer_new`].
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn analyzer_accept_pcm_json(analyzer: *mut Analyzer) -> u32 {
+    // SAFETY: Both writes are complete. WasmLiveSession rejects reentry and
+    // free on this handle even when now_ms calls back into the host.
     let analyzer = unsafe { &mut *analyzer };
     let result = text(&analyzer.meta, "meta_json").and_then(|meta| {
         accept_pcm_json(&mut analyzer.inner, &analyzer.pcm, &meta, &mut || now_ms())
@@ -146,6 +160,8 @@ pub unsafe extern "C" fn analyzer_accept_pcm_json(analyzer: *mut Analyzer) -> u3
 /// `analyzer` is a live pointer from [`analyzer_new`].
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn analyzer_output_ptr(analyzer: *const Analyzer) -> *const u8 {
+    // SAFETY: The exclusive frame borrow has ended. The live session owns
+    // both successful packets and error text until the host copies them.
     unsafe { &*analyzer }.output.as_ptr()
 }
 
@@ -153,5 +169,7 @@ pub unsafe extern "C" fn analyzer_output_ptr(analyzer: *const Analyzer) -> *cons
 /// `analyzer` is a live pointer from [`analyzer_new`].
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn analyzer_output_len(analyzer: *const Analyzer) -> usize {
+    // SAFETY: The host reads the length on the same live handle before
+    // another frame can replace the String behind analyzer_output_ptr.
     unsafe { &*analyzer }.output.len()
 }

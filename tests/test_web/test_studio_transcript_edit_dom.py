@@ -3,9 +3,7 @@
 Drives ``tests/web_golden/studio_transcript_edit.mjs``: the transcript rows
 (web/app/studio/transcript-rows.ts, transcript-editing.ts) under transcriptEdits
 (web/app/studio/transcript-edits.ts), with a fake store that answers every PUT with "Hi" changed
-to "Hello", a fake re-analysis and a fake answer to the analysis runtime's download question.
-The question itself is web/app/runtime-consent.ts, covered by
-tests/test_web/test_studio_runtime_consent_dom.py. The real timing rule is covered by
+to "Hello" and a fake re-analysis. The real timing rule is covered by
 tests/test_models/test_edited_transcript.py and the PUT route by
 tests/test_web/test_transcript_api.py.
 """
@@ -61,8 +59,6 @@ def test_a_click_on_a_word_plays_from_it_and_opens_the_row_at_the_clicked_letter
     # Two letters into "there": "Hi " is 3 characters.
     assert case["caret"] == 5
     assert case["focused"] == "va-trow__input"
-    # No prompt: the one question is the runtime's, answered at once where it is installed.
-    assert case["asks"] == 1
 
 
 def test_enter_saves_the_whole_transcript_and_moves_to_the_start_of_the_next_row(
@@ -122,17 +118,6 @@ def test_leaving_a_row_whose_words_did_not_change_saves_nothing(observed: dict[s
     case = observed["unchangedSavesNothing"]
     assert case["puts"] == 0
     assert _texts(case) == ["Hi there", "No words", "Moon."]
-
-
-def test_not_now_on_the_runtime_download_leaves_the_words_and_asks_again_next_time(
-    observed: dict[str, Any],
-) -> None:
-    case = observed["runtimeDeclined"]
-    assert case["declined"] is None
-    assert case["opened"] == "Hi there"
-    # Once agreed, the next row opens without asking.
-    assert case["asks"] == 2
-    assert case["puts"] == 0
 
 
 def test_a_failed_save_reports_keeps_the_typed_words_and_the_next_save_carries_them(

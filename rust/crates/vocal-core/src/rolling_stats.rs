@@ -1,6 +1,6 @@
 //! Rolling-window pitch statistics over the live pitch estimates.
 //!
-//! Continuity-prior overrides leave the pitch distribution but stay in the voiced
+//! Ambiguous frames leave the pitch distribution but stay in the voiced
 //! fraction. The percentiles, the mean, the median and the standard deviations follow
 //! NumPy's algorithms (`vocal_core::numeric`), bit for bit. NumPy's `log2` is the
 //! platform's and this crate's is `libm::log2`, so `std_dev_semitones` agrees with the
@@ -94,10 +94,11 @@ pub struct RollingPitchStats {
     window_duration_s: f64,
     min_voiced_frames: usize,
     frames: VecDeque<PitchFrame>,
-    last_timestamp_s: Option<f64>,
 }
 
 impl RollingPitchStats {
+    /// # Errors
+    /// Requires a finite, positive window and at least one voiced frame for a reading.
     pub fn new(window_duration_s: f64, min_voiced_frames: usize) -> Result<Self, InvalidArgument> {
         if !window_duration_s.is_finite() || window_duration_s <= 0.0 {
             return Err(InvalidArgument(
@@ -113,7 +114,6 @@ impl RollingPitchStats {
             window_duration_s,
             min_voiced_frames,
             frames: VecDeque::new(),
-            last_timestamp_s: None,
         })
     }
 
@@ -130,6 +130,10 @@ impl RollingPitchStats {
     }
 
     /// Add one preview pitch estimate at a monotonic frame timestamp.
+    ///
+    /// # Errors
+    /// Rejects a negative, non-finite or decreasing timestamp, invalid confidence
+    /// or window duration, and a non-positive or non-finite voiced F0.
     pub fn add(
         &mut self,
         timestamp_s: f64,
@@ -137,12 +141,12 @@ impl RollingPitchStats {
     ) -> Result<(), InvalidArgument> {
         let frame = frame_from_estimate(timestamp_s, estimate)?;
         if self
-            .last_timestamp_s
-            .is_some_and(|last| frame.timestamp_s < last)
+            .frames
+            .back()
+            .is_some_and(|last| frame.timestamp_s < last.timestamp_s)
         {
             return Err(InvalidArgument("timestamp_s must be monotonic"));
         }
-        self.last_timestamp_s = Some(frame.timestamp_s);
         self.frames.push_back(frame);
         self.trim_expired(frame.timestamp_s);
         Ok(())
@@ -246,18 +250,21 @@ pub fn summarize_frames_unrounded(
     let voiced_count = frames.iter().filter(|frame| frame.voiced).count() as f64;
     let percentage_voiced = voiced_count / count;
     let eligible_voiced_fraction = python_round(voiced_f0.len() as f64 / count, 3);
-    if voiced_f0.len() < min_voiced_frames {
-        return RealtimeRollingMetrics::unavailable(
+    let insufficient = || {
+        RealtimeRollingMetrics::unavailable(
             window_duration_s,
             "insufficient_voiced_frames",
             Some(percentage_voiced),
-        );
+        )
+    };
+    if voiced_f0.len() < min_voiced_frames.max(1) {
+        return insufficient();
     }
 
-    let [p5, p25, median_f0, p75, p95] = percentile(&voiced_f0, &[5.0, 25.0, 50.0, 75.0, 95.0])
-        .expect("the voiced values are not empty and the percents are in range")[..]
+    let Ok(&[p5, p25, median_f0, p75, p95]) =
+        percentile(&voiced_f0, &[5.0, 25.0, 50.0, 75.0, 95.0]).as_deref()
     else {
-        unreachable!("one percentile per percent")
+        return insufficient();
     };
     let pitch_mean = mean(&voiced_f0);
     let pitch_std = std(&voiced_f0);
@@ -281,7 +288,7 @@ pub fn summarize_frames_unrounded(
 
 /// `_std_dev_semitones`: the population standard deviation of the voiced values in
 /// semitones from their median.
-fn std_dev_semitones(voiced_values: &[f64]) -> f64 {
+pub(crate) fn std_dev_semitones(voiced_values: &[f64]) -> f64 {
     if voiced_values.is_empty() {
         return 0.0;
     }

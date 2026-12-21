@@ -10,16 +10,14 @@ from tests.test_engine.formant_helpers import (
     _COARSE_CANDIDATE_COUNT,
     _NarrowBandFormant,
     _plausible_score,
+    _TrackScore,
 )
 from vocal_analyzer.engine.formant_analysis import (
     CORRIDOR_CEILINGS_HZ,
-    CORRIDOR_COARSE_STRIDE,
     PreparedFormantAnalysis,
     _select_formant_analysis_corridor,
     prepare_formant_analysis,
-    select_formant_ceiling,
 )
-from vocal_analyzer.engine.formant_scoring import _TrackScore
 from vocal_analyzer.engine.formants import (
     extract_formants,
 )
@@ -34,12 +32,13 @@ def test_corridor_with_explicit_max_formant_bypasses_search(sine_200hz: parselmo
     assert result.formant_ceiling_hz == 5100.0
 
 
+@pytest.mark.usefixtures("fake_burg")
 def test_select_formant_analysis_corridor_returns_none_when_all_candidates_fail(
     caplog: pytest.LogCaptureFixture,
 ):
     class _FakeSound:
-        def to_formant_burg(self, **_kwargs):
-            raise parselmouth.PraatError("boom")
+        def fit(self, **_kwargs):
+            raise ValueError("boom")
 
     with caplog.at_level(logging.DEBUG):
         selection = _select_formant_analysis_corridor(
@@ -49,7 +48,7 @@ def test_select_formant_analysis_corridor_returns_none_when_all_candidates_fail(
         )
 
     assert selection is None
-    assert "Corridor candidate 4500 Hz failed during Burg analysis." in caplog.text
+    assert "Corridor candidate 4500 Hz failed during scoring." in caplog.text
     # When every coarse candidate fails, the rescue pass tries the remaining
     # un-sampled ceilings, so total failure means all nine were attempted.
     assert (
@@ -58,6 +57,7 @@ def test_select_formant_analysis_corridor_returns_none_when_all_candidates_fail(
     )
 
 
+@pytest.mark.usefixtures("fake_burg")
 def test_select_formant_analysis_corridor_skips_candidate_on_scoring_value_error(
     monkeypatch: pytest.MonkeyPatch,
     caplog: pytest.LogCaptureFixture,
@@ -70,7 +70,7 @@ def test_select_formant_analysis_corridor_skips_candidate_on_scoring_value_error
             return {1: 500.0, 2: 1500.0, 3: 2500.0}[formant_index]
 
     class _FakeSound:
-        def to_formant_burg(self, **_kwargs):
+        def fit(self, **_kwargs):
             return _FakeFormant()
 
     raised = {"count": 0}
@@ -79,7 +79,7 @@ def test_select_formant_analysis_corridor_skips_candidate_on_scoring_value_error
         raised["count"] += 1
         raise ValueError("degenerate scoring array")
 
-    monkeypatch.setattr("vocal_analyzer.engine.formant_scoring._score_formant_track", fake_score)
+    monkeypatch.setattr("tests.test_engine.formant_helpers._score_formant_track", fake_score)
 
     with caplog.at_level(logging.WARNING):
         selection = _select_formant_analysis_corridor(
@@ -95,6 +95,7 @@ def test_select_formant_analysis_corridor_skips_candidate_on_scoring_value_error
     assert "Corridor candidate 4500 Hz failed during scoring." in caplog.text
 
 
+@pytest.mark.usefixtures("fake_burg")
 def test_select_formant_analysis_corridor_propagates_unexpected_scoring_error(
     monkeypatch: pytest.MonkeyPatch,
 ):
@@ -106,13 +107,13 @@ def test_select_formant_analysis_corridor_propagates_unexpected_scoring_error(
             return {1: 500.0, 2: 1500.0, 3: 2500.0}[formant_index]
 
     class _FakeSound:
-        def to_formant_burg(self, **_kwargs):
+        def fit(self, **_kwargs):
             return _FakeFormant()
 
     def fake_score(_formant, _voiced_times) -> _TrackScore:
         raise RuntimeError("unexpected scoring failure")
 
-    monkeypatch.setattr("vocal_analyzer.engine.formant_scoring._score_formant_track", fake_score)
+    monkeypatch.setattr("tests.test_engine.formant_helpers._score_formant_track", fake_score)
 
     with pytest.raises(RuntimeError, match="unexpected scoring failure"):
         _select_formant_analysis_corridor(
@@ -122,49 +123,7 @@ def test_select_formant_analysis_corridor_propagates_unexpected_scoring_error(
         )
 
 
-def test_select_formant_analysis_corridor_skips_candidate_on_scoring_praat_error(
-    monkeypatch: pytest.MonkeyPatch,
-):
-    # ``_score_formant_track`` calls ``Formant.get_value_at_time``, which can
-    # raise ``parselmouth.PraatError``. A Praat failure *during scoring* (not
-    # just during Burg analysis) is still a per-candidate problem: the candidate
-    # is skipped and a later valid candidate can still win, rather than the
-    # whole corridor search aborting.
-    class _FakeFormant(_NarrowBandFormant):
-        def get_value_at_time(self, formant_index: int, _time: float) -> float:
-            return {1: 500.0, 2: 1500.0, 3: 2500.0}[formant_index]
-
-    class _FakeSound:
-        def to_formant_burg(self, **_kwargs):
-            return _FakeFormant()
-
-    call = {"n": 0}
-
-    def fake_score(_formant, _voiced_times) -> _TrackScore:
-        call["n"] += 1
-        if call["n"] == 1:
-            raise parselmouth.PraatError("scoring blew up in Praat")
-        # Later candidates succeed with strictly descending cost, so each newly
-        # evaluated ceiling beats the previous best; the last one scored wins.
-        return _plausible_score(float(10 - call["n"]))
-
-    monkeypatch.setattr("vocal_analyzer.engine.formant_scoring._score_formant_track", fake_score)
-
-    selection = _select_formant_analysis_corridor(
-        _FakeSound(),
-        np.array([0.1, 0.2]),
-        max_number_of_formants=7,
-    )
-
-    # The first candidate's Praat scoring failure was survived; a later
-    # candidate still produced a winning selection. With descending cost the
-    # coarse winner is the top ceiling (6500 Hz), and the refine pass then
-    # scores its un-sampled lower neighbor (6250 Hz), which is cheaper still
-    # and wins.
-    assert selection is not None
-    assert selection.formant_ceiling_hz == float(CORRIDOR_CEILINGS_HZ[-2])
-
-
+@pytest.mark.usefixtures("fake_burg")
 def test_select_formant_analysis_corridor_recovers_after_value_error(
     monkeypatch: pytest.MonkeyPatch,
 ):
@@ -177,7 +136,7 @@ def test_select_formant_analysis_corridor_recovers_after_value_error(
             return {1: 500.0, 2: 1500.0, 3: 2500.0}[formant_index]
 
     class _FakeSound:
-        def to_formant_burg(self, **_kwargs):
+        def fit(self, **_kwargs):
             return _FakeFormant()
 
     call = {"n": 0}
@@ -188,7 +147,7 @@ def test_select_formant_analysis_corridor_recovers_after_value_error(
             raise ValueError("degenerate scoring array")
         return _plausible_score(float(call["n"]))  # ascending cost: the first survivor wins
 
-    monkeypatch.setattr("vocal_analyzer.engine.formant_scoring._score_formant_track", fake_score)
+    monkeypatch.setattr("tests.test_engine.formant_helpers._score_formant_track", fake_score)
 
     selection = _select_formant_analysis_corridor(
         _FakeSound(),
@@ -197,13 +156,10 @@ def test_select_formant_analysis_corridor_recovers_after_value_error(
     )
 
     assert selection is not None
-    # With ascending cost the first surviving coarse candidate — the second
-    # coarse point (5000 Hz, grid index 2; the first coarse point at 4500 Hz
-    # raised) — is the lowest-cost survivor; refine neighbors score higher and
-    # do not displace it.
-    assert selection.formant_ceiling_hz == float(CORRIDOR_CEILINGS_HZ[CORRIDOR_COARSE_STRIDE])
+    assert selection.formant_ceiling_hz == 5000.0
 
 
+@pytest.mark.usefixtures("fake_burg")
 def test_corridor_threads_max_number_of_formants():
     calls: list[int] = []
 
@@ -212,7 +168,7 @@ def test_corridor_threads_max_number_of_formants():
             return {1: 500.0, 2: 1500.0, 3: 2500.0}[formant_index]
 
     class _FakeSound:
-        def to_formant_burg(self, **kwargs):
+        def fit(self, **kwargs):
             calls.append(kwargs["max_number_of_formants"])
             return _FakeFormant()
 
@@ -230,6 +186,7 @@ def test_corridor_threads_max_number_of_formants():
     assert calls == [7] * (_COARSE_CANDIDATE_COUNT + 1)
 
 
+@pytest.mark.usefixtures("fake_burg")
 def test_prepare_formant_analysis_reuses_winning_corridor_formant(
     caplog: pytest.LogCaptureFixture,
 ):
@@ -247,7 +204,7 @@ def test_prepare_formant_analysis_reuses_winning_corridor_formant(
             }[formant_index]
 
     class _FakeSound:
-        def to_formant_burg(self, **kwargs):
+        def fit(self, **kwargs):
             nonlocal call_count
             call_count += 1
             return _FakeFormant(kwargs["maximum_formant"])
@@ -269,6 +226,7 @@ def test_prepare_formant_analysis_reuses_winning_corridor_formant(
     assert "Corridor ceiling search selected 4500 Hz" in caplog.text
 
 
+@pytest.mark.usefixtures("fake_burg")
 def test_prepare_formant_analysis_skips_corridor_when_voiced_times_missing(
     caplog: pytest.LogCaptureFixture,
 ):
@@ -277,7 +235,7 @@ def test_prepare_formant_analysis_skips_corridor_when_voiced_times_missing(
             return {1: 500.0, 2: 1500.0, 3: 2500.0, 4: 3500.0}[formant_index]
 
     class _FakeSound:
-        def to_formant_burg(self, **_kwargs):
+        def fit(self, **_kwargs):
             return _FakeFormant()
 
     with caplog.at_level(logging.INFO):
@@ -292,6 +250,7 @@ def test_prepare_formant_analysis_skips_corridor_when_voiced_times_missing(
     assert "Skipping corridor ceiling optimization: voiced_times unavailable" in caplog.text
 
 
+@pytest.mark.usefixtures("fake_burg")
 def test_prepare_formant_analysis_skips_corridor_for_single_voiced_time(
     caplog: pytest.LogCaptureFixture,
 ):
@@ -300,7 +259,7 @@ def test_prepare_formant_analysis_skips_corridor_for_single_voiced_time(
             return {1: 500.0, 2: 1500.0, 3: 2500.0, 4: 3500.0}[formant_index]
 
     class _FakeSound:
-        def to_formant_burg(self, **_kwargs):
+        def fit(self, **_kwargs):
             return _FakeFormant()
 
     with caplog.at_level(logging.INFO):
@@ -317,6 +276,7 @@ def test_prepare_formant_analysis_skips_corridor_for_single_voiced_time(
     )
 
 
+@pytest.mark.usefixtures("fake_burg")
 def test_prepare_formant_analysis_falls_back_to_heuristic_after_corridor_failure(
     caplog: pytest.LogCaptureFixture,
 ):
@@ -328,14 +288,14 @@ def test_prepare_formant_analysis_falls_back_to_heuristic_after_corridor_failure
             return {1: 500.0, 2: 1500.0, 3: 2500.0, 4: 3500.0}[formant_index]
 
     class _FakeSound:
-        def to_formant_burg(self, **kwargs):
+        def fit(self, **kwargs):
             ceiling = kwargs["maximum_formant"]
             burg_calls.append(ceiling)
             # Fail during the corridor phase (all coarse candidates, then all
             # rescue candidates — nine in total), then succeed on the heuristic
             # fallback call.
             if len(burg_calls) <= len(CORRIDOR_CEILINGS_HZ):
-                raise parselmouth.PraatError("boom")
+                raise ValueError("boom")
             return _FakeFormant()
 
     with caplog.at_level(logging.INFO):
@@ -351,43 +311,41 @@ def test_prepare_formant_analysis_falls_back_to_heuristic_after_corridor_failure
     assert len(burg_calls) == len(CORRIDOR_CEILINGS_HZ) + 1
 
 
-def test_prepare_formant_analysis_logs_and_reraises_praat_errors(
+@pytest.mark.usefixtures("fake_burg")
+def test_prepare_formant_analysis_logs_and_reraises_invalid_burg_arguments(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     class _FakeSound:
-        def to_formant_burg(self, **_kwargs):
-            raise parselmouth.PraatError("burg exploded")
+        def fit(self, **_kwargs):
+            raise ValueError("burg exploded")
 
-    with caplog.at_level(logging.WARNING), pytest.raises(parselmouth.PraatError):
+    with caplog.at_level(logging.WARNING), pytest.raises(ValueError, match="burg exploded"):
         prepare_formant_analysis(_FakeSound(), pitch_median_hz=160.0)
 
     assert "Burg formant analysis failed at 5250 Hz ceiling." in caplog.text
 
 
-@pytest.mark.parametrize("ceiling_hz", [float("nan"), float("inf"), float("-inf"), 0.0, -1.0])
-def test_select_formant_ceiling_rejects_invalid_override(ceiling_hz: float) -> None:
-    with pytest.raises(ValueError, match="max_formant must be positive"):
-        select_formant_ceiling(200.0, max_formant=ceiling_hz)
+@pytest.mark.parametrize(
+    "ceiling_hz", [float("nan"), float("inf"), float("-inf"), 0.0, -1.0, True, False]
+)
+def test_prepare_formant_analysis_rejects_invalid_override(
+    sine_200hz: parselmouth.Sound, ceiling_hz: float, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def unexpected_burg(*args, **kwargs):
+        pytest.fail("Burg ran with an invalid formant ceiling")
+
+    monkeypatch.setattr("vocal_analyzer.engine.formant_analysis.burg", unexpected_burg)
+    with pytest.raises(ValueError, match="max_formant must be positive and finite"):
+        prepare_formant_analysis(sine_200hz, max_formant=ceiling_hz)
 
 
-@pytest.mark.parametrize("ceiling_hz", [float("nan"), float("inf"), float("-inf"), 0.0, -1.0])
+@pytest.mark.parametrize(
+    "ceiling_hz", [float("nan"), float("inf"), float("-inf"), 0.0, -1.0, True, False]
+)
 def test_prepared_analysis_rejects_an_invalid_ceiling(
     sine_200hz: parselmouth.Sound, ceiling_hz: float
 ):
-    formant = sine_200hz.to_formant_burg(maximum_formant=5500.0)
+    formant = prepare_formant_analysis(sine_200hz, max_formant=5500.0).formant
 
     with pytest.raises(ValueError, match="formant_ceiling_hz must be positive"):
         PreparedFormantAnalysis(formant=formant, formant_ceiling_hz=ceiling_hz)
-
-
-def test_formant_ceiling_rejects_booleans():
-    from pydantic import ValidationError
-
-    from vocal_analyzer.engine.formant_analysis import validate_formant_ceiling
-    from vocal_analyzer.web.dto.analysis_settings import AnalysisSettings
-
-    for flag in (True, False):
-        with pytest.raises(ValueError, match="positive and finite"):
-            validate_formant_ceiling(flag, name="max_formant")
-        with pytest.raises(ValidationError):
-            AnalysisSettings.model_validate({"max_formant_hz": flag})

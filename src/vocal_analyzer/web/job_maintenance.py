@@ -204,23 +204,14 @@ def reconcile_abandoned_jobs() -> None:
 
 
 def finish_rerun_replacements(store: JobStore) -> None:
-    """Finish each replacement a stopped server left owed: a done re-run whose source session
-    is still saved replaces it now (ADR 0004).
-
-    The worker replaces the source right after the re-run's ``done`` write, so a crash between
-    the two, or a failure inside the replacement, leaves both sessions. This runs the same
-    ``replace_rerun_source``; once it has run, the query finds nothing.
-    """
+    """Retry interrupted replacements, including siblings whose original is gone."""
     try:
-        owed = store.reruns_with_saved_source()
+        owed = store.pending_rerun_groups()
     except sqlite3.Error:
         logger.exception("Failed to read the re-runs that still owe their replacement.")
         return
     for job_id in owed:
-        try:
-            replace_rerun_source(store, job_id)
-        except (OSError, sqlite3.Error, JobSchemaError):
-            logger.exception("Re-run %s could not be read to finish its replacement.", job_id)
+        replace_rerun_source(store, job_id)
 
 
 def date_reruns_by_their_takes() -> None:

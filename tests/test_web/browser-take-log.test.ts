@@ -11,7 +11,7 @@ import { openTakeLog } from '../../web/app/storage/takes';
 import { request, transaction } from '../../web/app/storage/database';
 import { openBrowserStore } from '../../web/app/storage/store';
 import { createBrowserApplication } from '../../web/app/application/browser';
-import { defaultExercises, unexpectedTranscriptEdit } from './browser-application-fixture';
+import { profileCore, unexpectedTranscriptEdit } from './browser-application-fixture';
 import { memoryLocks } from './web-locks-fixture';
 import { flush, logged, recording, settle, twoSeconds, wavReport } from './browser-live-fixture';
 
@@ -40,19 +40,16 @@ async function browserApplication(factory: IDBFactory, locks: LockManager) {
     },
   });
   return createBrowserApplication({
+    core: profileCore,
     store,
     identity: { id: 'test-runtime', version: '1' },
     runtime: {
       async analyze(task) {
         return wavReport(await task.file.arrayBuffer());
       },
-      async presentReport(value) {
-        return value;
-      },
       cancel() {},
       dispose() {},
     },
-    exercises: defaultExercises,
     editTranscript: unexpectedTranscriptEdit,
   });
 }

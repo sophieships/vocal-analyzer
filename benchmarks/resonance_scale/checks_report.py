@@ -15,9 +15,9 @@ from typing import Any
 
 import numpy as np
 
+from benchmarks.resonance_scale.curve import curve_shape
+from benchmarks.resonance_scale.reference import SHIFTS, scale_of
 from vocal_analyzer.engine.quality import SNR_WARNING_THRESHOLD_DB
-from vocal_analyzer.engine.resonance_scale import SHIFTS, scale_of
-from vocal_analyzer.engine.resonance_scale_curve import curve_shape
 
 Results = dict[str, dict[str, Any]]
 Table = dict[str, Any]

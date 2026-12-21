@@ -2,11 +2,12 @@
 import { expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { SPEECH_WAV_PATH } from '../../../web/deploy/worker-evidence.mjs';
 import { ROOT } from '../release-fixture.mjs';
-import { agreeToRuntimeDownload, startPracticeTake, stopAndSaveTake } from '../releases.mjs';
+import { startPracticeTake, stopAndSaveTake } from '../releases.mjs';
 
 // CMU Arctic SLT utterance a0001, and the same recording as stereo 44.1 kHz MP3 (spikes/fixtures/README.md).
-export const SPEECH_WAV = resolve(ROOT, 'spikes/fixtures/cmu-slt-a0001.wav');
+export const SPEECH_WAV = resolve(ROOT, SPEECH_WAV_PATH);
 export const SPEECH_MP3 = resolve(ROOT, 'spikes/fixtures/cmu-slt-a0001-stereo-44100.mp3');
 // The speaker's median pitch lies in this range whichever file or engine decodes the recording.
 export const SPEECH_MEDIAN_HZ = [170, 210];
@@ -39,17 +40,11 @@ export async function upload(page, file) {
     location.hash = '#recordings';
   });
   await page.locator('#file-input').setInputFiles(file);
-  await agreeToRuntimeDownload(
-    page,
-    page.locator('#studio-notices').locator('.va-notice--progress, .va-notice--error')
-  );
 }
 
-// Uploads `file` in Studio, waits for the report and returns its median pitch in Hz. The first
-// analysis in a browser profile also downloads the runtime.
-export async function analyze(page, file) {
+export async function analyze(page, file, timeout = 240_000) {
   await upload(page, file);
-  await expect(pitchValue(page)).toHaveText(/^\d+ Hz$/, { timeout: 240_000 });
+  await expect(pitchValue(page)).toHaveText(/^\d+ Hz$/, { timeout });
   return medianPitch(page);
 }
 
@@ -70,12 +65,13 @@ export function expectSpeechMedian(hz) {
 }
 
 // Studio plays audio through an element that is not in the document; this records every media
-// element that starts playing so a test can read its position.
+// element that starts playing so a test can read its position. WebKit lacks a mute launch flag.
 export async function recordPlayback(context) {
   await context.addInitScript(() => {
     const play = HTMLMediaElement.prototype.play;
     window.playedMedia = [];
     HTMLMediaElement.prototype.play = function () {
+      this.muted = true;
       window.playedMedia.push(this);
       return play.call(this);
     };
@@ -94,20 +90,15 @@ export const openSettings = (page) =>
     location.hash = '#settings';
   });
 
-// The Settings controls of the release's analysis runtime package, the first package row.
-export const runtimePackage = (page) => page.locator('[data-package]').first();
+// Settings offers the optional speaker model independently of saved analysis.
+export const runtimePackage = (page) => page.locator('[data-package^="wespeaker_"]').first();
 
-// Presses the runtime package's Remove and confirms the sheet that asks before removing it.
 export async function removeRuntime(page) {
   await runtimePackage(page).getByRole('button', { name: 'Remove', exact: true }).click();
-  await page
-    .getByRole('dialog', { name: 'Remove the analyzer?' })
-    .getByRole('button', { name: 'Remove the analyzer', exact: true })
-    .click();
 }
 
 // Plays the open recording and waits until its playback position has advanced past one second.
-export async function expectPlayback(page) {
+export async function expectPlayback(page, duration = '0:03') {
   const player = page.getByRole('region', { name: 'Player' });
   await player.getByRole('button', { name: 'Play', exact: true }).click();
   await expect
@@ -118,11 +109,11 @@ export async function expectPlayback(page) {
     )
     .toBeGreaterThan(1);
   await expect(player.locator('.va-player__now')).toHaveText(/^0:0[1-3]$/);
-  await expect(player.locator('.va-player__total')).toHaveText('0:03');
+  await expect(player.locator('.va-player__total')).toHaveText(duration);
 }
 
 // Records a Practice take of three seconds from the fake microphone, saves it and waits until its
-// full analysis is ready. On a device without the runtime, Save downloads it once the test agrees.
+// full analysis is ready.
 // Needs a browser with a fake microphone.
 export async function savePracticeTake(page) {
   await startPracticeTake(page);

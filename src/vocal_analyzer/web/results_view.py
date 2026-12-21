@@ -9,8 +9,8 @@ from vocal_analyzer.config import load_config
 from vocal_analyzer.models.profiles import (
     BandOverride,
     VoiceGoalProfile,
-    get_profile,
-    resolve_effective_profile,
+    profile_for,
+    resolve_goal_profile,
 )
 from vocal_analyzer.storage.saved_report import read_report
 from vocal_analyzer.summaries import presentation
@@ -36,8 +36,8 @@ def _current_effective_profile(*, show_classification: bool | None = None) -> Vo
     applies the display preference.
     """
     config = load_config()
-    return resolve_effective_profile(
-        get_profile(config.goal_profile),
+    return resolve_goal_profile(
+        profile_for(config.goal_profile),
         _preference_overrides(),
         show_classification=(
             config.show_classification if show_classification is None else show_classification

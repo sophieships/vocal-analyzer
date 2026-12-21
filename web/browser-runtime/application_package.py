@@ -35,6 +35,7 @@ def application_sources():
         for p in (ROOT / "src/vocal_analyzer").rglob("*")
         if p.is_file() and p.suffix in {".py", ".json"}
     ]
+    entries.append((HERE / "wasm_batch.py", "application/web/browser-runtime/wasm_batch.py"))
     entries.append((ROOT / "pyproject.toml", "application/pyproject.toml"))
     entries.append((DATA_NOTICES, "application/DATA-NOTICES.md"))
     return entries
@@ -82,7 +83,7 @@ def application_bundle(destination, annotated_types):
         for path in annotated_types.glob("*.py")
         if path.name != "test_cases.py"
     )
-    entries.append((HERE / "browser_entry.py", "browser_entry.py"))
+    entries.extend((HERE / name, name) for name in ("browser_entry.py", "wasm_batch.py"))
     # The bundle carries JSON artifacts derived from PVQD and LibriSpeech; their
     # licenses ask for the attribution to travel with them.
     entries.append((DATA_NOTICES, "DATA-NOTICES.md"))

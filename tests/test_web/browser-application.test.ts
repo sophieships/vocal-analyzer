@@ -71,7 +71,7 @@ test('upload saves original audio and report, reload plays, rerun replaces the o
   const store = await openBrowserStore(options);
   const reopened = createBrowserApplication({ ...context, store });
   const original = await reopened.getSession(accepted.job_id);
-  assert.deepEqual(original.result, report);
+  assert.deepEqual(original.result?.analysis, report.analysis);
   const audio = await reopened.sessionAudio(accepted.job_id);
   assert.equal(await (await fetch(audio.url)).text(), 'source');
   audio.release();

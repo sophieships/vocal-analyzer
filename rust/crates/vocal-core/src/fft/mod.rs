@@ -23,7 +23,7 @@
 //! - `pitch::has_lower_octave_spectral_support`: `rfft` at L = 1280, 3528,
 //!   3840.
 //! - `quality::spectral_proxies`: `rfft` at L = 1920, 5292, 5760.
-//! - `engine/sibilants.py` `sibilant_frame_frequency_view` (25 ms frames): `rfft` at
+//! - `benchmarks/sibilants.py` `sibilant_frame_frequency_view` (25 ms frames): `rfft` at
 //!   L = 400, 1102 (half 551 = 19 * 29), 1200.
 //!
 //! While the ring buffer fills, each window is shorter than its full length, by whole
@@ -92,22 +92,25 @@ impl Mul for Complex {
 }
 
 /// `np.fft.rfft(samples, n=n)`: `samples` cut or zero-padded to `n`, `n / 2 + 1` bins.
+///
+/// # Errors
+/// Rejects zero, unrepresentable workspace sizes and inconsistent transform plans.
 pub fn rfft(samples: &[f64], n: usize) -> Result<Vec<Complex>, InvalidArgument> {
     check_length(n)?;
     let sample = |index: usize| samples.get(index).copied().unwrap_or(0.0);
     if real::splits(n) {
-        return Ok(real::forward(sample, n));
+        return real::forward(sample, n);
     }
     let mut data: Vec<Complex> = (0..n)
         .map(|index| Complex::new(sample(index), 0.0))
         .collect();
-    plan::forward(&mut data);
+    plan::forward(&mut data)?;
     data.truncate(n / 2 + 1);
     // For real input the DC bin and an even length's Nyquist bin are real, and pocketfft's
     // real transform returns their imaginary parts as exact zeros.
-    data[0].im = 0.0;
+    data.first_mut().ok_or(EMPTY)?.im = 0.0;
     if n.is_multiple_of(2) {
-        data[n / 2].im = 0.0;
+        data.last_mut().ok_or(EMPTY)?.im = 0.0;
     }
     Ok(data)
 }
@@ -115,35 +118,69 @@ pub fn rfft(samples: &[f64], n: usize) -> Result<Vec<Complex>, InvalidArgument> 
 /// `np.fft.irfft(spectrum, n=n)`: `spectrum` cut or zero-padded to `n / 2 + 1` bins, read
 /// as the half of a Hermitian spectrum (the imaginary parts of the DC bin and, for even
 /// `n`, the Nyquist bin are ignored), inverted and scaled by `1 / n`.
+///
+/// # Errors
+/// Rejects the same lengths and inconsistent plans as [`rfft`].
 pub fn irfft(spectrum: &[Complex], n: usize) -> Result<Vec<f64>, InvalidArgument> {
     check_length(n)?;
     let bin = |index: usize| spectrum.get(index).copied().unwrap_or_default();
     if real::splits(n) {
-        return Ok(real::inverse(bin, n));
+        return real::inverse(bin, n);
     }
     // The conjugate of the Hermitian spectrum, transformed forwards: the conjugate of the
     // inverse transform, whose real part is the output.
     let mut data = vec![Complex::default(); n];
-    data[0] = Complex::new(bin(0).re, 0.0);
-    for index in 1..=n / 2 {
-        let value = bin(index);
-        if 2 * index == n {
-            data[index] = Complex::new(value.re, 0.0);
-        } else {
-            data[index] = value.conj();
-            data[n - index] = value;
-        }
+    let (dc, rest) = data.split_first_mut().ok_or(EMPTY)?;
+    *dc = Complex::new(bin(0).re, 0.0);
+    let (pairs, center) = mirrored(rest);
+    for (i, (low, high)) in pairs.enumerate() {
+        let value = bin(i + 1);
+        *low = value.conj();
+        *high = value;
     }
-    plan::forward(&mut data);
+    if let Some(nyquist) = center {
+        *nyquist = Complex::new(bin(n / 2).re, 0.0);
+    }
+    plan::forward(&mut data)?;
     let scale = 1.0 / n as f64;
     Ok(data.iter().map(|value| value.re * scale).collect())
 }
 
+/// With DC removed, pair bin k with bin n-k. An even transform has one unpaired bin.
+fn mirrored(
+    values: &mut [Complex],
+) -> (
+    impl ExactSizeIterator<Item = (&mut Complex, &mut Complex)>,
+    Option<&mut Complex>,
+) {
+    let half = values.len() / 2;
+    let (low, rest) = values.split_at_mut(half);
+    let (center, high) = rest.split_at_mut(rest.len() - half);
+    (
+        low.iter_mut().zip(high.iter_mut().rev()),
+        center.first_mut(),
+    )
+}
+
+const EMPTY: InvalidArgument = InvalidArgument("Invalid number of FFT data points (0) specified.");
+
 fn check_length(n: usize) -> Result<(), InvalidArgument> {
     if n == 0 {
-        return Err(InvalidArgument(
-            "Invalid number of FFT data points (0) specified.",
-        ));
+        return Err(EMPTY);
+    }
+    // A split transform needs n/2 + 1 bins. Bluestein needs the power of two at
+    // or above 2n - 1, and squares chirp indices in u64. Only factor unusually
+    // large lengths here so ordinary frames go straight to the cached plan.
+    const MAX_BINS: usize = isize::MAX as usize / size_of::<Complex>();
+    if n > MAX_BINS / 4 || u32::try_from(n - 1).is_err() {
+        let fits = if real::splits(n) {
+            n / 2 < MAX_BINS
+        } else {
+            n <= MAX_BINS && plan::supports_stockham(n)
+        };
+        if !fits {
+            return Err(InvalidArgument("FFT length exceeds workspace limits"));
+        }
     }
     Ok(())
 }

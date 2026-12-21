@@ -8,7 +8,7 @@
 // 90-letter Georgian token, which the transcript rows show.
 import { expect, test } from './fixtures.mjs';
 import {
-  agreeToRuntimeDownload,
+  expectBundledAnalysis,
   assembleRelease,
   chooseFeminineReference,
   site,
@@ -175,7 +175,7 @@ test.describe('text fits on every route', () => {
       async open(page) {
         await page.goto(`${server.url}#recordings/take-3`);
         const loaded = page.locator('#studio-top .va-reading__title').filter({ hasText: 'take-3' });
-        await agreeToRuntimeDownload(page, loaded);
+        await expectBundledAnalysis(page, loaded);
         await expect(loaded).toBeVisible();
         await expect(page.locator('.va-trow__word').filter({ hasText: LONG_TOKEN })).toBeVisible();
       },
@@ -185,7 +185,7 @@ test.describe('text fits on every route', () => {
       async open(page) {
         await page.goto(`${server.url}#recordings/take-3`);
         const loaded = page.locator('#studio-top .va-reading__title').filter({ hasText: 'take-3' });
-        await agreeToRuntimeDownload(page, loaded);
+        await expectBundledAnalysis(page, loaded);
         await expect(loaded).toBeVisible();
         await page
           .getByRole('button', { name: 'All measurements' })

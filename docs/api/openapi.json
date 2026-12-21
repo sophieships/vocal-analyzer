@@ -132,6 +132,17 @@
             ],
             "title": "Goal Profile Origin"
           },
+          "goal_set_at": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Goal Set At"
+          },
           "show_classification": {
             "title": "Show Classification",
             "type": "boolean"
@@ -293,6 +304,28 @@
             ],
             "title": "Optimize Formant Ceiling"
           },
+          "passage_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Passage Id"
+          },
+          "passage_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Passage Text"
+          },
           "pitch_ceiling": {
             "anyOf": [
               {
@@ -325,6 +358,17 @@
               }
             ],
             "title": "Preprocess"
+          },
+          "setup_fingerprint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Setup Fingerprint"
           },
           "sibilant_method": {
             "anyOf": [
@@ -512,6 +556,28 @@
             ],
             "title": "Optimize Formant Ceiling"
           },
+          "passage_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Passage Id"
+          },
+          "passage_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Passage Text"
+          },
           "pitch_ceiling": {
             "anyOf": [
               {
@@ -556,6 +622,17 @@
               }
             ],
             "title": "Record Id"
+          },
+          "setup_fingerprint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Setup Fingerprint"
           },
           "sibilant_method": {
             "anyOf": [
@@ -820,6 +897,18 @@
           "duration_s": {
             "title": "Duration S",
             "type": "number"
+          },
+          "guardrail": {
+            "anyOf": [
+              {
+                "const": "pitch_band",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Guardrail"
           },
           "id": {
             "title": "Id",
@@ -2005,6 +2094,29 @@
                 "type": "null"
               }
             ]
+          },
+          "reference_recordings": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "anyOf": [
+                    {
+                      "maxLength": 160,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference Recordings"
           },
           "surface_display": {
             "anyOf": [
@@ -3469,7 +3581,7 @@
   },
   "info": {
     "title": "Vocal Analyzer",
-    "version": "0.3.0"
+    "version": "0.4.0"
   },
   "openapi": "3.1.0",
   "paths": {

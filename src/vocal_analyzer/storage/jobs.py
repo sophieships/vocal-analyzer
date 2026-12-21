@@ -14,7 +14,11 @@ from typing import Any, Final, Unpack
 
 from vocal_analyzer.models.session import SESSION_HEADLINE_KEYS
 from vocal_analyzer.storage.job_cursor import decode_cursor, encode_cursor
-from vocal_analyzer.storage.job_headlines import HEADLINE_COLUMNS, extract_headline_values
+from vocal_analyzer.storage.job_headlines import (
+    HEADLINE_COLUMNS,
+    capture_summary,
+    extract_headline_values,
+)
 from vocal_analyzer.storage.job_rows import (
     EDGES,
     INITIAL,
@@ -79,12 +83,19 @@ class JobStore(JobStorage):
         columns += ("record_id", "rerun_of")
         values += (job.input.get("record_id"), job.input.get("rerun_of"))
         if job.result is not None:
-            columns += (*HEADLINE_COLUMNS, "analysis_method_version")
+            columns += (*HEADLINE_COLUMNS, "analysis_method_version", "capture", "reading_vowels")
             analysis = job.result.get("analysis")
             versions = (
                 analysis.get("analysis_method_version", "1") if isinstance(analysis, dict) else "1"
             )
-            values += (*extract_headline_values(job.result), json.dumps(versions))
+            values += (
+                *extract_headline_values(job.result),
+                json.dumps(versions),
+                json.dumps(capture_summary(job.result)),
+                json.dumps(job.result["reading_vowels"])
+                if job.result.get("reading_vowels")
+                else None,
+            )
         assignments = ", ".join(f"{column} = ?" for column in columns)
         conn.execute(
             f"UPDATE jobs SET {assignments} WHERE id = ?{guard}", (*values, job.id, *params)
@@ -183,13 +194,13 @@ class JobStore(JobStorage):
         )
         return {row["record_id"]: row["id"] for row in rows}
 
-    def reruns_with_saved_source(self) -> builtins.list[str]:
-        """The done re-runs whose source session is still saved (done and labeled), oldest
-        finish first: each still owes the replacement of ADR 0004."""
+    def pending_rerun_groups(self) -> builtins.list[str]:
+        """One job per unresolved group. The worker compares all their request times."""
         rows = self._connect().execute(
-            "SELECT rerun.id FROM jobs AS rerun JOIN jobs AS source ON source.id = rerun.rerun_of "
-            "WHERE rerun.status = 'done' AND source.status = 'done' "
-            "AND source.label IS NOT NULL ORDER BY rerun.updated_at, rerun.id"
+            "SELECT min(r.id) AS id FROM jobs r LEFT JOIN jobs s ON s.id = r.rerun_of "
+            "AND s.status = 'done' AND s.label IS NOT NULL "
+            "WHERE r.status = 'done' AND r.rerun_of IS NOT NULL GROUP BY r.rerun_of "
+            "HAVING count(s.id) > 0 OR count(*) > 1"
         )
         return [row["id"] for row in rows]
 
@@ -281,14 +292,12 @@ class JobStore(JobStorage):
             next_cursor = encode_cursor(last.created_at, last.id)
         return jobs, next_cursor
 
-    def has_saved_session(self) -> bool:
-        """Whether any analysis finished and was saved as a session."""
-        row = (
-            self._connect()
-            .execute("SELECT 1 FROM jobs WHERE kind = 'analyze' AND status = 'done' LIMIT 1")
-            .fetchone()
-        )
-        return row is not None
+    def has_saved_session(self, session_id: str | None = None) -> bool:
+        sql = "SELECT 1 FROM jobs WHERE kind = 'analyze' AND status = 'done'"
+        args = () if session_id is None else (session_id,)
+        if args:
+            sql += " AND id = ? AND label IS NOT NULL"
+        return self._connect().execute(sql + " LIMIT 1", args).fetchone() is not None
 
     def done_analysis_versions(self, *, limit: int) -> builtins.list[tuple[str, str]]:
         """The ``(id, updated_at)`` of the newest ``limit`` saved analyses, from the index alone.
@@ -370,12 +379,8 @@ class JobStore(JobStorage):
         # with a stat; it is still far cheaper than the old read + parse.
         if not self._job_path(row["id"]).exists():
             return None
-        headline_values: tuple[float | None, ...] = (
-            row["headline_f0"],
-            row["headline_formant_dispersion"],
-            row["headline_pitch_expressiveness"],
-            row["duration_seconds"],
-        )
+        headline_values: tuple[float | None, ...] = tuple(row[col] for col in HEADLINE_COLUMNS)
+        capture = json.loads(row["capture"] or "{}")
         has_analysis = True
         if all(value is None for value in headline_values):
             # Legacy / not-yet-backfilled row: the columns predate this row's
@@ -391,6 +396,7 @@ class JobStore(JobStorage):
             if job is None:
                 return None
             headline_values = extract_headline_values(job.result)
+            capture = capture_summary(job.result)
             has_analysis = job.result is not None
         # SESSION_HEADLINE_KEYS drives both membership and insertion order, so
         # the JSON listing matches the blob-derived headlines exactly.
@@ -406,6 +412,7 @@ class JobStore(JobStorage):
             filename=row["filename"],
             audio_path=row["audio_path"],
             headlines=headlines,
+            capture=capture,
             duration_seconds=headline_values[len(SESSION_HEADLINE_KEYS)],
             analysis_method_version=json.loads(row["analysis_method_version"] or '"1"'),
             has_analysis=has_analysis,
@@ -433,13 +440,13 @@ class JobStore(JobStorage):
         where, params = self._list_where(
             kind=kind, status=status, label_set=label_set, cursor=cursor
         )
+        headline_sql = ", ".join(HEADLINE_COLUMNS)
         rows = (
             self._connect()
             .execute(
                 f"""
             SELECT id, created_at, label, filename, audio_path, record_id,
-                   headline_f0, headline_formant_dispersion,
-                   headline_pitch_expressiveness, duration_seconds, analysis_method_version
+                   {headline_sql}, analysis_method_version, capture
             FROM jobs
             {where}
             ORDER BY created_at DESC, id DESC

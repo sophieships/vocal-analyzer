@@ -3,8 +3,8 @@
 //! convolution computed by mixed-radix transforms of the power of two at or above
 //! `2n - 1`.
 
-use super::Complex;
-use super::plan::{Plan, forward, root};
+use super::plan::{Plan, Transform, forward, root};
+use super::{Complex, InvalidArgument};
 
 /// The chirp and the kernel spectrum for length `n`.
 pub(super) fn plan(n: usize) -> Plan {
@@ -15,33 +15,47 @@ pub(super) fn plan(n: usize) -> Plan {
         .map(|index| root(((index * index) % period) as usize, 2 * n))
         .collect();
     let mut kernel = vec![Complex::default(); m];
-    kernel[0] = chirp[0].conj();
-    for index in 1..n {
-        kernel[index] = chirp[index].conj();
-        kernel[m - index] = kernel[index];
+    let (prefix, rest) = kernel.split_at_mut(n);
+    for (slot, weight) in prefix.iter_mut().zip(&chirp) {
+        *slot = weight.conj();
     }
-    forward(&mut kernel);
-    Plan::Bluestein {
+    let (_, tail) = rest.split_at_mut(rest.len() - (n - 1));
+    let (_, positive) = prefix.split_at(1);
+    for (slot, &value) in tail.iter_mut().rev().zip(positive) {
+        *slot = value;
+    }
+    forward(&mut kernel)?;
+    Ok(Transform::Bluestein {
         chirp,
         kernel_spectrum: kernel,
-    }
+    })
 }
 
-pub(super) fn transform(data: &mut [Complex], chirp: &[Complex], kernel_spectrum: &[Complex]) {
+pub(super) fn transform(
+    data: &mut [Complex],
+    chirp: &[Complex],
+    kernel_spectrum: &[Complex],
+) -> Result<(), InvalidArgument> {
     let m = kernel_spectrum.len();
+    if data.len() != chirp.len() || data.len() > m.div_ceil(2) {
+        return Err(InvalidArgument("FFT length does not match chirp"));
+    }
     let mut signal = vec![Complex::default(); m];
-    for ((slot, value), weight) in signal.iter_mut().zip(data.iter()).zip(chirp) {
+    let (input, _) = signal.split_at_mut(data.len());
+    for ((slot, value), weight) in input.iter_mut().zip(data.iter()).zip(chirp) {
         *slot = *value * *weight;
     }
-    forward(&mut signal);
+    forward(&mut signal)?;
     // The inverse transform of the product, as the conjugate of the forward transform of
     // its conjugate.
     for (value, weight) in signal.iter_mut().zip(kernel_spectrum) {
         *value = (*value * *weight).conj();
     }
-    forward(&mut signal);
+    forward(&mut signal)?;
     let scale = 1.0 / m as f64;
-    for ((slot, value), weight) in data.iter_mut().zip(&signal).zip(chirp) {
+    let (output, _) = signal.split_at(data.len());
+    for ((slot, value), weight) in data.iter_mut().zip(output).zip(chirp) {
         *slot = *weight * value.conj().scale(scale);
     }
+    Ok(())
 }

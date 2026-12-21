@@ -13,6 +13,7 @@ or malformed file by returning defaults and logging a warning.
 from __future__ import annotations
 
 import logging
+import time
 import tomllib
 from dataclasses import dataclass, replace
 from pathlib import Path
@@ -39,7 +40,7 @@ from vocal_analyzer.engine.transcription import (
     WhisperBackendName,
     WhisperModelName,
 )
-from vocal_analyzer.models.profiles import UNCHOSEN_PROFILE_KEY, validate_profile_key
+from vocal_analyzer.models.profiles import UNCHOSEN_PROFILE_KEY, validate_goal_profile_key
 from vocal_analyzer.storage.atomic import atomic_write_text, locked_file
 from vocal_analyzer.storage.paths import config_dir_override
 
@@ -80,6 +81,7 @@ class UserConfig:
     # False until the user picks a profile (config.toml has no goal_profile
     # key), so Practice can ask before it shows the default profile's target.
     goal_profile_chosen: bool = False
+    goal_set_at: float | None = None
     goal_profile_origin: GoalProfileOrigin | None = None
     # Whether the CLI output and the summary prose name the reference-band
     # classification. On by default, opt-out — turning it off is exactly the
@@ -110,7 +112,9 @@ class UserConfig:
                 f"Unsupported whisper_backend {self.whisper_backend!r}. "
                 f"Choose from: {', '.join(SUPPORTED_BACKENDS)}"
             )
-        validate_profile_key(self.goal_profile)
+        validate_goal_profile_key(self.goal_profile)
+        if self.goal_set_at is not None and not valid_goal_time(self.goal_set_at):
+            raise ValueError("Invalid goal timestamp")
         if self.goal_profile_origin is not None and self.goal_profile_origin not in get_args(
             GoalProfileOrigin
         ):
@@ -151,6 +155,12 @@ class UserConfig:
                 f"Unsupported sibilant_method {self.sibilant_method!r}. "
                 f"Choose from: {', '.join(get_args(SibilantAnalysisMethod))}"
             )
+
+
+def valid_goal_time(value: object) -> bool:
+    return (
+        isinstance(value, int | float) and not isinstance(value, bool) and 0 < value < 253402300800
+    )
 
 
 def get_config_path() -> Path:
@@ -287,6 +297,7 @@ def load_config(path: Path | None = None) -> UserConfig:
         whisper_model=safe_model,
         whisper_backend=safe_backend,
         goal_profile=safe_profile,
+        goal_set_at=data.get("goal_set_at") if valid_goal_time(data.get("goal_set_at")) else None,
         goal_profile_chosen=goal_profile_chosen,
         goal_profile_origin=goal_profile_origin,
         show_classification=safe_show_classification,
@@ -311,7 +322,7 @@ def save_config(config: UserConfig, path: Path | None = None) -> Path:
     # pulling in a writer dependency (tomli_w) would be disproportionate.
     # Safe because every string field is constrained to identifier-safe ASCII
     # values (Whisper model and analysis-mode literals; profile keys validated
-    # against BUILTIN_PROFILES). If a future field accepts a free-form user string,
+    # against the built-in profiles). If a future field accepts a free-form user string,
     # switch to tomli_w instead of expanding the hand-written escaping.
     body = (
         f'whisper_model = "{config.whisper_model}"\n'
@@ -322,6 +333,7 @@ def save_config(config: UserConfig, path: Path | None = None) -> Path:
             if config.goal_profile_origin
             else ""
         )
+        + (f"goal_set_at = {config.goal_set_at}\n" if config.goal_set_at else "")
         + f"show_classification = {str(config.show_classification).lower()}\n"
         f"errored_job_retention_days = {config.errored_job_retention_days}\n"
         f"pitch_floor = {float(config.pitch_floor)!r}\n"
@@ -370,6 +382,11 @@ def persist_config_update(
                 new_config,
                 goal_profile=goal_profile,
                 goal_profile_chosen=True,
+                goal_set_at=(
+                    current.goal_set_at
+                    if current.goal_profile == goal_profile and current.goal_set_at
+                    else time.time()
+                ),
                 goal_profile_origin=None,
             )
         if show_classification is not None:

@@ -384,3 +384,11 @@ def test_load_config_invalid_analysis_defaults_fall_back(
     assert config.goal_profile == "masculine_reference"
     assert "pitch_floor" in caplog.text
     assert "formant_mode" in caplog.text
+
+
+def test_startup_dates_a_preexisting_choice_once(tmp_path: Path) -> None:
+    path = tmp_path / "config.toml"
+    path.write_text('goal_profile = "androgynous_reference"\n')
+    first = settle_unchosen_goal_profile(lambda: False, path)
+    assert first.goal_set_at and first.goal_profile == "androgynous_reference"
+    assert load_config(path) == settle_unchosen_goal_profile(lambda: True, path) == first

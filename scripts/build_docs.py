@@ -312,6 +312,11 @@ def build(
 
     variables = {**_band_variables(), **_tooltip_variables(), **_evidence_variables()}
 
+    variables["phone_aligner_setup"] = (
+        "/docs/install#optional-phone-aligner" if version == "installed"
+        else "https://github.com/sophieships/vocal-analyzer/blob/main/docs/user/en/install.md#optional-phone-aligner"
+    )
+
     # Two-pass build: render each page's body + collect titles, then emit
     # the final HTML with the sidebar so the active-page highlight is
     # accurate. A one-pass build would force the sidebar to fall back to

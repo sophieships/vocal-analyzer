@@ -271,3 +271,22 @@ recorded tables were recomputed first and every cell matched):
   in `AlignmentResult.metadata` and a method version per backend (`ALIGNMENT_METHOD_VERSIONS`).
 - A diphthong's `vowel_class` is the class of its first element: AY and AW are `open`, OY is
   `mid-back`.
+
+## Stressed vowel formants on cached speech
+
+Run `uv run python -m benchmarks.passage_vowels` with the cached CMU ARCTIC SLT
+0.95 release. It checks the pinned digest and makes no downloads. ARCTIC BDL, CLB,
+RMS, SLT and Palette were cached. SLT includes recorded phone boundaries and
+syllable stress in the Festival utterances.
+
+On SLT a0001–a0040, group stressed vowels with a complete aligned Burg triple and
+voiced frames at least 25 ms inside each boundary. Skip utterances where the
+syllable and vowel counts differ. For groups of at least five tokens, compare
+median Burg F1–F3 with the first three peaks of a pooled harmonic envelope.
+Add 6 dB/octave to the frame-relative harmonic levels, smooth with a Gaussian
+kernel (90 Hz standard deviation) and require 2 dB prominence and 300 Hz separation.
+
+Seven of 13 groups yielded three peaks. For AE the medians were 798, 1984 and
+3046 Hz and the peaks were 790, 1830 and 3070 Hz. For IY only one peak remained.
+This is a coverage and agreement check on one speaker. The archive supplies no
+reference formants, and a missing peak can change the order of the others.

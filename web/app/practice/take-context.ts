@@ -30,6 +30,8 @@ function omit(value: object, keys: readonly string[]): Record<string, unknown> {
 function digestedDefinition(exercise: Exercise): object {
   // The separation policy reaches comparisons through score_method only.
   const definition = omit(exercise, [...DIGEST_DISPLAY_FIELDS.exercise, 'separation_policy']);
+  // Keep earlier takes comparable when their exercise has no guardrail.
+  if (exercise.guardrail == null) delete definition.guardrail;
   if (exercise.sequences)
     definition.sequences = exercise.sequences.map((sequence) => ({
       ...omit(sequence, DIGEST_DISPLAY_FIELDS.sequence),

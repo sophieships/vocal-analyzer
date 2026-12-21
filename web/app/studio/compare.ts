@@ -22,15 +22,7 @@ import { clock, pairLabels } from '../recordings-format';
 import * as SL from '../settings-logic';
 import { shell } from '../shell';
 
-/*
- * Studio's Compare (COMPARE.md): two takes the person picked, the older first. One
- * transport with "Hear Oct 9 / Hear Oct 15" that keeps the relative position, the overlay of both
- * takes over recording progress (the newer at full strength, the older in the same hue at
- * --chart-older-take-alpha), and "What moved": per headline metric, the Delta since the older
- * take and an inline band-scale with both dots. The view owns `#studio-compare`, inserted at the
- * top of the Studio main column while app.ts hides the reading.
- */
-
+// Compare owns #studio-compare while app.ts hides the reading. Take A is always older.
 type TakeKey = 'a' | 'b';
 type OverlaySeries = ReturnType<typeof C.sampleOverlay>;
 const KEYS = ['f0', 'formant_dispersion', 'pitch_expressiveness'];
@@ -39,6 +31,7 @@ const FONT = "'Atkinson Hyperlegible Next', system-ui, sans-serif";
 let host: HTMLElement | null = null;
 let state: {
   model: CompareModel;
+  heading: HTMLElement;
   audios: Record<TakeKey, AudioController>;
   ready: Record<TakeKey, boolean>;
   active: TakeKey;
@@ -339,26 +332,23 @@ function overlaySection(model: CompareModel) {
   };
 }
 
-// The headline value and both dots, plus a pitch or resonance delta when both methods match.
-// When methods differ, show "Method changed" and omit the older dot.
-function movedRow(model: CompareModel, key: string, durationSeconds: number) {
+function readingRow(model: CompareModel, key: string, mismatch: boolean) {
   const channel = CHANNEL_DISPLAY[key];
   const newer = C.headlineValue(model.b, key);
   const older = C.headlineValue(model.a, key);
   if (newer == null && older == null) return null;
+  const lowOlder = key === 'f0' && model.a.pitch_confidence === 'low';
+  const lowNewer = key === 'f0' && model.b.pitch_confidence === 'low';
   const { read, band, reading } = channelRead(
     key,
     newer,
     older,
     model.targets || {},
     model.margins || {},
-    resonanceUnit()
+    resonanceUnit(),
+    { approx: lowNewer }
   );
   const changed = C.methodChanged(model.a, model.b, key);
-  const words =
-    changed || older == null || newer == null
-      ? null
-      : HL.deltaWords(read, Math.abs(newer - older), durationSeconds, dateOf(model, 'a'));
   return el('div', {
     class: 'va-compare__row',
     attrs: { 'data-metric': read.metric },
@@ -368,25 +358,53 @@ function movedRow(model: CompareModel, key: string, durationSeconds: number) {
         size: 'inline',
         label: channel.label,
         value: newer,
+        lowConfidence: lowNewer,
         band,
         reading,
         unit: channel.unit,
         fallback: { min: channel.min, max: channel.max },
-        older: changed ? null : older,
+        older: changed && !mismatch ? null : older,
         format:
           read.unit === 'cm' ? (hz: number) => HL.valueText(SL.vtlCm(hz) ?? 0, 'cm') : undefined,
       }),
+      read.prior != null && (mismatch || key !== 'pitch_expressiveness')
+        ? el('p', {
+            class: 'va-caption',
+            text:
+              dateOf(model, 'a') +
+              ', ' +
+              HL.valueText(read.prior, read.unit) +
+              (lowOlder ? ' (lower confidence)' : ''),
+          })
+        : null,
       changed
         ? methodNote(
             model,
-            'a',
+            olderMethodTake(model, key),
             'The two recordings were measured with different analysis versions or settings.'
           )
-        : words
-          ? delta(words)
-          : null,
+        : null,
     ],
   });
+}
+
+function pitchRangeNote(model: CompareModel) {
+  const a = Number(model.a.method_versions?.pitch_range);
+  const b = Number(model.b.method_versions?.pitch_range);
+  if (!(a >= 1 && b >= 1) || a === b) return null;
+  return methodNote(
+    model,
+    a < b ? 'a' : 'b',
+    Math.min(a, b) === 1 && Math.max(a, b) >= 2
+      ? 'Pitch range now measures the gap between the 5th and 95th percentiles of voiced pitch. The earlier method used the lowest and highest frames.'
+      : 'The two recordings were measured with different pitch range methods.'
+  );
+}
+
+function olderMethodTake(model: CompareModel, key: string): TakeKey {
+  const a = Number(model.a.method_versions?.[key] ?? 0);
+  const b = Number(model.b.method_versions?.[key] ?? 0);
+  return Number.isFinite(a) && Number.isFinite(b) && b < a ? 'b' : 'a';
 }
 
 function methodNote(model: CompareModel, take: TakeKey, text: string) {
@@ -405,20 +423,89 @@ function methodNote(model: CompareModel, take: TakeKey, text: string) {
   });
 }
 
-function movedSection(model: CompareModel) {
-  const duration = Math.min(C.recordingDuration(model.a), C.recordingDuration(model.b));
-  const rows = KEYS.map((key) => movedRow(model, key, duration)).filter(
+function resonanceScaleRow(model: CompareModel, mismatch: boolean) {
+  const cmp = C.compareResonanceScale(model.a, model.b);
+  if (!cmp) return null;
+  const labelA = dateOf(model, 'a');
+  const labelB = dateOf(model, 'b');
+  const fmt = (v: number | null) => (v == null ? '—' : v.toFixed(2) + '×');
+  const head = el('div', {
+    class: 'bs-head',
+    children: [
+      el('span', { class: 'bs-label', text: 'Resonance scale' }),
+      el('span', { class: 'bs-value', text: fmt(cmp.newer) }),
+    ],
+  });
+  let detail: HTMLElement | null = null;
+  if (cmp.changed) {
+    detail = methodNote(
+      model,
+      olderMethodTake(model, 'resonance_scale'),
+      'The two recordings were measured with different resonance scale methods.'
+    );
+  } else if (cmp.deltaPct != null) {
+    const rounded = Math.round(cmp.deltaPct * 10) / 10;
+    const text = cmp.steady
+      ? 'steady since ' + labelA + ' (' + fmt(cmp.older) + ' → ' + fmt(cmp.newer) + ')'
+      : (rounded > 0 ? '+' + rounded.toFixed(1) + '% brighter' : rounded.toFixed(1) + '% darker') +
+        ' than ' +
+        labelA +
+        ' (' +
+        fmt(cmp.older) +
+        ' → ' +
+        fmt(cmp.newer) +
+        ')';
+    detail = delta({ kind: cmp.steady ? 'steady' : 'plain', text });
+  } else if (!mismatch || cmp.newer == null || cmp.older == null) {
+    const notes: string[] = [];
+    if (cmp.older == null) notes.push(labelA + ': ' + (cmp.olderNote ?? 'not measured'));
+    if (cmp.newer == null) notes.push(labelB + ': ' + (cmp.newerNote ?? 'not measured'));
+    detail = el('p', { class: 'va-caption', text: 'Withheld — ' + notes.join('; ') + '.' });
+  }
+  return el('div', {
+    class: 'va-compare__row',
+    attrs: { 'data-metric': 'resonance_scale' },
+    children: [
+      head,
+      mismatch && cmp.older != null
+        ? el('p', { class: 'va-caption', text: labelA + ', ' + fmt(cmp.older) })
+        : null,
+      detail,
+    ],
+  });
+}
+
+function readingsSection(model: CompareModel) {
+  const setup = C.setupWarning(model.a.audio_info, model.b.audio_info);
+  const rows = KEYS.map((key) => readingRow(model, key, !!setup)).filter(
     (row): row is HTMLDivElement => row !== null
   );
+  const scaleRow = resonanceScaleRow(model, !!setup);
+  if (scaleRow) rows.push(scaleRow);
   const legend = chartLegend('neutral', [
     { sample: 'dot', label: dateOf(model, 'b') },
     { sample: 'older-dot', label: dateOf(model, 'a') },
   ]);
   return el('section', {
     class: 'va-compare__moved',
-    attrs: { 'aria-label': 'What moved' },
+    attrs: { 'aria-label': 'Readings' },
     children: [
-      sectionHeader({ title: 'What moved', controls: [legend] }),
+      sectionHeader({ title: 'Readings', controls: [legend] }),
+      setup
+        ? el('div', {
+            class: 'va-compare__method',
+            children: [
+              chip({ text: 'Recording setup ' + setup.kind }),
+              el('p', {
+                class: 'va-caption',
+                text:
+                  setup.kind === 'changed'
+                    ? setup.reason + ' We can’t tell whether your voice changed.'
+                    : setup.reason,
+              }),
+            ],
+          })
+        : null,
       ...(rows.length
         ? rows
         : [
@@ -427,43 +514,48 @@ function movedSection(model: CompareModel) {
               text: 'These recordings share no measurement to compare.',
             }),
           ]),
-      C.methodChanged(model.a, model.b, 'pitch_range')
-        ? methodNote(
-            model,
-            model.a.method_versions?.pitch_range === '1' ? 'a' : 'b',
-            'Pitch range now measures the gap between the 5th and 95th percentiles of voiced pitch. The earlier method used the lowest and highest frames.'
-          )
-        : null,
+      pitchRangeNote(model),
     ],
   });
 }
 
+function markReference(id: string | null) {
+  if (!state || !host) return;
+  const { model } = state;
+  const label = (side: TakeKey) =>
+    dateOf(model, side) + (id === model[side].id ? ' (reference)' : '');
+  const title = 'Compare ' + label('a') + ' and ' + label('b');
+  state.heading.textContent = title;
+  host.setAttribute('aria-label', title);
+}
+
 function render(model: CompareModel) {
   clear();
-  const title = 'Compare ' + dateOf(model, 'a') + ' and ' + dateOf(model, 'b');
-  const heading = el('h1', { class: 'va-compare__title', text: title, attrs: { tabindex: '-1' } });
+  const heading = el('h1', { class: 'va-compare__title', attrs: { tabindex: '-1' } });
   const close = button({ label: 'Close', kind: 'quiet', onPress: () => model.onClose?.() });
   close.classList.add('va-compare__close');
   const play = transport(model);
   const overlay = overlaySection(model);
   host = el('section', {
     class: 'va-compare',
-    attrs: { id: 'studio-compare', 'data-block': 'compare', 'aria-label': title },
+    attrs: { id: 'studio-compare', 'data-block': 'compare' },
     children: [
       el('div', { class: 'va-compare__head', children: [heading, close] }),
       play.node,
       overlay.node,
-      movedSection(model),
+      readingsSection(model),
     ],
   });
   state = {
     model,
+    heading,
     audios: { a: audioFor(model, 'a'), b: audioFor(model, 'b') },
     ready: { a: false, b: false },
     active: 'b',
     overlay: new CompareOverlay(overlay.canvas, model),
     transport: play.strip,
   };
+  markReference(model.reference ?? null);
   document.getElementById('dashboard-main')?.prepend(host);
   syncTransport();
   state.overlay.draw();
@@ -474,4 +566,4 @@ function render(model: CompareModel) {
   return host;
 }
 
-export const compare = { render, clear, setBusy };
+export const compare = { render, clear, setBusy, markReference };

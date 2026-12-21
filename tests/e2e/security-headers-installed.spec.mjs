@@ -39,7 +39,9 @@ test('the app shell and Swagger UI send their own security policies', async ({ r
     );
     expect(response.headers()['content-security-policy']).toContain("frame-ancestors 'none'");
   }
-  expect(shell.headers()['content-security-policy']).toMatch(/\bscript-src 'self';/);
+  expect(shell.headers()['content-security-policy']).toMatch(
+    /\bscript-src 'self' 'wasm-unsafe-eval';/
+  );
   expect(docs.headers()['content-security-policy']).toMatch(
     /\bscript-src [^;]*https:\/\/cdn\.jsdelivr\.net/
   );

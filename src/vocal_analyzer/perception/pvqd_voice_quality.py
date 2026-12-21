@@ -12,25 +12,27 @@ from typing import cast
 
 import numpy as np
 
-from vocal_analyzer.engine.method_versions import method_version
-from vocal_analyzer.engine.quality import SNR_WARNING_THRESHOLD_DB
+from vocal_analyzer.engine.quality import CLIPPING_WARNING_FRACTION, SNR_WARNING_THRESHOLD_DB
+from vocal_analyzer.engine.saved_stage2 import stage2
 from vocal_analyzer.models.results import (
     AnalysisResult,
     MetricEvidence,
     VoiceQualityPerceptionResult,
 )
 from vocal_analyzer.perception.features import (
+    FEATURE_METHOD_FIELDS,
     FEATURE_SCHEMA_VERSION,
     export_feature_vector,
+    perception_inputs,
 )
 from vocal_analyzer.perception.models import RidgeModel
 
 logger = logging.getLogger(__name__)
 
 PVQD_VOICE_QUALITY_MODEL_NAME = "pvqd-voice-quality"
-PVQD_VOICE_QUALITY_MODEL_VERSION = "pvqd-perception-v3"
+PVQD_VOICE_QUALITY_MODEL_VERSION = "pvqd-perception-v4"
 PVQD_VOICE_QUALITY_ARTIFACT_SCHEMA_VERSION = "pvqd-voice-quality-artifact-v2"
-PVQD_VOICE_QUALITY_ARTIFACT_RESOURCE = "artifacts/pvqd_voice_quality_v3.json"
+PVQD_VOICE_QUALITY_ARTIFACT_RESOURCE = "artifacts/pvqd_voice_quality_v4.json"
 PVQD_VOICE_QUALITY_TARGET_NAMES = (
     "cape_v_severity",
     "cape_v_roughness",
@@ -85,6 +87,8 @@ class PVQDVoiceQualityArtifact:
             raise ValueError(f"Unsupported PVQD artifact schema {self.schema_version!r}")
         if self.feature_schema_version != FEATURE_SCHEMA_VERSION:
             raise ValueError(f"Unsupported feature schema {self.feature_schema_version!r}")
+        if set(self.method_versions) != set(FEATURE_METHOD_FIELDS):
+            raise ValueError("method_versions must pin every input measurement")
         if self.model_name != PVQD_VOICE_QUALITY_MODEL_NAME:
             raise ValueError("PVQD voice-quality artifact has unexpected model_name")
         if self.model_version != PVQD_VOICE_QUALITY_MODEL_VERSION:
@@ -180,6 +184,15 @@ def _load_default_pvqd_voice_quality_artifact() -> PVQDVoiceQualityArtifact | No
         ) from exc
     try:
         payload = cast(dict[str, object], json.loads(raw_text))
+        # A stale native wheel or browser bundle must never silently score another model.
+        if stage2("pvqd_contract") != {
+            "artifact": payload,
+            "coverage": MIN_FEATURE_COVERAGE,
+            "critical": list(CRITICAL_FEATURE_NAMES),
+            "snr": SNR_WARNING_THRESHOLD_DB,
+            "clipping": CLIPPING_WARNING_FRACTION,
+        }:
+            raise ValueError("PVQD artifact or eligibility rules differ from the compiled core")
         return PVQDVoiceQualityArtifact.from_dict(payload)
     except (json.JSONDecodeError, KeyError, TypeError, ValueError) as exc:
         raise PVQDArtifactError(
@@ -194,66 +207,27 @@ def predict_pvqd_voice_quality(
     """Predict PVQD-validated CAPE-V voice-quality ratings for one result."""
     resolved_artifact = artifact if artifact is not None else load_pvqd_voice_quality_artifact()
     if resolved_artifact is None:
-        _refuse(result, "perception_artifact_missing")
+        output = stage2("perception_status", status="missing")
+    elif artifact is None:
+        output = stage2("perception", analysis=perception_inputs(result))
+    else:
+        # Training and validation callers may supply their own fitted model.
+        output = stage2(
+            "perception",
+            analysis=perception_inputs(result),
+            values=export_feature_vector(result).as_array().tolist(),
+            artifact={
+                "model": artifact.model.to_dict(),
+                "method_versions": artifact.method_versions,
+                "model_name": artifact.model_name,
+                "model_version": artifact.model_version,
+                "uncertainty_mae": artifact.uncertainty_mae,
+            },
+        )
+    if "confidence" in output:
+        result.metric_evidence["voice_quality_perception"] = MetricEvidence(**output)
         return None
-    vector = export_feature_vector(result)
-    if vector.names != resolved_artifact.model.feature_names:
-        _refuse(result, "perception_schema_mismatch")
-        return None
-    if any(
-        method_version(result.analysis_method_version, field) != version
-        for field, version in resolved_artifact.method_versions.items()
-    ):
-        _refuse(result, "incompatible_model")
-        return None
-    finite = np.isfinite(vector.as_array())
-    if finite.mean() < MIN_FEATURE_COVERAGE or any(
-        not finite[vector.names.index(name)] for name in CRITICAL_FEATURE_NAMES
-    ):
-        _refuse(result, "insufficient_features")
-        return None
-    quality_reasons = {
-        reason for evidence in result.metric_evidence.values() for reason in evidence.reasons
-    }
-    snr = result.audio_info.estimated_snr_db
-    if (
-        (snr is not None and snr < SNR_WARNING_THRESHOLD_DB)
-        or "clipping_detected" in quality_reasons
-        or result.audio_info.duration_seconds < 1.0
-        or result.pitch.percentage_voiced < 0.2
-    ):
-        _refuse(result, "low_signal_quality")
-        return None
-    # Imputing a feature from the PVQD training means makes the prediction
-    # experimental. So do the surplus-pole retry, which only 5 rated recordings took,
-    # the four-formant F4 refit, which none took, and a result that
-    # does not say whether it took them.
-    formants = result.formants
-    validated = (
-        finite.all()
-        and formants.reduced_order_search_ran is False
-        and formants.f4_refit_adopted is False
-    )
-    prediction = resolved_artifact.model.predict(vector.as_array())[0]
-    severity, roughness, breathiness, strain = np.clip(prediction, 0.0, 100.0)
-    return VoiceQualityPerceptionResult(
-        severity=float(severity),
-        roughness=float(roughness),
-        breathiness=float(breathiness),
-        strain=float(strain),
-        uncertainty_mae=resolved_artifact.uncertainty_mae,
-        model_name=resolved_artifact.model_name,
-        model_version=resolved_artifact.model_version,
-        evidence_status="externally_validated" if validated else "experimental",
-    )
-
-
-def _refuse(result: AnalysisResult, reason: str) -> None:
-    result.metric_evidence["voice_quality_perception"] = MetricEvidence(
-        confidence="unavailable",
-        reasons=(reason,),
-    )
-    return None
+    return VoiceQualityPerceptionResult(**output)
 
 
 def _required_float(data: dict[str, object], field_name: str) -> float:

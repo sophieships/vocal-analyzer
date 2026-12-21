@@ -120,4 +120,8 @@ fn invalid_configurations_are_rejected() {
         StreamingDecimator::new(48_000, 16_000, 2).unwrap_err(),
         InvalidArgument("num_taps must be at least 3")
     );
+    assert_eq!(
+        StreamingDecimator::new(48_000, 16_000, usize::MAX).unwrap_err(),
+        InvalidArgument("num_taps exceeds addressable memory")
+    );
 }

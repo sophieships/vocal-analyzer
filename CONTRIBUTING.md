@@ -83,8 +83,22 @@ as a regression.
 | `benchmark-baselines.yml` (weekly) | `make bench-gold`, `make bench-robustness`, `make bench-compare SUITE=sustained-vowel`, `make bench-corridor` |
 | `pvqd-pilot-baseline.yml` (weekly, manual) | `make bench-compare SUITE=pvqd-pilot`; the workflow also checks that an injected pitch change fails the comparison |
 | `browser-runtime.yml`, `browser-pages.yml` | [docs/deploy/browser-pages-release.md](docs/deploy/browser-pages-release.md) |
-| `dependency-audit.yml` (weekly) | `make audit-deps`, `make audit-web-deps` |
+| `dependency-audit.yml` (weekly) | `make audit-deps`, `make audit-web-deps`, `cargo audit --no-yanked --file rust/Cargo.lock` with cargo-audit 0.23.0 |
 | `public-text.yml` (pull requests, also when the title or body is edited) | `make public-text` for the commits |
+
+If the RustSec fetch fails, retry after the database is available. For a reported
+advisory, review the affected dependency and update it in a separate change.
+Run `make rust-check rust-wasm-check rust-parity` and review any change to the WebAssembly pin.
+
+Run `VOCAL_REQUIRE_RUST_CORE=1 make test TEST_PATHS=tests/test_rust_core` to
+check the shipped module. Set `VOCAL_CORE_WASM` to test a specific file.
+`make rust-parity` always tests a fresh build.
+
+`make rust-check` denies warnings across native libraries, tests and examples.
+Production libraries also run stricter Clippy checks on native and WebAssembly
+builds. Use checked access for slices and propagate errors from fallible operations.
+Document public errors, panic conditions and safety requirements. Explain why each
+unsafe block is sound. See `RUST_LIB_LINTS` in `rust/rust.mk` for the enforced list.
 
 Every job for a fork pull request runs on GitHub-hosted `ubuntu-24.04`.
 A maintainer approves the first workflow run of each new contributor. Same-repository

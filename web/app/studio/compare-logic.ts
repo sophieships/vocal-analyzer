@@ -1,3 +1,8 @@
+import {
+  CAPTURE_LEVEL_GAP_DB,
+  LOW_SAMPLE_RATE_SKIP_HZ,
+  NARROWBAND_MAX_HZ,
+} from '../application/acoustics.generated';
 import type { Band, CompareSide, CompareModel } from './types';
 import * as M from './timeline-math';
 
@@ -39,7 +44,7 @@ export function headlineValue(session: ComparableSession | null | undefined, key
   return v == null || isNaN(v) ? null : Number(v);
 }
 
-export function recordingDuration(side: CompareSide) {
+function recordingDuration(side: CompareSide) {
   return Number(side.timeline?.duration || side.durationSeconds || 0);
 }
 
@@ -93,6 +98,137 @@ type OverlayGrid = NonNullable<ReturnType<typeof sampleOverlay>>['pitch'];
 
 function valuesFromGrid(grid: OverlayGrid | null | undefined) {
   return grid ? grid.values.filter((v): v is number => v != null && !isNaN(v)) : [];
+}
+
+const reasons = {
+  setup_fingerprint_mismatch: 'The microphone, browser or saved site data differed.',
+  sample_rate_mismatch: 'The recording sample rates differed.',
+  effective_bandwidth_mismatch: 'One recording captured fewer high frequencies.',
+  noise_floor_mismatch: 'Background noise differed.',
+  snr_mismatch: 'The balance between voice and background noise differed.',
+};
+
+type Reason = keyof typeof reasons;
+type Capture = CompareSide['audio_info'];
+
+// An untagged recording can still show a measurable change in recording conditions.
+export function captureMismatches(a: Capture, b: Capture): Reason[] {
+  if (!a || !b) return [];
+  const result: Reason[] = [];
+  if (a.setup_fingerprint && b.setup_fingerprint && a.setup_fingerprint !== b.setup_fingerprint)
+    result.push('setup_fingerprint_mismatch');
+  const low = Math.min(a.sample_rate, b.sample_rate);
+  const high = Math.max(a.sample_rate, b.sample_rate);
+  if ((low < LOW_SAMPLE_RATE_SKIP_HZ && high >= LOW_SAMPLE_RATE_SKIP_HZ) || high >= 2 * low)
+    result.push('sample_rate_mismatch');
+  const x = a.effective_bandwidth_hz,
+    y = b.effective_bandwidth_hz;
+  if (
+    x != null &&
+    y != null &&
+    Math.min(x, y) <= NARROWBAND_MAX_HZ &&
+    Math.max(x, y) > NARROWBAND_MAX_HZ
+  )
+    result.push('effective_bandwidth_mismatch');
+  const gap = (l?: number | null, r?: number | null) =>
+    l != null && r != null && Math.abs(l - r) >= CAPTURE_LEVEL_GAP_DB;
+  if (gap(a.noise_floor_dbfs, b.noise_floor_dbfs)) result.push('noise_floor_mismatch');
+  if (gap(a.estimated_snr_db, b.estimated_snr_db)) result.push('snr_mismatch');
+  return result;
+}
+
+// Match compare_capture_conditions. Similar acoustics alone cannot identify the microphone.
+export function setupWarning(a: Capture, b: Capture) {
+  const changes = captureMismatches(a, b);
+  if (changes.length)
+    return {
+      kind: 'changed' as const,
+      reason: changes.map((code) => reasons[code]).join(' '),
+    };
+  if (!a?.setup_fingerprint || !b?.setup_fingerprint)
+    return {
+      kind: 'unknown' as const,
+      reason: 'We can’t tell whether these recordings used the same microphone.',
+    };
+  return null;
+}
+
+export interface ResonanceScaleComparison {
+  older: number | null;
+  newer: number | null;
+  changed: boolean;
+  deltaPct: number | null;
+  steady: boolean;
+  mdc95Pct: number | null;
+  olderNote: string | null;
+  newerNote: string | null;
+}
+
+function resonanceScaleMetric(side: CompareSide | null | undefined) {
+  return side?.metrics?.find((m) => m.key === 'resonance_scale');
+}
+
+function resonanceScaleNote(side: CompareSide | null | undefined): string | null {
+  return resonanceScaleMetric(side)?.extras?.unavailable_note ?? null;
+}
+
+function resonanceScaleVoicedSeconds(side: CompareSide | null | undefined): number | null {
+  const voiced = side?.resonance_scale_voiced_s ?? resonanceScaleMetric(side)?.extras?.voiced_s;
+  return typeof voiced === 'number' && Number.isFinite(voiced) && voiced > 0 ? voiced : null;
+}
+
+// Same-speaker MDC95 in 100 × ln(ratio) from benchmarks/RESONANCE_SCALE.md.
+// Interpolate between the measured median usable durations on log axes.
+export function resonanceScaleMdc95Pct(voicedSeconds: number): number {
+  const clamped = Math.max(7.78, Math.min(32.31, voicedSeconds));
+  if (clamped <= 15.46) {
+    const w = Math.log(clamped / 7.78) / Math.log(15.46 / 7.78);
+    return 6.12 ** (1 - w) * 4.2 ** w;
+  }
+  const w = Math.log(clamped / 15.46) / Math.log(32.31 / 15.46);
+  return 4.2 ** (1 - w) * 3.21 ** w;
+}
+
+// Compare saved resonance_scale between the older (a) and newer (b) takes.
+// Returns null only when neither recording has a reading or a withheld reason.
+export function compareResonanceScale(
+  a: CompareSide | null | undefined,
+  b: CompareSide | null | undefined
+): ResonanceScaleComparison | null {
+  const older = headlineValue(a, 'resonance_scale');
+  const newer = headlineValue(b, 'resonance_scale');
+  const olderNote = older == null ? resonanceScaleNote(a) : null;
+  const newerNote = newer == null ? resonanceScaleNote(b) : null;
+  if (older == null && newer == null && olderNote == null && newerNote == null) return null;
+  const changed = older != null && newer != null && methodChanged(a, b, 'resonance_scale');
+  if (
+    changed ||
+    setupWarning(a?.audio_info, b?.audio_info) ||
+    older == null ||
+    newer == null ||
+    older <= 0 ||
+    newer <= 0
+  ) {
+    return {
+      older,
+      newer,
+      changed,
+      deltaPct: null,
+      steady: false,
+      mdc95Pct: null,
+      olderNote,
+      newerNote,
+    };
+  }
+  const deltaPct = (newer / older - 1) * 100;
+  const voicedA = resonanceScaleVoicedSeconds(a);
+  const voicedB = resonanceScaleVoicedSeconds(b);
+  // Missing voiced duration falls back to the conservative short-take floor.
+  const minVoiced = voicedA != null && voicedB != null ? Math.min(voicedA, voicedB) : 0;
+  const mdc95Pct = resonanceScaleMdc95Pct(minVoiced);
+  const logDeltaPct = Math.abs(100 * Math.log(newer / older));
+  const steady = logDeltaPct < mdc95Pct;
+  return { older, newer, changed, deltaPct, steady, mdc95Pct, olderNote, newerNote };
 }
 
 // The value range one overlay lane spans: both takes' values, the band, and for pitch the

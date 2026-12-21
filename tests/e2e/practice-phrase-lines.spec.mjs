@@ -1,6 +1,6 @@
 import { expect, test } from './fixtures.mjs';
 import { fakeMicrophone, playTone } from './browsers.mjs';
-import { agreeToRuntimeDownload, assembleRelease, site, takeLogged } from './releases.mjs';
+import { expectBundledAnalysis, assembleRelease, site, takeLogged } from './releases.mjs';
 import { startInstalledApp } from './installed-app.mjs';
 import { skipWithoutFileSystem } from './seed.mjs';
 
@@ -76,8 +76,7 @@ for (const build of ['browser', 'installed']) {
       await expect(passage.getByText('Let’s go!')).toBeVisible();
       await stop.click();
       await page.getByRole('button', { name: 'Save and analyze', exact: true }).click();
-      // Saving analyzes the take, so the browser build without the analyzer asks first.
-      await agreeToRuntimeDownload(
+      await expectBundledAnalysis(
         page,
         page
           .locator('#practice-view')
@@ -161,7 +160,7 @@ test('a 13-second reading in Blind keeps the line at 390 px and 200% text with k
   const start = page.getByRole('button', { name: 'Start', exact: true });
   const stop = page.getByRole('button', { name: 'Stop', exact: true });
   await start.press('Enter');
-  await agreeToRuntimeDownload(page, stop, (agree) => agree.press('Enter'));
+  await expectBundledAnalysis(page, stop);
   await expect(stop).toBeEnabled();
   await takeLogged(page, 13);
   await expect(longLine).toBeVisible();

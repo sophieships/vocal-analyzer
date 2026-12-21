@@ -30,7 +30,9 @@ def test_analyze_workspace_results_can_be_mutated_independently(
     assert np.all((second.voiced_times >= 0.0) & (second.voiced_times <= 3.0))
 
 
-@pytest.mark.parametrize("ceiling", [float("nan"), float("inf"), float("-inf"), 0.0, -1.0])
+@pytest.mark.parametrize(
+    "ceiling", [float("nan"), float("inf"), float("-inf"), 0.0, -1.0, True, False]
+)
 def test_analysis_config_rejects_invalid_max_formant(ceiling: float) -> None:
     with pytest.raises(ValueError, match="max_formant must be positive and finite"):
         AnalysisConfig(max_formant=ceiling)

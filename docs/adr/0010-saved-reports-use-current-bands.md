@@ -8,8 +8,8 @@ Presenting a saved reading against its analysis-time profile snapshot while Reco
 
 ## Decision
 
-1. **Current-profile presentation everywhere:** Both the installed server (`src/vocal_analyzer/web/results_view.py`) and the browser worker (`web/browser-runtime/browser_entry.py:present_json`) present every saved report under the user's current goal profile and band overrides. Session reads take no profile-basis parameter.
-2. **Explicit presented profile:** Responses include `presented_profile` (`{key, display_name}` from `summaries/presentation.py:presented_profile`) so the provenance line (`"Bands from <profile>. Edit bands"`) names the active profile consistently across both runtimes.
+1. **Current-profile presentation everywhere:** Both the installed server (`src/vocal_analyzer/web/results_view.py`) and the browser adapter (`web/app/application/presentation.ts`) present every saved report under the user's current goal profile and band overrides. Session reads take no profile-basis parameter.
+2. **Explicit presented profile:** Responses include `presented_profile` (`{key, display_name}` from the resolved profile) so the provenance line (`"Bands from <profile>. Edit bands"`) names the active profile consistently across both runtimes.
 3. **Preserve analysis-time snapshot in storage:** Stored reports still write and retain `provenance.profile` from analysis time ([ADR 0004](0004-provenance-stamp.md)); only read-time presentation uses the current bands. Measured acoustic values and method versions are never re-derived on read.
 
 ## Rejected options

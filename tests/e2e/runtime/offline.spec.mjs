@@ -1,11 +1,11 @@
-// With the network off, once the runtime is installed, the page reloads and analyzes a new file.
+// With the network off, once the shell is installed, the page reloads and analyzes a new file.
 // The test serves the release under test on its own port, a separate origin, so that it can close
 // the server.
 import { expect, test } from '../fixtures.mjs';
 import { openInstalledApplication, readRelease, site } from '../releases.mjs';
 import { SPEECH_MP3, SPEECH_WAV, analyze, expectSpeechMedian, libraryRows } from './studio.mjs';
 
-test('after the runtime is installed, the page reloads and analyzes an uploaded file with the network off', async ({
+test('after the shell is installed, the page reloads and analyzes an uploaded file with the network off', async ({
   page,
 }) => {
   const { release, dir } = await readRelease(process.env.E2E_RELEASE_DIR);
