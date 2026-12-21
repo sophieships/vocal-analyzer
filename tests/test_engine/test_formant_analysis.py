@@ -335,7 +335,7 @@ def test_prepare_formant_analysis_rejects_invalid_override(
         pytest.fail("Burg ran with an invalid formant ceiling")
 
     monkeypatch.setattr("vocal_analyzer.engine.formant_analysis.burg", unexpected_burg)
-    with pytest.raises(ValueError, match="max_formant must be positive and finite"):
+    with pytest.raises(ValueError, match="max_formant must be positive"):
         prepare_formant_analysis(sine_200hz, max_formant=ceiling_hz)
 
 

@@ -44,12 +44,21 @@ def test_session_embedding_publication_reserves_sqlite_writer(tmp_path, monkeypa
     embedding = SessionEmbedding(embedding=(1.0, 0.0), model_name="model", model_version="version")
 
     with closing(sqlite3.connect(store.db_path, timeout=0)) as other_writer:
+        check_attempt = store.attempt_is_current
 
-        def write_sidecar(path, vector):
+        def assert_writer_reserved():
             with pytest.raises(sqlite3.OperationalError, match="database is locked"):
                 other_writer.execute("BEGIN IMMEDIATE")
+
+        def check_current(job_id, attempt):
+            assert_writer_reserved()
+            return check_attempt(job_id, attempt)
+
+        def write_sidecar(path, vector):
+            assert_writer_reserved()
             save_session_embedding(path, vector)
 
+        monkeypatch.setattr(store, "attempt_is_current", check_current)
         monkeypatch.setattr(
             "vocal_analyzer.storage.job_storage.save_session_embedding", write_sidecar
         )
