@@ -5,9 +5,8 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
-import queue
 import uuid
-from collections.abc import Iterator
+from collections.abc import AsyncGenerator
 from dataclasses import replace
 from pathlib import Path
 from typing import Annotated, Any, Literal
@@ -51,8 +50,10 @@ from vocal_analyzer.web.errors import (
     RaisedApiError,
     format_pydantic_message,
 )
+from vocal_analyzer.web.events import JobEvent, JobEventStream
 from vocal_analyzer.web.realtime_start import take_label
 from vocal_analyzer.web.rerun_completion import restored_retry
+from vocal_analyzer.web.thread_work import finish_on_cancel
 
 jobs_router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -158,7 +159,7 @@ async def upload_audio(
         )
 
     try:
-        plan = analysis_runtime._plan_analysis(settings)
+        plan = await asyncio.to_thread(analysis_runtime._plan_analysis, settings)
     except ValueError as exc:
         raise RaisedApiError(
             ApiError(
@@ -170,30 +171,38 @@ async def upload_audio(
 
     job_id = uuid.uuid4().hex
     filename = Path(file.filename).name
-    require_audio_suffix(filename)
-    store = analysis_runtime._get_job_store()
-    audio_path = store.artifact_path(job_id, filename)
-    try:
+    await asyncio.to_thread(require_audio_suffix, filename)
+    store = await asyncio.to_thread(analysis_runtime._get_job_store)
+    audio_path: Path | None = None
+
+    def create_upload_job() -> Job:
+        nonlocal audio_path
+        path = store.artifact_path(job_id, filename)
         created = store.create(
             Job.new(
                 id=job_id,
                 input=settings.model_dump(mode="json", exclude_none=True),
-                audio_path=store.stored_audio_path(audio_path),
+                audio_path=store.stored_audio_path(path),
                 filename=filename,
             )
         )
-    except Exception as exc:
-        logger.exception("Failed to persist upload job %s.", job_id)
-        raise RaisedApiError(
-            ApiError(
-                code=CODE_AUDIO_SAVE_FAILED,
-                message="Failed to create analysis job.",
-                status=500,
-            ),
-        ) from exc
+        audio_path = path
+        return created
 
     staged = False
     try:
+        try:
+            created = await finish_on_cancel(asyncio.to_thread(create_upload_job))
+        except Exception as exc:
+            logger.exception("Failed to persist upload job %s.", job_id)
+            raise RaisedApiError(
+                ApiError(
+                    code=CODE_AUDIO_SAVE_FAILED,
+                    message="Failed to create analysis job.",
+                    status=500,
+                ),
+            ) from exc
+        assert audio_path is not None
         if await uploads.stage_job_upload(request, file, audio_path):
             raise RaisedApiError(
                 ApiError(
@@ -215,52 +224,55 @@ async def upload_audio(
             ),
         ) from exc
     finally:
-        if not staged:
-            store.delete(job_id)
+        if not staged and audio_path is not None:
+            await finish_on_cancel(asyncio.to_thread(store.delete, job_id))
 
     label = take_label(label)
     if record_id or label or mode == "hold":
         try:
-            accepted = await asyncio.to_thread(
-                analysis_runtime.submit_analysis_job_from_audio,
-                audio_path,
-                filename=filename,
-                settings=settings,
-                hold=mode == "hold",
-                label=label,
-                record_id=record_id,
+            accepted = await finish_on_cancel(
+                asyncio.to_thread(
+                    analysis_runtime.submit_analysis_job_from_audio,
+                    audio_path,
+                    filename=filename,
+                    settings=settings,
+                    hold=mode == "hold",
+                    label=label,
+                    record_id=record_id,
+                )
             )
         finally:
-            store.delete(job_id)
+            await finish_on_cancel(asyncio.to_thread(store.delete, job_id))
         job_id = accepted
     else:
-        analysis_runtime._submit_analysis(
-            job_id, audio_path, plan, expect=(created.status, created.attempt)
+        await finish_on_cancel(
+            asyncio.to_thread(
+                analysis_runtime._submit_analysis,
+                job_id,
+                audio_path,
+                plan,
+                expect=(created.status, created.attempt),
+            )
         )
 
     return JSONResponse({"job_id": job_id})
 
 
 @jobs_router.get("/jobs")
-async def list_jobs(status: Literal["active"] = "active") -> ActiveJobList:
+def list_jobs(status: Literal["active"] = "active") -> ActiveJobList:
     """List queued and running analyses available to follow."""
     job_maintenance.expire_jobs()
-    return await asyncio.to_thread(job_records.list_active_jobs)
+    return job_records.list_active_jobs()
 
 
 @jobs_router.get("/jobs/{job_id}", responses={404: {"model": ApiErrorEnvelope}})
-async def get_job(job_id: str) -> JSONResponse:
-    # Intentionally untyped: completed jobs carry the dynamic analysis
-    # result blob under "result", so a static response DTO would be false.
+def get_job(job_id: str) -> JSONResponse:
     """Return one durable job resource."""
     job_maintenance.expire_jobs()
-    # _get_job_response reads and JSON-parses the full result blob (analysis +
-    # timeline + embedded SVGs) for a completed job, so run it off the loop.
-    return await asyncio.to_thread(_get_job_response, job_id)
+    return _get_job_response(job_id)
 
 
 def _get_job_response(job_id: str) -> JSONResponse:
-    """Synchronous body of ``get_job`` (runs off the event loop)."""
     job = job_records.load_job_record(job_id)
 
     payload: dict[str, Any] = {
@@ -310,58 +322,30 @@ def _format_sse(event: str, data: dict[str, Any]) -> str:
 async def job_events(job_id: str) -> Response:
     # SSE and file responses are transports rather than JSON response models.
     """Stream job progress events to the dashboard via Server-Sent Events."""
-    job_maintenance.expire_jobs()
-    job_records.load_job_record(job_id)
+    await asyncio.to_thread(_require_event_job, job_id)
     event_bus = analysis_runtime.job_event_bus()
 
-    def _iter_events() -> Iterator[str]:
+    async def _iter_events() -> AsyncGenerator[str, None]:
         subscriber = event_bus.subscribe(job_id)
         try:
-            latest = analysis_runtime._get_job_store().get(job_id)
-            if latest is None:
-                yield _format_sse(
-                    "error",
-                    {"code": CODE_JOB_NOT_FOUND, "message": "Job not found"},
-                )
-                return
-            yield _format_sse("snapshot", analysis_runtime._job_event_payload(latest))
-            if latest.status == "done":
-                yield _format_sse("done", {"job_id": job_id})
-                return
-            if latest.status == "error":
-                yield _format_sse(
-                    "error",
-                    {
-                        "code": CODE_JOB_NOT_COMPLETE,
-                        "message": ((latest.error or {}).get("message") or "Analysis failed"),
-                    },
-                )
+            store = await asyncio.to_thread(analysis_runtime._get_job_store)
+            latest = await asyncio.to_thread(store.get, job_id)
+            if latest is not None:
+                yield _format_sse("snapshot", analysis_runtime._job_event_payload(latest))
+            terminal = _terminal_job_event(job_id, latest)
+            if terminal is not None:
+                yield _format_sse(terminal.type, terminal.data)
                 return
 
             while True:
                 try:
-                    event = subscriber.get(timeout=15)
-                except queue.Empty:
-                    latest = analysis_runtime._get_job_store().get(job_id)
-                    if latest is None:
-                        yield _format_sse(
-                            "error",
-                            {"code": CODE_JOB_NOT_FOUND, "message": "Job not found"},
-                        )
-                        return
-                    if latest.status == "done":
-                        yield _format_sse("done", {"job_id": job_id})
-                        return
-                    if latest.status == "error":
-                        yield _format_sse(
-                            "error",
-                            {
-                                "code": CODE_JOB_NOT_COMPLETE,
-                                "message": (
-                                    (latest.error or {}).get("message") or "Analysis failed"
-                                ),
-                            },
-                        )
+                    async with asyncio.timeout(15):
+                        event = await subscriber.get()
+                except TimeoutError:
+                    latest = await asyncio.to_thread(store.get, job_id)
+                    terminal = _terminal_job_event(job_id, latest)
+                    if terminal is not None:
+                        yield _format_sse(terminal.type, terminal.data)
                         return
                     yield ": keepalive\n\n"
                     continue
@@ -380,7 +364,28 @@ async def job_events(job_id: str) -> Response:
         finally:
             event_bus.unsubscribe(job_id, subscriber)
 
-    return StreamingResponse(_iter_events(), media_type="text/event-stream")
+    return JobEventStream(_iter_events())
+
+
+def _require_event_job(job_id: str) -> None:
+    job_maintenance.expire_jobs()
+    job_records.load_job_record(job_id)
+
+
+def _terminal_job_event(job_id: str, job: Job | None) -> JobEvent | None:
+    if job is None:
+        return JobEvent("error", {"code": CODE_JOB_NOT_FOUND, "message": "Job not found"})
+    if job.status == "done":
+        return JobEvent("done", {"job_id": job_id})
+    if job.status == "error":
+        return JobEvent(
+            "error",
+            {
+                "code": CODE_JOB_NOT_COMPLETE,
+                "message": (job.error or {}).get("message") or "Analysis failed",
+            },
+        )
+    return None
 
 
 @jobs_router.get(
@@ -391,7 +396,7 @@ async def job_events(job_id: str) -> Response:
     },
     response_class=FileResponse,
 )
-async def get_audio(job_id: str) -> Response:
+def get_audio(job_id: str) -> Response:
     """Serve the uploaded audio file back for playback."""
     job_maintenance.expire_jobs()
     job = job_records.load_job_record(job_id)
@@ -438,7 +443,7 @@ JOB_CONTEXT_KEYS: frozenset[str] = frozenset(
         409: {"model": ApiErrorEnvelope},
     },
 )
-async def analyze_held_job(job_id: str) -> JSONResponse:
+def analyze_held_job(job_id: str) -> JSONResponse:
     """Submit analysis for a held realtime take or retry an errored analysis.
 
     The realtime stop (for a held take) or the prior failed run (for an errored
@@ -474,9 +479,7 @@ async def analyze_held_job(job_id: str) -> JSONResponse:
 
     edit_source = job.input.get("rerun_of")
     if "rerun_sha256" in job.input:
-        job, edit_source = await asyncio.to_thread(
-            restored_retry, analysis_runtime._get_job_store(), job
-        )
+        job, edit_source = restored_retry(analysis_runtime._get_job_store(), job)
 
     try:
         settings = AnalysisSettings(

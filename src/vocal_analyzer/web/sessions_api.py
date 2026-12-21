@@ -63,7 +63,7 @@ _HEADLINE_METRIC_KEYS: Final = SESSION_HEADLINE_KEYS
 
 
 @sessions_router.get("/targets")
-async def get_targets() -> JSONResponse:
+def get_targets() -> JSONResponse:
     profile = results_view._current_effective_profile()
     return JSONResponse(presentation.present_targets(profile))
 
@@ -277,7 +277,7 @@ def _session_audio_response(session_id: str) -> Response:
     },
     response_class=FileResponse,
 )
-async def get_session_audio(session_id: str) -> Response:
+def get_session_audio(session_id: str) -> Response:
     """Serve the persisted audio file for a saved session."""
     return _session_audio_response(session_id)
 
@@ -290,7 +290,7 @@ async def get_session_audio(session_id: str) -> Response:
     },
     response_class=FileResponse,
 )
-async def head_session_audio(session_id: str) -> Response:
+def head_session_audio(session_id: str) -> Response:
     """Check whether persisted session audio is available for download."""
     return _session_audio_response(session_id)
 
@@ -302,7 +302,7 @@ async def head_session_audio(session_id: str) -> Response:
         404: {"model": ApiErrorEnvelope},
     },
 )
-async def rerun_session(
+def rerun_session(
     session_id: str,
     settings: Annotated[AnalysisSettings, Depends(jobs_api._analysis_settings_form)],
     transcript_source: Annotated[Literal["whisper", "edited"], Form()] = "whisper",
@@ -365,7 +365,7 @@ async def rerun_session(
         filename=original_filename,
         label=session.label,
     )
-    await asyncio.to_thread(_stage_rerun, session, job, source_audio, rerun_audio)
+    _stage_rerun(session, job, source_audio, rerun_audio)
     analysis_runtime._submit_analysis(job_id, rerun_audio, plan, expect=(job.status, job.attempt))
 
     return JSONResponse({"job_id": job_id})
@@ -416,7 +416,7 @@ def _delete_session(session: Job) -> bool:
         409: {"model": ApiErrorEnvelope},
     },
 )
-async def delete_session(session_id: str) -> Response:
+def delete_session(session_id: str) -> Response:
     """Remove a saved session job and its persisted artifacts."""
     session = job_records.load_job_record(session_id, resource="session")
     # Deletable: a saved session (done + labeled), a held realtime take the
@@ -431,7 +431,7 @@ async def delete_session(session_id: str) -> Response:
 
     store = analysis_runtime._get_job_store()
     try:
-        deleted = await asyncio.to_thread(_delete_session, session)
+        deleted = _delete_session(session)
     except DeleteIntentError as exc:
         # The delete stopped before its row commit: the session is intact.
         logger.exception(
@@ -475,7 +475,7 @@ async def delete_session(session_id: str) -> Response:
     if not deleted:
         raise _delete_lost_race_error(store.get(session.id), was_held=is_held)
     if is_session:
-        await asyncio.to_thread(clear_deleted_references, store)
+        clear_deleted_references(store)
     return Response(status_code=204)
 
 
