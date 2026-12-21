@@ -44,10 +44,7 @@ test('a take re-run two days later keeps its date in the list, the reading and t
   assert.equal((await app.getSession(second)).timestamp, '2026-10-28T20:14:00.000Z');
   let exported: Array<[string, string]> = [];
   await rewriteArchive(await context.store.exportArchive(), (manifest) => {
-    exported = manifest.sessions.map((row: { session: { id: string; timestamp: string } }) => [
-      row.session.id,
-      row.session.timestamp,
-    ]);
+    exported = manifest.sessions.map(({ session }) => [session.id, session.timestamp]);
   });
   assert.deepEqual(exported, [[second, '2026-10-28T20:14:00.000Z']]);
   app.dispose();
@@ -101,11 +98,11 @@ test('older browser backups use the request date and break exact ties by job ID'
   source.store.close();
   const { store } = await storeSetup();
   const invalid = await rewriteArchive(archive, (manifest) => {
-    manifest.jobs[0].requested_at = '2026-02-31T00:00:00Z';
+    manifest.jobs![0].requested_at = '2026-02-31T00:00:00Z';
   });
   await assert.rejects(restoreArchive(store, invalid), { code: 'ARCHIVE_INVALID' });
   const legacy = await rewriteArchive(archive, (manifest) => {
-    for (const row of manifest.jobs) delete row.requested_at;
+    for (const row of manifest.jobs ?? []) delete row.requested_at;
   });
   await restoreArchive(store, legacy);
   for (const id of ['b', 'a', 'c']) {

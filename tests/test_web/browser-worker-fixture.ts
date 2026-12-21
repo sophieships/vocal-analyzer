@@ -1,3 +1,5 @@
+import assert from 'node:assert/strict';
+import { runInNewContext } from 'node:vm';
 import { BrowserAnalysisRuntime } from '../../web/app/worker/scheduler';
 import type { AnalysisTask, WorkerPort } from '../../web/app/worker/scheduler';
 
@@ -6,6 +8,8 @@ export class FakeWorker implements WorkerPort {
   onerror: WorkerPort['onerror'] = null;
   onmessageerror: WorkerPort['onmessageerror'] = null;
   terminated = false;
+  // Whatever the scheduler posted; each test reads the fields of the message kind it expects.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- structured-clone boundary
   messages: any[] = [];
   postMessage(message: unknown, transfer?: Transferable[]) {
     this.messages.push(structuredClone(message, { transfer }));
@@ -14,7 +18,9 @@ export class FakeWorker implements WorkerPort {
     this.terminated = true;
   }
   event(event: Record<string, unknown>) {
-    const { request } = this.messages.at(-1);
+    const last = this.messages.at(-1);
+    assert.ok(last);
+    const { request } = last;
     this.onmessage?.({
       data: {
         version: 2,
@@ -115,4 +121,14 @@ export async function bundledWorker(): Promise<string> {
     ],
   });
   return bundled.outputFiles[0].text;
+}
+
+/** Runs the bundled worker with `globals` as its global scope and returns its message handler. */
+export async function runBundledWorker(globals: Record<string, unknown>) {
+  const scope: Record<string, unknown> & { onmessage?: (event: { data: unknown }) => void } =
+    globals;
+  runInNewContext(await bundledWorker(), scope);
+  const { onmessage } = scope;
+  assert.ok(typeof onmessage === 'function');
+  return onmessage;
 }

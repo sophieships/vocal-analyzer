@@ -280,11 +280,11 @@ test('the explain sheet keeps its order and lights the catalog tier of each metr
 // A metric row (label with its Explain control, then the value under it) laid out at `top` px in a
 // window of `width` x 900 px; jsdom has no layout, so the boxes and the media query are stubbed.
 function explainedRow(width: number, top: number) {
-  const win = dom.window as unknown as {
+  const win: {
     innerWidth: number;
     innerHeight: number;
     matchMedia(query: string): { matches: boolean };
-  };
+  } = dom.window;
   win.innerWidth = width;
   win.innerHeight = 900;
   win.matchMedia = (query) => ({ matches: query === '(min-width: 640px)' && width >= 640 });

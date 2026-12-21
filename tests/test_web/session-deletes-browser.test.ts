@@ -15,12 +15,14 @@ const { JSDOM } = createRequire(resolve(import.meta.dirname, '../web_golden/pack
   'jsdom'
 );
 // pending-deletes builds its page-wide bar when it loads, so a page exists first.
-const shell = new JSDOM('<body></body>', { url: 'http://localhost/#recordings' });
+const shell: { window: Window } = new JSDOM('<body></body>', {
+  url: 'http://localhost/#recordings',
+});
 Object.assign(globalThis, { window: shell.window, document: shell.window.document });
 async function pageDeletes() {
   const { createPendingDeletes } = await import('../../web/app/pending-deletes');
   return createPendingDeletes({
-    window: shell.window as unknown as Window,
+    window: shell.window,
     document: shell.window.document,
     delayMs: 8000,
     setTimeout: () => null,

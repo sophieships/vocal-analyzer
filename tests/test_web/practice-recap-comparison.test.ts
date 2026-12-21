@@ -3,31 +3,57 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { earHistory, recapDeltas } from '../../web/app/practice/recap-comparison';
-import type { PracticeState } from '../../web/app/practice/types';
+import type { PracticeState, Recap } from '../../web/app/practice/types';
+import { practiceRecord } from './practice-record-fixture';
+import { context as takeContext } from './take-context-fixture';
 
 const band = { low: 165, high: 255 };
-const context = (goal: string) => ({
-  exercise: null,
-  score_method: null,
-  target: { goal_fingerprint: goal, anchor_hz: null },
-  supplied: { text_ids: null },
-  feedback: { saved_mode: 'guide', intervals: [] },
-});
+const context = (goal: string) => {
+  const take = takeContext();
+  take.exercise = null;
+  take.score_method = null;
+  take.target = { ...take.target, goal_fingerprint: goal, anchor_hz: null };
+  take.supplied.text_ids = null;
+  take.feedback.intervals = [];
+  return take;
+};
 const earlier = (id: string, median: number | null, goal = 'goal-1') => ({
-  id,
+  ...practiceRecord(id),
   median_pitch_hz: median,
   exercise_adherence: null,
   context: context(goal),
 });
 
 // The recap's state for a free-practice take at `median` Hz after `records`, newest first.
-function after(median: number, records: ReturnType<typeof earlier>[], failed = false) {
-  return {
-    take: context('goal-1'),
+function after(
+  median: number,
+  records: PracticeState['practiceRecords'],
+  failed = false,
+  exercise?: Pick<Recap, 'exerciseId' | 'exerciseTitle'>
+) {
+  const take = context('goal-1');
+  const lastSummary = {
+    duration: 1,
+    summary: { medianPitch: median, medianDispersion: null, percentInTarget: null, sampleCount: 1 },
+    exerciseId: null,
+    exerciseTitle: null,
+    exerciseAdherence: null,
+    exerciseReason: null,
+    recordId: take.record_id,
+    targetLow: band.low,
+    targetHigh: band.high,
+    feedbackMode: take.feedback.saved_mode,
+    stageKind: null,
+    planId: null,
+    ...exercise,
+  } satisfies Recap;
+  const state = {
+    take,
     practiceRecords: records,
     practiceRecordsFailed: failed,
-    lastSummary: { summary: { medianPitch: median }, exerciseAdherence: null },
-  } as unknown as PracticeState;
+    lastSummary,
+  } satisfies Partial<PracticeState>;
+  return state as PracticeState;
 }
 
 test('a take inside the band after one under it moved into the band', () => {
@@ -83,7 +109,7 @@ test('a take with no band has no pitch comparison', () => {
 
 test('the ear history counts takes saved without an exercise id under the title an older version stored', () => {
   const rated = (id: string, rating: number, exercise: string, exercise_id: string | null) => ({
-    id,
+    ...practiceRecord(id),
     self_rating: rating,
     exercise,
     exercise_id,
@@ -95,17 +121,10 @@ test('the ear history counts takes saved without an exercise id under the title 
     rated('r2', 3, 'Pitch Glide', null),
     rated('r1', 2, 'Pitch Stair', null),
   ];
-  const state = {
-    take: context('goal-1'),
-    practiceRecords: records,
-    practiceRecordsFailed: false,
-    lastSummary: {
-      summary: { medianPitch: 190 },
-      exerciseAdherence: null,
-      exerciseId: 'pitch-glide',
-      exerciseTitle: 'Pitch glide',
-    },
-  } as unknown as PracticeState;
+  const state = after(190, records, false, {
+    exerciseId: 'pitch-glide',
+    exerciseTitle: 'Pitch glide',
+  });
 
   assert.equal(earHistory(state), 'You heard your last two takes as 3 and 4.');
 });

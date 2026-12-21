@@ -20,7 +20,7 @@ import { embedding, FakeWorker, manifest, withWorkerGlobal } from './speaker-fix
 function setup(stall = false) {
   const order: string[] = [];
   const acoustic = new FakeWorker((worker, message) => {
-    assert.equal(message.kind, 'speaker-features');
+    assert.equal((message as { kind: string }).kind, 'speaker-features');
     worker.reply({ kind: 'speaker-features', frames: 1, features: new Float32Array(80) });
   });
   const onnx = new FakeWorker((worker) => {
@@ -43,7 +43,7 @@ function setup(stall = false) {
     },
     async acquire() {
       return {
-        manifest: manifest as any,
+        manifest,
         async readAsset() {
           assert.equal(acoustic.terminated, true);
           order.push('asset');
@@ -233,11 +233,13 @@ test('reference and session cohorts survive reload while imported legacy records
       data.set(key, structuredClone(updater(data.get(key) as T | undefined)));
     },
   };
-  const inference = {
+  const { inference } = setup();
+  const methods = {
     async infer() {
       return embedding;
     },
-  } as unknown as BrowserSpeakerInference;
+  } satisfies Pick<BrowserSpeakerInference, 'infer'>;
+  Object.assign(inference, methods);
   const first = new BrowserSpeakerHistory(store, inference);
   await first.enroll(new File(['fixture'], 'test.wav'), 'Target');
   await first.saveSession({
@@ -282,7 +284,7 @@ test('reference and session cohorts survive reload while imported legacy records
 test('speaker capabilities distinguish absent, incompatible, failed, available, and unsupported', async () => {
   const original = Object.getOwnPropertyDescriptor(globalThis, 'Worker');
   Object.defineProperty(globalThis, 'Worker', { configurable: true, value: FakeWorker });
-  let installed: any = { manifest };
+  let installed: { manifest: typeof manifest } | null = { manifest };
   let failed = false;
   const inference = new BrowserSpeakerInference({
     runtime: {
@@ -333,7 +335,7 @@ test('cancellation during the scheduler reservation surfaces AbortError', async 
       },
       async acquire() {
         return {
-          manifest: manifest as any,
+          manifest,
           readAsset: async () => new Uint8Array(),
           release() {
             released = true;
@@ -416,10 +418,10 @@ test('inference without an installed model says to install it and leaves the mod
   }));
 
 test('a cold acoustic worker extracts features from PCM without loading the analyzer', async () => {
-  const { bundledWorker } = await import('./browser-worker-fixture');
+  const { runBundledWorker } = await import('./browser-worker-fixture');
   const { recordingFile } = await import('../../web/app/application/wav');
-  const replies: any[] = [];
-  const scope: Record<string, any> = {
+  const replies: { features: Float32Array; frames: number; message: string }[] = [];
+  const dispatch = await runBundledWorker({
     Blob,
     TextEncoder,
     TextDecoder,
@@ -429,13 +431,12 @@ test('a cold acoustic worker extracts features from PCM without loading the anal
     get testPython() {
       return assert.fail('Unexpected analyzer load');
     },
-    self: { postMessage: (event: unknown) => replies.push(event) },
-  };
-  runInNewContext(await bundledWorker(), scope);
+    self: { postMessage: (event: unknown) => replies.push(event as (typeof replies)[number]) },
+  });
   const samples = Int16Array.from({ length: 560 }, (_, i) => (i < 400 ? i * 50 : 0));
   const send = async (pcm: Int16Array<ArrayBuffer>) => {
     const audio = recordingFile([pcm.buffer], pcm.length, 16000, 'speaker.wav');
-    scope.onmessage({
+    dispatch({
       data: {
         kind: 'speaker-features',
         id: 'test',
@@ -445,7 +446,9 @@ test('a cold acoustic worker extracts features from PCM without loading the anal
       },
     });
     await new Promise((resolve) => setImmediate(resolve));
-    return replies.shift();
+    const reply = replies.shift();
+    assert.ok(reply);
+    return reply;
   };
   const { features, frames } = await send(samples);
   assert.equal(frames, 2);

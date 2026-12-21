@@ -2,7 +2,15 @@
 // an analysis that carries the edited words, and word timing without Python.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { bundledWorker, flush, report, setup, task } from './browser-worker-fixture';
+import { flush, report, runBundledWorker, setup, task } from './browser-worker-fixture';
+
+/** The fields these tests read from a worker event. */
+type Posted = {
+  type: string;
+  requestId: string;
+  error?: object;
+  result?: { edited_at: string };
+};
 
 /** WebAssembly memory after an operation. */
 const heapBytes = 286e6;
@@ -56,9 +64,8 @@ test("an analysis with the person's words carries their edited transcript to the
 });
 
 test('the worker times and rejects edits without an analyzer manifest or runtime', async () => {
-  const { runInNewContext } = await import('node:vm');
-  const events: any[] = [];
-  const context: Record<string, any> = {
+  const events: Posted[] = [];
+  const dispatch = await runBundledWorker({
     ArrayBuffer,
     Uint8Array,
     URL,
@@ -68,12 +75,11 @@ test('the worker times and rejects edits without an analyzer manifest or runtime
     get testPython() {
       return assert.fail('unexpected analyzer load');
     },
-    postMessage: (event: unknown) => events.push(event),
-  };
-  runInNewContext(await bundledWorker(), context);
+    postMessage: (event: unknown) => events.push(event as Posted),
+  });
   const words = [{ text: 'hi' }];
   const send = (id: string) =>
-    context.onmessage({
+    dispatch({
       data: {
         request: {
           version: 2,
@@ -105,6 +111,7 @@ test('the worker times and rejects edits without an analyzer manifest or runtime
     { code: 'validation_failed', message: 'This recording has no transcript to edit.' }
   );
   const value = structuredClone(terminals[0].result);
+  assert.ok(value);
   assert.ok(Number.isFinite(Date.parse(value.edited_at)));
   assert.deepEqual(value, { ...edited, edited_at: value.edited_at });
 });

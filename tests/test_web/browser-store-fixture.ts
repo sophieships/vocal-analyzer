@@ -3,6 +3,7 @@ import { IDBFactory } from 'fake-indexeddb';
 import { memoryLocks } from './web-locks-fixture';
 import { openBrowserStore } from '../../web/app/storage/store';
 import { restoreArchive } from '../../web/app/storage/restore';
+import type { ArchivedSession, Manifest } from '../../web/app/storage/archive-format';
 import type { BrowserStore } from '../../web/app/storage/types';
 import type { BlobRepository } from '../../web/app/storage/blobs';
 import type { AnalysisProvenance } from '../../web/app/storage/types';
@@ -44,10 +45,20 @@ export async function setup() {
   };
 }
 
-async function manifestOf(blob: Blob): Promise<{ manifest: any; end: number }> {
+// Exported and legacy wire shapes, editable before the import validates them.
+type ArchiveManifest = Omit<Manifest, 'version' | 'preferences' | 'sessions'> & {
+  version: number;
+  preferences: Record<string, unknown>;
+  sessions: (Omit<ArchivedSession, 'resultId' | 'session'> & {
+    resultId?: ArchivedSession['resultId'];
+    session: ArchivedSession['session'] & Partial<Pick<Contracts['Session'], 'result'>>;
+  })[];
+};
+
+async function manifestOf(blob: Blob): Promise<{ manifest: ArchiveManifest; end: number }> {
   const size = new DataView(await blob.slice(8, 12).arrayBuffer()).getUint32(0, false);
-  const envelope = JSON.parse(await blob.slice(12, 12 + size).text());
-  return { manifest: JSON.parse(envelope.body), end: 12 + size };
+  const envelope = JSON.parse(await blob.slice(12, 12 + size).text()) as { body: string };
+  return { manifest: JSON.parse(envelope.body) as ArchiveManifest, end: 12 + size };
 }
 
 async function archiveOf(body: string, artifacts: Blob[]): Promise<Blob> {
@@ -72,8 +83,8 @@ export async function restoredRecordings(
 
 export async function rewriteArchive(
   blob: Blob,
-  change: (manifest: any) => void,
-  encode: (manifest: any) => string = JSON.stringify
+  change: (manifest: ArchiveManifest) => void,
+  encode: (manifest: ArchiveManifest) => string = JSON.stringify
 ): Promise<Blob> {
   const { manifest, end } = await manifestOf(blob);
   change(manifest);
@@ -83,19 +94,19 @@ export async function rewriteArchive(
 /** A version-4 backup written the way version 3 wrote it: each report inline in its session row. */
 export async function asVersion3(blob: Blob): Promise<Blob> {
   const { manifest, end } = await manifestOf(blob);
-  const reports = new Map<string, unknown>();
+  const reports = new Map<string, Blob>();
   const recordings: Blob[] = [];
   let offset = end;
-  manifest.artifacts = (
-    manifest.artifacts as Array<{ id: string; byteLength: number; mediaType: string }>
-  ).filter((artifact) => {
+  manifest.artifacts = manifest.artifacts.filter((artifact) => {
     const bytes = blob.slice(offset, (offset += artifact.byteLength));
     if (artifact.mediaType !== 'application/json') recordings.push(bytes);
     else reports.set(artifact.id, bytes);
     return artifact.mediaType !== 'application/json';
   });
   for (const row of manifest.sessions) {
-    row.session.result = JSON.parse(await (reports.get(row.resultId) as Blob).text());
+    const result = row.resultId ? reports.get(row.resultId) : undefined;
+    assert.ok(result);
+    row.session.result = JSON.parse(await result.text()) as Contracts['Session']['result'];
     delete row.resultId;
   }
   manifest.version = 3;
