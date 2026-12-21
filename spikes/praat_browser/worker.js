@@ -1,4 +1,4 @@
-(async () => {
+self.onmessage = async ({ data: inputs }) => {
   const started = performance.now();
   const observations = [];
   let pyodide;
@@ -42,6 +42,11 @@
     await unpack(manifest.parselmouth);
     observe('Loading application package');
     await unpack(manifest.application);
+    const { loadVocalCore } = await import('./vocal-core.js');
+    const core = await loadVocalCore(await WebAssembly.compile(await get('vocal_core_wasm.wasm')));
+    pyodide.globals.set('_presentation_json', core.presentationJson);
+    pyodide.globals.set('_saved_core', core);
+    pyodide.globals.set('_goal_profile_json', core.goalProfileJson);
     const versions = JSON.parse(
       await pyodide.runPythonAsync(`
 import json, platform, numpy, parselmouth
@@ -54,17 +59,23 @@ json.dumps(dict(python=platform.python_version(), numpy=numpy.__version__,
     }
     observe('Runtime initialized');
     const fixtureBytes = await get('fixtures.json');
-    const fixtures = JSON.parse(new TextDecoder().decode(fixtureBytes));
     pyodide.FS.writeFile('/home/pyodide/fixtures.json', fixtureBytes);
-    const filenames = new Set(fixtures.map((fixture) => fixture.file));
+    const { decodeAudio } = await import('./audio-decode.js');
+    const decoded = new Map();
+    for (const [name, input] of inputs) {
+      const length = input instanceof Blob ? input.size : input.samples.byteLength;
+      decoded.set(name, await decodeAudio(input, name, length, async () => core));
+    }
+    pyodide.globals.set('browser_audio', (name) => decoded.get(name));
     const harnessFiles = [
+      'cmu-slt-a0001.wav',
       'report.py',
       'suite.py',
       'operations.py',
       'harness.json',
       'request-defaults.json',
     ];
-    for (const name of [...filenames, ...harnessFiles]) {
+    for (const name of harnessFiles) {
       pyodide.FS.writeFile(`/home/pyodide/${name}`, await get(name));
     }
     observe('Analyzing fixtures through the production entry point');
@@ -103,5 +114,9 @@ json.dumps(run_operations('/home/pyodide/cmu-slt-a0001.wav'), allow_nan=False)
     });
   } catch (error) {
     postMessage({ status: 'failed', error: String(error), stack: error.stack, observations });
+  } finally {
+    pyodide?.globals.delete('_saved_core');
+    pyodide?.globals.delete('_goal_profile_json');
+    pyodide?.globals.delete('_presentation_json');
   }
-})();
+};

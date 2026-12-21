@@ -15,10 +15,9 @@ import parselmouth
 
 from vocal_analyzer.engine.constants import LOW_SAMPLE_RATE_SKIP_HZ
 from vocal_analyzer.engine.formant_analysis import (
-    is_formant_within_ceiling,
-    is_out_of_band_formant,
     prepare_formant_analysis,
 )
+from vocal_analyzer.engine.saved import BurgTrack, measure, optional
 from vocal_analyzer.engine.voicing import (
     DEFAULT_VOICING_TOLERANCE_S,
     is_near_voiced_time,
@@ -35,7 +34,7 @@ def extract_segment_formants(
     voiced_times: np.ndarray,
     max_formant: float | None = None,
     pitch_median_hz: float | None = None,
-    formant_obj: parselmouth.Formant | None = None,
+    formant_obj: BurgTrack | None = None,
     max_number_of_formants: int = 5,
     time_step: float = 0.01,
     voicing_tolerance_s: float = DEFAULT_VOICING_TOLERANCE_S,
@@ -98,39 +97,20 @@ def extract_segment_formants(
         if seg.end <= seg.start:
             continue
 
-        f1_values: list[float] = []
-        f2_values: list[float] = []
-        f3_values: list[float] = []
-
         start = max(seg.start, 0.0)
         end = min(seg.end, sound_duration)
         if end <= start:
             continue
 
+        rows = []
         t = start
         while t <= end:
-            if not is_near_voiced_time(
-                t,
-                voiced_times,
-                tolerance_s=voicing_tolerance_s,
-            ):
-                t += time_step
-                continue
-
-            for index, bucket in (
-                (1, f1_values),
-                (2, f2_values),
-                (3, f3_values),
-            ):
-                value = formant_obj.get_value_at_time(index, t)
-                if is_formant_within_ceiling(value, plausibility_ceiling):
-                    bucket.append(value)
-                elif is_out_of_band_formant(value, plausibility_ceiling):
-                    out_of_band += 1
-
+            if is_near_voiced_time(t, voiced_times, tolerance_s=voicing_tolerance_s):
+                rows.append([formant_obj.get_value_at_time(i, t) for i in range(1, 4)] + [math.nan])
             t += time_step
-
-        num_frames = max(len(f1_values), len(f2_values), len(f3_values))
+        data = measure("medians", rows, (), plausibility_ceiling)
+        num_frames = int(max(data[4:7]))
+        out_of_band += int(data[8])
 
         # When num_frames == 0 we still emit a placeholder row instead
         # of dropping the segment. The disagreement between Whisper
@@ -149,9 +129,9 @@ def extract_segment_formants(
         results.append(
             VowelFormant(
                 segment=seg,
-                f1_median=round(float(np.median(f1_values)), 1) if f1_values else None,
-                f2_median=round(float(np.median(f2_values)), 1) if f2_values else None,
-                f3_median=round(float(np.median(f3_values)), 1) if f3_values else None,
+                f1_median=optional(round(float(data[0]), 1)),
+                f2_median=optional(round(float(data[1]), 1)),
+                f3_median=optional(round(float(data[2]), 1)),
                 num_frames=num_frames,
             )
         )
@@ -162,8 +142,7 @@ def extract_segment_formants(
         # sentinel does not, so it carries its own out-of-band signal.
         logger.warning(
             "Discarded %d out-of-band formant reading(s) above the %.0f Hz Burg ceiling "
-            "in per-word extraction; a nonzero count can indicate a defective Praat/BLAS "
-            "build.",
+            "in per-word extraction.",
             out_of_band,
             plausibility_ceiling,
         )

@@ -34,6 +34,8 @@ pub const SHIPPED_PEAK_FILTER: PeakFilter = PeakFilter {
 };
 
 impl PeakFilter {
+    /// # Errors
+    /// Both bounds must be finite, with `0 <= min_bandwidth_hz < max_bandwidth_hz`.
     pub fn new(min_bandwidth_hz: f64, max_bandwidth_hz: f64) -> Result<Self, InvalidArgument> {
         if !min_bandwidth_hz.is_finite() || min_bandwidth_hz < 0.0 {
             return Err(InvalidArgument(
@@ -102,6 +104,9 @@ impl FrameCandidates {
 }
 
 /// F1 to F3 of one frame: the first three accepted poles, or `None` without three.
+///
+/// # Errors
+/// Propagates frame and root solver errors from [`frame_candidates`].
 pub fn estimate_frame_formants(
     frame: &[f64],
     sample_rate_hz: u32,
@@ -116,14 +121,13 @@ pub fn estimate_frame_formants(
         min_rms,
         peak_filter,
     )?;
-    if frame.outcome != "formants" {
-        return Ok(None);
-    }
-    Ok(Some(first_three_accepted(&frame.candidates)))
+    Ok(first_three_accepted(&frame.candidates))
 }
 
-/// LPC-fit one frame and judge every positive-frequency pole. An empty frame is rejected;
-/// the live path never passes one.
+/// LPC-fit one frame and judge every positive-frequency pole.
+///
+/// # Errors
+/// Rejects an empty frame and propagates errors from the LPC root solver.
 pub fn frame_candidates(
     frame: &[f64],
     sample_rate_hz: u32,
@@ -131,28 +135,32 @@ pub fn frame_candidates(
     min_rms: f64,
     peak_filter: &PeakFilter,
 ) -> Result<FrameCandidates, InvalidArgument> {
-    if frame.is_empty() {
-        return Err(InvalidArgument("frame must not be empty"));
-    }
+    let (&first, samples) = frame
+        .split_first()
+        .ok_or(InvalidArgument("frame must not be empty"))?;
     let frame_mean = mean(frame);
-    let centered: Vec<f64> = frame.iter().map(|sample| sample - frame_mean).collect();
-    let squares: Vec<f64> = centered.iter().map(|sample| sample * sample).collect();
+    let squares: Vec<f64> = frame
+        .iter()
+        .map(|sample| {
+            let centered = sample - frame_mean;
+            centered * centered
+        })
+        .collect();
     if mean(&squares).sqrt() <= min_rms.max(1e-4) {
         return Ok(FrameCandidates::without_poles("below_level", 0));
     }
-    let window = hamming(centered.len());
-    let windowed: Vec<f64> = centered
-        .iter()
-        .enumerate()
-        .map(|(index, &sample)| {
-            let emphasized = if index == 0 {
-                sample
-            } else {
-                sample - 0.97 * centered[index - 1]
-            };
-            emphasized * window[index]
-        })
-        .collect();
+    // The first sample has no predecessor. Keep it separate to preserve signed zero.
+    let mut windowed = hamming(frame.len());
+    let (head, tail) = windowed
+        .split_first_mut()
+        .ok_or(InvalidArgument("empty Hamming window"))?;
+    let mut previous = first - frame_mean;
+    *head *= previous;
+    for (weight, &sample) in tail.iter_mut().zip(samples) {
+        let current = sample - frame_mean;
+        *weight *= current - 0.97 * previous;
+        previous = current;
+    }
     // Python's `len // 2 - 1` reaches -1 only for one sample, which the level gate took.
     let order = lpc_order(sample_rate_hz).min((windowed.len() / 2).saturating_sub(1));
     if order < 3 {
@@ -177,11 +185,7 @@ pub fn frame_candidates(
         .collect();
     // Stable, as Python's `list.sort` is.
     candidates.sort_by(|a, b| a.frequency_hz.total_cmp(&b.frequency_hz));
-    let accepted = candidates
-        .iter()
-        .filter(|candidate| candidate.verdict == "accepted")
-        .count();
-    let outcome = if accepted >= 3 {
+    let outcome = if first_three_accepted(&candidates).is_some() {
         "formants"
     } else {
         "too_few_candidates"
@@ -199,42 +203,55 @@ pub fn lpc_order(sample_rate_hz: u32) -> usize {
 }
 
 /// The conventional pole bandwidth `-fs * ln|root| / pi`.
-fn pole_bandwidth_hz(root: Complex, sample_rate_hz: u32) -> f64 {
+pub(crate) fn pole_bandwidth_hz(root: Complex, sample_rate_hz: u32) -> f64 {
     -f64::from(sample_rate_hz) * libm::log(libm::hypot(root.re, root.im)) / PI
 }
 
-fn first_three_accepted(candidates: &[PoleCandidate]) -> [f64; 3] {
+fn first_three_accepted(candidates: &[PoleCandidate]) -> Option<[f64; 3]> {
     let mut accepted = candidates
         .iter()
         .filter(|candidate| candidate.verdict == "accepted")
         .map(|candidate| candidate.frequency_hz);
-    // The caller checked that at least three poles were accepted.
-    [(); 3].map(|()| accepted.next().unwrap_or(f64::NAN))
+    Some([accepted.next()?, accepted.next()?, accepted.next()?])
+}
+
+/// Both Burg and Levinson-Durbin add the reflection times the reversed coefficients.
+/// Update opposite ends together so both use the values from the previous order.
+/// The leading one and the new coefficient are outside this slice.
+pub(crate) fn reflect_coefficients(mut inner: &mut [f64], reflection: f64) {
+    while let [left, rest @ .., right] = inner {
+        (*left, *right) = (*left + reflection * *right, *right + reflection * *left);
+        inner = rest;
+    }
+    if let [middle] = inner {
+        *middle += reflection * *middle;
+    }
 }
 
 /// Autocorrelation LPC by the Levinson-Durbin recursion, `None` where the reference
 /// gives up (a non-positive energy, an unstable reflection, a vanishing error).
 fn lpc_coefficients(samples: &[f64], order: usize) -> Option<Vec<f64>> {
     let autocorr = autocorrelation(samples, order);
-    if autocorr.len() <= order || autocorr[0] <= 0.0 {
+    let (&energy, lags) = autocorr.split_first()?;
+    if lags.len() != order || energy <= 0.0 {
         return None;
     }
-    let mut error = autocorr[0];
-    let mut coeffs = vec![0.0; order + 1];
-    coeffs[0] = 1.0;
-    for index in 1..=order {
-        // `np.dot(coeffs[1:index], autocorr[index - 1 : 0 : -1])`.
-        let dot = (1..index).fold(0.0, |acc, j| acc + coeffs[j] * autocorr[index - j]);
-        let acc = autocorr[index] + dot;
-        let reflection = -acc / error;
+    let mut error = energy;
+    let mut coeffs = Vec::with_capacity(order + 1);
+    coeffs.push(1.0);
+    for (i, &lag) in lags.iter().enumerate() {
+        let (_, inner) = coeffs.split_at_mut(1);
+        let (previous, _) = lags.split_at(i);
+        let dot = inner
+            .iter()
+            .zip(previous.iter().rev())
+            .fold(0.0, |acc, (a, b)| acc + a * b);
+        let reflection = -(lag + dot) / error;
         if !reflection.is_finite() || reflection.abs() >= 1.0 {
             return None;
         }
-        let previous = coeffs.clone();
-        coeffs[index] = reflection;
-        for j in 1..index {
-            coeffs[j] = previous[j] + reflection * previous[index - j];
-        }
+        reflect_coefficients(inner, reflection);
+        coeffs.push(reflection);
         error *= 1.0 - reflection * reflection;
         if error <= 1e-12 || !error.is_finite() {
             return None;

@@ -3,7 +3,7 @@ import type { BrowserStore } from '../storage/store';
 import { storageUsage, type StorageUsage } from '../storage/blobs';
 import { restoreArchive, undoRestore, type RestoreUndo } from '../storage/restore';
 import type { RestoreSummary } from '../storage/restore-plan';
-import type { InstallProgress, PackageInstaller } from '../packages/installer';
+import type { PackageInstaller } from '../packages/installer';
 import { heldRecapLock } from '../shared/web-locks';
 import { audioDurationSeconds } from './audio-length';
 import type { BrowserSpeakerInference, SpeakerCapability } from '../inference/speaker';
@@ -49,22 +49,6 @@ export interface RuntimeRelease {
 export interface DeviceOperations {
   release: RuntimeRelease;
   packages: PackageInstaller;
-  /** Reports the analysis runtime download that the first analysis or report starts; returns an unsubscribe function. */
-  watchRuntimeDownload(listener: (progress: InstallProgress) => void): () => void;
-  /** Downloads and verifies this release's runtime, resuming an unfinished download; reports through `watchRuntimeDownload`. */
-  downloadRuntime(): Promise<void>;
-  /**
-   * Bytes the first analysis or report would transfer for this release's runtime: 0 once it is
-   * installed, or when every file it lacks can be copied from another stored package.
-   */
-  runtimeDownloadSize(): Promise<number>;
-  /** True when this release's runtime is installed; reads only local storage. */
-  runtimeInstalled(): Promise<boolean>;
-  /**
-   * True when another release's runtime finished installing on this device, so the visitor agreed
-   * to the analyzer download before and this release's runtime is an update; reads only local storage.
-   */
-  earlierRuntimeStored(): Promise<boolean>;
   /** Whether new analyses can use the speaker model, and why not. */
   speakerCapability(): Promise<SpeakerCapability>;
   /** Removes the speaker model package once its running inferences have stopped; saved results and references stay. */
@@ -94,8 +78,6 @@ export function createDeviceOperations(options: {
   store: BrowserStore;
   packages: PackageInstaller;
   release: RuntimeRelease;
-  watchRuntimeDownload: DeviceOperations['watchRuntimeDownload'];
-  downloadRuntime: DeviceOperations['downloadRuntime'];
   speaker: Pick<BrowserSpeakerInference, 'capability' | 'remove'>;
   /** The default is `navigator.locks` when the browser has it. */
   locks?: LockManager | null;
@@ -121,20 +103,6 @@ export function createDeviceOperations(options: {
   return {
     release: options.release,
     packages: options.packages,
-    watchRuntimeDownload: options.watchRuntimeDownload,
-    downloadRuntime: options.downloadRuntime,
-    runtimeDownloadSize: () =>
-      options.packages.downloadSize(options.release.runtimeManifestUrl, {
-        packageId: options.release.runtimeId,
-        expectedManifestSha256: options.release.runtimeManifestSha256,
-        transferBytes: options.release.runtimeTransferBytes,
-      }),
-    runtimeInstalled: () =>
-      options.packages.installed({
-        packageId: options.release.runtimeId,
-        expectedManifestSha256: options.release.runtimeManifestSha256,
-      }),
-    earlierRuntimeStored: () => options.packages.storesOtherRuntime(options.release.runtimeId),
     speakerCapability: () => options.speaker.capability(),
     removeSpeakerModel: () => options.speaker.remove(),
     watchSessions: (listener) =>

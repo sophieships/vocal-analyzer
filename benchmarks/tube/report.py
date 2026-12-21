@@ -129,6 +129,7 @@ def summarize_static(rows: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
                 for row in group
                 if row.get("dispersion_hz")
             ]
+            line["dispersion_count"] = len(dispersion)
             line["dispersion_median_percent"] = float(np.median(dispersion))
             line["dispersion_p95_abs_percent"] = float(np.percentile(np.abs(dispersion), 95))
             summary.append(line)
@@ -176,8 +177,9 @@ def render_markdown(
     lines = [
         "## Static vowels: error against the tract's true resonances",
         "",
-        "| Quality | F0 band (Hz) | Renders | Failed | F1 | F2 | F3 | F4 | Dispersion |",
-        "|---|---|---|---|---|---|---|---|---|",
+        "| Quality | F0 band (Hz) | Renders | Failed | F1 | F2 | F3 | F4 | "
+        "Dispersion n | Dispersion |",
+        "|---|---|---|---|---|---|---|---|---|---|",
     ]
     for row in static:
         formants = " | ".join(
@@ -186,7 +188,7 @@ def render_markdown(
         )
         lines.append(
             f"| {row['quality']} | {row['f0_band_hz']} | {row['renders']} | {row['failed']} | "
-            f"{formants} | {row['dispersion_median_percent']:+.1f} "
+            f"{formants} | {row['dispersion_count']} | {row['dispersion_median_percent']:+.1f} "
             f"({row['dispersion_p95_abs_percent']:.1f}) |"
         )
     lines += [

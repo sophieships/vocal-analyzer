@@ -250,7 +250,14 @@ async function oneRerunPerPress() {
   await drain();
   assert.strictEqual(rerunPosts(server, 's1'), 1, 'two presses start one re-analysis');
 
-  const reading = { ...FULL_RESULT, method_versions: { f0: '1', formant_dispersion: '1' } };
+  const reading = {
+    ...FULL_RESULT,
+    analysis: {
+      ...FULL_RESULT.analysis,
+      audio_info: { ...FULL_RESULT.analysis.audio_info, setup_fingerprint: 'a'.repeat(32) },
+    },
+    method_versions: { f0: '1', formant_dispersion: '1' },
+  };
   const results = {
     s1: { ...reading, analysis_settings: { max_formant_hz: 4800 } },
     s2: {

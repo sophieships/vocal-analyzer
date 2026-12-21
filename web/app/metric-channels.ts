@@ -46,6 +46,14 @@ export const CHANNEL_DISPLAY: Record<string, Channel> = {
     digits: 1,
   },
 };
+export const RESONANCE_SCALE_CHANNEL: Channel = {
+  min: 0.8,
+  max: 1.25,
+  key: 'resonance_scale',
+  label: 'Resonance scale',
+  unit: '',
+  digits: 2,
+};
 export const SIMILARITY_CHANNEL: Channel = {
   min: 0,
   max: 1,

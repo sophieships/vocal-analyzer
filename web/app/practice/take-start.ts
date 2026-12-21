@@ -14,6 +14,7 @@ import { errorMessage, recordingDownloadButton } from '../shared/dom-helpers';
 import type { TakeWriter } from '../application/take-log';
 import type { Effects } from '../shared/machine';
 import { app } from '../studio/app';
+import { contrastTake } from './contrast';
 import { savedFeedbackMode } from './feedback-fading';
 import { renderGoalBand } from './goal-bands';
 import { handlePacket } from './live-feed';
@@ -38,6 +39,7 @@ import {
 import {
   clearSessionPanel,
   deleteHeldJob,
+  segmentAction,
   resetTransport,
   showGauges,
   syncTransport,
@@ -46,7 +48,9 @@ import {
 const PRACTICE_METRICS: NonNullable<Contracts['RealtimeConfig']['enabled_metrics']> = [
   'levels',
   'pitch',
+  'sibilants',
   'resonance',
+  'resonance_scale',
 ];
 
 // One take: its machine and client, the take writer its startup opens, and its recap once shown.
@@ -62,13 +66,14 @@ export async function freezeTake(surface: PracticeSurface) {
   const generation = ++run.takeGeneration;
   const exercise = structuredClone(selectedExercise(state, P.get()?.reading_passage));
   state.takeDefinition = exercise;
+  state.contrast = contrastTake(exercise);
   state.takeResonanceTarget = structuredClone(state.resonanceTarget);
   state.takeTargetLoadFailed = state.targetLoadFailed;
   const selected = segmentMachine(
     exercise,
     {
       savedMode: SP.resolveFeedbackMode(savedFeedbackMode(P.get()), effectiveStageKind(state)),
-      cursors: state.segmentCursors,
+      cursors: state.contrast ? new Map() : state.segmentCursors,
     },
     state.sequenceId
   );
@@ -76,7 +81,8 @@ export async function freezeTake(surface: PracticeSurface) {
   run.takeExposure = selected.exposure;
   selected.exposure.startTake();
   if (run.sequenceControls)
-    run.sequenceControls.hidden = !selected.machine || registry.hidesSequenceControls(state);
+    run.sequenceControls.hidden =
+      !!state.contrast || !selected.machine || registry.hidesSequenceControls(state);
   const context = await createTakeContext(
     exercise,
     structuredClone(state.libraryProfile),
@@ -98,9 +104,7 @@ export async function freezeTake(surface: PracticeSurface) {
   renderGoalBand(state, ui);
 }
 
-// Start goes straight to the microphone: the live gauges run on the live core the page ships
-// with, so a take needs no analyzer download, and Save asks for it (recap-decision.ts). The first
-// use of the microphone explains it before the browser asks. The press of Start takes the saved
+// The first use explains microphone access before the browser asks. Start removes the saved
 // take's notice off the page for good, so no result of its analysis shows during that question or
 // the take. A newer press replaces one still waiting on the microphone, so a take run and saved
 // meanwhile is not followed by a second take nobody asked for, with the newer Save's notice still up.
@@ -196,6 +200,22 @@ function enter(
       return;
     case 'running':
       state.startMs = Date.now();
+      if (state.contrast && surface.run.takeSegmentMachine) {
+        ui.guardrail.textContent = 'Pitch outside your band';
+        const machine = surface.run.takeSegmentMachine;
+        ui.contrast.show(machine.current(), true);
+        ui.contrast.next.addEventListener(
+          'click',
+          () => {
+            segmentAction(surface, 'next');
+            if (state.live) state.live.driftS = 0;
+            ui.guardrail.hidden = true;
+            ui.guardrail.textContent = 'Match the note from A';
+            ui.contrast.show(machine.current(), false);
+          },
+          { signal, once: true }
+        );
+      }
       syncTransport(surface);
       ui.exerciseSelect.disabled = true;
       void surface.microphone.refresh();
@@ -257,6 +277,9 @@ function takeCallbacks(surface: PracticeSurface, take: Take): RealtimeCallbacks 
       dispatch({ type: 'packet' });
       handlePacket(surface, packet);
     },
+    onPcm: (samples, sampleRateHz) => {
+      registry.call('onPcm', samples, sampleRateHz, surface.state);
+    },
     onStarted: () => dispatch({ type: 'started', heard: take.client.captureClock.now() > 0 }),
     onInterrupted: (interruption) => dispatch({ type: 'interrupted', interruption }),
     onStopped: (jobId, interruption) =>
@@ -304,12 +327,20 @@ async function arm(surface: PracticeSurface, take: Take, { signal, dispatch }: E
       ui.storageNotice.textContent = SITE_STORAGE_BLOCKED;
       ui.storageNotice.hidden = false;
     }
+    const passage_id = state.take?.supplied.passage_id;
+    const passage =
+      passage_id &&
+      state.takeDefinition?.sequences
+        ?.find((row) => row.id === state.take?.supplied.sequence_id)
+        ?.segments.map((row) => row.text)
+        .join(' ');
+    const reading = passage ? { passage_id, passage_text: passage } : {};
     take.writer = await log.open(
       state.take!,
       {
         sampleRate: 48000,
         maxSamples: Number.MAX_SAFE_INTEGER,
-        settings: { exercise: state.takeDefinition },
+        settings: { exercise: state.takeDefinition, ...reading },
         label: exerciseName(state.takeDefinition?.title),
       },
       (error) => take.client.interrupt(error)
@@ -334,8 +365,8 @@ async function arm(surface: PracticeSurface, take: Take, { signal, dispatch }: E
       ? state.takeDefinition
       : (state.exercisesById[state.exercise] ?? null);
     if (exercise) config.exercise = exercise;
-    // Practice reads frame pitch, levels, resonance and the exercise score from each packet
-    // (handlePacket); the rolling, sibilant and quality estimates are not computed for a take.
+    Object.assign(config, reading);
+    // The recap uses the same gated pitch samples as the summary.
     config.enabled_metrics = PRACTICE_METRICS;
     // Hold the finalized WAV for the Save decision instead of auto-running analysis; the label
     // pre-names the eventual session after the exercise.

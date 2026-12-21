@@ -9,6 +9,9 @@
 use crate::InvalidArgument;
 
 /// `decode_float32_pcm`: interleaved little-endian float32 PCM, downmixed to mono.
+///
+/// # Errors
+/// Rejects empty frames, incomplete samples or channel groups, and non-finite input.
 pub fn decode_float32_pcm(frame: &[u8], channel_count: usize) -> Result<Vec<f32>, InvalidArgument> {
     if frame.is_empty() {
         return Err(InvalidArgument("audio frame must not be empty"));

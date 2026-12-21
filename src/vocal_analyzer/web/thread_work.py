@@ -26,6 +26,6 @@ async def finish_on_cancel(
             while not task.done():
                 with suppress(asyncio.CancelledError):
                     await asyncio.wait({task})
-        if not task.cancelled() and task.exception() is None and discard is not None:
-            discard(task.result())
+            if not task.cancelled() and task.exception() is None and discard is not None:
+                await finish_on_cancel(asyncio.to_thread(discard, task.result()))
         raise

@@ -13,7 +13,6 @@ import { segmented } from '../components/segmented';
 import { skeleton } from '../components/skeleton';
 import type * as J from '../job-rows';
 import { pendingDeletes } from '../pending-deletes';
-import { runtimeUsableWithoutAsking } from '../runtime-consent';
 import * as F from '../recordings-format';
 import { el } from '../shared/dom-helpers';
 import { uploadQueue } from '../upload-queue';
@@ -25,6 +24,7 @@ import { libraryUndoSlot } from './library-undo-slot';
 import { parseRoute } from './routes';
 import * as L from './studio-library-logic';
 import { createSelectMode } from './studio-select';
+import { recordingReferences, referenceGoal } from './recording-reference';
 
 /*
  * The Recordings library at #recordings (LIBRARY.md): title and Add recording, name
@@ -40,6 +40,8 @@ export interface LibraryCallbacks {
   onOpenLatest?: (id: string) => void;
   onDelete?: (ids: string[]) => void;
   onCompare?: (a: string, b: string) => void;
+  onReference?: (id: string | null) => void;
+  onProblem?: (title: string, detail: string) => void;
   onReanalyze?: (id: string) => void;
   onRetry?: (id: string) => void;
   onRetryBatch?: (jobs: J.FailedJob[]) => void;
@@ -122,13 +124,23 @@ const tools = el('div', {
 });
 const notices = el('div', { class: 'va-library__notices' });
 const list = el('div', { class: 'va-library__list' });
+const references = recordingReferences({
+  changed(id) {
+    markShown();
+    state.callbacks.onReference?.(id);
+  },
+  problem: (title, detail) => state.callbacks.onProblem?.(title, detail),
+});
 const select = createSelectMode({
   sessions: () => state.sessions,
   errored: () => state.errored,
   withTime: () => state.withTime,
   practice: () => state.practice,
   render: () => render(),
-  focusSelect: () => selectButton.focus(),
+  focusSelect() {
+    selectButton.focus();
+    openLatest();
+  },
   onCompare: (a, b) => state.callbacks.onCompare?.(a, b),
   onDelete: (ids) => state.callbacks.onDelete?.(ids),
 });
@@ -147,6 +159,7 @@ function rowContext(): RowContext {
   return {
     selecting: select.active(),
     selected: select.selected,
+    referenceMenu: references.menu,
     withTime: state.withTime,
     targets: state.targets,
     nearMargins: state.nearMargins,
@@ -186,13 +199,10 @@ const nothingOpen = () => {
 };
 
 // From 1024 px a list with nothing open opens its latest recording (LIBRARY.md); the URL is
-// replaced, so Back never lands on the empty state. Without the analyzer nothing opens by itself.
+// replaced, so Back never lands on the empty state.
 function openLatest() {
-  const id = nothingOpen() ? L.latestId(state.sessions) : null;
-  if (id)
-    void runtimeUsableWithoutAsking().then((ok) => {
-      if (ok && nothingOpen()) state.callbacks.onOpenLatest?.(id);
-    });
+  const id = !select.active() && nothingOpen() ? L.latestId(state.sessions) : null;
+  if (id) state.callbacks.onOpenLatest?.(id);
 }
 
 // Notices only for news no visible row carries: the list failing to load, a failure scrolled
@@ -299,7 +309,10 @@ function renderRows() {
     );
     return;
   }
-  const sections = librarySections(state, rowContext());
+  const sections = librarySections(
+    select.forComparison() ? { ...state, query: '', filter: 'all' } : state,
+    rowContext()
+  );
   if (!sections.length) {
     list.replaceChildren(
       noMatchingRecordings(state, () => {
@@ -328,7 +341,9 @@ function markShown() {
   for (const row of rows()) {
     const main = row.querySelector('.va-row__main');
     // A Practice take still analyzing opens its panel from its job row.
-    const id = row.getAttribute('data-session-id') ?? row.getAttribute('data-job-id');
+    const session = row.getAttribute('data-session-id');
+    if (session) references.mark(row, session);
+    const id = session ?? row.getAttribute('data-job-id');
     if (open !== null && id === open) main?.setAttribute('aria-current', 'page');
     else main?.removeAttribute('aria-current');
   }
@@ -351,12 +366,14 @@ for (const change of ['online', 'offline'] as const)
 // Overlapping refreshes (a save in this tab, a change in another tab, a return to Studio) can
 // answer out of order, so only the latest call's answer is applied.
 let refreshes = 0;
+let ready = Promise.resolve();
 
 function refresh() {
   const call = ++refreshes;
-  return Promise.all([listAll(), practiceIds()]).then(
-    ([data, practice]) => {
+  ready = Promise.all([listAll(), practiceIds(), referenceGoal()]).then(
+    ([data, practice, goal]) => {
       if (call !== refreshes) return;
+      references.refresh(goal, data.items);
       // Rows behind the undo bar stay hidden until their delete is sent.
       const shown = (item: { id: string }) => !pendingDeletes.isPending('session:' + item.id);
       const next = {
@@ -399,6 +416,7 @@ function refresh() {
       if (!state.loaded || !hasLibraryRows(state)) render();
     }
   );
+  return ready;
 }
 
 // The last row's delete was sent: the Empty state takes the list's place, and focus, which was
@@ -546,4 +564,12 @@ export const studioLibrary = {
   indexOf,
   labelOf,
   fileOf,
+  reference: references.current,
+  async referencePair(id: string) {
+    // A direct link can finish opening its reading before the library has loaded the reference.
+    await ready;
+    return references.pair(id, state.sessions);
+  },
+  chooseSecond: (id: string) => select.enter(id),
+  askDelete: select.askDelete,
 };

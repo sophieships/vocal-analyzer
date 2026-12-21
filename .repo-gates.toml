@@ -242,7 +242,6 @@ target = 0.8
 # Files already over the 20,000-byte cap, with the size each may grow to.
 [file_size.ceilings]
 "src/vocal_analyzer/models/results.py" = 59802
-"src/vocal_analyzer/summaries/metric_registry.py" = 41340
 "src/vocal_analyzer/web/app.py" = 20217
 "tests/test_models/test_results.py" = 54700
 "tests/test_summaries/test_metric_registry.py" = 35408

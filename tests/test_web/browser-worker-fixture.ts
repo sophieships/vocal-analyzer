@@ -17,7 +17,7 @@ export class FakeWorker implements WorkerPort {
     const { request } = this.messages.at(-1);
     this.onmessage?.({
       data: {
-        version: 1,
+        version: 2,
         jobId: request.jobId,
         requestId: request.requestId,
         generation: request.generation,
@@ -80,7 +80,6 @@ export function task(jobId: string): AnalysisTask {
 export function setup() {
   const workers: FakeWorker[] = [];
   const runtime = new BrowserAnalysisRuntime({
-    manifestUrl: 'https://example.test/runtime/manifest.json',
     createWorker: () => {
       const worker = new FakeWorker();
       workers.push(worker);
@@ -90,10 +89,7 @@ export function setup() {
   return { runtime, workers };
 }
 
-/**
- * acoustic.worker.ts bundled with a runtime module that hands it `globalThis.testPython`. The
- * live core's module URL is left empty: these tests send no live request.
- */
+/** Bundle the worker with a stub for its WebAssembly binding. */
 export async function bundledWorker(): Promise<string> {
   const { build } = await import('esbuild');
   const bundled = await build({
@@ -106,20 +102,13 @@ export async function bundledWorker(): Promise<string> {
       {
         name: 'runtime-test',
         setup(builder) {
-          builder.onResolve({ filter: /^\.\/runtime$/ }, () => ({
-            path: 'runtime',
-            namespace: 'test',
+          builder.onResolve({ filter: /^\.\/live-core$/ }, () => ({
+            path: 'live-core',
+            namespace: 'live-core',
           }));
-          builder.onResolve({ filter: /\.wasm\?url$/ }, () => ({
-            path: 'module-url',
-            namespace: 'module-url',
-          }));
-          builder.onLoad({ filter: /.*/, namespace: 'module-url' }, () => ({
-            contents: 'export default "";',
-          }));
-          builder.onLoad({ filter: /.*/, namespace: 'test' }, () => ({
+          builder.onLoad({ filter: /.*/, namespace: 'live-core' }, () => ({
             contents:
-              'export const getRuntime = async () => globalThis.testPython;\nexport const loadedApplicationSha256 = () => "a".repeat(64);',
+              'export const liveCore = async () => ({ goalProfileJson() {} });\nexport const newCore = async () => ({ goalProfileJson() {}, pitchTrack() {} });\nexport function discardLiveCore() {}',
           }));
         },
       },

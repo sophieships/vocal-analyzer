@@ -76,7 +76,8 @@ async def receive_realtime_message(
     timeout_s = min(idle_timeout_s, remaining_wall_s)
     if sender_task is None:
         try:
-            return await asyncio.wait_for(websocket.receive(), timeout=timeout_s)
+            async with asyncio.timeout(timeout_s):
+                return await websocket.receive()
         except TimeoutError as exc:
             if time.monotonic() >= wall_deadline_s:
                 raise RealtimeReceiveTimeoutError(

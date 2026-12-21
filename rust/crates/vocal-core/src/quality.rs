@@ -59,8 +59,11 @@ const WARMING_UP: &[&str] = &["warming_up"];
 const INSUFFICIENT_SIGNAL: &[&str] = &["insufficient_signal"];
 const LOW_SNR: &[&str] = &["low_snr"];
 
-/// The reference's checks on the scalar arguments, in its order; they run before any
-/// sample is read.
+/// Validate the live quality settings before reading any samples.
+///
+/// # Errors
+/// The sample rate and window must be positive, the window finite, and the
+/// periodicity floor in the inclusive range 0 to 1.
 pub fn validate_quality_arguments(
     sample_rate_hz: u32,
     min_window_s: f64,
@@ -80,7 +83,10 @@ pub fn validate_quality_arguments(
     Ok(())
 }
 
-/// Return live proxy values, not final voice-quality measurements.
+/// Return live proxy values rounded to three decimals.
+///
+/// # Errors
+/// Propagates the input and analysis errors of [`estimate_live_quality_unrounded`].
 pub fn estimate_live_quality(
     samples: &[f64],
     sample_rate_hz: u32,
@@ -91,7 +97,11 @@ pub fn estimate_live_quality(
         .map(RealtimeQualityEstimate::rounded)
 }
 
-/// `estimate_live_quality` before the rounding of its values.
+/// Return unrounded proxies. Short or weak signals produce an unavailable estimate.
+///
+/// # Errors
+/// Rejects nonfinite samples and settings that fail [`validate_quality_arguments`].
+/// Propagates errors from pitch estimation, the FFT and the spectral slope fit.
 pub fn estimate_live_quality_unrounded(
     samples: &[f64],
     sample_rate_hz: u32,

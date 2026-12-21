@@ -182,12 +182,12 @@ def restore(client: TestClient, backup: bytes, **params: str):
     )
 
 
-def browser_import(backup: Path) -> dict:
+def browser_import(backup: Path, *, replay: tuple[Path, str, str] | None = None) -> dict:
     """What a fresh browser store holds after restoring ``backup``."""
     if shutil.which("node") is None:
         pytest.skip("node is required to read the backup with the browser's reader")
     result = subprocess.run(
-        ["node", "--import", "tsx", str(BROWSER_IMPORT), str(backup)],
+        ["node", "--import", "tsx", str(BROWSER_IMPORT), str(backup), *(replay or ())],
         capture_output=True,
         text=True,
         timeout=120,

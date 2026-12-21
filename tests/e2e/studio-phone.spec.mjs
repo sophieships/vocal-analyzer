@@ -4,7 +4,7 @@
 // (release-fixture.mjs), and seed the library by importing a backup in Settings. The library's
 // own layout is checked at 375 x 667 and 390 x 844 at 100, 125 and 200 % text.
 import { expect, test } from './fixtures.mjs';
-import { agreeToRuntimeDownload, assembleRelease, site } from './releases.mjs';
+import { expectBundledAnalysis, assembleRelease, site } from './releases.mjs';
 import { hiddenUnderTabBar } from './phone-shell.mjs';
 import { setTextSize } from './phone-page.mjs';
 import { backupFile, restoreBackup, skipWithoutFileSystem } from './seed.mjs';
@@ -159,16 +159,19 @@ for (const width of [375, 390]) {
 
       for (const back of [() => headerBack(page).click(), () => page.goBack()]) {
         const row = rowButton(page, 'take-18');
-        // Centered, so the click needs no further scroll: one under the tab bar would make
-        // Playwright scroll again before it presses.
-        await row.evaluate((button) =>
-          button.scrollIntoView({ block: 'center', behavior: 'instant' })
-        );
-        const libraryScroll = await page.evaluate(() => window.scrollY);
-        expect(libraryScroll).toBeGreaterThan(0);
+        // Playwright can scroll again as it clicks. Back must restore the position at the press.
+        await row.evaluate((button) => {
+          button.scrollIntoView({ block: 'center', behavior: 'instant' });
+          window.libraryScroll = null;
+          button.addEventListener('pointerdown', () => (window.libraryScroll = window.scrollY), {
+            once: true,
+          });
+        });
         await row.click();
+        const libraryScroll = await page.evaluate(() => window.libraryScroll);
+        expect(libraryScroll).toBeGreaterThan(0);
         await expect(page).toHaveURL(/#recordings\/seed-18$/);
-        await agreeToRuntimeDownload(page, headerBack(page));
+        await expectBundledAnalysis(page, headerBack(page));
         // The opened row is gone with the library, so the focus moves to Back.
         await expect(headerBack(page)).toBeFocused();
         await expectReportPage(page, 'take-18');
@@ -189,7 +192,7 @@ for (const width of [375, 390]) {
     }) => {
       await page.goto(`${server.url}#recordings/seed-05`);
       await page.reload();
-      await agreeToRuntimeDownload(page, headerBack(page));
+      await expectBundledAnalysis(page, headerBack(page));
       await expectReportPage(page, 'take-05');
       await headerBack(page).click();
       await expect(page).toHaveURL(/#recordings$/);

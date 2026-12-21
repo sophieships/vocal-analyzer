@@ -25,7 +25,10 @@ def test_complements_keep_individual_failures_missing(sine_200hz_workspace, monk
     workspace = replace(
         sine_200hz_workspace,
         pitch_result=replace(sine_200hz_workspace.pitch_result, median=0.0),
-        effective_pitch_ceiling_hz=sine_200hz_workspace.effective_pitch_floor_hz,
+        pitch_frame_track=replace(
+            sine_200hz_workspace.pitch_frame_track,
+            frequencies_hz=sine_200hz_workspace.pitch_frame_track.frequencies_hz * 0,
+        ),
     )
     monkeypatch.setattr(voice_quality_complements, "extract_cpps", lambda *_: None)
     result = analyze_workspace(workspace)

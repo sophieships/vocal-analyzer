@@ -7,7 +7,9 @@
 //! last one, with `m = 1`, multiplies by no twiddle. The `p`-point transforms are written
 //! out for radix 2, 3, 4 and 5; the generic pass sums the pairs `a_j +- a_(p-j)`.
 
-use super::Complex;
+use super::{Complex, InvalidArgument, plan::PRIMES};
+
+const BAD_PASS: InvalidArgument = InvalidArgument("FFT pass does not match the plan");
 
 /// `sqrt(3) / 2`, `sin(2 pi / 3)`, rounded to nearest.
 const SIN_THIRD: f64 = 0.866_025_403_784_438_6;
@@ -18,25 +20,48 @@ const SIN_FIFTH: f64 = 0.951_056_516_295_153_5;
 const SIN_TWO_FIFTHS: f64 = 0.587_785_252_292_473_1;
 
 /// The forward transform of `data` in place through the passes of `radices`.
-pub(super) fn transform(data: &mut [Complex], radices: &[usize], twiddles: &[Complex]) {
+pub(super) fn transform(
+    data: &mut [Complex],
+    radices: &[usize],
+    twiddles: &[Complex],
+) -> Result<(), InvalidArgument> {
+    if data.is_empty() || twiddles.len() != data.len() {
+        return Err(BAD_PASS);
+    }
     let mut scratch = vec![Complex::default(); data.len()];
     let mut stride = 1;
     let mut in_data = true;
     for &radix in radices {
+        // Each pass consumes one factor of the remaining length. Every block
+        // therefore contains exactly one stride per butterfly output.
+        if (radix != 4 && !PRIMES.contains(&radix)) || !(data.len() / stride).is_multiple_of(radix)
+        {
+            return Err(BAD_PASS);
+        }
         if in_data {
-            pass(data, &mut scratch, radix, stride, twiddles);
+            pass(data, &mut scratch, radix, stride, twiddles)?;
         } else {
-            pass(&scratch, data, radix, stride, twiddles);
+            pass(&scratch, data, radix, stride, twiddles)?;
         }
         stride *= radix;
         in_data = !in_data;
     }
+    if stride != data.len() {
+        return Err(BAD_PASS);
+    }
     if !in_data {
         data.copy_from_slice(&scratch);
     }
+    Ok(())
 }
 
-fn pass(src: &[Complex], dst: &mut [Complex], radix: usize, stride: usize, twiddles: &[Complex]) {
+fn pass(
+    src: &[Complex],
+    dst: &mut [Complex],
+    radix: usize,
+    stride: usize,
+    twiddles: &[Complex],
+) -> Result<(), InvalidArgument> {
     match radix {
         2 => small::<2>(src, dst, stride, twiddles, |[a0, a1]| [a0 + a1, a0 - a1]),
         3 => small::<3>(src, dst, stride, twiddles, butterfly3),
@@ -54,29 +79,33 @@ fn small<const P: usize>(
     stride: usize,
     twiddles: &[Complex],
     butterfly: impl Fn([Complex; P]) -> [Complex; P],
-) {
+) -> Result<(), InvalidArgument> {
     let row = src.len() / P;
     for (k, block) in dst.chunks_exact_mut(P * stride).enumerate() {
         let base = stride * k;
-        let inputs: [&[Complex]; P] = core::array::from_fn(|j| &src[base + j * row..][..stride]);
-        if k == 0 {
-            for q in 0..stride {
-                let outputs = butterfly(core::array::from_fn(|j| inputs[j][q]));
-                for (r, value) in outputs.into_iter().enumerate() {
-                    block[r * stride + q] = value;
-                }
+        let mut factors = [Complex::default(); P];
+        if k != 0 {
+            for (r, factor) in factors.iter_mut().enumerate().skip(1) {
+                *factor = *twiddles.get(base * r).ok_or(BAD_PASS)?;
             }
-            continue;
         }
-        let factors: [Complex; P] = core::array::from_fn(|r| twiddles[base * r]);
         for q in 0..stride {
-            let outputs = butterfly(core::array::from_fn(|j| inputs[j][q]));
-            block[q] = outputs[0];
-            for r in 1..P {
-                block[r * stride + q] = outputs[r] * factors[r];
+            let mut inputs = [Complex::default(); P];
+            for (j, slot) in inputs.iter_mut().enumerate() {
+                *slot = *src.get(base + q + j * row).ok_or(BAD_PASS)?;
+            }
+            let outputs = butterfly(inputs);
+            for (r, (value, factor)) in outputs.into_iter().zip(factors).enumerate() {
+                let slot = block.get_mut(r * stride + q).ok_or(BAD_PASS)?;
+                *slot = if k == 0 || r == 0 {
+                    value
+                } else {
+                    value * factor
+                };
             }
         }
     }
+    Ok(())
 }
 
 #[inline(always)]
@@ -122,47 +151,53 @@ fn butterfly5([a0, a1, a2, a3, a4]: [Complex; 5]) -> [Complex; 5] {
 /// `j = 1..h`, `h = (p - 1) / 2`, `b_0 = a_0 + t_1 + ... + t_h` and `b_r, b_(p-r) =
 /// a_0 + sum_j cos(2 pi jr / p) t_j -+ i sum_j sin(2 pi jr / p) d_j`, the cosines and sines
 /// read from the twiddles at multiples of `n / p`.
-fn generic(src: &[Complex], dst: &mut [Complex], p: usize, stride: usize, twiddles: &[Complex]) {
+fn generic(
+    src: &[Complex],
+    dst: &mut [Complex],
+    p: usize,
+    stride: usize,
+    twiddles: &[Complex],
+) -> Result<(), InvalidArgument> {
     // `row` separates the points a pass reads, and `exp(-2 pi i x / p)` is
     // `twiddles[row * x]`.
     let row = src.len() / p;
     let half = (p - 1) / 2;
-    let mut sums = vec![Complex::default(); half];
-    let mut differences = vec![Complex::default(); half];
-    let mut outputs = vec![Complex::default(); p];
+    let mut pairs = vec![(Complex::default(), Complex::default()); half];
     for (k, block) in dst.chunks_exact_mut(p * stride).enumerate() {
         let base = stride * k;
         for q in 0..stride {
-            let point = |j: usize| src[base + q + j * row];
-            let first = point(0);
+            let point = |j: usize| src.get(base + q + j * row).copied().ok_or(BAD_PASS);
+            let first = point(0)?;
             let mut total = first;
-            for j in 1..=half {
-                let (low, high) = (point(j), point(p - j));
-                sums[j - 1] = low + high;
-                differences[j - 1] = low - high;
-                total = total + sums[j - 1];
+            for (index, (sum, difference)) in pairs.iter_mut().enumerate() {
+                let j = index + 1;
+                let (a, b) = (point(j)?, point(p - j)?);
+                *sum = a + b;
+                *difference = a - b;
+                total = total + *sum;
             }
-            outputs[0] = total;
+            *block.get_mut(q).ok_or(BAD_PASS)? = total;
             for r in 1..=half {
                 let mut real = first;
                 let mut imaginary = Complex::default();
-                for j in 1..=half {
-                    let root = twiddles[row * (j * r % p)];
-                    real = real + sums[j - 1].scale(root.re);
-                    imaginary = imaginary + differences[j - 1].scale(-root.im);
+                for (j, &(sum, difference)) in pairs.iter().enumerate() {
+                    let root = twiddles.get(row * ((j + 1) * r % p)).ok_or(BAD_PASS)?;
+                    real = real + sum.scale(root.re);
+                    imaginary = imaginary + difference.scale(-root.im);
                 }
                 let turned = imaginary.times_minus_i();
-                outputs[r] = real + turned;
-                outputs[p - r] = real - turned;
+                *block.get_mut(r * stride + q).ok_or(BAD_PASS)? = real + turned;
+                *block.get_mut((p - r) * stride + q).ok_or(BAD_PASS)? = real - turned;
             }
-            block[q] = outputs[0];
-            for r in 1..p {
-                block[r * stride + q] = if k == 0 {
-                    outputs[r]
-                } else {
-                    outputs[r] * twiddles[base * r]
-                };
+        }
+        if k != 0 {
+            for (r, output) in block.chunks_exact_mut(stride).enumerate().skip(1) {
+                let weight = *twiddles.get(base * r).ok_or(BAD_PASS)?;
+                for value in output {
+                    *value = *value * weight;
+                }
             }
         }
     }
+    Ok(())
 }

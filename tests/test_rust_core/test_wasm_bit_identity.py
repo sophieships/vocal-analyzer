@@ -33,8 +33,6 @@ from __future__ import annotations
 import itertools
 import json
 import math
-import os
-import shutil
 import subprocess
 from collections.abc import Callable
 from pathlib import Path
@@ -55,33 +53,18 @@ from tests.test_rust_core.replay import (
     rust_decimate,
 )
 from tests.test_rust_core.test_analyzer_edge_parity import _meta, _stereo
+from tests.test_rust_core.wasm import WASM, wasm_node
 
 pytestmark = pytest.mark.xdist_group("rust-core-wasm")
 
 STREAMS = replay_streams()
 RUNNER = Path(__file__).with_name("wasm_decimate.ts")
 ANALYZER_RUNNER = Path(__file__).with_name("wasm_analyzer.ts")
-WASM = Path(
-    os.environ.get(
-        "VOCAL_CORE_WASM",
-        REPO / "rust/target/wasm32-unknown-unknown/release/vocal_core_wasm.wasm",
-    )
-)
-
-
-def _node() -> str:
-    node = shutil.which("node")
-    if node is None or not WASM.is_file():
-        missing = "node" if node is None else f"{WASM} (make rust-wasm)"
-        if os.environ.get("VOCAL_REQUIRE_RUST_CORE") == "1":
-            pytest.fail(f"VOCAL_REQUIRE_RUST_CORE=1, but {missing} is missing.", pytrace=False)
-        pytest.skip(f"{missing} is missing")
-    return node
 
 
 @pytest.fixture(scope="module")
 def wasm_outputs(tmp_path_factory: pytest.TempPathFactory) -> dict[str, np.ndarray]:
-    node = _node()
+    node = wasm_node()
     directory = tmp_path_factory.mktemp("wasm-decimate")
     manifest = []
     for index, stream in enumerate(STREAMS):
@@ -168,7 +151,7 @@ SESSIONS = _sessions()
 def _run(mode: str, directory: Path, payload: str) -> Any:
     input_path, output_path = directory / f"{mode}.in", directory / f"{mode}.out.json"
     input_path.write_text(payload)
-    command = [_node(), str(ANALYZER_RUNNER), mode, str(WASM), str(input_path)]
+    command = [wasm_node(), str(ANALYZER_RUNNER), mode, str(WASM), str(input_path)]
     subprocess.run([*command, str(output_path)], check=True, cwd=REPO, timeout=600)
     return json.loads(output_path.read_text())
 
@@ -225,8 +208,10 @@ def test_webassembly_session_responses_are_byte_identical_to_native(
     assert wasm_sessions[session.name] == _native(session)
 
 
-def test_the_sessions_cover_packets_and_both_outcomes() -> None:
-    outcomes = [_native(session) for session in SESSIONS]
+def test_the_sessions_cover_packets_and_both_outcomes(
+    wasm_sessions: dict[str, dict[str, Any]],
+) -> None:
+    outcomes = wasm_sessions.values()
     configs = {next(iter(output["config"])) for output in outcomes}
     frames = {next(iter(frame)) for output in outcomes for frame in output["frames"]}
     assert configs == frames == {"ok", "error"}

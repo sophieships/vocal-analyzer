@@ -11,6 +11,7 @@ from scripts.ci_changes import (
     needs_browser_runtime,
     needs_full_suite,
     needs_packaged_artifacts,
+    needs_release_check,
     needs_rust_core,
     needs_ui_lane,
 )
@@ -24,6 +25,8 @@ from scripts.ci_changes import (
         "spikes/fixtures/cmu-slt-a0001.wav",
         "web/app/application/catalog.json",
         "web/app/application/audio-length.ts",
+        "web/app/application/audio-decode.ts",
+        "rust/crates/vocal-core/src/mp3.rs",
         ".github/workflows/browser-runtime.yml",
     ],
 )
@@ -83,10 +86,24 @@ def test_shell_and_storage_owners_select_the_parity_cases(path: str) -> None:
         "tests/fixtures/rust_core/analyzer_packets.json.xz",
         "src/vocal_analyzer/realtime/core_analyzer.py",
         "src/vocal_analyzer/web/realtime_sessions.py",
+        "src/vocal_analyzer/engine/analyzer.py",
+        "src/vocal_analyzer/engine/saved.py",
+        "src/vocal_analyzer/engine/quality.py",
+        "benchmarks/praat_cpps.py",
+        "scripts/generate_resonance_scale_templates_rust.py",
+        "web/app/sample/sample.wav",
+        "tests/fixtures/perception_analysis_result.json",
+        "tests/helpers/interpreter.py",
+        "src/vocal_analyzer/engine/coherence.py",
+        "src/vocal_analyzer/engine/saved_stage2.py",
         "src/vocal_analyzer/engine/sibilants.py",
+        "src/vocal_analyzer/engine/timeline.py",
+        "src/vocal_analyzer/perception/features.py",
+        "src/vocal_analyzer/perception/pvqd_voice_quality.py",
         "src/vocal_analyzer/exercises/scoring.py",
         "src/vocal_analyzer/models/profiles.py",
         "scripts/ci_rust_toolchain.sh",
+        "rust/rust.mk",
         "scripts/install_rustup.sh",
         "scripts/ci_changes.py",
         "package.json",
@@ -97,10 +114,28 @@ def test_the_core_its_hosts_and_what_its_tests_import_select_the_rust_job(path: 
     assert needs_rust_core([path])
 
 
-def test_engine_and_frontend_changes_skip_the_rust_job() -> None:
-    paths = ("src/vocal_analyzer/engine/quality.py", "web/app/practice.ts", "docs/user/en/pitch.md")
+@pytest.mark.parametrize(
+    "path",
+    [
+        "rust/crates/vocal-core/assets/pvqd_voice_quality_v4.json",
+        "src/vocal_analyzer/perception/artifacts/pvqd_voice_quality_v4.json",
+    ],
+)
+def test_pvqd_model_changes_run_parity_and_packaging(path: str) -> None:
+    assert needs_rust_core([path])
+    assert needs_packaged_artifacts([path])
+
+
+def test_unrelated_frontend_and_benchmark_changes_skip_the_rust_job() -> None:
+    paths = ("benchmarks/no_change.py", "web/app/practice.ts", "tests/helpers/unrelated.py")
+    assert needs_rust_core([*paths, "benchmarks/resonance_scale/reference.py"])
     for path in paths:
         assert not needs_rust_core([path]), path
+
+
+def test_python_version_selects_both_host_checks() -> None:
+    assert needs_full_suite([".python-version"])
+    assert needs_rust_core([".python-version"])
 
 
 def test_the_rust_loader_runs_the_full_suite_for_its_type_check() -> None:
@@ -172,11 +207,18 @@ def test_frontend_changes_verify_built_and_packaged_app() -> None:
     assert not needs_packaged_artifacts(["docs/deploy/browser-pages-release.md"])
 
 
+def test_release_changes_check_the_deployed_predecessor() -> None:
+    for path in ("web/deploy/check.mjs", "scripts/browser_release.sh", "pyproject.toml"):
+        assert needs_release_check([path])
+    assert not needs_release_check(["web/app/main.ts", "docs/user/en/practice.md"])
+
+
 def test_browser_release_changes_run_browser_tests() -> None:
     for path in (
         "web/app/packages/service-worker.ts",
         "web/deploy/assemble.mjs",
         "tests/e2e/service-worker.spec.mjs",
+        "tests/test_web/pages-release-previous.test.mjs",
         "tests/test_web/pages-release.test.mjs",
         "vite.config.ts",
         "package-lock.json",
@@ -272,6 +314,7 @@ def test_a_docs_only_branch_behind_main_skips_the_expensive_work(tmp_path: Path)
         "e2e=false",
         "runtime=false",
         "rust=false",
+        "release=false",
         "ui=true",
     ]
 
@@ -296,6 +339,7 @@ def test_science_only_changes_leave_out_the_frontend_lane() -> None:
     "path",
     [
         "web/ui-src/input.css",
+        "benchmarks/contrast-vowels.ts",
         "src/vocal_analyzer/web/results_view.py",
         "src/vocal_analyzer/pipeline.py",
         "tests/helpers/streaming_audio.py",

@@ -80,7 +80,13 @@ Evidence reflects the documented corpus scope, never tolerance membership.
   for the gold-standard synthetic voice-quality rows via a frozen openSMILE
   eGeMAPSv02 offline export. The comparator records openSMILE `jitterLocal`
   and `shimmerLocaldB` values converted into Vocal Analyzer percent units and
-  reports analyzer-minus-comparator deltas.
+  reports analyzer-minus-comparator deltas. The Rust estimator measures
+  peak-to-peak amplitude between the midpoints on either side of each pulse.
+  It refines both extrema with 8× Kaiser-windowed sinc interpolation to
+  reduce dependence on sample timing. Shimmer on the 16 kHz synthetic
+  vowels measured 0.026% (clean), 0.714% (breathy) and 1.874% (rough).
+  All three passed the comparator tolerance. The largest difference was
+  0.541 percentage points below the comparator on the rough vowel.
 - The sustained-vowel suite serves as an acoustic continuity anchor for formant
   behavior.
 
@@ -94,12 +100,14 @@ Evidence reflects the documented corpus scope, never tolerance membership.
   connected-speech files under CC-BY-4.0. The `pvqd-pilot` benchmark suite is
   promoted to that full rated cohort using a committed metadata manifest of
   Mendeley file IDs, SHA256 hashes, sizes, source DOI/version, and rating-file
-  aliases; raw WAVs remain download-on-demand. The `pvqd-perception-v3` model
+  aliases; raw WAVs remain download-on-demand. The `pvqd-perception-v4` model
   predicts CAPE-V severity, roughness, breathiness, and strain from the
   analyzer's deterministic acoustic feature vector, with grouped held-out
   validation and runtime uncertainty. This tier reflects PVQD-internal
   speaker-grouped held-out and cross-validated scoring against published human
   voice-quality ratings, not cross-corpus validation on a second dataset.
+  The [v4 validation report](validation-perceptual-models.md) covers the
+  Rust acoustic inputs with automatic ceiling search enabled.
   Predictions for recordings measured with the reduced-order formant retry or
   with F4 from the four-formant refit carry the `experimental` tier
   (see [Method changes that affect evidence](validation-method-changes.md)).
@@ -156,25 +164,17 @@ Evidence reflects the documented corpus scope, never tolerance membership.
 - PVQD v4 natural-speech acoustic drift is tracked through the same
   download-on-demand `pvqd-pilot` suite used by the perception model. The
   acoustic benchmark rows remain continuity checks; the perceptual claim lives
-  only in the blessed `pvqd-perception-v3` model artifact and its held-out
+  only in the blessed `pvqd-perception-v4` model artifact and its held-out
   validation report.
 - `public-seed` remains the whole-recording continuity baseline for history
   and comparisons.
 
-CPPS reference: the reference implementation for `cpps_db` is Praat's own
-`Get CPPS`, from Praat 6.1.38 as bundled in `praat-parselmouth` 0.4.7 (locked in
-`uv.lock` and in the browser runtime lock). Clinical measures such as the AVQI
-use Praat's CPPS. VoiceSauce, ADSV and other tools smooth and fit the trend line
-differently, so a comparison against them would measure differences between CPPS
-definitions, and the project does not add one. The settings, defined in
-`extract_cpps` (`engine/voice_quality.py`), are: `To PowerCepstrogram` with pitch
-floor 60 Hz, time step 0.002 s, maximum frequency 5000 Hz and pre-emphasis from
-50 Hz; then `Get CPPS` with tilt subtracted before smoothing, time-averaging
-window 0.01 s, quefrency-averaging window 0.001 s, peak search between 60 Hz and
-330 Hz, tolerance 0.05, parabolic interpolation, trend-line quefrency range
-passed as 0.001 s to 0 (Praat 6.1.38 treats a maximum at or below the minimum as
-the full quefrency range), exponential-decay trend line and robust fit. A change to
-the Praat version or any of these settings is a method change (see below).
+The CPPS reference is Praat 6.1.38 in Parselmouth 0.4.7. The
+[reference implementation](../benchmarks/praat_cpps.py) checks the Rust
+kernel against a 60–330 Hz peak search with 50 Hz pre-emphasis, 2 ms hops,
+a robust exponential trend removed before smoothing, 10 ms time averaging
+and 1 ms quefrency averaging. The parity tests cover public speech at six
+sample rates, short windows and filter boundaries.
 
 #### OPENGLOT
 
@@ -215,6 +215,37 @@ differentiated glottal flow.
   embedding model and a user-provided reference, not on the acoustic benchmark
   lanes that anchor pitch and formants.
 
+## Capture conditions
+
+Stored `audio_info` includes the source sample rate and estimated SNR. The noise floor
+is the 10th percentile of nonzero unvoiced frame power in dBFS. `spl_stability_db`
+is the interquartile range of nonzero voiced frame levels in dB. Both use the SNR
+estimator's 25 ms frames. The spread includes changes in speaking volume.
+
+Effective bandwidth uses Nyquist directly at sample rates up to 8 kHz. At higher
+rates it requires a 6 dB drop into 4–4.6 kHz from the stronger of the 2–3.2 kHz
+reference and 3.2–4 kHz band. A deep cutoff puts the 5.6–7 kHz floor at least
+40 and 20 dB below these bands, respectively. Noise added after filtering can
+mask that drop. The detector also accepts a smooth floor at least 8 dB below
+the reference if most of the drop has already occurred by 4.6–5.4 kHz.
+For a detected cutoff it reports the highest 200 Hz band center up to 4 kHz
+within 6 dB of the reference. Otherwise it reports the analysis ceiling (up to
+8 kHz). Insufficient spectrum gives no estimate. At or below 4 kHz,
+`low_effective_bandwidth` flags formant and resonance scale evidence.
+
+Microphone capture can supply a 128-bit SHA-256 prefix over a local random salt
+and the browser's device ID. The audio context's sample rate can change with
+the output device and is stored separately. Clearing site data changes the salt.
+Uploads without a setup token have no device identity. Re-analysis keeps the
+original token.
+
+`compare_capture_conditions` reports different known setup tokens, sample rates
+on opposite sides of the 16 kHz analysis threshold or at least a factor of two
+apart, bandwidths on opposite sides of the 4 kHz cutoff, and noise floor or
+SNR differences of at least 15 dB. These thresholds are heuristics. If no check
+finds a difference but either setup token is missing, the result is
+`setup_unknown`. Both cases withhold judgments about progress.
+
 ## Runtime evidence status
 
 The API and dashboard surface these tiers per metric in completed analysis
@@ -222,6 +253,10 @@ payloads as `evidence_status`. This is separate from per-recording
 `metric_evidence` confidence: confidence describes whether a measurement in a
 specific recording is degraded, while `evidence_status` describes the
 benchmark or documentation support behind the metric family.
+
+Saved pitch stays visible. Estimated SNR below 30 dB or clipping on at
+least 0.1% of samples lowers confidence to moderate. Both together lower it
+to low. These warnings do not quantify pitch error. Missing SNR adds no warning.
 
 ## Tolerance policy
 
@@ -272,22 +307,21 @@ Method changes that move stored numbers or an evidence tier are listed in
 
 ## No-change repeatability
 
-`make bench-no-change` measures how far the metrics listed in `benchmarks/no_change.py` move
-between recordings of a voice that did not change. The standard error of measurement (SEM) is
-the pooled within-group SD, where a group is one speaker's recordings in one stratum;
-MDC95 = 1.96 · √2 · SEM is the difference two recordings of an unchanged voice exceed 5 % of
-the time. A pair whose true change is MDC95 exceeds it only half the time, and exceeding it
-80 % of the time takes a true change of 1.43 × MDC95.
+`make bench-no-change` measures variation between recordings of the same voice.
+See [the calculation and detection probabilities](../benchmarks/NO_CHANGE.md#interpreting-mdc95).
 The per-metric table is in
 [benchmarks/NO_CHANGE.md](../benchmarks/NO_CHANGE.md). On same-session read speech at a157e5400,
 MDC95 for a single sentence is 26 Hz in median F0 and 157–183 Hz in formant dispersion; for
-48 s of sentences it is 7.6 Hz and 94 Hz. Recordings made on different days or devices vary
-more, and that stratum is not measured yet.
+48 s of sentences it is 7.6 Hz and 94 Hz. The matched-sentence pilot covers three speakers on different days.
+Device replay tests separately measure false progress with known and unknown setups.
 
-Compare uses the 3.7 s same-sentence and 48 s MDC95 values as interim floors for pitch
-and formant dispersion. It interpolates by the shorter recording's length, within that
-range, and labels differences below the floor **steady**. Expressiveness shows the
-measurement without a direction label.
+The [same-session replay](../benchmarks/NO_CHANGE.md#pitch-and-dispersion-decisions)
+found that the interpolated pitch and dispersion thresholds exceeded the 5% false
+direction objective. Compare shows both values without labeling a change or calling
+the difference steady. Progress plots the readings without an estimated Hz threshold.
+For the [resonance scale](../benchmarks/RESONANCE_SCALE.md#result),
+the shorter usable voiced duration determines the threshold. It ranges from 6.12 log percent
+for short readings to 3.21 for long ones on the current saved engine.
 
 ## Known limits
 
@@ -312,16 +346,19 @@ unavailable (`null`), not 0 dB.
 
 ### Uncited-but-tested thresholds
 
-Some detector thresholds are tuned operating points with no literature source. They
-are documented where they are defined and covered by tests: the sibilant detector's
-high-band ratio, relative-dB, zero-crossing, segment-duration, segment-gap and
-center-of-gravity floors (`engine/sibilants.py`); the realtime analysis windows
-(`rust/crates/vocal-core/src/analyzer.rs`) and adaptive noise-floor gate
-(`rust/crates/vocal-core/src/voicing_gate.rs`); the formant-ceiling search's
-plausibility bands and identity-continuity weight and tolerance
-(`engine/formant_scoring.py`: `PLAUSIBLE_*`, `FORMANT_IDENTITY_WEIGHT`,
-`FORMANT_IDENTITY_TOLERANCE_RATIO`); and the clipping-warning fraction and minimum
-clipping run (`engine/quality.py`: `CLIPPING_WARNING_FRACTION`, `_MIN_CLIP_RUN_US`).
+The following thresholds are tuned operating points without a literature source.
+Tests cover each one.
+
+- Sibilant detection uses high-band ratio, relative level, zero-crossing,
+  segment-duration, segment-gap and center-of-gravity thresholds
+  (`benchmarks/sibilants.py`).
+- Realtime analysis uses the windows in `rust/crates/vocal-core/src/analyzer.rs`
+  and the adaptive noise-floor gate in `rust/crates/vocal-core/src/voicing_gate.rs`.
+- The formant-ceiling search uses plausibility bands (`PLAUSIBLE_*`), minimum
+  gaps, `IDENTITY_WEIGHT`, `IDENTITY_TOLERANCE_RATIO`, bandwidth penalties and
+  F4 refit thresholds in [saved/formants.rs](../rust/crates/vocal-core/src/saved/formants.rs).
+- Clipping uses `CLIPPING_WARNING_FRACTION` in `engine/quality.py` and the
+  minimum run in `rust/crates/vocal-core/src/saved/quality.rs`.
 
 ### Deferred
 

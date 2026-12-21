@@ -1,9 +1,9 @@
 /*
  * The recap that replaces the gauges after Stop (PRACTICE.md decision 11; PRACTICE-SCREENS.md
- * §Recap). Read order is decision order: the take's line (phones only), the player, the Rating
- * (recap-rating.ts), and once rated or skipped, the numbers under the Rating; then the next take's
- * target. Discard and Save and analyze sit in the transport. It takes focus when Review the
- * take opens it after an interruption.
+ * §Recap). The phone title, player, quality note and optional Blind comparison precede the
+ * Rating. Rating or Skip reveals the figures, speech details and pitch plot before the next
+ * target. Discard and Save and analyze sit in the transport. Review the take focuses the
+ * recap after an interruption.
  */
 import { actionBar } from '../components/action-bar';
 import { takePlayer } from '../components/take-player';

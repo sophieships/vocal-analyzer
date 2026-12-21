@@ -6,6 +6,7 @@ import { VOCAL_CORE_MODULE } from '../../vocal-core/module-pin';
 import moduleUrl from '../../vocal-core/vocal_core_wasm.wasm?url';
 
 let core: Promise<VocalCore> | undefined;
+let compiled: WebAssembly.Module | undefined;
 
 /**
  * The live analyzer's WebAssembly core, loaded once per worker. The module is a file of the
@@ -14,7 +15,7 @@ let core: Promise<VocalCore> | undefined;
  * next live start.
  */
 export function liveCore(): Promise<VocalCore> {
-  core ??= loadLiveCore().catch((error: unknown) => {
+  core ??= newCore().catch((error: unknown) => {
     core = undefined;
     throw error;
   });
@@ -23,10 +24,12 @@ export function liveCore(): Promise<VocalCore> {
 
 /** Drops the loaded core after a trap; the next `liveCore` instantiates the module again. */
 export function discardLiveCore(): void {
-  core = undefined;
+  core = compiled = undefined;
 }
 
-async function loadLiveCore(): Promise<VocalCore> {
+/** Saved batches get a separate instance because WASM memory cannot shrink after a take. */
+export async function newCore(): Promise<VocalCore> {
+  if (compiled) return loadVocalCore(compiled, { onProfileTrap: discardLiveCore });
   if (typeof WebAssembly !== 'object')
     throw new ApplicationError('UNSUPPORTED_BROWSER', 'WebAssembly is required for live analysis.');
   const response = await fetch(new URL(moduleUrl, import.meta.url));
@@ -37,5 +40,6 @@ async function loadLiveCore(): Promise<VocalCore> {
     );
   const bytes = new Uint8Array(await response.arrayBuffer());
   await verifyAsset(bytes, VOCAL_CORE_MODULE);
-  return loadVocalCore(await WebAssembly.compile(bytes));
+  compiled = await WebAssembly.compile(bytes);
+  return loadVocalCore(compiled, { onProfileTrap: discardLiveCore });
 }

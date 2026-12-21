@@ -4,8 +4,8 @@ from vocal_analyzer.config import UserConfig, load_config
 from vocal_analyzer.models.profiles import (
     BandOverride,
     VoiceGoalProfile,
-    get_profile,
-    resolve_effective_profile,
+    profile_for,
+    resolve_goal_profile,
 )
 from vocal_analyzer.web.preferences import load_preferences
 
@@ -25,8 +25,8 @@ def load_presentation_profile(
     overrides: dict[str, BandOverride] | None = None,
 ) -> VoiceGoalProfile:
     config = config if config is not None else load_config()
-    return resolve_effective_profile(
-        get_profile(key or config.goal_profile),
+    return resolve_goal_profile(
+        profile_for(key or config.goal_profile),
         overrides if overrides is not None else load_preference_overrides(),
         show_classification=config.show_classification,
     )

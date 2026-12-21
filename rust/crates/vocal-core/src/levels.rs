@@ -35,6 +35,9 @@ pub fn amplitude_to_dbfs(value: f64, floor_db: f64) -> Option<f64> {
 }
 
 /// The reference's checks on the two thresholds, which run before any sample is read.
+///
+/// # Errors
+/// Rejects a negative silence threshold or a clipping threshold outside `(0, 1]`.
 pub fn validate_level_thresholds(
     silence_rms: f64,
     clipping_threshold: f64,
@@ -49,6 +52,9 @@ pub fn validate_level_thresholds(
 }
 
 /// Return realtime-safe level and clipping metrics for mono float32 samples.
+///
+/// # Errors
+/// Fails if [`validate_level_thresholds`] rejects the settings or any sample is non-finite.
 pub fn compute_level_metrics(
     samples: &[f32],
     silence_rms: f64,

@@ -12,7 +12,7 @@ What it pins:
     - the header names both takes by date, older first, takes focus, and Close leaves;
     - one audio per take; "Hear <date>" keeps the place and resumes only a playing take;
     - the overlay strokes the older take at --chart-older-take-alpha (.45) in the same hue;
-    - "What moved" shows each metric with both dots and the Delta since the older take, or
+    - "Readings" shows both dots and dates the earlier pitch and resonance readings, or
       "Method changed" with a Re-analyze of the older take;
     - setBusy() disables that Re-analyze while it runs, and clear() tears the view down.
 """

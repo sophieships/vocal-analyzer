@@ -3,6 +3,23 @@
  * layout of a phone held sideways (PRACTICE.md decisions 5 and 9). Imported by input.css into the same `components` layer.
  */
 @layer components {
+  .va-contrast:not([hidden]) {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+  }
+  .va-contrast button {
+    flex-shrink: 0;
+  }
+  /* Keep the plot still when the flag comes and goes. */
+  .va-contrast:not([hidden]) ~ .gauge-zone .va-guardrail-space {
+    min-height: 1.5rem;
+  }
+  .va-guardrail {
+    padding-inline-start: var(--space-2);
+    border-inline-start: 3px solid var(--text-3);
+  }
   /* The pill during a take is the in / near / out word read at arm's length: 38 px tall at 21 px
      (PRACTICE.md decision 3); a phone held sideways has the 30 px compact one. */
   .va-practice[data-take] .va-status-pill {
@@ -82,6 +99,20 @@
     /* The plot fills what the readout strip, the foot and the body's padding leave. */
     .va-practice[data-take] .lg-plot {
       height: max(8rem, calc(100dvh - 7.5rem));
+    }
+    /* Reserve the prompt and its gap after the switch button disappears. The warning
+       and peek control take their own rows, leaving the rest for the gauge. */
+    .va-practice[data-take] .va-contrast:not([hidden]) {
+      min-height: var(--control-h-dense);
+    }
+    .va-practice[data-take] .va-contrast:not([hidden]) ~ .gauge-zone {
+      display: grid;
+      grid-template-rows: auto minmax(0, 1fr) auto;
+      height: calc(100dvh - var(--control-h-dense) - 3 * var(--space-2));
+    }
+    .va-practice[data-take] .va-contrast:not([hidden]) ~ .gauge-zone .lg-plot {
+      height: auto;
+      min-height: 6rem;
     }
     .va-practice[data-fb="glance"][data-take] .va-practice__peek {
       margin-top: var(--space-1);

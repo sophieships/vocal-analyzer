@@ -27,7 +27,7 @@ _TRANSCRIPT_KEYS = frozenset({"text", "full_text", "word_text"})
 _REFERENCE_KEYS = frozenset({"reference_name", "speaker_reference", "speaker_reference_name"})
 # Words the app's own summaries used when the fixtures were made. The fixtures keep those
 # summaries, so the words stay in them after the app's text drops them.
-_FORMER_APP_WORDS = frozenset({"strong"})
+_FORMER_APP_WORDS = frozenset({"possible", "strong"})
 
 
 def _fixture_blobs() -> Iterator[object]:

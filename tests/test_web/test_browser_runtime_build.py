@@ -322,7 +322,7 @@ def test_application_bundle_carries_the_data_notice_beside_the_derived_artifacts
         names = set(archive.namelist())
         notice = archive.read("DATA-NOTICES.md").decode()
     assert {
-        "vocal_analyzer/perception/artifacts/pvqd_voice_quality_v3.json",
+        "vocal_analyzer/perception/artifacts/pvqd_voice_quality_v4.json",
         "vocal_analyzer/engine/artifacts/resonance_scale_templates_v1.json",
     } <= names
     assert attributions(notice) == [PVQD_ATTRIBUTION, LIBRISPEECH_ATTRIBUTION]
@@ -335,7 +335,7 @@ def test_corresponding_source_archive_carries_the_data_notice(tmp_path: Path) ->
     with tarfile.open(tmp_path / "source.tar.gz") as archive:
         notice = archive.extractfile("application/DATA-NOTICES.md").read().decode()
         names = set(archive.getnames())
-    assert "application/src/vocal_analyzer/perception/artifacts/pvqd_voice_quality_v3.json" in names
+    assert "application/src/vocal_analyzer/perception/artifacts/pvqd_voice_quality_v4.json" in names
     assert attributions(notice) == [PVQD_ATTRIBUTION, LIBRISPEECH_ATTRIBUTION]
 
 

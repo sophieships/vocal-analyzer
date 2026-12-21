@@ -11,14 +11,22 @@ import { chartLegend, type LegendSample } from '../components/chart-legend';
 import { sectionHeader } from '../components/section-header';
 import { segmented } from '../components/segmented';
 import { methodBreaks, trendChart, type TrendPoint } from '../components/trend-chart';
-import { CHANNEL_DISPLAY, SIMILARITY_CHANNEL, channelBand } from '../metric-channels';
+import {
+  CHANNEL_DISPLAY,
+  RESONANCE_SCALE_CHANNEL,
+  SIMILARITY_CHANNEL,
+  channelBand,
+} from '../metric-channels';
+import { speechDetails } from '../speech-details';
+import { earCalibration } from '../practice/ear-calibration';
 import { phoneLayout } from '../phone-layout';
 import { icon } from '../components/icons';
 import * as M from './trend-math';
+import { transferNotes } from './transfer';
 import * as F from '../recordings-format';
 import * as SL from '../settings-logic';
 import { el } from '../shared/dom-helpers';
-import { compareArg } from '../studio/compare-logic';
+import { captureMismatches, compareArg, setupWarning } from '../studio/compare-logic';
 import type { Contracts } from '../application/contracts';
 
 type Session = Contracts['SessionList']['items'][number];
@@ -58,18 +66,27 @@ export function trendDomain(
 }
 
 /** The trend section, or null before there is any recording or practice take. */
-export function trendSection(input: TrendInput): HTMLElement | null {
+export function trendSection(input: TrendInput) {
   if (!input.sessions.length && !input.practiceRecords.length) return null;
   const similarityPoints = M.similaritySeries(input.similarity);
   const offerSimilarity = similarityPoints.length >= 2;
+  const offerResonanceScale = input.sessions.some((s) => {
+    const value = s.headlines?.resonance_scale;
+    return value != null && isFinite(value);
+  });
   const channel =
     input.field === SIMILARITY_CHANNEL.key && offerSimilarity
       ? SIMILARITY_CHANNEL
-      : (CHANNEL_DISPLAY[input.field] ?? CHANNEL_DISPLAY.f0);
+      : input.field === RESONANCE_SCALE_CHANNEL.key && offerResonanceScale
+        ? RESONANCE_SCALE_CHANNEL
+        : (CHANNEL_DISPLAY[input.field] ?? CHANNEL_DISPLAY.f0);
   const similarity = channel.key === SIMILARITY_CHANNEL.key;
+  const resonanceScale = channel.key === RESONANCE_SCALE_CHANNEL.key;
   const metric = similarity
     ? 'similarity'
-    : (channel.target as 'pitch' | 'resonance' | 'expressiveness');
+    : resonanceScale
+      ? 'resonance'
+      : (channel.target as 'pitch' | 'resonance' | 'expressiveness');
   const noun = channel.label.toLowerCase();
   const days = input.range === 'all' ? null : Number(input.range);
   const inRange = <T extends M.TrendPoint>(points: T[]) =>
@@ -85,16 +102,52 @@ export function trendSection(input: TrendInput): HTMLElement | null {
             : [{ t: s.timestamp, v: value, method: s.method_versions?.[channel.key], id: s.id }];
         })
         .sort((a, b) => Date.parse(a.t) - Date.parse(b.t));
-  const recordings = inRange(everyRecording);
+  const sessions = new Map(input.sessions.map((s) => [s.id, s]));
+  const segment: NonNullable<Session['audio_info']>[] = [];
+  let previous: Session['audio_info'];
+  // The first visible recording can differ from a setup or method just outside the range.
+  let boundary = -Infinity;
+  const history = everyRecording.map((point, index) => {
+    const session = sessions.get(point.id);
+    const capture = session?.audio_info;
+    const lowConfidence = channel.key === 'f0' && session?.pitch_confidence === 'low';
+    // Check past untagged uploads for known changes. Otherwise only the adjacent
+    // pair decides whether to join the dots.
+    const different =
+      capture && segment.find((earlier) => captureMismatches(earlier, capture).length);
+    const warning = index ? setupWarning(different ?? previous, capture) : null;
+    if (different) segment.length = 0;
+    if (capture) segment.push(capture);
+    previous = capture;
+    if (
+      warning?.kind === 'changed' ||
+      (index > 0 && point.method !== everyRecording[index - 1].method)
+    )
+      boundary = Date.parse(point.t);
+    return { ...point, setup: warning?.kind, reason: warning?.reason, lowConfidence };
+  });
+  const recordings = inRange(history);
+  const transitions = recordings.filter((p) => p.setup === 'changed');
+  const unknown = recordings.some((p) => p.setup === 'unknown');
+  const uncertain = recordings.some((p) => p.lowConfidence);
+  const selected = recordings.flatMap((p) => sessions.get(p.id) ?? []);
   const practice = inRange(M.practiceSeries(M.clusterPractice(input.practiceRecords), channel.key));
-  const rawBand = similarity ? null : channelBand(channel, input.targets);
+  const rawBand = similarity || resonanceScale ? null : channelBand(channel, input.targets);
   const band = rawBand ? { low: rawBand[0], high: rawBand[1] } : null;
   const cm = channel.key === 'formant_dispersion' && input.resonanceUnit === 'vtl_cm';
-  const format = (v: number) => (cm ? (SL.vtlCm(v) ?? 0).toFixed(1) : v.toFixed(channel.digits));
+  const format = (v: number) =>
+    resonanceScale
+      ? v.toFixed(2) + '×'
+      : cm
+        ? (SL.vtlCm(v) ?? 0).toFixed(1)
+        : v.toFixed(channel.digits);
   const unit = cm ? 'cm' : channel.unit;
 
   const header = sectionHeader({
-    title: 'How your ' + noun + ' has moved',
+    title:
+      channel.key === 'f0' || channel.key === 'formant_dispersion' || transitions.length || unknown
+        ? channel.label + ' over time'
+        : 'How your ' + noun + ' has moved',
     id: 'progress-trend-title',
     controls: [
       segmented({
@@ -103,12 +156,38 @@ export function trendSection(input: TrendInput): HTMLElement | null {
         onChange: input.onField,
         options: Object.values(CHANNEL_DISPLAY)
           .map((c) => ({ value: c.key, label: c.label }))
+          .concat(
+            offerResonanceScale
+              ? [{ value: RESONANCE_SCALE_CHANNEL.key, label: RESONANCE_SCALE_CHANNEL.label }]
+              : []
+          )
           .concat(offerSimilarity ? [{ value: SIMILARITY_CHANNEL.key, label: 'Similarity' }] : []),
       }),
       segmented({ label: 'Range', value: input.range, onChange: input.onRange, options: RANGES }),
     ],
   });
 
+  const summaries: string[] = [];
+  if (channel.key === 'f0') {
+    const since = days == null ? boundary : Math.max(input.now - days * DAY_MS, boundary);
+    const records = input.practiceRecords.filter((r) => Date.parse(r.timestamp) >= since);
+    const calibration = earCalibration(records);
+    if (calibration) summaries.push(calibration);
+    summaries.push(...transferNotes(records));
+    const visible = input.sessions.filter((s) => Date.parse(s.timestamp) >= since);
+    const pitch = visible.find((s) => s.pitch_iqr_hz != null);
+    const sibilants = visible.find((s) => s.sibilant_cog_hz != null);
+    for (const reading of new Set([pitch, sibilants])) {
+      if (!reading) continue;
+      const details = speechDetails(
+        reading === pitch ? reading.pitch_iqr_hz : null,
+        reading === sibilants ? reading.sibilant_cog_hz : null,
+        reading.sibilant_duration_s
+      );
+      if (details)
+        summaries.push('Saved reading · ' + F.dateLabel(reading.timestamp) + ' · ' + details);
+    }
+  }
   const notes: string[] = [];
   let body: Element;
   const drawn: TrendPoint[] = [...recordings, ...practice];
@@ -158,8 +237,27 @@ export function trendSection(input: TrendInput): HTMLElement | null {
       fill: () => phoneLayout?.matches === false,
     });
   }
-  if (everyRecording.length === 1 && !similarity)
+  if (everyRecording.length === 1 && !similarity && !uncertain)
     notes.push('Your trend starts with your next recording.');
+  const last = transitions.at(-1);
+  if (last) {
+    notes.push(
+      'Recording setup changed ' +
+        (transitions.length > 1 ? 'most recently ' : '') +
+        'on ' +
+        F.dateLabel(last.t) +
+        '. ' +
+        last.reason +
+        ' The line breaks at each change because it can affect the readings.'
+    );
+  }
+  if (unknown)
+    notes.push(
+      'Recording setup unknown. The line breaks where we can’t verify that the microphone stayed the same.'
+    );
+  if (uncertain) notes.push('Pitch readings with low confidence appear as separate dots.');
+  const variation = resonanceScale ? M.scaleUncertainty(selected) : null;
+  if (variation) notes.push(variation);
   if (methodBreaks(recordings)) {
     notes.push(
       channel.label +
@@ -174,24 +272,24 @@ export function trendSection(input: TrendInput): HTMLElement | null {
     notes.push('Practice takes show on the pitch view only.');
   }
   if (similarity) notes.push(similarityNote(input.similarity));
+  if (resonanceScale) {
+    notes.push(
+      'The training average is 1.00×. Resonance scale has no band. ' +
+        'Recordings under 3 s voiced, below 16 kHz, or on a single vowel withhold this reading.'
+    );
+  }
 
   const legend: Array<{ sample: LegendSample; label: string }> = [
     { sample: 'line', label: 'Recordings' },
     { sample: 'dashed', label: 'Practice' },
   ];
   if (band) legend.push({ sample: 'lane', label: 'Your band' });
-  const recordIds = new Map(input.sessions.map((s) => [s.id, s.record_id]));
-  const pair = M.compareEligible(
-    recordings
-      .filter((p) => p.id)
-      .map((p) => ({ id: p.id, timestamp: p.t, record_id: recordIds.get(p.id) })),
-    input.practiceRecords
-  );
+  const pair = M.compareEligible(selected, input.practiceRecords);
   const footer = [
     recordings.length && practice.length ? chartLegend(metric, legend) : null,
     pair ? compareLink(pair.aId, pair.bId, recordings) : null,
   ].filter((node) => node !== null);
-  return el('section', {
+  const chart = el('section', {
     class: 'va-trend',
     attrs: { 'data-block': 'progress_chart', 'aria-labelledby': 'progress-trend-title' },
     children: [
@@ -201,6 +299,7 @@ export function trendSection(input: TrendInput): HTMLElement | null {
       footer.length ? el('div', { class: 'va-trend__footer', children: footer }) : null,
     ],
   });
+  return { chart, summaries };
 }
 
 function toDomain(range: { lo: number; hi: number }): Domain {

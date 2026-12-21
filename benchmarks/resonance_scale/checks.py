@@ -37,6 +37,19 @@ from benchmarks.resonance_scale.checks_report import (
     render_markdown,
     summarize,
 )
+from benchmarks.resonance_scale.reference import (
+    F_HI_HZ,
+    HOP_S,
+    MAX_HARMONICS,
+    MAX_SHIFT,
+    MIN_FRAMES,
+    HarmonicFrames,
+    estimate_shift,
+    fit_resonance_scale,
+    frame_costs,
+    packaged_templates,
+    voiced_harmonic_frames,
+)
 from benchmarks.transfer import hash_file
 from benchmarks.validation.world_resynth import (
     require_pyworld,
@@ -48,20 +61,7 @@ from vocal_analyzer.engine.analyzer import AnalysisConfig
 from vocal_analyzer.engine.audio import preprocess_audio
 from vocal_analyzer.engine.pitch import extract_pitch_frame_track, summarize_pitch_frame_track
 from vocal_analyzer.engine.quality import estimate_snr_db
-from vocal_analyzer.engine.resonance_scale import (
-    F_HI_HZ,
-    HOP_S,
-    MAX_HARMONICS,
-    MAX_SHIFT,
-    MIN_FRAMES,
-    HarmonicFrames,
-    estimate_shift,
-    fit_resonance_scale,
-    frame_costs,
-    measure_resonance_scale,
-    packaged_templates,
-    voiced_harmonic_frames,
-)
+from vocal_analyzer.engine.resonance_scale import measure_resonance_scale
 from vocal_analyzer.models.resonance_scale import ResonanceScaleResult
 
 CHECKS_DIR = CACHE_DIR / "resonance_scale" / "checks-v4"

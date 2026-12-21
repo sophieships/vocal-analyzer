@@ -2,6 +2,7 @@
  * Practice records in the browser store: one settings row per record, keyed by id, so two tabs
  * saving different takes never rewrite each other's rows.
  */
+import { isBlob } from '../application/analysis-report-payload';
 import { ApplicationError, validate } from '../application/contracts';
 import { canonicalDefinition } from '../application/targets';
 import type { Contracts } from '../application/contracts';
@@ -32,7 +33,10 @@ function sameTake(
  * A record stores no analysis id: its analysis is the newest one made for it, found through the
  * `record_id` indexes of the jobs and sessions stores. Returns the analysis id per record id.
  */
-async function analysesByRecord(tx: StoreTransaction): Promise<Map<string, string>> {
+async function analysesByRecord(
+  tx: StoreTransaction,
+  onlyId?: string
+): Promise<Map<string, string>> {
   // Newest recording first, then newest analysis (`ran`), since a rerun keeps its take's timestamp.
   const newest = new Map<string, { id: string; at: string; ran: string }>();
   const note = (recordId: unknown, id: string, at: string, ran: string) => {
@@ -44,7 +48,11 @@ async function analysesByRecord(tx: StoreTransaction): Promise<Map<string, strin
     )
       newest.set(String(recordId), { id, at, ran });
   };
-  for (const row of await request(tx.objectStore('jobs').index('record_id').getAll()))
+  const [jobs, sessions] = await Promise.all([
+    request(tx.objectStore('jobs').index('record_id').getAll(onlyId)),
+    request(tx.objectStore('sessions').index('record_id').getAll(onlyId)),
+  ]);
+  for (const row of jobs)
     if (row)
       note(
         row.job.input?.record_id,
@@ -52,13 +60,13 @@ async function analysesByRecord(tx: StoreTransaction): Promise<Map<string, strin
         row.job.created_at ?? '',
         row.job.created_at ?? ''
       );
-  for (const row of await request(tx.objectStore('sessions').index('record_id').getAll()))
+  for (const row of sessions)
     if (row)
       note(
         row.recordId,
         row.session.id,
         row.session.timestamp,
-        row.session.result?.analysis.timestamp ?? ''
+        (isBlob(row.session.result) ? row.analyzedAt : row.session.result?.analysis.timestamp) ?? ''
       );
   return new Map([...newest].map(([recordId, { id }]) => [recordId, id]));
 }
@@ -91,22 +99,27 @@ export async function createPracticeRecord(
     ['settings', 'jobs', 'sessions', 'practice_tombstones'],
     'readwrite',
     async (tx) => {
-      if (await request(tx.objectStore('practice_tombstones').get(record.id)))
+      const settings = tx.objectStore('settings');
+      const [deleted, existing, analyses] = await Promise.all([
+        request(tx.objectStore('practice_tombstones').get(record.id)),
+        request(settings.get(key)),
+        analysesByRecord(tx, record.id),
+      ]);
+      if (deleted)
         throw new ApplicationError(
           'practice_record_deleted',
           'This practice record was deleted.',
           409
         );
-      const settings = tx.objectStore('settings');
-      const existing = await request(settings.get(key));
+      const session_id = analyses.get(record.id) ?? null;
       if (existing) {
         // A retry of a lost save carries the same take; a different take under the same id would vanish.
         const stored = normalizePracticeRecord(existing);
         if (!sameTake(stored, record)) throw conflict(record.id);
-        return { ...stored, session_id: (await analysesByRecord(tx)).get(record.id) ?? null };
+        return { ...stored, session_id };
       }
       await request(settings.add({ ...record, session_id: null }, key));
-      return { ...record, session_id: (await analysesByRecord(tx)).get(record.id) ?? null };
+      return { ...record, session_id };
     }
   );
   store.changed({ kind: 'settings', id: key });

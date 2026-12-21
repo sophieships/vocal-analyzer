@@ -28,7 +28,7 @@ def test_realtime_websocket_streams_fixture_pcm_to_packets() -> None:
     fixture = sine_wave(
         frequency_hz=180.0,
         sample_rate_hz=16_000,
-        duration_s=0.100,
+        duration_s=0.200,
     )
     config = RealtimeConfig(
         sample_rate_hz=fixture.sample_rate_hz,
@@ -52,7 +52,7 @@ def test_realtime_websocket_streams_fixture_pcm_to_packets() -> None:
 
         websocket.send_bytes(fixture.samples.astype("<f4").tobytes())
         packets: list[RealtimePacket] = []
-        while len(packets) < 5:
+        while len(packets) < 10:
             message = websocket.receive_json()
             assert message["type"] == "packet_batch"
             packets.extend(RealtimePacket.from_dict(p) for p in message["packets"])
@@ -350,7 +350,8 @@ def test_interrupted_start_ack_releases_both_capture_slots(tmp_path, monkeypatch
     asyncio.run(exercise())
 
 
-def test_stalled_interrupted_and_close_sends_preserve_held_audio(analysis_store, monkeypatch):
+@pytest.mark.parametrize("stalled", ["interrupted", "stopped"])
+def test_stalled_finalization_sends_preserve_held_audio(analysis_store, monkeypatch, stalled):
     class FailingAnalyzer:
         def accept_samples(self, *args, **kwargs):
             raise RuntimeError("preview failed")
@@ -374,7 +375,7 @@ def test_stalled_interrupted_and_close_sends_preserve_held_audio(analysis_store,
         if message["type"] == "websocket.send":
             payload = json.loads(message["text"])
             sent.append(payload)
-            if payload["type"] == "interrupted":
+            if payload["type"] == stalled:
                 await asyncio.Future()
 
     async def exercise():
@@ -388,7 +389,10 @@ def test_stalled_interrupted_and_close_sends_preserve_held_audio(analysis_store,
         )
 
     asyncio.run(exercise())
-    assert [message["type"] for message in sent] == ["started", "interrupted", "stopped", "close"]
+    expected = ["started", "interrupted", "stopped"]
+    if stalled == "interrupted":
+        expected.append("close")
+    assert [message["type"] for message in sent] == expected
     job = analysis_store.get(sent[2]["job_id"])
     assert job.status == "held"
     with wave.open(str(analysis_store.resolve_audio_path(job.id, job.audio_path))) as audio:

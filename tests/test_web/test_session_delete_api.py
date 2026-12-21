@@ -6,10 +6,11 @@ import asyncio
 import sqlite3
 import threading
 from collections.abc import Callable
-from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from unittest.mock import patch
 
 import pytest
+from fastapi.testclient import TestClient
 from httpx import ASGITransport, AsyncClient
 
 from tests.helpers.web_api import (
@@ -20,6 +21,7 @@ from tests.helpers.web_api import (
 )
 from vocal_analyzer.storage import deleted_jobs
 from vocal_analyzer.web import analysis_runtime, sessions_api
+from vocal_analyzer.web.app import create_app
 
 
 def test_delete_session_removes_record_and_files(client, tmp_path):
@@ -44,24 +46,16 @@ def test_delete_session_not_found(client):
     assert resp.status_code == 404
 
 
-def test_sqlite_writer_reservation_does_not_block_health(client, analysis_store, monkeypatch):
+def test_slow_session_lookup_does_not_block_health(client, analysis_store, monkeypatch):
     _seed_job("held", status="held")
-    reserved, deleting, release, released = (threading.Event() for _ in range(4))
-    delete = analysis_store.delete_if_status
+    entered, release, released = (threading.Event() for _ in range(3))
+    load = sessions_api.job_records.load_job_record
 
-    def reserve_writer():
-        conn = sqlite3.connect(analysis_store.db_path)
-        try:
-            conn.execute("BEGIN IMMEDIATE")
-            reserved.set()
-            release.wait(timeout=3)
-        finally:
-            conn.close()
-            released.set()
-
-    def delete_while_reserved(*args, **kwargs):
-        deleting.set()
-        return delete(*args, **kwargs)
+    def slow_load(*args, **kwargs):
+        entered.set()
+        release.wait(timeout=3)
+        released.set()
+        return load(*args, **kwargs)
 
     async def exercise():
         async with AsyncClient(
@@ -69,7 +63,7 @@ def test_sqlite_writer_reservation_does_not_block_health(client, analysis_store,
         ) as http:
             pending = asyncio.create_task(http.delete("/api/v1/sessions/held"))
             try:
-                assert await asyncio.to_thread(deleting.wait, 1)
+                assert await asyncio.to_thread(entered.wait, 1)
                 health = await asyncio.wait_for(http.get("/api/v1/health"), timeout=0.5)
                 assert health.json()["status"] == "ok"
                 assert not released.is_set()
@@ -79,13 +73,52 @@ def test_sqlite_writer_reservation_does_not_block_health(client, analysis_store,
                 response = await pending
             assert response.status_code == 204
 
-    monkeypatch.setattr(analysis_store, "delete_if_status", delete_while_reserved)
-    with ThreadPoolExecutor(max_workers=1) as executor:
-        writer = executor.submit(reserve_writer)
-        assert reserved.wait(timeout=1)
-        asyncio.run(exercise())
-        writer.result()
+    monkeypatch.setattr(sessions_api.job_records, "load_job_record", slow_load)
+    asyncio.run(exercise())
     assert analysis_store.get("held") is None
+
+
+def test_deleting_a_reference_clears_every_link_to_it_across_goals(client):
+    for session in ("one", "two"):
+        _seed_job(session, status="done")
+    route = "/api/v1/preferences"
+    first = {"feminine_reference": "one", "androgynous_reference": "one"}
+    assert client.patch(route, json={"reference_recordings": first}).status_code == 200
+    replacement = {"feminine_reference": "two", "custom_tracking_only": "one"}
+    changed = client.patch(route, json={"reference_recordings": replacement})
+    assert changed.json()["reference_recordings"] == {
+        "androgynous_reference": "one",
+        "custom_tracking_only": "one",
+        "feminine_reference": "two",
+    }
+    assert client.delete("/api/v1/sessions/one").status_code == 204
+    assert client.get(route).json()["reference_recordings"] == {"feminine_reference": "two"}
+    client.patch(route, json={"reference_recordings": {"feminine_reference": None}})
+    assert client.get(route).json()["reference_recordings"] == {}
+
+
+def test_startup_retries_a_failed_reference_clear_only_for_confirmed_deletes(client):
+    store = analysis_runtime._get_job_store()
+    route = "/api/v1/preferences"
+    links = {
+        "custom_tracking_only": "deleted",
+        "feminine_reference": "kept",
+        "androgynous_reference": "missing",
+    }
+    for session in links.values():
+        _seed_job(session, status="done")
+    assert client.patch(route, json={"reference_recordings": links}).status_code == 200
+    store.delete("missing", remember=False)
+    with patch("vocal_analyzer.web.preferences_patch.save_preferences", side_effect=OSError):
+        assert client.delete("/api/v1/sessions/deleted").status_code == 204
+
+    assert store.get("deleted") is None
+    assert client.get(route).json()["reference_recordings"] == links
+    with TestClient(create_app(job_store=store)) as restarted:
+        assert restarted.get(route).json()["reference_recordings"] == {
+            "feminine_reference": "kept",
+            "androgynous_reference": "missing",
+        }
 
 
 def test_delete_session_wraps_corrupt_result(client):
@@ -107,10 +140,12 @@ def test_delete_session_retains_row_when_the_database_write_fails(
     sessions = _session_items(client)
     assert len(sessions) == 1
     session_id = sessions[0]["id"]
+    link = {"feminine_reference": session_id}
+    client.patch("/api/v1/preferences", json={"reference_recordings": link})
 
     store = analysis_runtime._get_job_store()
 
-    def failing_delete(job_id: str, status: str, *, remember: bool = False) -> bool:
+    def failing_delete(job_id: str, status: str, *, by_user: bool = False) -> bool:
         raise sqlite3.OperationalError("simulated locked database")
 
     monkeypatch.setattr(store, "delete_if_status", failing_delete)
@@ -124,6 +159,7 @@ def test_delete_session_retains_row_when_the_database_write_fails(
         "temporarily unavailable; the session was retained so you can retry."
     )
     assert [item["id"] for item in _session_items(client)] == [session_id]
+    assert client.get("/api/v1/preferences").json()["reference_recordings"] == link
 
 
 def test_delete_session_accepts_a_held_take(client):

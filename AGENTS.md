@@ -23,7 +23,8 @@ workflow tables, and size limits live in `CONTRIBUTING.md`.
   - `make check-exercise-migration`: checks remaining Python Practice rule callers moving to
     Rust (run by `make fitness` and `make metrics-ratchet`).
 - **Science-only diffs:** When every changed path since `BASE_REF` matches `SCIENCE_PATHS`
-  in `scripts/ci_changes.py`, PR CI skips `web-test` and `frontend`-marked tests, and
+  and none is TypeScript, as checked in `scripts/ci_changes.py`, PR CI skips
+  `web-test` and `frontend`-marked tests, and
   `make static` skips `web-typecheck`. Every node test in `tests/test_web` is marked
   `frontend` unless marked `live_python`; mark node tests that check `web/app` against live
   Python output as `live_python` so science-only diffs still run them.
@@ -59,6 +60,10 @@ workflow tables, and size limits live in `CONTRIBUTING.md`.
   `.repo-gates.toml` (audited daily into "CI over budget"). Lower budgets with
   `repo-gates ci-audit --workflow ci.yml --update` (no label needed); raising a budget
   requires `ratchet-loosen`.
+- **Approved browser releases:** When the maintainer has approved the exact main commit,
+  preview, production promotion and GitHub publication, run `make browser-release-publish`
+  once with the inputs in `docs/deploy/browser-site.md`. Keep the stages in one job and
+  report its final status. Use the separate preview command for preview-only approval.
 - **Manual workflow checks:** Run a workflow outside PR CI manually on your PR branch at
   most twice per change—never on `main`, never for publish/deploy/storage workflows, and
   never selecting GitHub-hosted runners. Never commit temporary diagnostic workflows.
@@ -95,8 +100,8 @@ workflow tables, and size limits live in `CONTRIBUTING.md`.
   tract length (cm) is a display unit, never a 0–100 score. F1–F3 spacing, `(F3 − F1) / 2`,
   is a second user-facing number named `"Resonance (F1–F3)"` on every surface that shows it
   (live gauge, timeline, Compare lane, saved-take card), follows the resonance unit setting,
-  and is never shown with a band or score. `summaries/timeline_resonance.py` is the single
-  implementation over stored formant tracks.
+  and is never shown with a band or score. `rust/crates/vocal-core/src/presentation/timeline.rs`
+  is the single implementation over stored formant tracks.
 - **Classification visibility:** Web payloads carry classification and reference ranges, but
   no web surface draws them until the help sheet does. The CLI applies `show_classification`
   to its own output.

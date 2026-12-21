@@ -189,7 +189,7 @@ test.describe('on a touch phone', () => {
     await expect(card).not.toHaveAttribute('data-editing', '');
     await expect(row.locator('.va-trow__word.is-changed')).toHaveText(['Steele,']);
     await expect(card.getByRole('button', { name: 'Edit', exact: true })).toBeVisible();
-    // The pair at the end of the page keeps All measurements alone while the header offers Re-analyze.
+    // The transcript header owns Re-analyze while an edit is pending.
     await expect(card.getByRole('button', { name: 'Re-analyze with your words' })).toBeVisible();
     const end = page.locator('#studio-end');
     await expect(end.getByRole('button', { name: 'All measurements' })).toBeVisible();

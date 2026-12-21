@@ -24,9 +24,15 @@ Each analysis gives the browser one report: the `AnalysisResult`, the timeline, 
 transcript when there is one, and the presentation and provenance fields built from them.
 
 **Stores.** Scalar settings (`goal_profile`, `show_classification`, Whisper) live in
-`config.toml`; structured preferences (`target_overrides`, per-surface `layout`, `display`)
-live in `preferences.json` behind GET/PATCH `/api/v1/preferences`. `web/ui_catalog.py`
-validates layouts and feeds `catalog.json`. `web/practice_records.py` stores practice records,
+`config.toml`. Structured preferences live in `preferences.json` behind GET/PATCH
+`/api/v1/preferences`. They include `target_overrides`, per-surface `layout`, `display`
+and `reference_recordings`. The last maps goal profile keys to saved recording IDs.
+Patching a key replaces that goal's reference. Setting it to `null` clears the link.
+Re-analysis moves every link to the replacement session. Deleting a recording clears
+its links. Restore and undo keep links only to recordings available afterward.
+
+`web/ui_catalog.py` validates layouts and feeds `catalog.json`.
+`web/practice_records.py` stores practice records
 and the tombstones of deleted ones, in `practice.db`. `web/docs_registry.py` maps metric keys to user-guide pages; tests reject missing
 keys.
 
@@ -47,12 +53,13 @@ The UI calls one `ApplicationOperations` interface (`web/app/application/`), cho
 time by `VITE_APPLICATION_MODE`:
 
 - `http` (default): the FastAPI routers above.
-- `browser`: analysis in a Web Worker (`web/app/worker/`) on Pyodide with the pinned
-  Parselmouth build; sessions, recordings and preferences in IndexedDB and OPFS
-  (`web/app/storage/`); a service worker serves the hash-verified runtime package offline
-  (`web/app/packages/`). Speaker similarity in `web/app/inference/` is wired through
-  `web/app/application/browser-bootstrap.ts` and the acoustic worker. The release
-  publishes the pinned speaker model package and the user installs it under Settings;
-  until then the browser reports `model_not_installed`. Transcription there is unconnected; the browser reports no
-  transcription backend. Releases are assembled by `web/deploy/` ([the Pages release
+- `browser`: analysis in a Web Worker (`web/app/worker/`) on the bundled Rust
+  `vocal-core` WebAssembly module (`web/app/wasm/`); sessions, recordings, journal
+  checkpoints and preferences in IndexedDB and OPFS (`web/app/storage/`); a service
+  worker serves the app shell offline (`web/app/packages/`). Speaker similarity in
+  `web/app/inference/` is wired through `web/app/application/browser-bootstrap.ts` and
+  the acoustic worker. The release publishes the pinned speaker model package and the
+  user installs it under Settings; until then the browser reports `model_not_installed`.
+  Transcription there is unconnected; the browser reports no transcription backend.
+  Releases are assembled by `web/deploy/` ([the Pages release
   guide](../deploy/browser-pages-release.md)).

@@ -93,12 +93,10 @@ async def realtime_websocket(websocket: WebSocket) -> None:
     # server picks none of the offered subprotocols) and never the credential
     # subprotocol; nothing is allocated or read until the check below passes.
     try:
-        await asyncio.wait_for(
-            websocket.accept(
+        async with asyncio.timeout(REALTIME_WRITE_TIMEOUT_S):
+            await websocket.accept(
                 subprotocol="vocal-realtime" if "vocal-realtime" in protocols else None
-            ),
-            timeout=REALTIME_WRITE_TIMEOUT_S,
-        )
+            )
     except WEBSOCKET_WRITE_ERRORS:
         return
     secret = getattr(websocket.app.state, "shared_secret", None)

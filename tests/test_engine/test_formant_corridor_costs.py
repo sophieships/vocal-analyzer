@@ -98,7 +98,7 @@ def test_corridor_prefers_honest_nan_sibling_over_out_of_band_track():
     """A whole track above the ceiling loses to a sibling with a NaN frame."""
 
     class _Sound:
-        def to_formant_burg(self, **kwargs):
+        def fit(self, **kwargs):
             ceiling = kwargs["maximum_formant"]
 
             class _Formant(_NarrowBandFormant):
@@ -229,3 +229,6 @@ def test_corridor_rejects_the_spaa_male_u_lost_f2_winner(monkeypatch: pytest.Mon
     assert _SPAA_MALE_U_TABLE[5250][1][1] < 1000.0
     # 6500 Hz (coarse) was scored and excluded.
     assert selection.plausible == selection.evaluated - 1
+
+
+pytestmark = pytest.mark.usefixtures("fake_burg")

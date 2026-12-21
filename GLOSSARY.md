@@ -12,13 +12,13 @@ _Avoid_: base frequency, tone
 Pitch variability across voiced speech, measured as the standard deviation of voiced F0 in semitones relative to the recording's median F0 (`pitch_expressiveness`).
 
 **Pitch range**:
-The span between the 5th and 95th percentiles of voiced F0 in Hz (`pitch_range`, method version 2). `pitch.min` and `pitch.max` record the lowest and highest voiced frames.
+The span between the 5th and 95th percentiles of voiced F0 in Hz (`pitch_range`, method version 3). `pitch.min` and `pitch.max` record the lowest and highest voiced frames.
 
 **Formants (F1–F4)**:
-Resonant frequencies of the vocal tract, ordered from lowest to highest frequency in Hz. Extracted by Burg LPC via Parselmouth (Praat).
+Resonant frequencies of the vocal tract, ordered from lowest to highest frequency in Hz. Extracted by Rust Burg LPC.
 
 **Formant dispersion (D4)**:
-The mean spacing between adjacent formants F1 through F4: `((F2 − F1) + (F3 − F2) + (F4 − F3)) / 3 = (F4 − F1) / 3`, in Hz (`formant_dispersion`). Canonical default metric for resonance across headlines, history, benchmarks, and Compare.
+The spacing between adjacent formants, in Hz (`formant_dispersion`): the least-squares slope of formant frequency against formant number. It is fitted to the whole-recording medians of F1–F4 and needs at least three of them. Canonical default metric for resonance across headlines, history, benchmarks, and Compare.
 
 **Apparent tract length (VTL)**:
 The resonance display in centimeters derived from formant spacing via an idealized uniform-tube model (`35000 / (2 × D4)` cm, `vtl_cm`). A display unit for resonance, never a 0–100 score. Bands shown in centimeters apply the same conversion.
@@ -27,16 +27,16 @@ The resonance display in centimeters derived from formant spacing via an idealiz
 Mean spacing across the first three formants, `(F3 − F1) / 2` in Hz (`resonance_f1_f3`), displayed on the live gauge, timeline, Compare lane, and saved-take card. Follows the resonance unit setting and is never shown with a band or score.
 
 **Whole-recording formants**:
-Medians of F1–F4 and D4 across all voiced frames of a recording. The continuity baseline for history, benchmarks, and comparisons.
+Medians of F1–F4 across all voiced frames of a recording, and the D4 computed from those medians. The continuity baseline for history, benchmarks, and comparisons.
 
 **Per-vowel formants**:
 Formant medians grouped by detected or aligned vowel nuclei and weighted by track stability. Additive to whole-recording formants and never a replacement for them.
 
 **Formant-ceiling corridor**:
-The search range of Praat maximum-formant ceilings evaluated to select the most stable formant tracks for a recording (`--corridor on` in benchmarks; enabled by default in the app).
+The search range of Burg maximum-formant ceilings evaluated to select the most stable formant tracks for a recording (`--corridor on` in benchmarks; enabled by default in the app).
 
 **CPPS (smoothed cepstral peak prominence)**:
-Prominence of the fundamental cepstral peak above a regression trend line, in dB (`cpps_db`), using Praat's `Get CPPS`. Higher values indicate stronger periodicity and clearer voicing.
+Prominence of the fundamental cepstral peak above a regression trend line, in dB (`cpps_db`), using the Rust cepstral estimator. Higher values indicate stronger periodicity and clearer voicing.
 
 **HNR (harmonics-to-noise ratio)**:
 Ratio of periodic harmonic energy to aperiodic noise energy in voiced speech, in dB (`hnr_db`).
@@ -46,6 +46,9 @@ Amplitude differences between the first harmonic and either the second harmonic 
 
 **Spectral tilt / LTAS**:
 Slope and band-energy balance of the long-term average spectrum (alpha ratio, Hammarberg index, spectral slope). Descriptive timbre cues sensitive to recording microphone and room acoustics.
+
+**Capture conditions**:
+The recording setup and channel characteristics that can influence a reading. Effective bandwidth estimates the upper limit of the recorded speech spectrum. Level stability describes the spread of voiced frame levels in dB.
 
 **Sibilant spectral moments**:
 First four moments of the voiceless sibilant spectrum (/s/, /ʃ/): center of gravity (`sibilant_cog`, Hz), spread, skewness, and kurtosis.
@@ -57,7 +60,7 @@ Cycle-to-cycle perturbation of fundamental period (local jitter, %) and glottal 
 Classification of a metric's validation support in `summaries/evidence_tiers.py` (`externally anchored`, `externally validated perception`, `continuity-tested`, `descriptive only`, or `experimental`). Distinct from per-recording `metric_evidence` confidence.
 
 **MDC95 (minimal detectable change, 95%)**:
-The difference `1.96 × √2 × SEM` exceeded by two recordings of an unchanged voice 5% of the time (`benchmarks/NO_CHANGE.md`). Compare uses the 3.7 s and 48 s MDC95 values as interim floors below which pitch and resonance differences are labeled **steady**.
+The difference `1.96 × √2 × SEM` that two measurements of an unchanged voice exceed about 5% of the time under independent, normally distributed errors. The [repeatability study](benchmarks/NO_CHANGE.md#pitch-and-dispersion-decisions) checks that assumption against observed pairs.
 
 ## Practice and application terms
 
@@ -156,6 +159,9 @@ _Avoid_: recording (for something that could be an uploaded file)
 **Recording**:
 Any entry listed in Recordings: an added audio file or a saved Practice take.
 _Avoid_: take, session, entry (in copy)
+
+**Reference recording**:
+A saved recording chosen for a goal. Compare pairs it with the open reading and keeps the recordings in date order.
 
 **Reading**:
 The analyzed metric view displayed on Recordings for a single recording.

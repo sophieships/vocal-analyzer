@@ -97,9 +97,6 @@ def test_extract_segment_formants_uses_none_for_missing_formants():
     class _FakeSound:
         sampling_frequency = 16000
 
-        def to_formant_burg(self, **_kwargs):
-            return _FakeFormant()
-
         def get_total_duration(self) -> float:
             return 1.0
 
@@ -109,6 +106,7 @@ def test_extract_segment_formants_uses_none_for_missing_formants():
         _FakeSound(),
         segments,
         np.array([0.1, 0.15, 0.2]),
+        formant_obj=_FakeFormant(),
         time_step=0.2,
     )
 

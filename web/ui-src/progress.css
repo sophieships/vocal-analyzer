@@ -7,7 +7,7 @@
  * Compare and Practice's recap also draw, and the inline link keep their rules here.
  */
 @layer components {
-  main.va-progress {
+  .va-progress {
     display: grid;
     gap: var(--space-2);
     max-width: var(--content-max);
@@ -85,13 +85,15 @@
 
 @layer utilities {
   @media (min-width: 640px) {
-    main.va-progress {
+    .va-progress {
       display: flex;
       flex-direction: column;
       gap: var(--space-5);
       max-width: none;
-      min-height: calc(100dvh - var(--shell-top));
       padding: var(--space-10) var(--space-8) var(--space-8);
+    }
+    main.va-progress {
+      min-height: calc(100dvh - var(--shell-top));
     }
     main.va-progress > .va-trend {
       display: flex;
@@ -110,18 +112,21 @@
     }
   }
   @media (min-width: 1280px) {
-    main.va-progress {
+    .va-progress {
       padding-inline: var(--space-12);
     }
   }
   @media (min-width: 1600px) {
-    main.va-progress {
+    .va-progress {
       padding-inline: calc(2 * var(--space-8));
     }
   }
   @media (max-width: 639px) {
-    main.va-progress {
+    .va-progress {
       padding: var(--space-4) var(--gutter) var(--space-10);
     }
+  }
+  aside.va-progress {
+    padding-top: 0;
   }
 }

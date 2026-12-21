@@ -164,7 +164,7 @@ export function openSheet(props: SheetProps): { panel: HTMLDialogElement; close(
   const notices = new Map<HTMLElement, MovedNotice>();
   const position =
     props.anchored === false ? null : anchor(panel, props.opener, props.explains ?? props.opener);
-  const fit = () => unanchorIfClipped(panel, position);
+  const fit = () => unanchorIfClipped(panel, position, resize);
   const resize =
     position && typeof window.ResizeObserver === 'function' ? new window.ResizeObserver(fit) : null;
   const observer = new window.MutationObserver(() => {
@@ -273,8 +273,8 @@ export function openSheet(props: SheetProps): { panel: HTMLDialogElement; close(
       previous.notices.delete(node);
       moveNotice(sheet, node, placement);
     }
-  fit();
   resize?.observe(panel);
+  fit();
   if (props.explains && !panel.classList.contains('va-sheet--anchored'))
     keepAbove(panel, props.explains);
   return { panel, close: () => settle(true) };
@@ -333,7 +333,11 @@ function barTop(opener: HTMLElement): number | null {
   return null;
 }
 
-function unanchorIfClipped(panel: HTMLElement, position: AnchorPosition | null) {
+function unanchorIfClipped(
+  panel: HTMLElement,
+  position: AnchorPosition | null,
+  resize: ResizeObserver | null
+) {
   if (!position || !panel.classList.contains('va-sheet--anchored')) return;
   const box = panel.getBoundingClientRect();
   if (box.top >= 0 && box.bottom <= window.innerHeight && panel.scrollHeight <= panel.clientHeight)
@@ -345,6 +349,8 @@ function unanchorIfClipped(panel: HTMLElement, position: AnchorPosition | null) 
     panel.style.setProperty('--sheet-' + side, position[side] + 'px');
     return;
   }
+  // A bottom sheet stays unanchored. Stop observing before its width changes in this callback.
+  resize?.disconnect();
   panel.classList.remove('va-sheet--anchored');
   for (const name of ['--sheet-left', '--sheet-top', '--sheet-bottom'])
     panel.style.removeProperty(name);

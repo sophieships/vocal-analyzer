@@ -115,6 +115,28 @@ class Job:
     speaker_vector_error: dict[str, Any] | None = None
     schema_version: str = SCHEMA_VERSION
 
+    @property
+    def inherited_source(self) -> bool:
+        """Older replacements recorded only a boolean before copying inherited fields."""
+        return (
+            self.input.get("rerun_state") == "inherited"
+            or self.input.get("replaced_source") is True
+        )
+
+    def without_rerun(self) -> Job:
+        """Keep a restored recording independent if its local source no longer matches."""
+        ownership = {
+            "rerun_of",
+            "rerun_sha256",
+            "rerun_state",
+            "replaced_source",
+            "requested_at",
+            "record_id",
+            "transcript_source",
+            "transcript_taken_at",
+        }
+        return replace(self, input={k: v for k, v in self.input.items() if k not in ownership})
+
     @classmethod
     def new(
         cls,
@@ -228,6 +250,7 @@ class SessionHeadline:
     audio_path: str | None
     headlines: dict[str, float]
     duration_seconds: float | None
+    capture: dict[str, Any]
     analysis_method_version: str | dict[str, str] = "1"
     # False for an entry saved without an analysis (its result is null).
     has_analysis: bool = True

@@ -90,3 +90,79 @@ def test_cancelled_backup_request_keeps_lock_until_journal_worker_exits(
     else:
         assert restored is not None and restored.label == "Morning"
         assert restore_journal.read_journal(installed.data).status == "applied"
+
+
+def test_disconnected_export_drains_chunk_reader_before_cleanup(tmp_path, monkeypatch):
+    path = tmp_path / "backup.vab"
+    path.write_bytes(b"archive")
+    release = threading.Event()
+
+    async def exercise():
+        loop = asyncio.get_running_loop()
+        reading, disconnect = asyncio.Event(), asyncio.Event()
+        backup_api.acquire_backup_lock()
+        response = backup_api._StagedFileResponse(
+            path, "backup.vab", backup_api.backup_lock.release
+        )
+        handle = response._handle
+        read = handle.read
+
+        def slow_read(size):
+            loop.call_soon_threadsafe(reading.set)
+            assert release.wait(timeout=3)
+            return read(size)
+
+        monkeypatch.setattr(handle, "read", slow_read)
+
+        async def receive():
+            await disconnect.wait()
+            return {"type": "http.disconnect"}
+
+        async def send(message):
+            pass
+
+        stream = asyncio.create_task(
+            response({"type": "http", "asgi": {"spec_version": "2.3"}}, receive, send)
+        )
+        try:
+            await asyncio.wait_for(reading.wait(), timeout=1)
+            disconnect.set()
+            with pytest.raises(TimeoutError):
+                await asyncio.wait_for(asyncio.shield(stream), timeout=0.1)
+            assert path.exists()
+            assert not handle.closed
+            assert backup_api.backup_lock.locked()
+        finally:
+            release.set()
+            await asyncio.wait_for(stream, timeout=1)
+        assert handle.closed
+        assert not path.exists()
+        assert not backup_api.backup_lock.locked()
+
+    asyncio.run(exercise())
+
+
+def test_export_releases_lock_even_when_unlink_fails(tmp_path, monkeypatch):
+    path = tmp_path / "backup.vab"
+    path.write_bytes(b"archive")
+    backup_api.acquire_backup_lock()
+    response = backup_api._StagedFileResponse(path, "backup.vab", backup_api.backup_lock.release)
+
+    def fail_unlink(path):
+        raise OSError("unlink failed")
+
+    async def receive():
+        await asyncio.Future()
+
+    async def send(message):
+        pass
+
+    monkeypatch.setattr(backup_api, "discard_staged_archive", fail_unlink)
+    try:
+        with pytest.raises(OSError, match="unlink failed"):
+            asyncio.run(response({"type": "http", "asgi": {"spec_version": "2.4"}}, receive, send))
+        assert response._handle.closed
+        assert not backup_api.backup_lock.locked()
+    finally:
+        if backup_api.backup_lock.locked():
+            backup_api.backup_lock.release()

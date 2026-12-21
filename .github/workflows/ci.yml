@@ -47,6 +47,7 @@ jobs:
       pull-requests: read
     outputs:
       full: ${{ steps.filter.outputs.full }}
+      release: ${{ steps.filter.outputs.release }}
       artifacts: ${{ steps.filter.outputs.artifacts }}
       e2e: ${{ steps.filter.outputs.e2e }}
       rust: ${{ steps.filter.outputs.rust }}
@@ -105,10 +106,10 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: "0.13.5"
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "24"
       # uv builds the Rust binding, a dependency of the package, from rust/.
@@ -133,7 +134,7 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: "0.13.5"
       # The docs tests render Markdown and check links without loading the analyzer.
@@ -175,6 +176,12 @@ jobs:
             (matrix.python-version == '3.11' && 'validation-comparators' ||
             matrix.python-version == '3.14' && 'web transcribe neural') || '' }}
 
+      - name: Verify the current site can be copied into the next release
+        id: predecessor
+        if: needs.changes.outputs.release == 'true' && github.event.pull_request.head.repo.full_name == github.repository
+        background: true
+        run: make browser-release-preflight
+
       - name: Install the klattwerk reference group
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && matrix.python-version == '3.11'
         # --inexact keeps the extras that ci-test-setup installed.
@@ -211,6 +218,7 @@ jobs:
         background: true
         if: github.event_name == 'pull_request' || matrix.python-version != '3.11'
         env:
+          VOCAL_REQUIRE_RUST_CORE: ${{ github.event_name == 'pull_request' && needs.changes.outputs.rust == 'true' && '1' || '0' }}
           VOCAL_REQUIRE_GOLDEN: "1"
         run: >
           scripts/ci_heavy.sh uv run pytest
@@ -253,6 +261,8 @@ jobs:
           diff -u docs/api/openapi.json "$RUNNER_TEMP/openapi.json"
 
       # A wait step always runs, so a failing check above cannot hide a failing test.
+      - wait: predecessor
+
       - name: Wait for the tests with coverage
         wait: tests-coverage
 
@@ -306,10 +316,10 @@ jobs:
           echo "VOCAL_ANALYZER_DATA_DIR=$RUNNER_TEMP/vocal-data" >> "$GITHUB_ENV"
           echo "VOCAL_ANALYZER_CONFIG_DIR=$RUNNER_TEMP/vocal-config" >> "$GITHUB_ENV"
       # global-setup builds the browser help pages with `make docs-browser`.
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: "0.13.5"
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "24"
       - run: npm ci
@@ -378,10 +388,10 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: "0.13.5"
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "24"
       - name: Install the pinned Rust toolchain

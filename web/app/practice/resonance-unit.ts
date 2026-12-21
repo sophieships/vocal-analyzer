@@ -1,21 +1,18 @@
 import * as L from '../practice-logic';
 import * as SL from '../settings-logic';
-import type { GaugeDefinition } from './types';
+
+type GaugeFormat = { key: string; unit: string; round?: number };
 
 // Resonance reads out in Hz or as apparent tract length in cm. The gauge axis stays in Hz.
 // The spoken live-region readout uses the visible numeral and unit.
-function isResCm(def: GaugeDefinition, unit: string) {
+function isResCm(def: GaugeFormat, unit: string) {
   return def.key === 'formant_dispersion' && unit === 'vtl_cm';
 }
-export function gaugeUnitLabel(def: GaugeDefinition, unit: string) {
+export function gaugeUnitLabel(def: GaugeFormat, unit: string) {
   return def.key === 'formant_dispersion' ? SL.resonanceUnitLabel(unit) : def.unit;
 }
 /** The gauge's big readout: dispersion Hz rounded to the def's step, or VTL cm to one decimal; "—" without a value. */
-export function gaugeNumeralText(
-  def: GaugeDefinition,
-  value: number | null | undefined,
-  unit: string
-) {
+export function gaugeNumeralText(def: GaugeFormat, value: number | null | undefined, unit: string) {
   if (value == null) return '—';
   if (isResCm(def, unit)) {
     const cm = SL.vtlCm(value);
@@ -23,7 +20,7 @@ export function gaugeNumeralText(
   }
   return String(L.roundStep(value, def.round));
 }
-const DISPERSION = { key: 'formant_dispersion', unit: 'Hz', round: 10 } as GaugeDefinition;
+const DISPERSION = { key: 'formant_dispersion', unit: 'Hz', round: 10 };
 /** A dispersion value as text with its unit: Hz to the nearest 10, or VTL cm to one decimal. */
 export function resonanceText(hz: number, unit: string) {
   return gaugeNumeralText(DISPERSION, hz, unit) + ' ' + gaugeUnitLabel(DISPERSION, unit);

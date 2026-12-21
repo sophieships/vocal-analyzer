@@ -19,34 +19,24 @@ pub fn sum(values: &[f64]) -> f64 {
 
 fn pairwise_sum(values: &[f64]) -> f64 {
     let n = values.len();
-    if n < 8 {
-        let mut total = 0.0;
-        for &value in values {
-            total += value;
-        }
-        total
-    } else if n <= 128 {
-        let mut partial = [0.0; 8];
-        partial.copy_from_slice(&values[..8]);
-        let blocked = n - n % 8;
-        let mut index = 8;
-        while index < blocked {
-            for (lane, sum) in partial.iter_mut().enumerate() {
-                *sum += values[index + lane];
-            }
-            index += 8;
-        }
-        let mut total = ((partial[0] + partial[1]) + (partial[2] + partial[3]))
-            + ((partial[4] + partial[5]) + (partial[6] + partial[7]));
-        for &value in &values[blocked..] {
-            total += value;
-        }
-        total
-    } else {
+    if n > 128 {
         let half = n / 2;
-        let split = half - half % 8;
-        pairwise_sum(&values[..split]) + pairwise_sum(&values[split..])
+        let (left, right) = values.split_at(half - half % 8);
+        return pairwise_sum(left) + pairwise_sum(right);
     }
+    let (blocks, remainder) = values.as_chunks::<8>();
+    let Some((&first, blocks)) = blocks.split_first() else {
+        return values.iter().fold(0.0, |acc, value| acc + value);
+    };
+    let mut partial = first;
+    for block in blocks {
+        for (lane, value) in partial.iter_mut().zip(block) {
+            *lane += value;
+        }
+    }
+    let [a, b, c, d, e, f, g, h] = partial;
+    let total = ((a + b) + (c + d)) + ((e + f) + (g + h));
+    remainder.iter().fold(total, |acc, value| acc + value)
 }
 
 /// `np.mean` of a contiguous float64 array: `sum / n`, NaN for an empty array.
@@ -75,16 +65,18 @@ pub fn median(values: &[f64]) -> f64 {
         return f64::NAN;
     }
     let sorted = sorted(values);
-    let half = sorted.len() / 2;
-    if sorted.len() % 2 == 1 {
-        mean(&sorted[half..=half])
-    } else {
-        mean(&sorted[half - 1..=half])
-    }
+    // Keep the mean even for one value so a median of -0.0 has NumPy's positive sign.
+    let width = if sorted.len().is_multiple_of(2) { 2 } else { 1 };
+    let (_, upper) = sorted.split_at((sorted.len() - width) / 2);
+    let (middle, _) = upper.split_at(width);
+    mean(middle)
 }
 
 /// `np.percentile(values, percents)` with NumPy's default `linear` method, one result per
 /// percent; all NaN when `values` holds a NaN.
+///
+/// # Errors
+/// Rejects an empty sample or a percentile outside the closed interval `[0, 100]`, including NaN.
 pub fn percentile(values: &[f64], percents: &[f64]) -> Result<Vec<f64>, InvalidArgument> {
     if percents
         .iter()
@@ -92,35 +84,32 @@ pub fn percentile(values: &[f64], percents: &[f64]) -> Result<Vec<f64>, InvalidA
     {
         return Err(InvalidArgument("Percentiles must be in the range [0, 100]"));
     }
-    if values.is_empty() {
-        return Err(InvalidArgument(
-            "cannot take a percentile of an empty array",
-        ));
-    }
     if values.iter().any(|value| value.is_nan()) {
         return Ok(vec![f64::NAN; percents.len()]);
     }
     let sorted = sorted(values);
-    let last = sorted.len() - 1;
-    Ok(percents
-        .iter()
-        .map(|percent| {
-            let virtual_index = last as f64 * (percent / 100.0);
-            // `_get_indexes`: an index at or past the last element takes the last element
-            // twice, with the previous index set to -1 before gamma is computed.
-            let (previous, next, previous_index) = if virtual_index >= last as f64 {
-                (last, last, -1.0)
-            } else {
-                let floor = virtual_index.floor();
-                (floor as usize, floor as usize + 1, floor)
-            };
-            lerp(
-                sorted[previous],
-                sorted[next],
-                virtual_index - previous_index,
-            )
-        })
-        .collect())
+    let (&maximum, lower) = sorted.split_last().ok_or(InvalidArgument(
+        "cannot take a percentile of an empty array",
+    ))?;
+    let last = lower.len();
+    let mut result = Vec::with_capacity(percents.len());
+    for &percent in percents {
+        let index = last as f64 * (percent / 100.0);
+        // NumPy uses the last value twice and a previous index of -1 at the
+        // upper endpoint. Keep the interpolation for infinities and signed zero.
+        let (a, b, previous) = if index >= last as f64 {
+            (maximum, maximum, -1.0)
+        } else {
+            let floor = index.floor();
+            let &[a, b] = sorted
+                .get(floor as usize..)
+                .and_then(|tail| tail.first_chunk::<2>())
+                .ok_or(InvalidArgument("invalid percentile interval"))?;
+            (a, b, floor)
+        };
+        result.push(lerp(a, b, index - previous));
+    }
+    Ok(result)
 }
 
 /// NumPy's `_lerp`, which interpolates from the far end when `t >= 0.5`.
@@ -142,6 +131,9 @@ fn sorted(values: &[f64]) -> Vec<f64> {
 /// `np.polyfit(x, y, deg=1)` as `(slope, intercept)`, by the centered closed form of the
 /// least-squares line. NumPy solves the same problem by SVD, so the two agree to the
 /// rounding of a least-squares solve. `x` must hold two distinct values.
+///
+/// # Errors
+/// Rejects unequal lengths and fewer than two pairs.
 pub fn polyfit_linear(x: &[f64], y: &[f64]) -> Result<(f64, f64), InvalidArgument> {
     if x.len() != y.len() {
         return Err(InvalidArgument("expected x and y to have same length"));

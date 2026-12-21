@@ -4,8 +4,8 @@ import numpy as np
 
 from tests.test_engine.formant_helpers import (
     _NarrowBandFormant,
+    _score_formant_track,
 )
-from vocal_analyzer.engine.formant_scoring import _score_formant_track
 
 
 def test_score_formant_track_penalizes_nan_values():
@@ -159,7 +159,6 @@ def test_score_formant_track_returns_zero_for_empty_voiced_times():
 
 def test_score_formant_track_with_partial_nan_values():
     """Partial NaN values accumulate penalty alongside valid-frame roughness cost."""
-    from vocal_analyzer.engine.formant_scoring import FORMANT_TRACK_NAN_PENALTY
 
     class _PartialNanFormant(_NarrowBandFormant):
         def __init__(self):
@@ -173,8 +172,8 @@ def test_score_formant_track_with_partial_nan_values():
 
     times = np.array([0.1, 0.2, 0.3])
     score = _score_formant_track(_PartialNanFormant(), times).roughness
-    assert score >= FORMANT_TRACK_NAN_PENALTY
-    assert score < 2 * FORMANT_TRACK_NAN_PENALTY
+    assert score >= 4.0
+    assert score < 8.0
 
 
 def test_score_formant_track_takes_bandwidth_median_over_defined_frames():

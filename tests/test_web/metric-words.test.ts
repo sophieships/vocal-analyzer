@@ -1,8 +1,7 @@
-// The words of the headline and the deltas (metric-words.ts), on the demo profile:
-// 165-255 Hz, 1175-1300 Hz and 3.0-6.0 ST.
 import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
 import test from 'node:test';
-import { deltaWords, headline, type MetricRead } from '../../web/app/metric-words';
+import { headline, type MetricRead } from '../../web/app/metric-words';
 
 const PITCH = { low: 165, high: 255 };
 const RESONANCE = { low: 1175, high: 1300 };
@@ -23,68 +22,44 @@ const under = (distance: number) => ({ state: 'out', side: 'under', distance }) 
 const near = (distance: number, side: 'under' | 'over') =>
   ({ state: 'near', side, distance }) as const;
 
-test('single-sentence pitch reads steady below the noise floor and toward above it', () => {
-  const band = { low: 200, high: 270 };
-  assert.deepEqual(deltaWords(read('pitch', 152, 150, band, under(48)), 2, 3.7), {
-    kind: 'steady',
-    text: 'steady since last time',
-  });
-  assert.deepEqual(deltaWords(read('pitch', 180, 150, band, under(20)), 30, 3.7), {
-    kind: 'toward',
-    text: '30 Hz toward your band since last time',
-  });
-  assert.deepEqual(deltaWords(read('pitch', 166, 164, PITCH, inside), 2, 3.7), {
-    kind: 'steady',
-    text: 'steady since last time',
-  });
-});
-
-test('the same pitch and dispersion changes clear the floors on longer recordings', () => {
-  const pitch = read('pitch', 160, 150, PITCH, under(5));
-  const resonance = read('resonance', 1000, 1100, RESONANCE, under(175));
-  assert.equal(deltaWords(pitch, 10, 3.7)?.text, 'steady since last time');
-  assert.equal(deltaWords(pitch, 10, 48)?.text, '10 Hz toward your band since last time');
-  assert.equal(deltaWords(resonance, 100, 3.7)?.text, 'steady since last time');
-  assert.equal(
-    deltaWords(resonance, 100, 48)?.text,
-    '100 Hz further from your band since last time'
-  );
-
-  const resonanceCm = read('resonance', 17.5, 15.9, { low: 13.5, high: 14.9 }, null, 'cm');
-  assert.equal(
-    deltaWords(resonanceCm, 100, 48)?.text,
-    '1.6 cm further from your band since last time'
-  );
-});
-
-test('above the floor the delta compares distances to the band', () => {
-  assert.deepEqual(deltaWords(read('pitch', 180, 150, PITCH, inside), 30, 3.7), {
-    kind: 'inside',
-    text: 'moved inside since last time',
-  });
-  // Moving within the band changes no distance.
-  assert.deepEqual(deltaWords(read('pitch', 230, 180, PITCH, inside), 50, 3.7), {
-    kind: 'steady',
-    text: 'steady since last time',
-  });
-  // Crossing from under the band to over it by the same distance is no nearer.
-  assert.deepEqual(deltaWords(read('pitch', 265, 155, PITCH, under(10)), 110, 3.7), {
-    kind: 'steady',
-    text: 'steady since last time',
-  });
-});
-
-test('without a band the delta is the plain change, and without two values there is none', () => {
-  assert.deepEqual(deltaWords(read('pitch', 223, 212, null, null), 11, 48), {
-    kind: 'plain',
-    text: '11 Hz higher than last time',
-  });
-  assert.deepEqual(deltaWords(read('resonance', 1129, 1129.4, null, null), 0.4, 48), {
-    kind: 'steady',
-    text: 'steady since last time',
-  });
-  assert.equal(deltaWords(read('pitch', 223, null, PITCH, inside), 0, 48), null);
-  assert.equal(deltaWords(read('pitch', null, 212, PITCH, null), 0, 48), null);
+test('Compare shows the earlier pitch and resonance with their date at every duration', async (t) => {
+  const { JSDOM } = createRequire(new URL('../web_golden/package.json', import.meta.url))('jsdom');
+  const { window } = new JSDOM('<body></body>', { url: 'http://localhost/' });
+  window.HTMLCanvasElement.prototype.getContext = () => null;
+  window.HTMLMediaElement.prototype.pause = () => {};
+  Object.assign(globalThis, { window, document: window.document, Audio: window.Audio });
+  t.after(() => window.close());
+  const { compare } = await import('../../web/app/studio/compare');
+  const audio_info = { sample_rate: 16000, setup_fingerprint: 'a'.repeat(32) };
+  const a = {
+    id: 'a',
+    dateLabel: 'Oct 9',
+    audio_info,
+    headlines: { f0: 130, formant_dispersion: 980 },
+  };
+  const b = {
+    id: 'b',
+    dateLabel: 'Oct 18',
+    audio_info,
+    durationSeconds: 60,
+    headlines: { f0: 170, formant_dispersion: 1230 },
+  };
+  for (const durationSeconds of [3.69, 3.71, 47.99, 48.01]) {
+    const section = compare.render({ a: { ...a, durationSeconds }, b });
+    const rows = [...section.querySelectorAll('.va-compare__row')];
+    assert.deepEqual(
+      rows.map((row) => [
+        row.querySelector('.bs-value')?.textContent,
+        row.querySelector(':scope > .va-caption')?.textContent,
+      ]),
+      [
+        ['170 Hz', 'Oct 9, 130 Hz'],
+        ['1230 Hz', 'Oct 9, 980 Hz'],
+      ]
+    );
+    assert.doesNotMatch(section.textContent!, /higher than|lower than|steady since/);
+    compare.clear();
+  }
 });
 
 test('the headline names every banded metric and groups those with the same phrase', () => {

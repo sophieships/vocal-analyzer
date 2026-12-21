@@ -14,11 +14,7 @@ import numpy as np
 import parselmouth
 from scipy.stats import bootstrap
 
-from vocal_analyzer.engine.alignment import parse_mfa_textgrid_words
-from vocal_analyzer.engine.audio import load_audio, preprocess_audio
-from vocal_analyzer.engine.pitch import extract_pitch
-from vocal_analyzer.engine.sibilant_stage import extract_sibilant_moments_phone_gated
-from vocal_analyzer.engine.sibilants import (
+from benchmarks.sibilants import (
     FRAME_DURATION_S,
     HOP_DURATION_S,
     MOMENT_BAND_HIGH_HZ,
@@ -28,6 +24,10 @@ from vocal_analyzer.engine.sibilants import (
     sibilant_frame_frequency_view,
     sibilant_spectral_moments,
 )
+from vocal_analyzer.engine.alignment import parse_mfa_textgrid_words
+from vocal_analyzer.engine.audio import load_audio, preprocess_audio
+from vocal_analyzer.engine.pitch import extract_pitch
+from vocal_analyzer.engine.sibilant_stage import extract_sibilant_moments_phone_gated
 from vocal_analyzer.models.timeline import PhoneSegment
 
 SOURCE_RATE_HZ = 44_100

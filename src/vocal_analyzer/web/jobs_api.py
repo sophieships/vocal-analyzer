@@ -52,6 +52,7 @@ from vocal_analyzer.web.errors import (
 )
 from vocal_analyzer.web.events import JobEvent, JobEventStream
 from vocal_analyzer.web.realtime_start import take_label
+from vocal_analyzer.web.rerun_completion import restored_retry
 from vocal_analyzer.web.thread_work import finish_on_cancel
 
 jobs_router = APIRouter()
@@ -70,12 +71,29 @@ def _analysis_settings_form(
     backend: str | None = Form(default=None),
     goal_profile: str | None = Form(default=None),
     sibilant_method: str | None = Form(default=None),
+    passage_id: str | None = Form(default=None),
+    passage_text: str | None = Form(default=None),
     alignment_backend: str | None = Form(default=None),
     alignment_language: str | None = Form(default=None),
     speaker_similarity_method: str | None = Form(default=None),
     speaker_reference: str | None = Form(default=None),
+    setup_fingerprint: str | None = Form(default=None),
 ) -> AnalysisSettings:
-    """Validate the shared multipart analysis settings for uploads and reruns."""
+    """FastAPI dependency: the dashboard sidebar form, declared once.
+
+    Both multipart analyze routes (``POST /jobs`` and
+    ``POST /sessions/{id}/jobs``) accept the same optional sidebar
+    fields; this dependency is their single declaration, so the two
+    routes cannot drift.
+
+    The values come straight off the HTML form as raw strings;
+    AnalysisSettings' ``mode="before"`` field validators coerce them
+    (e.g. "true" -> bool, the model/backend aliases -> whisper_*
+    fields). ``model_validate`` is the type-clean entry point for that
+    loosely-typed input. Invalid values become the structured
+    ``CODE_VALIDATION_FAILED`` envelope without leaking pydantic
+    internals into the wire format.
+    """
     raw: dict[str, object | None] = {
         "pitch_floor": pitch_floor,
         "pitch_ceiling": pitch_ceiling,
@@ -88,10 +106,13 @@ def _analysis_settings_form(
         "backend": backend,
         "goal_profile": goal_profile,
         "sibilant_method": sibilant_method,
+        "passage_text": passage_text,
+        "passage_id": passage_id,
         "alignment_backend": alignment_backend,
         "alignment_language": alignment_language,
         "speaker_similarity_method": speaker_similarity_method,
         "speaker_reference": speaker_reference,
+        "setup_fingerprint": setup_fingerprint,
     }
     try:
         return AnalysisSettings.model_validate(raw)
@@ -270,8 +291,18 @@ def _get_job_response(job_id: str) -> JSONResponse:
         "speaker_vector_error": job.speaker_vector_error,
     }
     if job.status == "done":
-        # Keep the result under one key to avoid field collisions and preserve
-        # the profile and settings used for this analysis.
+        # The result blob rides under a single "result" key. It was previously
+        # ALSO merged into the top level (payload.update(job.result)), doubling a
+        # multi-MB response and letting result keys shadow envelope fields
+        # (status/error/label). Frontend consumers read data.result, so the merge
+        # is dropped: the envelope always wins and the blob is sent once.
+        #
+        # Intentional: this serves the AT-ANALYSIS-TIME payload verbatim
+        # (metrics, evidence_status, and summary as computed when the job ran).
+        # Unlike GET /sessions/{id}, in-flight job views are NOT rebuilt through
+        # the live profile — they show the just-produced result of THIS run, so
+        # a later preference change must not retro-edit it here. Saved
+        # sessions get the read-time refresh (results_view._result_with_live_metrics).
         payload["result"] = job.result
     return JSONResponse(payload)
 
@@ -308,7 +339,8 @@ async def job_events(job_id: str) -> Response:
 
             while True:
                 try:
-                    event = await asyncio.wait_for(subscriber.get(), timeout=15)
+                    async with asyncio.timeout(15):
+                        event = await subscriber.get()
                 except TimeoutError:
                     latest = await asyncio.to_thread(store.get, job_id)
                     terminal = _terminal_job_event(job_id, latest)
@@ -372,21 +404,16 @@ def get_audio(job_id: str) -> Response:
     return audio_response(job, audio_path)
 
 
-# Statuses this endpoint may submit for analysis: a held realtime take (the
-# Save decision) or an errored analysis the user asks to retry. Both
-# have a finalized WAV and stored settings and no worker touching the job, so
-# the flip to ``queued`` is safe. Everything else (queued/analyzing/done) is
-# already past this gate.
 _SUBMITTABLE_STATUSES: frozenset[str] = frozenset({"held", "error"})
 
-#: Keys a job's ``input`` carries beside its analysis settings: the practice
-#: record a take belongs to, and for a rerun the original session, its input
-#: hash and whether it analyses Whisper's words or the edited ones, which a
-#: retried rerun keeps (ADR 0004), and when it took the edited words.
+#: Practice and rerun ownership travel separately from analysis settings (ADR 0004).
 JOB_CONTEXT_KEYS: frozenset[str] = frozenset(
     {
         "record_id",
         "rerun_of",
+        "rerun_sha256",
+        "rerun_state",
+        "replaced_source",
         "input_sha256",
         "transcript_source",
         "transcript_taken_at",
@@ -450,6 +477,10 @@ def analyze_held_job(job_id: str) -> JSONResponse:
 
     require_audio_suffix(audio_path)
 
+    edit_source = job.input.get("rerun_of")
+    if "rerun_sha256" in job.input:
+        job, edit_source = restored_retry(analysis_runtime._get_job_store(), job)
+
     try:
         settings = AnalysisSettings(
             **{key: value for key, value in job.input.items() if key not in JOB_CONTEXT_KEYS}
@@ -460,12 +491,12 @@ def analyze_held_job(job_id: str) -> JSONResponse:
                 plan, rerun_of=job.input["rerun_of"], input_sha256=job.input["input_sha256"]
             )
         retried_input = job.input
-        if job.input.get("transcript_source") == "edited":
+        if edit_source and job.input.get("transcript_source") == "edited":
             # The source session keeps its edited transcript until a rerun completes, and
             # the retry takes its words again now.
             plan = replace(
                 plan,
-                edited_transcript=transcript_api.rerun_transcript_edit(job.input["rerun_of"]),
+                edited_transcript=transcript_api.rerun_transcript_edit(edit_source),
             )
             retried_input = {**job.input, "transcript_taken_at": utc_now()}
     except (TypeError, ValueError, ValidationError) as exc:

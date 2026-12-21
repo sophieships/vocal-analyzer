@@ -19,7 +19,6 @@ import asyncio
 import json
 import logging
 import sqlite3
-import threading
 from collections.abc import AsyncIterator, Callable
 from datetime import UTC, datetime
 from pathlib import Path
@@ -31,7 +30,7 @@ from starlette.types import Receive, Scope, Send
 
 from vocal_analyzer import __version__
 from vocal_analyzer.config import load_config
-from vocal_analyzer.models.profiles import get_profile
+from vocal_analyzer.models.profiles import profile_for
 from vocal_analyzer.storage import restore_journal
 from vocal_analyzer.storage.backup_archive import (
     ARCHIVE_BYTES,
@@ -50,6 +49,7 @@ from vocal_analyzer.storage.enrollments import list_enrollments
 from vocal_analyzer.storage.job_rows import Job, JobReadError, JobStatus
 from vocal_analyzer.storage.jobs import JobStore
 from vocal_analyzer.storage.practice_db import PracticeHistoryUnreadableError
+from vocal_analyzer.storage.restore_journal import backup_lock
 from vocal_analyzer.storage.saved_report import read_report
 from vocal_analyzer.storage.session_embeddings import load_session_embedding
 from vocal_analyzer.web import analysis_runtime, transcript_api
@@ -94,8 +94,6 @@ EMBEDDINGS_KEY = "speaker-embeddings"
 REFERENCES_KEY = "speaker-references"
 _PAGE = 200
 _CHUNK = 1024 * 1024
-# Held from the start of an export until its response ends; restore takes it too.
-backup_lock = threading.Lock()
 _UNFINISHED: tuple[JobStatus, ...] = ("held", "queued", "analyzing", "transcribing", "error")
 
 
@@ -123,8 +121,12 @@ def _job_row(
 ) -> dict[str, Any]:
     """An unfinished analysis as the browser keeps it: the job and what a retry analyzes with."""
     settings = {k: v for k, v in job.input.items() if k not in JOB_CONTEXT_KEYS}
-    record_id = job.input.get("record_id")
-    profile = profile_view(get_profile(settings.get("goal_profile") or config["goal_profile"]))
+    job_input: dict[str, Any] = {"settings": settings}
+    if record_id := job.input.get("record_id"):
+        job_input["record_id"] = record_id
+    if job.input.get("rerun_of") and job.input.get("transcript_source") in ("edited", "whisper"):
+        job_input["transcript_source"] = job.input["transcript_source"]
+    profile = profile_view(profile_for(settings.get("goal_profile") or config["goal_profile"]))
     hashes = {k: job.input[k] for k in ("input_sha256", "rerun_of") if k in job.input}
     return {
         "job": {
@@ -137,9 +139,10 @@ def _job_row(
             "timestamp": job.created_at,
             "filename": job.filename,
             "label": job.label,
-            "input": {"settings": settings, **({"record_id": record_id} if record_id else {})},
+            "input": job_input,
             "error": _error(job),
         },
+        **({"requested_at": job.input["requested_at"]} if "requested_at" in job.input else {}),
         "audioId": recording[0],
         "audioType": recording[1],
         "sessionId": job.id,
@@ -311,6 +314,7 @@ class _StagedFileResponse(StreamingResponse):
     a background task does not."""
 
     def __init__(self, path: Path, filename: str, finish: Callable[[], None]) -> None:
+        size = path.stat().st_size
         self._path = path
         self._handle = path.open("rb")
         self._finish = finish
@@ -319,7 +323,7 @@ class _StagedFileResponse(StreamingResponse):
             media_type=BACKUP_MEDIA_TYPE,
             headers={
                 "Content-Disposition": f'attachment; filename="{filename}"',
-                "Content-Length": str(path.stat().st_size),
+                "Content-Length": str(size),
             },
         )
 
@@ -339,6 +343,19 @@ class _StagedFileResponse(StreamingResponse):
                 self._finish()
 
 
+def _prepare_export() -> _StagedFileResponse:
+    path = _export_backup()
+    try:
+        return _StagedFileResponse(
+            path,
+            f"vocal-analyzer-backup-{datetime.now(UTC).date().isoformat()}.vab",
+            backup_lock.release,
+        )
+    except BaseException:
+        discard_staged_archive(path)
+        raise
+
+
 @backup_router.get(
     "/backup",
     response_class=StreamingResponse,
@@ -350,21 +367,15 @@ async def export_backup() -> StreamingResponse:
     installed app and the browser version both restore. Answers 409
     ``backup_busy`` while another export or restore runs."""
     acquire_backup_lock()
-    path: Path | None = None
+    response = None
     try:
-        path = await finish_on_cancel(asyncio.to_thread(_export_backup), discard=safe_unlink)
-        return _StagedFileResponse(
-            path,
-            f"vocal-analyzer-backup-{datetime.now(UTC).date().isoformat()}.vab",
-            backup_lock.release,
+        response = await finish_on_cancel(
+            asyncio.to_thread(_prepare_export), discard=_StagedFileResponse._close_and_discard
         )
-    except BaseException:
-        try:
-            if path is not None:
-                await finish_on_cancel(asyncio.to_thread(discard_staged_archive, path))
-        finally:
+        return response
+    finally:
+        if response is None:
             backup_lock.release()
-        raise
 
 
 def _api_error(code: str, message: str, status: int) -> RaisedApiError:
@@ -437,7 +448,7 @@ async def restore_backup(
                 raise _api_error(CODE_UPLOAD_TOO_LARGE, "A backup is at most 2 GiB.", 413)
             return await finish_on_cancel(asyncio.to_thread(_restore, path, dry_run, duplicates))
         finally:
-            discard_staged_archive(path)
+            await finish_on_cancel(asyncio.to_thread(discard_staged_archive, path))
     finally:
         backup_lock.release()
 

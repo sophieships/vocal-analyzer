@@ -45,20 +45,6 @@ export function storageSummary(
   return used + (PROTECTION[usage.persistence] || PROTECTION['best-effort']) + stray;
 }
 
-/** The runtime's unpacked size, null when it is not downloaded, or 'damaged'; undefined before it is read. */
-export function runtimeSummary(
-  runtime: number | null | 'damaged' | undefined,
-  online: boolean
-): string {
-  const waits = online ? '' : ' Downloads wait for a connection.';
-  if (runtime === undefined) return 'Checking the downloads…';
-  if (runtime === 'damaged')
-    return 'Damaged; it downloads again the next time you analyze.' + waits;
-  if (runtime === null)
-    return 'Not downloaded yet; it downloads the first time you analyze.' + waits;
-  return 'Downloaded, ' + formatBytes(runtime) + ' on this device.';
-}
-
 /** Whether this device holds a key, and whether the server asks for one (null when unknown). */
 export function remoteSummary(keySaved: boolean, required: boolean | null): string {
   if (required === false)
