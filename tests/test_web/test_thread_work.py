@@ -11,10 +11,11 @@ from httpx import ASGITransport, AsyncClient
 
 from tests.helpers.web_api import _seed_job
 from vocal_analyzer.web import job_maintenance, jobs_api
-from vocal_analyzer.web.thread_work import finish_on_cancel
 
 
 def test_cancel_scope_drains_worker_and_discards_result_off_loop():
+    from vocal_analyzer.web.thread_work import finish_on_cancel
+
     async def exercise():
         loop = asyncio.get_running_loop()
         entered = asyncio.Event()

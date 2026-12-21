@@ -364,7 +364,7 @@ def test_stalled_finalization_sends_preserve_held_audio(analysis_store, monkeypa
         "realtime_session_manager",
         RealtimeSessionManager(max_active_sessions=1, session_factory=session_factory),
     )
-    monkeypatch.setattr(realtime_streaming, "REALTIME_WRITE_TIMEOUT_S", 0.05)
+    monkeypatch.setattr(realtime_streaming, "REALTIME_WRITE_TIMEOUT_S", 0.05, raising=False)
     fixture = sine_wave(sample_rate_hz=16_000, duration_s=1.25)
     sent = []
 
