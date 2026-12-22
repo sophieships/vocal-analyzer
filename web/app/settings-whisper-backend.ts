@@ -5,6 +5,7 @@ import { settingRow } from './settings-row';
 
 // The installed app's Transcription group in Analysis defaults: the Whisper backend and model
 // Selects, each with its save status, and the warning about a saved backend that isn't installed.
+// With no backend installed the Selects can do nothing, so a sentence saying so replaces them.
 export function transcriptionGroup(rows: {
   backend: HTMLElement;
   onBackend: (value: string) => void;
@@ -19,42 +20,34 @@ export function transcriptionGroup(rows: {
   });
   const model = select({ label: 'Whisper model', options: [], value: '', onChange: rows.onModel });
   const warning = el('p', { class: 'va-caption', attrs: { hidden: true } });
+  const controls = el('div', {
+    class: 'va-settings__group',
+    children: [
+      settingRow(null, null, backend.root, rows.backend),
+      settingRow(null, null, model.root, rows.model),
+    ],
+  });
   const root = el('div', {
     class: 'va-settings__group',
     attrs: { 'data-native-settings': '', hidden: true },
-    children: [
-      el('h3', { class: 'va-setting__label', text: 'Transcription' }),
-      settingRow(
-        null,
-        'Auto picks the fastest one installed on this computer.',
-        backend.root,
-        rows.backend
-      ),
-      warning,
-      settingRow(null, 'Smaller models are faster and less accurate.', model.root, rows.model),
-    ],
+    children: [el('h3', { class: 'va-setting__label', text: 'Transcription' }), warning, controls],
   });
-  return { root, backend: backend.control, model: model.control, warning };
-}
 
-// The saved Whisper backend is annotated and warned about, never rewritten. When even "auto"
-// is unavailable (backendAvailability fails open, so every known backend is reported
-// missing), nothing on this machine can transcribe, which the warning says instead.
-export function showBackendWarning(
-  warning: HTMLElement,
-  installed: boolean,
-  capabilities: unknown,
-  saved: string
-) {
-  const unavailable = installed && !L.backendAvailability(capabilities, saved).available;
-  warning.hidden = !unavailable;
-  warning.textContent = !unavailable
-    ? ''
-    : !L.backendAvailability(capabilities, 'auto').available
-      ? 'No Whisper backend is installed on this computer, so transcription is unavailable.'
-      : 'Your saved Whisper backend (' +
-        L.whisperOptionLabel(saved) +
-        ") isn't installed on this computer. Install it or pick another.";
+  // The saved Whisper backend is annotated and warned about, never rewritten. "auto" is
+  // unavailable only when every known backend is reported missing (backendAvailability).
+  function showStatus(capabilities: unknown, saved: string) {
+    const none = !L.backendAvailability(capabilities, 'auto').available;
+    controls.hidden = none;
+    warning.hidden = L.backendAvailability(capabilities, saved).available;
+    warning.textContent = warning.hidden
+      ? ''
+      : none
+        ? 'No Whisper backend is installed on this computer.'
+        : 'Your saved Whisper backend (' +
+          L.whisperOptionLabel(saved) +
+          ") isn't installed on this computer. Install it or pick another.";
+  }
+  return { root, backend: backend.control, model: model.control, showStatus };
 }
 
 // Populate the backend <select>, disabling + annotating any option the server

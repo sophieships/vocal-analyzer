@@ -20,7 +20,6 @@ import * as SL from '../settings-logic';
 import { METRICS } from '../settings-metrics';
 import { setControlLocked } from '../shared/control-lock';
 import { el } from '../shared/dom-helpers';
-import { evidence, tooltips } from '../application/catalog.json';
 import { isSample } from '../adapters/sample-recording';
 import type { AnalysisReport, DocsLinks } from '../application/generated';
 import * as F from '../recordings-format';
@@ -54,7 +53,10 @@ export interface ReadingInput {
 }
 
 const HEROES = ['f0', 'formant_dispersion', 'pitch_expressiveness'];
-const HUES: Record<string, 'pitch' | 'resonance'> = { Pitch: 'pitch', Resonance: 'resonance' };
+const HUES: Record<string, 'pitch' | 'resonance'> = {
+  pitch_range: 'pitch',
+  resonance_scale: 'resonance',
+};
 
 /** The recording a session or job names, as its library row does: "Harbour reading", "Oct 15, 0:24". */
 export function recordingOf(data: {
@@ -96,30 +98,20 @@ window.addEventListener('hashchange', syncHeader);
 
 /** The Explain control for `metric`, opening its sheet with the guide's page and this take's conditions.
  *  The sheet keeps the metric's row (a band-scale, or a cell of All measurements) and its value uncovered. */
-export function metricExplain(
-  metric: Metric,
-  docsLinks: DocsLinks,
-  docsKey = metric.key,
-  conditions: string[] = []
-) {
+export function metricExplain(metric: Metric, docsLinks: DocsLinks, conditions: string[] = []) {
   if (!metric.tooltip) return null;
-  const apparentLength = metric.key === 'vtl_cm';
   const banded = METRICS.find((entry) => entry.catalogKey === metric.key);
-  const name = banded?.name ?? (apparentLength ? L.shortLabelOf(metric) : metric.label);
-  const explanation =
-    banded?.explanation ?? (apparentLength ? tooltips.vtl_cm : L.explanationOf(metric));
+  const name = banded?.name ?? metric.label;
   return explainControl({
     metric: banded?.key ?? name,
     onPress: (opener) =>
       openExplainSheet(
         {
-          key: metric.key,
           name,
-          explanation,
-          evidence,
+          explanation: banded?.explanation ?? L.explanationOf(metric),
           conditions,
-          hue: banded?.key ?? HUES[L.familyOf(metric)],
-          readMore: Object.hasOwn(docsLinks, docsKey) ? docsLinks[docsKey] : null,
+          hue: banded?.key ?? HUES[metric.key],
+          readMore: Object.hasOwn(docsLinks, metric.key) ? docsLinks[metric.key] : null,
         },
         opener,
         opener.closest<HTMLElement>('.va-band-scale, .va-measure')
@@ -164,7 +156,7 @@ export function channelScale(
     fallback: { min: channel.min, max: channel.max },
     format: read.unit === 'cm' ? (hz: number) => HL.valueText(SL.vtlCm(hz) ?? 0, 'cm') : undefined,
     explain: metric
-      ? (metricExplain(metric, input.docsLinks, key, L.confidenceConditions(metric, metrics)) ??
+      ? (metricExplain(metric, input.docsLinks, L.confidenceConditions(metric, metrics)) ??
         undefined)
       : undefined,
     lowConfidence: approx,

@@ -170,7 +170,7 @@ erDiagram
 | Formant method | `rust/crates/vocal-core/src/burg.rs`, `engine/formants.py`, `engine/vowel_segments.py`, `models/results.py`, `benchmarks/` | Keep whole-recording baseline; bump method version ([ADR 0013](adr/0013-one-method-version-per-estimator.md)) |
 | Metric interpretation | `models/ranges.py`, `summaries/interpreter.py`, `cli/display.py` | Benchmarks classify with the same ranges |
 | Storage or history | `storage/jobs.py`, `cli/history_cmd.py`, `web/app/storage/`, web API tests | CLI, server, and browser share stored job semantics |
-| Metric display or new metric | `engine/`, `models/results.py`, `models/ranges.py`, `summaries/metric_registry.py`, `src/vocal_analyzer/web/docs_registry.py`, `benchmarks/` | Follow `.claude/skills/metric-change/SKILL.md`; every report metric requires a user-guide link |
+| Metric display or new metric | `engine/`, `models/results.py`, `models/ranges.py`, `summaries/metric_registry.py`, `src/vocal_analyzer/web/docs_registry.py`, `benchmarks/` | Follow `.claude/skills/metric-change/SKILL.md`; every metric All measurements shows requires a user-guide link |
 | Web API or DTOs | `src/vocal_analyzer/web/*_api.py`, `analysis_runtime.py`, `dto/`, `errors.py`, `docs/api/openapi.json` | Run `make openapi`; match both `ApplicationOperations` adapters |
 | Realtime preview | `rust/crates/vocal-core/`, `realtime/`, `src/vocal_analyzer/web/realtime_*.py`, `web/app/worker/live-*.ts`, `docs/api/realtime.md` | Keep packets separate from `AnalysisResult`; verify native/WASM bit identity |
 | Benchmark corpus or tolerances | `benchmarks/manifest_*.py`, `controls.py`, `src/vocal_analyzer/benchmark_reader/tolerances.py`, baselines | Rebless in a dedicated commit ([`BENCHMARKS.md`](../BENCHMARKS.md)) |

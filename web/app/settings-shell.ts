@@ -36,7 +36,6 @@ export function buildSettingsShell(
           class: 'va-settings__title',
           children: [el('h1', { class: 'va-page', text: 'Settings' }), buildChip],
         }),
-        el('p', { class: 'va-body', text: 'Changes save as you make them.' }),
       ],
     })
   );

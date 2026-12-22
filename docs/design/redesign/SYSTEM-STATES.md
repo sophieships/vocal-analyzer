@@ -57,6 +57,6 @@ Practice capture still ends at five minutes. An interrupted analysis can resume 
 
 ## 6. Explain sheet examples
 
-- **Pitch (externally anchored):** Plain explanation, evidence strip (step 1 filled), uncertain-pitch condition when present, **Read more**, and Pitch search range setting link.
-- **Resonance (continuity-tested):** Unit equivalence note (Hz vs. cm), background-noise condition when present, **Show in cm** toggle.
-- **Voice quality, estimated (CAPE-V, externally validated perception / experimental):** Four ratings with ± typical-error spans on 0–100 neutral rails, `"not a gender score, and not a diagnosis"`, and short-recording condition when present.
+- **Pitch:** Plain explanation, uncertain-pitch condition when present, **Read more**, and Pitch search range setting link.
+- **Resonance:** Unit equivalence note (Hz vs. cm), background-noise condition when present, **Show in cm** toggle.
+- **Voice quality, estimated (CAPE-V):** Four ratings with ± typical-error spans on 0–100 neutral rails, `"not a gender score, and not a diagnosis"`, and short-recording condition when present.

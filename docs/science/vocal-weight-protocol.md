@@ -14,8 +14,7 @@ opposite descriptor is lighter or thinner. The primary endpoint is agreement
 with listener majorities for unseen speakers. Only comparisons
 within a speaker and capture setup are in scope.
 
-Follow the [Weight & quality boundary](../user/en/quality.md). Acoustics
-cannot establish strain or technique safety. Collect optional speaker reports
+Acoustics cannot establish strain or technique safety. Collect optional speaker reports
 of effort privately after each take on a separate form with a skip option.
 Keep them outside the acoustic and rating datasets. Never use effort to
 select pairs, train a model, label a response, explain errors or set a

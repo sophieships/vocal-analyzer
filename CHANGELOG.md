@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- The user guide is rewritten at about a fifth of its length, in 18 pages instead of 27.
+  **All measurements** shows 11 measurements, and Settings has half the text. Every other
+  metric is still saved and appears in the CLI, HTML and Markdown reports.
+
 ## v0.4.0
 
 ### Before upgrading from v0.3.0

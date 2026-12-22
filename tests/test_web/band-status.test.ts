@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { bandStatus, bandStatusText, bandWidthSt, distanceText } from '../../web/app/band-status';
+import { bandStatus, bandStatusText, bandWidthSt } from '../../web/app/band-status';
 
 // Expected boundaries are worked by hand: a Hz band's near zone runs from
 // low / 2^(m/12) to high * 2^(m/12); 2^(1/12) = 1.059463, 2^(1/24) = 1.029302.
@@ -140,10 +140,16 @@ test('low confidence puts "about" before the number and keeps the state', () => 
   assert.equal(bandStatusText(bandStatus('pitch', 200, band, 1)!, 'Hz', true), 'inside your band');
 });
 
-test('distance text rounds Hz to whole numbers and other units to a tenth', () => {
-  assert.equal(distanceText(14.6, 'Hz'), '15 Hz');
-  assert.equal(distanceText(0.34, 'cm'), '0.3 cm');
-  assert.equal(distanceText(0.04, 'ST'), null);
+test('the distance rounds Hz to whole numbers and semitones to a tenth', () => {
+  // 165 - 119.4 = 45.6 Hz; 3 - 2.66 = 0.34 ST, inside the 0.5 ST margin.
+  assert.equal(
+    bandStatusText(bandStatus('pitch', 119.4, { low: 165, high: 255 }, 1)!, 'Hz'),
+    '46 Hz under your band'
+  );
+  assert.equal(
+    bandStatusText(bandStatus('expressiveness', 2.66, { low: 3, high: 6 }, 0.5)!, 'ST'),
+    'near your band, 0.3 ST under'
+  );
 });
 
 test('band width is in semitones for Hz bands and in ST for expressiveness', () => {

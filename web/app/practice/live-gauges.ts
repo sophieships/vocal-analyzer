@@ -3,9 +3,9 @@
  * hidden polite live region that tells a screen reader what a sighted person reads. The gauge's
  * domain comes from the take's bands (updateBand), which stay frozen while a take runs, so the
  * scale holds still for the whole take. Each gauge names its metric with the Explain control; the
- * pitch gauge carries the band line, resonance says why it has no band and carries its evidence tier.
+ * pitch gauge carries the band line, resonance says why it has no band and carries the Experimental chip.
  */
-import { docs_links as docsLinks, evidence, tooltips } from '../application/catalog.json';
+import { docs_links as docsLinks, tooltips } from '../application/catalog.json';
 import { explainControl } from '../components/explain-control';
 import { openExplainSheet } from '../components/explain-sheet';
 import { liveGauge } from '../components/live-gauge';
@@ -38,7 +38,7 @@ function padded(samples: ReadonlyArray<number | null>, slots: number) {
 
 /**
  * The "?" beside the gauge's name. Pitch opens the f0 sheet Settings shows; resonance opens the
- * live F1–F3 estimate's own entry, whose tier is the chip beside the name.
+ * live F1–F3 estimate's own.
  */
 function explain(metric: 'pitch' | 'resonance') {
   const pitch = METRICS.find((m) => m.key === 'pitch')!;
@@ -57,7 +57,6 @@ function explain(metric: 'pitch' | 'resonance') {
         {
           ...content,
           hue: metric,
-          evidence,
           readMore: (docsLinks as Record<string, string>)[content.key] ?? null,
         },
         opener

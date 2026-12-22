@@ -56,11 +56,9 @@ export function renderTimelineSection(section: HTMLElement, timeline: TimelineRe
         onPress: (opener) =>
           openExplainSheet(
             {
-              key: 'timeline',
               name: 'Timeline',
               explanation: EXPLANATION,
               notIs: NOT_IS,
-              evidence: { metrics: [] },
             },
             opener
           ),

@@ -106,8 +106,7 @@ async def get_docs_links() -> JSONResponse:
 
     The installed app fetches this when it starts; a metric explanation
     shows its "Read more" link when the map has that metric's key. The map
-    is small (~30 entries), static per server boot, and
-    safe to cache client-side for a session.
+    is static per server boot and safe to cache client-side for a session.
     """
     return JSONResponse({key: docs_href(key) for key in METRIC_DOCS})
 

@@ -33,8 +33,8 @@ its links. Restore and undo keep links only to recordings available afterward.
 
 `web/ui_catalog.py` validates layouts and feeds `catalog.json`.
 `web/practice_records.py` stores practice records
-and the tombstones of deleted ones, in `practice.db`. `web/docs_registry.py` maps metric keys to user-guide pages; tests reject missing
-keys.
+and the tombstones of deleted ones, in `practice.db`. `web/docs_registry.py` maps metric keys to
+user-guide sections; tests check that every metric All measurements shows has one.
 
 **Request security.** `web/security.py` refuses cross-origin HTTP mutations and, when
 `VOCAL_WEB_SECRET` is set, mutations without it ([api/README.md](../api/README.md#access-key)).

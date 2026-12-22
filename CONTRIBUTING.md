@@ -192,17 +192,18 @@ nothing builds, serves, or tests them. Current UI specifications live in
 [`docs/design/redesign/`](docs/design/redesign/README.md) and
 [`docs/design/design-system.md`](docs/design/design-system.md).
 
-## Add a user-guide page
+## Change the user guide
 
-1. Write the page as Markdown in `docs/user/en/<slug>.md`, with the same front matter
-   (`title`, `slug`, `category`) as the existing pages.
-2. Add the slug to `docs/user/en/_nav.yml`; a test fails if a page is missing from it.
-3. If a metric should link to the page, point its key at `<slug>#<heading-id>` in
-   `src/vocal_analyzer/web/docs_registry.py`. Every metric key needs an entry there.
-4. Run `make docs`. The output, `src/vocal_analyzer/web/docs/en/`, is generated and
+Most changes to the app need no change to the guide. Read [docs/user/STYLE.md](docs/user/STYLE.md)
+first: the guide has a capped word count, and it says what earns a sentence.
+
+1. Edit the page in `docs/user/en/<slug>.md`. A new or removed page also changes
+   `docs/user/en/_nav.yml`.
+2. A measurement with an Explain button points at `<slug>#<heading-id>` in
+   `src/vocal_analyzer/web/docs_registry.py`.
+3. Run `make docs`. The output, `src/vocal_analyzer/web/docs/en/`, is generated and
    gitignored; never edit it.
-
-User-facing wording rules are in `docs/user/STYLE.md`.
+4. If the guide got shorter, commit the edit and run `make metrics-baseline` to lower the cap.
 
 ## Where things live
 
@@ -213,7 +214,7 @@ User-facing wording rules are in `docs/user/STYLE.md`.
 | Terms and recorded decisions | [GLOSSARY.md](GLOSSARY.md) and [docs/adr/](docs/adr/) |
 | HTTP API contract | [docs/api/README.md](docs/api/README.md) and the committed `docs/api/openapi.json` |
 | Evidence for each metric | [docs/validation.md](docs/validation.md) |
-| Full references for sources the code cites | [docs/user/en/sources.md](docs/user/en/sources.md), then [docs/science/references.md](docs/science/references.md) |
+| Full references for sources the code cites | [docs/science/references.md](docs/science/references.md), then [docs/user/en/sources.md](docs/user/en/sources.md) |
 | Benchmark harness and baselines | [BENCHMARKS.md](BENCHMARKS.md) |
 | Design decisions | `docs/design/` |
 | CLI commands and renderers | `src/vocal_analyzer/cli/` |
@@ -235,8 +236,7 @@ User-facing wording rules are in `docs/user/STYLE.md`.
   ready starts the test jobs its changed paths call for. Pull requests merge with a merge commit, never squash
   or rebase.
 - The pull request body says what changed and why, which checks you ran, and, for a
-  change users see, which user-guide page and *What's new* entry you updated. The
-  template asks for these.
+  change users see, any user-guide page you updated. The template asks for these.
 - User-facing wording describes; it never diagnoses or prescribes.
 - Code comments, docstrings, user-visible strings and docs say the reason where the code
   or text is and cite no issue or pull request numbers; those numbers belong in commit

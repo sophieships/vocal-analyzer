@@ -1,47 +1,8 @@
-"""Drift test: every emittable metric key has a docs pointer.
-
-This is the seam that keeps the ``/docs`` site honest against new metrics.
-Adding a metric to ``summaries/metric_registry.py`` without a matching
-``METRIC_DOCS`` entry fails this test, pointing the author at the gap.
-"""
+"""The shape of the user-guide references in ``METRIC_DOCS``."""
 
 from __future__ import annotations
 
-import numpy as np
-import parselmouth
-
-from vocal_analyzer.engine.analyzer import AnalysisConfig, analyze_sound
-from vocal_analyzer.summaries.metric_registry import build_metric_displays
 from vocal_analyzer.web.docs_registry import METRIC_DOCS, docs_href
-
-
-def _analyze_synthetic() -> list[str]:
-    """Return every metric key emitted by one realistic analysis run.
-
-    Uses an in-repo synthetic sine tone instead of a fixture file so the
-    test survives in a minimal checkout. The sine is the 200 Hz fixture
-    used across the rest of the test suite (see ``tests/conftest.py``).
-    """
-    sr = 44100
-    duration = 3.0
-    t = np.linspace(0, duration, int(sr * duration), endpoint=False)
-    samples = np.sin(2 * np.pi * 200 * t)
-    sound = parselmouth.Sound(samples, sampling_frequency=sr)
-    result = analyze_sound(sound, config=AnalysisConfig())
-    displays = build_metric_displays(result)
-    return [m.key for m in displays]
-
-
-def test_every_metric_has_a_docs_pointer() -> None:
-    emitted_keys = _analyze_synthetic()
-    missing = [
-        key for key in emitted_keys if not key.startswith("warning_") and key not in METRIC_DOCS
-    ]
-    assert not missing, (
-        "Metric registry emitted keys with no docs pointer: "
-        f"{sorted(set(missing))}. Add them to "
-        "src/vocal_analyzer/web/docs_registry.py."
-    )
 
 
 def test_docs_registry_has_no_empty_references() -> None:

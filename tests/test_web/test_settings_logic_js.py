@@ -32,8 +32,7 @@ assert.strictEqual(L.bandError('expressiveness', 0.5, 12), null, 'the domain edg
 // narrowBandNote: a valid band under one semitone gets a note; saving stays allowed.
 // 12 * log2(165 / 160) = 0.53 ST; 12 * log2(165 / 155) = 1.08 ST.
 assert.strictEqual(L.narrowBandNote('pitch', 160, 165),
-  'This band is narrower than one semitone, so most takes will read near or outside it.' +
-  ' You can still save it.');
+  'This band is narrower than one semitone, so most takes will read near or outside it.');
 assert.strictEqual(L.narrowBandNote('pitch', 145, 175), null, 'androgynous default is not narrow');
 assert.notStrictEqual(L.narrowBandNote('expressiveness', 3, 3.8), null, '0.8 ST is narrow');
 assert.strictEqual(L.narrowBandNote('expressiveness', 3, 4), null, 'exactly 1 ST is not narrow');

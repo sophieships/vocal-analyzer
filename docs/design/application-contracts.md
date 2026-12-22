@@ -35,8 +35,8 @@ live limit, which `scripts/dump_browser_catalog.py` writes into `catalog.json`
 (`installed_limits`) for the HTTP adapter. Uploads in both builds ask before cutting a
 recording to the limit the refusal reports (`startAnalysisWithinCap`), and the live
 capture (`realtime-client.ts`) ends a take at `liveMaxSeconds` with the same message in
-both builds; each adapter also enforces its own limit. The user guide's comparison table
-(`docs/user/en/index.md`) lists both limits per build.
+both builds; each adapter also enforces its own limit. The user guide
+(`docs/user/en/index.md`) gives both limits for each build.
 
 ## Canonical sources and generation
 

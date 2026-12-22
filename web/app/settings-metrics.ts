@@ -1,9 +1,9 @@
 import { tooltips } from './application/catalog.json';
 
 // The three metrics with a band, as Settings presents them. `key` is the target_overrides and
-// profile key; `catalogKey` is the metric's key in the evidence catalog, the docs links and a
-// session's headlines. `scale` is the fixed scale the band editor draws (SETTINGS.md "Targets"),
-// in the metric's canonical unit. `explanation` is the report's tooltip for the metric.
+// profile key; `catalogKey` is the metric's key in the docs links and a session's headlines.
+// `scale` is the fixed scale the band editor draws (SETTINGS.md "Targets"), in the metric's
+// canonical unit. `explanation` is the report's tooltip for the metric.
 export interface BandMetric {
   key: 'pitch' | 'resonance' | 'expressiveness';
   name: string;

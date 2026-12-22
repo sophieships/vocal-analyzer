@@ -7,6 +7,8 @@ import { settingRow } from './settings-row';
 
 interface ReferenceControls {
   group: HTMLDivElement;
+  enroll: HTMLElement;
+  unavailable: HTMLParagraphElement;
   list: HTMLUListElement;
   form: HTMLFormElement;
   name: HTMLInputElement;
@@ -85,22 +87,18 @@ export function buildReferencesSection(): HTMLElement {
     class: 'va-caption',
     attrs: { id: 'reference-status', role: 'status' },
   });
+  referenceUi.enroll = settingRow('Enroll a reference', null, referenceUi.form);
+  referenceUi.unavailable = el('p', {
+    class: 'va-caption',
+    text: 'Enrolling needs speaker similarity, which is not installed on this computer.',
+  });
   referenceUi.group = el('div', {
     class: 'va-settings__group',
     children: [
       el('h3', { class: 'va-setting__label', text: 'Speaker references' }),
-      el('p', {
-        class: 'va-caption',
-        text:
-          'A reference is a recording of a voice that speaker similarity compares your recordings with. ' +
-          'Enrolling needs the speaker similarity model.',
-      }),
       referenceUi.list,
-      settingRow(
-        'Enroll a reference',
-        'Name it and choose an audio file of the voice.',
-        referenceUi.form
-      ),
+      referenceUi.enroll,
+      referenceUi.unavailable,
       referenceUi.status,
     ],
   });
@@ -108,9 +106,12 @@ export function buildReferencesSection(): HTMLElement {
 }
 
 // Shows the section and reads the list when a control can use a reference; otherwise hides the
-// section and leaves the stored references as they are.
-export function showReferences(shown: boolean) {
+// section and leaves the stored references as they are. Without the speaker similarity package and
+// model, a sentence replaces the form and the enrolled references stay listed.
+export function showReferences(shown: boolean, canEnroll: boolean) {
   referenceUi.group.hidden = !shown;
+  referenceUi.enroll.hidden = !canEnroll;
+  referenceUi.unavailable.hidden = canEnroll;
   if (shown) void refreshReferences();
 }
 
@@ -148,7 +149,6 @@ function renderReferences(references: References) {
         });
       })
   );
-  if (references.length === 0) setReferenceStatus('No references enrolled.');
 }
 
 async function refreshReferences() {

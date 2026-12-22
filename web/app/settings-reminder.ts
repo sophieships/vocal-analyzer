@@ -44,13 +44,12 @@ export function buildReminderSection(): HTMLElement {
     });
     downloadBlob(new Blob([ics], { type: 'text/calendar' }), 'practice-reminder.ics');
     status.textContent =
-      'Open the downloaded file to add the event to your calendar, or import it there. ' +
-      'In Google Calendar on a computer, use Settings, then Import & export.';
+      'Open the downloaded file to add the event to your calendar, or import it there.';
   }
 
   return settingRow(
     'Practice reminder',
-    'Download a calendar event for a time you choose. Your calendar app keeps it; Vocal Analyzer stores nothing about it.',
+    null,
     el('div', {
       class: 'va-setting__stack',
       children: [

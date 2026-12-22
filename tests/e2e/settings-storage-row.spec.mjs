@@ -131,9 +131,7 @@ test('files without a database entry come back on Undo, are deleted when the und
     has: page.getByText('Files without a database entry', { exact: true }),
   });
   await expect(row).toBeVisible();
-  await expect(
-    row.getByText(/^2 stored files have no entry in the browser database\./)
-  ).toBeVisible();
+  await expect(row.getByText(/^2 files, usually recordings/)).toBeVisible();
 
   const bar = page.locator('.va-undo');
   await row.getByRole('button', { name: 'Delete files' }).click();

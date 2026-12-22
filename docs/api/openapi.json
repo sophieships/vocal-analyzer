@@ -4539,7 +4539,7 @@
     },
     "/api/v1/docs-links": {
       "get": {
-        "description": "Return the metric-key \u2192 absolute ``/docs/...`` URL map.\n\nThe installed app fetches this when it starts; a metric explanation\nshows its \"Read more\" link when the map has that metric's key. The map\nis small (~30 entries), static per server boot, and\nsafe to cache client-side for a session.",
+        "description": "Return the metric-key \u2192 absolute ``/docs/...`` URL map.\n\nThe installed app fetches this when it starts; a metric explanation\nshows its \"Read more\" link when the map has that metric's key. The map\nis static per server boot and safe to cache client-side for a session.",
         "operationId": "get_docs_links_api_v1_docs_links_get",
         "responses": {
           "200": {

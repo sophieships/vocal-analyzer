@@ -12,12 +12,12 @@ Keep documentation for facts that code, OpenAPI schemas, type definitions, and t
 | System overview | [`ARCHITECTURE.md`](ARCHITECTURE.md) | Runtime boundaries, packages, data flow, invariants, and change-impact map | Per-endpoint route lists or historical migration logs |
 | Architectural trade-offs | [`adr/`](adr/README.md) | Non-obvious, costly-to-reverse decisions, rejected alternatives, and revisit triggers | Completed refactor checklists, private folder paths, or obvious structural facts |
 | Engineering & scientific specs | [`design/`](design/) & [`science/`](science/) | Estimator math, method versioning, tolerances, job/API contracts, and published citations | Dated amendment chains or private evidence paths |
-| UI specification | [`design/redesign/`](design/redesign/README.md) | Surface-by-surface layout, interaction, copy, and state contracts | Session critique diaries, Figma node IDs, or shipped CSS class names |
+| UI specification | [`design/redesign/`](design/redesign/README.md) | Surface-by-surface layout, interaction, and state contracts | On-screen sentences (the code holds the wording), session critique diaries, Figma node IDs, or shipped CSS class names |
 | HTTP & WebSocket API | [`api/README.md`](api/README.md), [`api/realtime.md`](api/realtime.md), `api/openapi.json` | Error envelope, authentication, upload limits, and live WebSocket frame protocol | Hand-copied schema fields already in `openapi.json` |
 | Validation & evidence | [`validation.md`](validation.md) | Evidence tiers, benchmark anchors, no-change repeatability, and scope boundaries | Repeated disclaimers or unreleased claims |
 | Benchmarks | [`../BENCHMARKS.md`](../BENCHMARKS.md) & `../benchmarks/` | Suite definitions, commands, blessing procedure, and study reports | Raw audio or private-local manifests |
 | Deployment & operations | [`deploy/`](deploy/) | Personal-server install/deploy/backup and Cloudflare Pages release/revocation runbooks | Host-specific secrets or current host state |
-| User guide | [`user/en/`](user/en/) ([`user/STYLE.md`](user/STYLE.md)) | Learner-facing help served at `/docs/` (installed and browser builds) | Repository paths, Python symbols, or developer commands (except `versions: installed` pages) |
+| User guide | [`user/en/`](user/en/) ([`user/STYLE.md`](user/STYLE.md)) | Answers to the questions learners arrive with, served at `/docs/` in both builds; CI caps its total word count | Descriptions of the screen, measurements the app does not show, repository paths, Python symbols, or developer commands (except `versions: installed` pages) |
 | Agent rules | [`../AGENTS.md`](../AGENTS.md) & [`agents/`](agents/) | Gates, invariants, and GitHub tracker/triage conventions | Duplicated setup guides or private session details |
 
 ## Writing standard

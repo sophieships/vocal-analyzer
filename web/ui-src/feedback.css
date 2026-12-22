@@ -1,7 +1,7 @@
 /*
  * Feedback components (DESIGN-COMPONENTS.md §5, SYSTEM-STATES.md; the Design System file,
  * page Feedback): Notice, Undo bar, the bottom sheet with its Confirm, action and Explain
- * sheets, and the Evidence tier. Built by web/app/components/. Error is the only red.
+ * sheets. Built by web/app/components/. Error is the only red.
  */
 @layer components {
   /* — Notice — */
@@ -300,7 +300,7 @@
     }
   }
 
-  /* — Explain sheet and the Evidence tier — */
+  /* — Explain sheet — */
   .va-explain-sheet__dot {
     width: 10px;
     height: 10px;
@@ -328,33 +328,6 @@
     flex-wrap: wrap;
     align-items: center;
     gap: var(--space-3);
-  }
-  .va-evidence {
-    display: grid;
-    gap: var(--space-1-5);
-  }
-  .va-evidence__strip {
-    display: grid;
-    grid-template-columns: repeat(5, 1fr);
-    gap: var(--space-1);
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-  .va-evidence__step {
-    height: 6px;
-    border-radius: var(--radius-pill);
-    background: var(--surface-2);
-  }
-  .va-evidence__step[data-lit] {
-    background: var(--text-1);
-  }
-  .va-evidence__label {
-    font: var(--text-label);
-  }
-  .va-evidence__sentence {
-    color: var(--text-2);
-    font: var(--text-caption);
   }
 }
 

@@ -1,11 +1,10 @@
 // Render tests for the feedback components in web/app/components/: the Notice, the Undo bar,
-// the bottom sheet with its Confirm and Explain sheets, the Evidence tier, and the
-// length-cap Warning notice.
+// the bottom sheet with its Confirm and Explain sheets, and the length-cap Warning notice.
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
 import test from 'node:test';
-import { evidence } from '../../web/app/application/catalog.json';
+
 import { confirmSheet } from '../../web/app/components/confirm-sheet';
 import { openExplainSheet } from '../../web/app/components/explain-sheet';
 import { notice, setNoticeProgress } from '../../web/app/components/notice';
@@ -217,16 +216,14 @@ test('canceling a sheet calls onClose once and returns focus to its opener', () 
   assert.equal(doc.activeElement, from);
 });
 
-test('the explain sheet keeps its order and lights the catalog tier of each metric', () => {
+test('the explain sheet keeps its order and leaves out the sections a metric lacks', () => {
   const read = (key: string) => {
     openExplainSheet(
       {
-        key,
         name: key === 'f0' ? 'Median pitch' : 'CPPS',
         hue: key === 'f0' ? 'pitch' : undefined,
         explanation: 'What it measures.',
         notIs: key === 'f0' ? 'A gender score.' : undefined,
-        evidence,
         conditions: key === 'f0' ? ['Background noise'] : [],
         readMore: key === 'f0' ? '/docs/pitch' : null,
         setting: key === 'f0' ? { label: 'Pitch settings', onPress() {} } : undefined,
@@ -236,11 +233,6 @@ test('the explain sheet keeps its order and lights the catalog tier of each metr
     const sheet = dialog()!;
     const out = {
       order: [...sheet.children].map((child) => child.className || child.tagName.toLowerCase()),
-      lit: [...sheet.querySelectorAll('[data-lit]')].map(
-        (step) => (step as HTMLElement).dataset.tier
-      ),
-      steps: sheet.querySelectorAll('.va-evidence__step').length,
-      evidence: sheet.querySelector('.va-evidence__label')!.textContent,
       links: buttonsOf(sheet).concat(
         [...sheet.querySelectorAll('a')].map((a) => a.getAttribute('aria-label')!)
       ),
@@ -254,27 +246,16 @@ test('the explain sheet keeps its order and lights the catalog tier of each metr
     'va-sheet__title',
     'va-sheet__body',
     'va-explain-sheet__section',
-    'va-evidence',
     'va-explain-sheet__section',
     'va-explain-sheet__links',
   ]);
-  assert.deepEqual(pitch.lit, ['externally anchored']);
-  assert.equal(pitch.steps, 5);
-  assert.equal(pitch.evidence, 'Evidence: Externally anchored');
   assert.deepEqual(pitch.links, [
     'Pitch settings',
     'Read more about Median pitch in the user guide (opens in a new tab)',
   ]);
 
   const cpps = read('cpps_db');
-  assert.deepEqual(cpps.order, [
-    'va-sheet__handle',
-    'va-sheet__title',
-    'va-sheet__body',
-    'va-evidence',
-  ]);
-  assert.deepEqual(cpps.lit, ['continuity-tested']);
-  assert.equal(cpps.evidence, 'Evidence: Continuity-tested');
+  assert.deepEqual(cpps.order, ['va-sheet__handle', 'va-sheet__title', 'va-sheet__body']);
 });
 
 // A metric row (label with its Explain control, then the value under it) laid out at `top` px in a
@@ -305,10 +286,8 @@ function explainedRow(width: number, top: number) {
 
 test('the explain popover opens under or over the row it explains, never on the row', () => {
   const content = {
-    key: 'pitch_expressiveness',
     name: 'Expressiveness',
     explanation: 'What it measures.',
-    evidence,
   };
   const high = explainedRow(1440, 200);
   openExplainSheet(content, high.button, high.row);
@@ -331,10 +310,8 @@ test('the explain popover opens under or over the row it explains, never on the 
 
 test('the bottom sheet scrolls the row it explains above its top edge', () => {
   const content = {
-    key: 'pitch_expressiveness',
     name: 'Expressiveness',
     explanation: 'What it measures.',
-    evidence,
   };
   const phone = explainedRow(390, 700);
   const prototype = dom.window.HTMLElement.prototype;
