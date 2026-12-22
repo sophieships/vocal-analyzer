@@ -162,11 +162,11 @@ dev = [
     "ruff>=0.15.8",
     "uvicorn>=0.34.0",
     "mypy>=2.1.0",
-    "grimp==3.20",
+    "grimp==3.21",
     "import-linter==2.17",
     "vulture==2.16",
-    "schemathesis==4.34.4",
-    "hypothesis==6.170.33",
+    "schemathesis==4.36.1",
+    "hypothesis==6.173.3",
     # Benchmark signal helpers (EGG F0, sensitivity, klattwerk reference) import it; the
     # product never does, and it was only present through the optional extras.
     "scipy>=1.13",
