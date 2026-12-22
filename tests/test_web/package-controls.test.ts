@@ -9,6 +9,7 @@ import type { PackageEnvironment } from '../../web/app/packages/environment';
 import type { ModelManifest } from '../../web/app/packages/manifest';
 import { memoryCacheStorage } from './browser-cache-fixture';
 import { memoryLocks } from './web-locks-fixture';
+import { environment } from './package-installer-fixture';
 
 const { JSDOM } = createRequire(resolve(import.meta.dirname, '../web_golden/package.json'))(
   'jsdom'
@@ -187,10 +188,9 @@ test('a status read that began before a removal and finishes after it does not b
     finishFirstRead = resolve;
   });
   let reads = 0;
-  const installer = {
-    status: async () => (++reads === 1 ? firstRead : null),
-    remove: async () => {},
-  } as unknown as PackageInstaller;
+  const installer = new PackageInstaller(environment());
+  t.mock.method(installer, 'status', async () => (++reads === 1 ? firstRead : null));
+  t.mock.method(installer, 'remove', async () => {});
   const { createPackageControls } = await import('../../web/app/packages/controls');
   const { element: controls } = createPackageControls({
     id: 'runtime-model',
@@ -222,12 +222,11 @@ test('a status read that began before a removal and finishes after it does not b
 test('a failed install says the download failed in plain words and offers Retry', async (t) => {
   const document = page(t);
   controlledPage(t);
-  const installer = {
-    status: async () => null,
-    install: async () => {
-      throw new Error('Package manifest download failed (404)');
-    },
-  } as unknown as PackageInstaller;
+  const installer = new PackageInstaller(environment());
+  t.mock.method(installer, 'status', async () => null);
+  t.mock.method(installer, 'install', async () => {
+    throw new Error('Package manifest download failed (404)');
+  });
   const logged: unknown[][] = [];
   t.mock.method(console, 'error', (...args: unknown[]) => {
     logged.push(args);
@@ -267,12 +266,11 @@ test('an install the browser cannot support names the browsers to use and offers
   t.mock.method(console, 'error', () => {});
   const { createPackageControls } = await import('../../web/app/packages/controls');
   const failWith = async (error: Error) => {
-    const installer = {
-      status: async () => null,
-      install: async () => {
-        throw error;
-      },
-    } as unknown as PackageInstaller;
+    const installer = new PackageInstaller(environment());
+    t.mock.method(installer, 'status', async () => null);
+    t.mock.method(installer, 'install', async () => {
+      throw error;
+    });
     const { element: controls, ready } = createPackageControls({
       id: 'runtime-model',
       manifestUrl: 'https://app.test/runtime/manifest.json',

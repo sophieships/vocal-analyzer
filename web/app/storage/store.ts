@@ -163,6 +163,7 @@ export class BrowserStore implements StoreMembers {
       if (typeof recordId !== 'string' || !recordId) return;
       const id = await request(tx.objectStore('jobs').index('record_id').getKey(recordId));
       if (typeof id === 'string') return id;
+      return undefined;
     };
     // A recovered take can already be stored even when there is no room for a second copy.
     // Check again in the publishing transaction in case another tab saved it meanwhile.
@@ -211,6 +212,7 @@ export class BrowserStore implements StoreMembers {
               job.id
             )
           );
+          return undefined;
         }
       );
     } catch (error) {

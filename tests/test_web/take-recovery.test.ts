@@ -10,6 +10,7 @@ import { saved as savedSession } from './browser-store-fixture';
 import { request, transaction } from '../../web/app/storage/database';
 import { context, failOnTakeError, storage } from './take-context-fixture';
 import { restoreArchive } from '../../web/app/storage/restore';
+import { practiceRecord as storedPracticeRecord } from './practice-record-fixture';
 
 async function interruptedPractice(t: TestContext) {
   const log = await openTakeLog({ indexedDB: new IDBFactory(), locks: null });
@@ -194,7 +195,7 @@ test('expired analysis reuploads with identity and label; failed upload keeps au
         return { items: [], deleted_ids: [] };
       },
       async createPracticeRecord(body) {
-        return { ...body, id: body.record_id, session_id: analysis } as any;
+        return { ...storedPracticeRecord(body.record_id), ...body, session_id: analysis };
       },
       async deleteSession() {},
     }

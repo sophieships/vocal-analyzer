@@ -20,8 +20,6 @@ from vocal_analyzer.storage.jobs import JobStore
 from vocal_analyzer.storage.session_embeddings import load_session_embedding
 from vocal_analyzer.web import analysis_runtime
 
-SIDECAR = "vocal_analyzer.web.session_embedding_sidecar"
-
 
 def test_upload_persists_private_session_embedding(client):
     vector = np.array([0.6, 0.8], dtype=np.float32)
@@ -61,7 +59,10 @@ def test_session_embedding_write_failure_completes_the_job_and_records_it(client
             )
         )
         stack.enter_context(
-            patch(f"{SIDECAR}.save_session_embedding", side_effect=OSError("disk full"))
+            patch(
+                "vocal_analyzer.storage.job_storage.save_session_embedding",
+                side_effect=OSError("disk full"),
+            )
         )
         resp = _upload(client)
 

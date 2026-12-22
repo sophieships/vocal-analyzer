@@ -325,8 +325,24 @@ def test_prepare_formant_analysis_logs_and_reraises_invalid_burg_arguments(
     assert "Burg formant analysis failed at 5250 Hz ceiling." in caplog.text
 
 
-@pytest.mark.parametrize("ceiling_hz", [0.0, -1.0])
-def test_prepared_analysis_rejects_a_non_positive_ceiling(
+@pytest.mark.parametrize(
+    "ceiling_hz", [float("nan"), float("inf"), float("-inf"), 0.0, -1.0, True, False]
+)
+def test_prepare_formant_analysis_rejects_invalid_override(
+    sine_200hz: parselmouth.Sound, ceiling_hz: float, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def unexpected_burg(*args, **kwargs):
+        pytest.fail("Burg ran with an invalid formant ceiling")
+
+    monkeypatch.setattr("vocal_analyzer.engine.formant_analysis.burg", unexpected_burg)
+    with pytest.raises(ValueError, match="max_formant must be positive"):
+        prepare_formant_analysis(sine_200hz, max_formant=ceiling_hz)
+
+
+@pytest.mark.parametrize(
+    "ceiling_hz", [float("nan"), float("inf"), float("-inf"), 0.0, -1.0, True, False]
+)
+def test_prepared_analysis_rejects_an_invalid_ceiling(
     sine_200hz: parselmouth.Sound, ceiling_hz: float
 ):
     formant = prepare_formant_analysis(sine_200hz, max_formant=5500.0).formant

@@ -82,7 +82,8 @@ from vocal_analyzer.web.jobs_api import JOB_CONTEXT_KEYS
 from vocal_analyzer.web.practice_records import load_practice_records
 from vocal_analyzer.web.preferences import load_preferences
 from vocal_analyzer.web.restore_recovery import recover_stopped_restore
-from vocal_analyzer.web.uploads import save_bounded_upload
+from vocal_analyzer.web.thread_work import finish_on_cancel
+from vocal_analyzer.web.uploads import safe_unlink, save_bounded_upload
 
 backup_router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -303,7 +304,7 @@ def acquire_backup_lock() -> None:
 
 
 async def _chunks(handle: IO[bytes]) -> AsyncIterator[bytes]:
-    while chunk := await asyncio.to_thread(handle.read, _CHUNK):
+    while chunk := await finish_on_cancel(asyncio.to_thread(handle.read, _CHUNK)):
         yield chunk
 
 
@@ -313,6 +314,7 @@ class _StagedFileResponse(StreamingResponse):
     a background task does not."""
 
     def __init__(self, path: Path, filename: str, finish: Callable[[], None]) -> None:
+        size = path.stat().st_size
         self._path = path
         self._handle = path.open("rb")
         self._finish = finish
@@ -321,17 +323,37 @@ class _StagedFileResponse(StreamingResponse):
             media_type=BACKUP_MEDIA_TYPE,
             headers={
                 "Content-Disposition": f'attachment; filename="{filename}"',
-                "Content-Length": str(path.stat().st_size),
+                "Content-Length": str(size),
             },
         )
+
+    def _close_and_discard(self) -> None:
+        try:
+            self._handle.close()
+        finally:
+            discard_staged_archive(self._path)
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         try:
             await super().__call__(scope, receive, send)
         finally:
-            self._handle.close()
-            discard_staged_archive(self._path)
-            self._finish()
+            try:
+                await finish_on_cancel(asyncio.to_thread(self._close_and_discard))
+            finally:
+                self._finish()
+
+
+def _prepare_export() -> _StagedFileResponse:
+    path = _export_backup()
+    try:
+        return _StagedFileResponse(
+            path,
+            f"vocal-analyzer-backup-{datetime.now(UTC).date().isoformat()}.vab",
+            backup_lock.release,
+        )
+    except BaseException:
+        discard_staged_archive(path)
+        raise
 
 
 @backup_router.get(
@@ -345,16 +367,15 @@ async def export_backup() -> StreamingResponse:
     installed app and the browser version both restore. Answers 409
     ``backup_busy`` while another export or restore runs."""
     acquire_backup_lock()
+    response = None
     try:
-        path = await asyncio.to_thread(_export_backup)
-        return _StagedFileResponse(
-            path,
-            f"vocal-analyzer-backup-{datetime.now(UTC).date().isoformat()}.vab",
-            backup_lock.release,
+        response = await finish_on_cancel(
+            asyncio.to_thread(_prepare_export), discard=_StagedFileResponse._close_and_discard
         )
-    except BaseException:
-        backup_lock.release()
-        raise
+        return response
+    finally:
+        if response is None:
+            backup_lock.release()
 
 
 def _api_error(code: str, message: str, status: int) -> RaisedApiError:
@@ -392,6 +413,12 @@ def _restore(path: Path, dry_run: bool, duplicates: str) -> dict[str, Any]:
         ) from exc
 
 
+def _prepare_restore() -> Path:
+    staging = staging_directory(analysis_runtime._get_job_store().root)
+    sweep_staging(staging)
+    return new_staged_file(staging)
+
+
 @backup_router.post(
     "/backup/restore",
     response_model=RestoreSummaryView,
@@ -415,15 +442,13 @@ async def restore_backup(
     ``archive_invalid``; either way nothing changes."""
     acquire_backup_lock()
     try:
-        staging = staging_directory(analysis_runtime._get_job_store().root)
-        await asyncio.to_thread(sweep_staging, staging)
-        path = await asyncio.to_thread(new_staged_file, staging)
+        path = await finish_on_cancel(asyncio.to_thread(_prepare_restore), discard=safe_unlink)
         try:
             if await save_bounded_upload(file, path, limit=ARCHIVE_BYTES):
                 raise _api_error(CODE_UPLOAD_TOO_LARGE, "A backup is at most 2 GiB.", 413)
-            return await asyncio.to_thread(_restore, path, dry_run, duplicates)
+            return await finish_on_cancel(asyncio.to_thread(_restore, path, dry_run, duplicates))
         finally:
-            discard_staged_archive(path)
+            await finish_on_cancel(asyncio.to_thread(discard_staged_archive, path))
     finally:
         backup_lock.release()
 
@@ -460,7 +485,7 @@ def _undo() -> dict[str, Any]:
         409: {"model": ApiErrorEnvelope},
     },
 )
-async def undo_restore() -> dict[str, Any]:
+def undo_restore() -> dict[str, Any]:
     """Undo the last restore: remove what it added and put preferences and settings back
     as they were. A preference section or setting changed since the restore is kept, and its
     name from the restore's ``replaced`` is listed in ``kept``.
@@ -468,6 +493,6 @@ async def undo_restore() -> dict[str, Any]:
     ``restore_undo_unavailable`` more than 60 s after the restore, which keeps it."""
     acquire_backup_lock()
     try:
-        return await asyncio.to_thread(_undo)
+        return _undo()
     finally:
         backup_lock.release()

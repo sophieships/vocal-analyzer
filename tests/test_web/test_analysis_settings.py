@@ -90,7 +90,7 @@ def test_formant_ceiling_accepts_burg_limits(ceiling):
 
 
 @pytest.mark.parametrize(
-    "ceiling", [0, 999.5, 16000.5, 1e9, float("inf"), float("-inf"), float("nan")]
+    "ceiling", [0, -1, 999.5, 16000.5, 1e9, float("inf"), float("-inf"), float("nan"), True, False]
 )
 def test_formant_ceiling_must_be_within_burg_limits(ceiling):
     with pytest.raises(ValidationError):

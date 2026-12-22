@@ -8,8 +8,7 @@ import contextlib
 import logging
 from typing import Any, Final
 
-from anyio import BrokenResourceError, ClosedResourceError
-from fastapi import WebSocket, WebSocketDisconnect
+from fastapi import WebSocket
 from starlette.websockets import WebSocketState
 
 from vocal_analyzer.engine.audio import AudioTooShortError, UnusableAudioError
@@ -24,6 +23,12 @@ from vocal_analyzer.web.realtime_connection import (
     RealtimeConnection,
     finish_sender_task,
 )
+from vocal_analyzer.web.realtime_streaming import (
+    WEBSOCKET_WRITE_ERRORS,
+    close_realtime_socket,
+    send_realtime_json,
+)
+from vocal_analyzer.web.thread_work import finish_on_cancel
 
 logger = logging.getLogger(__name__)
 CODE_REALTIME_PROTOCOL = "realtime_protocol_error"
@@ -87,12 +92,11 @@ async def finalize_and_send_stop(
     """
     sender_stop.set()
     if connection is not None:
-        await asyncio.to_thread(connection.session.close, discard=False)
+        await finish_on_cancel(asyncio.to_thread(connection.session.close, discard=False))
     if sender_task is not None:
         await finish_sender_task(sender_task, timeout_s=2.0)
     if connection is None:
-        await websocket.send_json({"type": "stopped"})
-        await websocket.close(code=1000)
+        await _send_stopped_and_close(websocket, {"type": "stopped"})
         return
     try:
         # Flush every queued PCM frame to disk before reading the WAV, so the
@@ -101,13 +105,15 @@ async def finalize_and_send_stop(
         recorder = connection.recorder
         if interrupted_message is not None and recorder.duration_s >= recorder.min_duration_s:
             await _send_interrupted(websocket, interrupted_message)
-        job_id = await asyncio.to_thread(
-            _finalize_and_submit,
-            connection.recorder,
-            connection.settings,
-            hold=connection.hold_final_audio,
-            label=connection.final_label,
-            record_id=connection.record_id,
+        job_id = await finish_on_cancel(
+            asyncio.to_thread(
+                _finalize_and_submit,
+                connection.recorder,
+                connection.settings,
+                hold=connection.hold_final_audio,
+                label=connection.final_label,
+                record_id=connection.record_id,
+            )
         )
         connection.final_audio_submitted = True
     except (AudioTooShortError, UnusableAudioError) as exc:
@@ -155,8 +161,13 @@ async def finalize_and_send_stop(
         message["held"] = True
     if stopped_fields:
         message.update(stopped_fields)
-    await websocket.send_json(message)
-    await websocket.close(code=1000)
+    await _send_stopped_and_close(websocket, message)
+
+
+async def _send_stopped_and_close(websocket: WebSocket, message: dict[str, Any]) -> None:
+    with contextlib.suppress(*WEBSOCKET_WRITE_ERRORS):
+        await send_realtime_json(websocket, message)
+        await close_realtime_socket(websocket, code=1000)
 
 
 async def finalize_after_analysis_failure(
@@ -191,14 +202,13 @@ async def finalize_after_analysis_failure(
 async def _send_interrupted(websocket: WebSocket, message: str) -> None:
     if websocket.application_state != WebSocketState.CONNECTED:
         return
-    with contextlib.suppress(
-        BrokenResourceError, ClosedResourceError, RuntimeError, WebSocketDisconnect
-    ):
-        await websocket.send_json(
+    with contextlib.suppress(*WEBSOCKET_WRITE_ERRORS):
+        await send_realtime_json(
+            websocket,
             {
                 "type": "interrupted",
                 "error": {"code": CODE_REALTIME_AUDIO_INVALID, "message": message},
-            }
+            },
         )
 
 
@@ -235,7 +245,8 @@ async def send_error_and_close(
     if websocket.application_state != WebSocketState.CONNECTED:
         return
     try:
-        await websocket.send_json(
+        await send_realtime_json(
+            websocket,
             {
                 "type": "error",
                 "error": ApiError(
@@ -244,11 +255,8 @@ async def send_error_and_close(
                     status=400,
                     details=details,
                 ).to_payload(),
-            }
+            },
         )
-    except (BrokenResourceError, ClosedResourceError, RuntimeError, WebSocketDisconnect):
+    except WEBSOCKET_WRITE_ERRORS:
         return
-    try:
-        await websocket.close(code=close_code)
-    except (BrokenResourceError, ClosedResourceError, RuntimeError, WebSocketDisconnect):
-        return
+    await close_realtime_socket(websocket, code=close_code)

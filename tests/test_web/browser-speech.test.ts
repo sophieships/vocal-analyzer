@@ -147,8 +147,8 @@ test('a worker error reaches the caller as its failure code', async () => {
     }
     terminate() {}
   }
-  const previous = globalThis.Worker;
-  globalThis.Worker = FailingWorker as unknown as typeof Worker;
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'Worker');
+  Object.defineProperty(globalThis, 'Worker', { configurable: true, value: FailingWorker });
   try {
     const candidate = new BrowserTranscriptionCandidate({
       manifestUrl: 'https://example.com/model/manifest.json',
@@ -174,7 +174,8 @@ test('a worker error reaches the caller as its failure code', async () => {
     assert.equal(failure.code, 'invalid_output');
     assert.equal(releases, 1);
   } finally {
-    globalThis.Worker = previous;
+    if (previous) Object.defineProperty(globalThis, 'Worker', previous);
+    else Reflect.deleteProperty(globalThis, 'Worker');
   }
 });
 
@@ -190,8 +191,8 @@ test('cancelling synchronous worker inference terminates it and releases its pac
       terminated += 1;
     }
   }
-  const previous = globalThis.Worker;
-  globalThis.Worker = FakeWorker as unknown as typeof Worker;
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'Worker');
+  Object.defineProperty(globalThis, 'Worker', { configurable: true, value: FakeWorker });
   try {
     const candidate = new BrowserTranscriptionCandidate({
       manifestUrl: 'https://example.com/model/manifest.json',
@@ -219,6 +220,7 @@ test('cancelling synchronous worker inference terminates it and releases its pac
     assert.equal(releases, 1);
     await assert.rejects(candidate.load(), /disposed/);
   } finally {
-    globalThis.Worker = previous;
+    if (previous) Object.defineProperty(globalThis, 'Worker', previous);
+    else Reflect.deleteProperty(globalThis, 'Worker');
   }
 });

@@ -2,13 +2,18 @@
 
 from __future__ import annotations
 
-import queue
+import asyncio
 import sqlite3
 from datetime import UTC, datetime
 from pathlib import Path
 
+import pytest
+
 from tests.helpers.web_api import _corrupt_job_result, _seed_job
+from vocal_analyzer.storage.job_rows import Job
+from vocal_analyzer.storage.jobs import JobStore
 from vocal_analyzer.web import analysis_runtime, job_maintenance
+from vocal_analyzer.web.analysis_workers import AnalysisResources
 from vocal_analyzer.web.dto.analysis_settings import AnalysisSettings
 
 STALE_AT = 0.0
@@ -86,6 +91,54 @@ def test_watchdog_leaves_a_new_attempt_that_kept_the_scanned_timestamp(client, m
     assert job is not None
     assert job.status == "analyzing"
     assert job.attempt == 2
+
+
+@pytest.mark.parametrize(
+    ("retry", "refresh_timestamp"),
+    [
+        pytest.param(True, True, id="fresh-failed-retry"),
+        pytest.param(True, False, id="attempt-changed"),
+        pytest.param(False, True, id="timestamp-changed"),
+    ],
+)
+def test_retention_sweep_preserves_changed_error_and_audio(
+    tmp_path, monkeypatch, retry, refresh_timestamp
+):
+    store = JobStore(tmp_path)
+    retry_store = JobStore(tmp_path)
+    expired = datetime(2026, 1, 1, tzinfo=UTC)
+    now = datetime(2026, 2, 1, tzinfo=UTC)
+    audio = store.artifact_path("retry", "take.wav")
+    store.create(Job.new(id="retry", audio_path=store.stored_audio_path(audio)))
+    audio.write_bytes(b"recorded audio")
+    assert store.advance("retry", expect=("queued", 0), to="error", updated_at=expired.isoformat())
+
+    original_list = store.list_by_status
+    updated_at = (now if refresh_timestamp else expired).isoformat()
+
+    def scan_then_change(status, **kwargs):
+        rows = original_list(status, **kwargs)
+        if retry:
+            assert retry_store.advance("retry", expect=("error", 1), to="queued", bump_attempt=True)
+            assert retry_store.advance(
+                "retry", expect=("queued", 2), to="error", updated_at=updated_at
+            )
+        else:
+            assert retry_store.update("retry", expected_attempt=1, updated_at=updated_at)
+        return rows
+
+    monkeypatch.setattr(store, "list_by_status", scan_then_change)
+
+    with AnalysisResources(store, executor=None).bind():
+        job_maintenance.prune_errored_jobs(retention_days=14, now=now.timestamp())
+
+    job = store.get("retry")
+    assert job is not None
+    assert (job.status, job.attempt) == ("error", 3 if retry else 1)
+    assert job.updated_at == updated_at
+    assert audio.read_bytes() == b"recorded audio"
+    assert not (audio.parent / ".delete-intent").exists()
+    assert not store.deletion_receipt("retry").exists()
 
 
 def test_a_submitted_job_waits_queued_until_its_worker_ends(client, analysis_executor, monkeypatch):
@@ -238,26 +291,22 @@ def test_watchdog_does_not_overwrite_job_completed_between_scan_and_flip(client,
 
     monkeypatch.setattr(store, "list_active", racing_list_active)
 
-    subscriber = analysis_runtime.job_event_bus().subscribe("racer")
-    try:
-        job_maintenance.watchdog_check(now=now)
-    finally:
-        analysis_runtime.job_event_bus().unsubscribe("racer", subscriber)
+    async def check_for_events():
+        bus = analysis_runtime.job_event_bus()
+        subscriber = bus.subscribe("racer")
+        try:
+            await asyncio.to_thread(job_maintenance.watchdog_check, now=now)
+            # The losing flip stays silent after the worker has completed the job.
+            assert subscriber.empty()
+        finally:
+            bus.unsubscribe("racer", subscriber)
+
+    asyncio.run(check_for_events())
 
     job = store.get("racer")
     assert job is not None
     assert job.status == "done"
     assert job.result == {"ok": True}
-
-    # The losing flip must not emit an error event onto a job the client already
-    # saw resolve to done: the watchdog transition returns None and stays silent.
-    events = []
-    while True:
-        try:
-            events.append(subscriber.get_nowait())
-        except queue.Empty:
-            break
-    assert not any(event.type == "error" for event in events)
 
 
 def test_expire_jobs_throttles_request_triggered_sweeps(client, monkeypatch):

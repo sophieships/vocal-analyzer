@@ -49,6 +49,7 @@ export function analysisJournal(
           return;
         }
         if (row.stage === stage) return row;
+        return undefined;
       });
     },
     async save(stage: string, payload: Checkpoint['payload']): Promise<boolean> {

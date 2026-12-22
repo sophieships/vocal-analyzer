@@ -6,11 +6,14 @@ import { IDBFactory } from 'fake-indexeddb';
 import '../web_golden/worker-url.mjs';
 import { createDeviceOperations, type RuntimeRelease } from '../../web/app/application/device';
 import { recordingFile } from '../../web/app/application/wav';
-import type { DeviceOperations } from '../../web/app/application/device';
 import type { PackageInstaller } from '../../web/app/packages/installer';
 import type { BrowserSpeakerInference } from '../../web/app/inference/speaker';
 import type { TakeRecovery } from '../../web/app/application/take-recovery';
 import { context, storage } from './take-context-fixture';
+
+const recovery: Partial<TakeRecovery> = {
+  save: async () => assert.fail('Unexpected recovery save'),
+};
 
 const requireGolden = createRequire(resolve(import.meta.dirname, '../web_golden/package.json'));
 const { JSDOM } = requireGolden('jsdom');
@@ -91,11 +94,7 @@ test('a take whose record was deleted is offered for Download and Discard only',
   const { interruptedTake, renderTakeRecovery } = await import('../../web/app/take-recovery');
   const take = interruptedTake(
     { id: 'gone', startedAt: null, durationSeconds: 3, label: null, savable: true, deleted: true },
-    {
-      save: async () => {
-        throw new Error('unused');
-      },
-    } as unknown as TakeRecovery
+    recovery as TakeRecovery
   );
   assert.equal(take.save, null);
   assert.equal(
@@ -111,10 +110,7 @@ test('a take whose record was deleted is offered for Download and Discard only',
 
 test('a Save refused because the record was deleted leaves Download and Discard', async () => {
   const { ApplicationError } = await import('../../web/app/application/contracts');
-  const { installDevice } = await import('../../web/app/application/bootstrap');
   const { renderTakeRecovery } = await import('../../web/app/take-recovery');
-  // The analyzer is downloaded, so Save asks nothing.
-  installDevice({ runtimeDownloadSize: async () => 0 } as unknown as DeviceOperations);
   const region = renderTakeRecovery([
     {
       description: 'A live take was recorded but not saved.',
@@ -141,22 +137,7 @@ test('a Save refused because the record was deleted leaves Download and Discard'
 // Saving analyzes the take, so on a device without the analyzer Save and analyze asks first
 // (SYSTEM-STATES.md "Take recovery").
 test('Save and analyze uses the bundled analyzer without a download', async () => {
-  const { installDevice } = await import('../../web/app/application/bootstrap');
   const { renderTakeRecovery } = await import('../../web/app/take-recovery');
-  let installed = false;
-  const downloads: (() => void)[] = [];
-  installDevice({
-    runtimeDownloadSize: async () => (installed ? 0 : 16_000_000),
-    runtimeInstalled: async () => installed,
-    earlierRuntimeStored: async () => false,
-    downloadRuntime: () =>
-      new Promise<void>((done) => {
-        downloads.push(() => {
-          installed = true;
-          done();
-        });
-      }),
-  } as unknown as DeviceOperations);
   let saves = 0;
   const region = renderTakeRecovery([
     {
@@ -179,7 +160,6 @@ test('Save and analyze uses the bundled analyzer without a download', async () =
   save().click();
   await until(() => saves === 1, 'the save starts immediately');
   assert.equal(sheet(), null);
-  assert.equal(downloads.length, 0);
   await until(() => /The take was saved/.test(region.textContent!), 'the row confirms the save');
   assert.equal(saves, 1);
 });
@@ -189,7 +169,7 @@ test('a take started at 00:29 local time reads "12:29 am", as the recording rows
   const startedAt = new Date(new Date().getFullYear(), 9, 11, 0, 29).toISOString();
   const take = interruptedTake(
     { id: 'late', startedAt, durationSeconds: 3, label: null, savable: true, deleted: false },
-    {} as unknown as TakeRecovery
+    recovery as TakeRecovery
   );
   assert.equal(
     take.description,

@@ -2,13 +2,16 @@
 
 from __future__ import annotations
 
+import asyncio
 import sqlite3
+import threading
 from collections.abc import Callable
 from pathlib import Path
 from unittest.mock import patch
 
 import pytest
 from fastapi.testclient import TestClient
+from httpx import ASGITransport, AsyncClient
 
 from tests.helpers.web_api import (
     _corrupt_job_result,
@@ -41,6 +44,38 @@ def test_delete_session_removes_record_and_files(client, tmp_path):
 def test_delete_session_not_found(client):
     resp = client.delete("/api/v1/sessions/nonexistent-id-12345")
     assert resp.status_code == 404
+
+
+def test_slow_session_lookup_does_not_block_health(client, analysis_store, monkeypatch):
+    _seed_job("held", status="held")
+    entered, release, released = (threading.Event() for _ in range(3))
+    load = sessions_api.job_records.load_job_record
+
+    def slow_load(*args, **kwargs):
+        entered.set()
+        release.wait(timeout=3)
+        released.set()
+        return load(*args, **kwargs)
+
+    async def exercise():
+        async with AsyncClient(
+            transport=ASGITransport(app=client.app), base_url=client.base_url
+        ) as http:
+            pending = asyncio.create_task(http.delete("/api/v1/sessions/held"))
+            try:
+                assert await asyncio.to_thread(entered.wait, 1)
+                health = await asyncio.wait_for(http.get("/api/v1/health"), timeout=0.5)
+                assert health.json()["status"] == "ok"
+                assert not released.is_set()
+                assert not pending.done()
+            finally:
+                release.set()
+                response = await pending
+            assert response.status_code == 204
+
+    monkeypatch.setattr(sessions_api.job_records, "load_job_record", slow_load)
+    asyncio.run(exercise())
+    assert analysis_store.get("held") is None
 
 
 def test_deleting_a_reference_clears_every_link_to_it_across_goals(client):
