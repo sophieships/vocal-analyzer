@@ -107,13 +107,15 @@ for (const when of ['claimed', 'failed', 'replaced twice']) {
         ...jobProvenance,
         rerun_of: 'source',
       });
-    await restoreArchive(store, await source.store.exportArchive(), { duplicates: 'skip' });
+    const restored = await restoreArchive(store, await source.store.exportArchive(), {
+      duplicates: 'skip',
+    });
     source.store.close();
     for (const id of ['first', 'second']) {
       await store.submitHeldJob(id);
       const claim = await store.claimJob(id, 'tab');
       assert.ok(claim);
-      if (when === 'claimed') await undoRestore(store);
+      if (when === 'claimed') await undoRestore(store, restored.restore_id!);
       if (when === 'failed') {
         await store.failJob(id, claim.generation, 'tab', {
           code: 'ANALYSIS_FAILED',
@@ -126,7 +128,7 @@ for (const when of ['claimed', 'failed', 'replaced twice']) {
       await claim.release();
       if (when !== 'replaced twice') break;
     }
-    if (when !== 'claimed') await undoRestore(store);
+    if (when !== 'claimed') await undoRestore(store, restored.restore_id!);
     const kept = when === 'replaced twice' ? 'second' : 'source';
     assert.deepEqual(await sessionIds(store), [kept]);
     assert.equal((await store.getSessionRecord(kept)).recordId, 'take');

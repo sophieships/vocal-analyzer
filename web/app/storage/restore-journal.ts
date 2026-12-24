@@ -11,6 +11,8 @@ const RESTORE_UNDO_WINDOW_S = 60;
 /** Version 1 of the journal. A reader refuses any other version (ADR 0003). */
 export interface RestoreJournal {
   version: 1;
+  /** Which restore this is; absent on journals written before undo named one. */
+  restore_id?: string;
   created_at: string;
   /** When the restore's transaction ran; absent on journals written before the undo window. */
   applied_at?: string;

@@ -179,3 +179,6 @@ export async function saved(
   assert.ok(claim);
   assert.equal(await store.completeJob(id, claim.generation, 'tab-a', session(id)), true);
 }
+
+export const pitchBand = async (store: Awaited<ReturnType<typeof setup>>['store']) =>
+  (await store.getPreferences()).value.target_overrides?.pitch;

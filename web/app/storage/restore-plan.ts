@@ -21,6 +21,8 @@ type Counts = Record<
 /** What a restore adds, skips and replaces, as the installed `POST /backup/restore` answers. */
 export interface RestoreSummary {
   dry_run: boolean;
+  /** Names this restore to `undoRestore`; null on a dry run, which changes nothing. */
+  restore_id: string | null;
   backup_version: number;
   added: Counts;
   skipped: Counts;
@@ -248,10 +250,15 @@ export async function plan(
 }
 export type RestorePlan = Awaited<ReturnType<typeof plan>>;
 
-export function summary(planned: RestorePlan, dryRun: boolean, manifest: Manifest): RestoreSummary {
+export function summary(
+  planned: RestorePlan,
+  restoreId: string | null,
+  manifest: Manifest
+): RestoreSummary {
   const sessions = planned.accepted.length;
   return {
-    dry_run: dryRun,
+    dry_run: restoreId === null,
+    restore_id: restoreId,
     backup_version: manifest.version,
     added: {
       sessions,

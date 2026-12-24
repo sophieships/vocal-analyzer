@@ -143,6 +143,7 @@ function fakeDevice(window, spec, log, writeResonanceUnit) {
       }
       return {
         dry_run: !!options.dryRun,
+        restore_id: options.dryRun ? null : 'restore of ' + file.name,
         backup_version: 4,
         added: { sessions: 2, unfinished_analyses: 0, practice_records: 1, speaker_references: 0 },
         skipped: {
@@ -154,8 +155,8 @@ function fakeDevice(window, spec, log, writeResonanceUnit) {
         replaced: ['preferences.display', 'settings.pitch_range'],
       };
     },
-    undoRestore: async () => {
-      log.undone.push(log.imported[log.imported.length - 1]);
+    undoRestore: async (restoreId) => {
+      log.undone.push(restoreId);
       writeResonanceUnit(before);
       return {
         removed: { recordings: 2, practice_records: 1, speaker_references: 0 },

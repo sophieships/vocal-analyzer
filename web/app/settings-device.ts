@@ -242,15 +242,16 @@ async function restoreBackup(file: File) {
     hide() {},
     commit: () => Promise.resolve(),
     restore() {
-      void undoRestore(operations, result.replaced);
+      void undoRestore(operations, result);
     },
   });
 }
 
-async function undoRestore(operations: DeviceOperations, replaced: string[]) {
+async function undoRestore(operations: DeviceOperations, restored: RestoreSummary) {
   deviceUi.backupStatus.textContent = 'Undoing the restore…';
   try {
-    showRestored(DL.undoSummary(replaced, await operations.undoRestore()));
+    const undone = await operations.undoRestore(restored.restore_id!);
+    showRestored(DL.undoSummary(restored.replaced, undone));
   } catch (err) {
     deviceUi.backupStatus.textContent = 'Undo failed: ' + errorMessage(err);
   }

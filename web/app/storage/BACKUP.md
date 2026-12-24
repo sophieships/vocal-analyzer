@@ -62,7 +62,7 @@ Undo (`POST /api/v1/backup/restore/undo` on installed; `DeviceOperations.undoRes
 - Removes added sessions (with jobs, summaries, and audio, writing **no** tombstones so the backup can be restored again), added jobs, practice records, and speaker references.
 - Restores each replaced preference section or setting that still holds the value written by the restore; values edited after the restore stay untouched and are listed in `kept`. On the installed server, `config.toml` is removed if none existed before the restore and the restored config equals the defaults.
 - Deletes the journal and returns `{removed: {recordings, practice_records, speaker_references}, kept}`.
-- Fails without mutating state when no journal exists (`404 restore_undo_unavailable` / `RESTORE_UNDO_UNAVAILABLE`) or when a newer-version journal cannot be read (`409`). Fails with `409` (`"This restore is kept and can no longer be undone."`) and **deletes** the journal when more than 60 s have elapsed since `applied_at` or when `applied_at` is missing or unparseable.
+- Fails without mutating state when no journal exists (`404 restore_undo_unavailable` / `RESTORE_UNDO_UNAVAILABLE`) or when a newer-version journal cannot be read (`409`). In the browser, `undoRestore` takes the `restore_id` its restore returned and also fails with `409`, leaving the journal in place, when another tab has restored a backup since. Fails with `409` (`"This restore is kept and can no longer be undone."`) and **deletes** the journal when more than 60 s have elapsed since `applied_at` or when `applied_at` is missing or unparseable.
 
 ## Native CLI reports
 

@@ -142,7 +142,7 @@ def test_browser_settings_undoes_a_restore_from_the_undo_bar(
     rendered = settings_device["browser_device"]
     device = rendered["device"]
     assert device["undoBar"] == "Restored old-phone.vab"
-    assert rendered["deviceLog"]["undone"] == ["old-phone.vab"]
+    assert rendered["deviceLog"]["undone"] == ["restore of old-phone.vab"]
     assert device["undoStatus"] == (
         "Undid the restore. Removed 2 recordings and 1 practice record. "
         "Put back your display choices. Kept your pitch range, changed after the restore."
