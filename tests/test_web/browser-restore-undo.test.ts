@@ -111,6 +111,7 @@ test('undo refuses a journal of a newer version and changes nothing', async () =
     'readwrite',
     async (tx: IDBTransaction) => {
       const journal = await request(tx.objectStore('preferences').get('last-restore'));
+      assert.equal(journal.version, 2);
       await request(tx.objectStore('preferences').put({ ...journal, version: 3 }, 'last-restore'));
     }
   );
