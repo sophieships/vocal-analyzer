@@ -115,8 +115,8 @@ async function playerFollowsTheElement() {
   await interruptedPlay();
 }
 
-// A key seek made before the audio's metadata arrives moves the audio once it does, even when a
-// frame of playback has reported the time 0 in between.
+// Key seeks made before the audio's metadata arrives move the audio once it does, even when a frame
+// of playback reported the time 0 between them.
 async function seekBeforeMetadata() {
   let loading;
   const { window, doc } = await openWithAudio(({ HTMLMediaElement }) => {
@@ -141,17 +141,16 @@ async function seekBeforeMetadata() {
   scrub.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
   assert.strictEqual(scrub.getAttribute('aria-valuenow'), '1');
   assert.strictEqual(loading.currentTime, 0, 'nothing to seek yet');
-  // Plays until a frame has drawn 0.
-  Object.defineProperty(loading, 'paused', {
-    get: () => scrub.getAttribute('aria-valuenow') === '0',
-  });
+  const end = Date.now() + 40;
+  Object.defineProperty(loading, 'paused', { get: () => Date.now() > end });
   loading.dispatchEvent(new window.Event('play'));
-  await new Promise((resolve) => setTimeout(resolve, 50));
-  assert.strictEqual(scrub.getAttribute('aria-valuenow'), '0', 'the frame moved the cursor');
+  await new Promise((resolve) => setTimeout(resolve, 60));
+  scrub.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+  assert.strictEqual(scrub.getAttribute('aria-valuenow'), '2');
   loading.dispatchEvent(new window.Event('loadedmetadata'));
   await drain();
-  assert.strictEqual(loading.currentTime, 1, 'the audio starts where the seek left the cursor');
-  assert.strictEqual(scrub.getAttribute('aria-valuenow'), '1');
+  assert.strictEqual(loading.currentTime, 2, 'the audio starts where the seeks left the cursor');
+  assert.strictEqual(scrub.getAttribute('aria-valuenow'), '2');
 }
 
 const CASES = {

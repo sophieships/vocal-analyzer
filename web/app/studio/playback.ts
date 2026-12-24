@@ -102,6 +102,8 @@ export function createPlayback(hosts: PlaybackHosts) {
     syncTime();
   }
   audio.onTimeUpdate((time) => {
+    // Until the pending seek is applied, the element still plays from 0.
+    if (pendingSeek !== null) return;
     // Past the loop's end it seeks to its start, whose own update draws the new time.
     if (loop.tick(time)) return;
     timeline.setCursorTime(time);
@@ -210,8 +212,9 @@ export function createPlayback(hosts: PlaybackHosts) {
     }
     if (artifact !== next) return;
     transport.setAudio(true);
-    if (pendingSeek !== null) audio.seek(pendingSeek);
+    const start = pendingSeek;
     pendingSeek = null;
+    if (start !== null) audio.seek(start);
     syncTime();
   }
   /** Lets go of the audio's URL when the page unloads. */
