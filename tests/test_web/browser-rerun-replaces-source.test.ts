@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { BrowserStore } from '../../web/app/storage/store';
+import { request, transaction } from '../../web/app/storage/database';
 import { restoreArchive, undoRestore } from '../../web/app/storage/restore';
+import type { RestoreJournal } from '../../web/app/storage/restore-journal';
 import { jobProvenance, provenance, saved, session, setup } from './browser-store-fixture';
 import { makeEditedTranscript } from './transcript-fixture';
 
@@ -136,6 +138,25 @@ for (const when of ['claimed', 'failed', 'replaced twice']) {
     store.close();
   });
 }
+
+test('a rerun replaces its source while a version 1 restore journal remains', async () => {
+  const source = await setup();
+  await saved(source.store, 'other');
+  const { store } = await setup();
+  await practiceTake(store);
+  await restoreArchive(store, await source.store.exportArchive());
+  source.store.close();
+  await transaction(store.database, ['preferences'], 'readwrite', async (tx) => {
+    const { restore_id: _, ...journal } = (await request(
+      tx.objectStore('preferences').get('last-restore')
+    )) as RestoreJournal;
+    await request(tx.objectStore('preferences').put({ ...journal, version: 1 }, 'last-restore'));
+  });
+  const generation = await requestRerun(store, 'retry', '2026-11-08T10:00:00+00:00');
+  assert.equal(await store.completeJob('retry', generation, 'tab-a', session('retry')), true);
+  assert.deepEqual((await sessionIds(store)).sort(), ['other', 'retry']);
+  store.close();
+});
 
 async function assertDeleted(store: BrowserStore, id: string) {
   await assert.rejects(store.getSession(id), { code: 'NOT_FOUND' });

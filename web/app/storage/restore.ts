@@ -153,7 +153,7 @@ async function apply(
       await request(tx.objectStore('staging').put({ state: 'garbage', expiresAt: 0 }, id));
   }
   const journal: RestoreJournal = {
-    version: 1,
+    version: 2,
     restore_id: restoreId,
     created_at: new Date(store.now()).toISOString(),
     applied_at: new Date(store.now()).toISOString(),

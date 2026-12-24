@@ -8,10 +8,10 @@ type AppConfig = Contracts['AppConfig'];
 export const JOURNAL_KEY = 'last-restore';
 /** How long after a restore its undo is allowed: the 8 s undo bar plus margin for a slow request. */
 const RESTORE_UNDO_WINDOW_S = 60;
-/** Version 1 of the journal. A reader refuses any other version (ADR 0003). */
+/** A reader refuses a version newer than 2 (ADR 0003). */
 export interface RestoreJournal {
-  version: 1;
-  /** Which restore this is; absent on journals written before undo named one. */
+  version: 1 | 2;
+  /** Which restore this is; absent from version 1. */
   restore_id?: string;
   created_at: string;
   /** When the restore's transaction ran; absent on journals written before the undo window. */
@@ -35,7 +35,8 @@ export const EXPIRED = 'expired';
 export function readJournal(value: unknown, now: number): RestoreJournal | typeof EXPIRED {
   if (value === undefined)
     throw new ApplicationError('RESTORE_UNDO_UNAVAILABLE', 'There is no restore to undo.', 404);
-  if ((value as { version?: unknown }).version !== 1) {
+  const { version } = value as { version?: unknown };
+  if (version !== 1 && version !== 2) {
     throw new ApplicationError(
       'RESTORE_UNDO_UNAVAILABLE',
       'This restore was made by a newer version of the app, so it cannot be undone here.',

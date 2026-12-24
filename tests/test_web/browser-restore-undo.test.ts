@@ -100,7 +100,7 @@ test("undo in one tab leaves another tab's later restore alone", async () => {
   otherTab.close();
 });
 
-test('undo refuses a journal of another version and changes nothing', async () => {
+test('undo refuses a journal of a newer version and changes nothing', async () => {
   const source = await setup();
   await source.store.patchPreferences({ target_overrides: { pitch: { low: 160, high: 220 } } }, 0);
   const target = await setup();
@@ -111,7 +111,7 @@ test('undo refuses a journal of another version and changes nothing', async () =
     'readwrite',
     async (tx: IDBTransaction) => {
       const journal = await request(tx.objectStore('preferences').get('last-restore'));
-      await request(tx.objectStore('preferences').put({ ...journal, version: 2 }, 'last-restore'));
+      await request(tx.objectStore('preferences').put({ ...journal, version: 3 }, 'last-restore'));
     }
   );
   await assert.rejects(undoRestore(target.store, restored.restore_id!), {
@@ -123,17 +123,17 @@ test('undo refuses a journal of another version and changes nothing', async () =
   target.store.close();
 });
 
-test("undo reads a journal written in version 1's shape", async () => {
+test("undo reads a journal written in version 2's shape", async () => {
   const source = await setup();
   await saved(source.store);
   await source.store.patchPreferences({ target_overrides: { pitch: { low: 160, high: 220 } } }, 0);
   const target = await setup();
   await target.store.patchPreferences({ target_overrides: { pitch: { low: 170, high: 230 } } }, 0);
   await restoreArchive(target.store, await source.store.exportArchive());
-  // Version 1, written out by hand: a change to the journal's fields fails this test until it
+  // Version 2, written out by hand: a change to the journal's fields fails this test until it
   // gets a version of its own. applied_at is the store clock's time of the restore.
   const journal = {
-    version: 1,
+    version: 2,
     restore_id: 'this restore',
     created_at: '2026-11-01T12:00:00.000Z',
     applied_at: new Date(1000).toISOString(),
