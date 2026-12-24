@@ -11,6 +11,7 @@ HARNESS = REPO_ROOT / "tests" / "web_golden" / "studio_app_player.mjs"
 
 CASES = [
     "player-follows-the-element",
+    "seek-before-metadata",
 ]
 
 

@@ -206,6 +206,8 @@ export function createPlayback(hosts: PlaybackHosts) {
     }
     if (artifact !== next) return;
     transport.setAudio(true);
+    // A seek made while the metadata loaded moved only the timeline.
+    if (reportDuration && timeline.cursorTime > 0) audio.seek(timeline.cursorTime);
     syncTime();
   }
   /** Lets go of the audio's URL when the page unloads. */

@@ -23,7 +23,7 @@ import {
 exitOnUnhandledRejection();
 
 // s1 opened with its audio attached.
-async function openWithAudio() {
+async function openWithAudio(prepare = () => {}) {
   const server = new FakeServer(TWO);
   server.handlers.push(async (method, path) => {
     if (method === 'GET' && path === '/api/v1/sessions/s1')
@@ -33,6 +33,7 @@ async function openWithAudio() {
     return undefined;
   });
   const booted = await boot(server);
+  prepare(booted.window);
   await setHash(booted.window, 'recordings/s1');
   assert.deepStrictEqual(openSessions(booted.doc), ['s1']);
   // The shell runs frames as microtasks (app-shell.mjs), which a playing reading's frame loop would never leave.
@@ -114,7 +115,39 @@ async function playerFollowsTheElement() {
   await interruptedPlay();
 }
 
+// A key seek made before the audio's metadata arrives moves the audio once it does.
+async function seekBeforeMetadata() {
+  let loading;
+  const { window, doc } = await openWithAudio(({ HTMLMediaElement }) => {
+    const position = new WeakMap();
+    Object.defineProperties(HTMLMediaElement.prototype, {
+      duration: { configurable: true, get: () => 3 },
+      currentTime: {
+        configurable: true,
+        get() {
+          return position.get(this) ?? 0;
+        },
+        set(time) {
+          position.set(this, time);
+        },
+      },
+    });
+    HTMLMediaElement.prototype.load = function () {
+      loading = this;
+    };
+  });
+  const scrub = doc.getElementById('scrub');
+  scrub.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+  assert.strictEqual(scrub.getAttribute('aria-valuenow'), '1');
+  assert.strictEqual(loading.currentTime, 0, 'nothing to seek yet');
+  loading.dispatchEvent(new window.Event('loadedmetadata'));
+  await drain();
+  assert.strictEqual(loading.currentTime, 1, 'the audio starts where the seek left the cursor');
+  assert.strictEqual(scrub.getAttribute('aria-valuenow'), '1');
+}
+
 const CASES = {
+  'seek-before-metadata': seekBeforeMetadata,
   'player-follows-the-element': playerFollowsTheElement,
 };
 
