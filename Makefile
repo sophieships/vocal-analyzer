@@ -248,7 +248,7 @@ check-exercise-migration: ## Reject new callers of the Python rules moving to Ru
 	python3 scripts/check_exercise_migration.py
 
 .PHONY: metrics-ratchet
-metrics-ratchet: check-exercise-migration ## Fail when an architecture metric is worse than the committed baseline
+metrics-ratchet: check-exercise-migration $(NODE_DEPS) ## Fail when an architecture metric is worse than the committed baseline
 	$(REPO_GATES) metrics check
 
 # tighten keeps the recorded mutation scores and stamps the baseline with HEAD. The
