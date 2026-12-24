@@ -41,7 +41,14 @@ test('stored-file extensions follow the audio format', () => {
 
 test('the restore sheet and statuses name each kind once, and say when nothing is added or replaced', () => {
   const none = { sessions: 0, unfinished_analyses: 0, practice_records: 0, speaker_references: 0 };
-  const plan = { dry_run: true, backup_version: 4, added: none, skipped: none, replaced: [] };
+  const plan = {
+    dry_run: true,
+    restore_id: null,
+    backup_version: 4,
+    added: none,
+    skipped: none,
+    replaced: [],
+  };
   assert.deepEqual(L.restoreConfirm(plan), {
     title: 'Restore this backup?',
     body: 'Adds nothing new. Replaces none of your settings. Undo takes it back right after.',

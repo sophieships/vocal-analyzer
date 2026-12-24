@@ -65,7 +65,8 @@ async function apply(
   tx: StoreTransaction,
   store: BrowserStore,
   planned: RestorePlan,
-  staged: Map<string, string>
+  staged: Map<string, string>,
+  restoreId: string
 ): Promise<void> {
   const { accepted, acceptedJobs } = planned;
   const used = new Set(
@@ -152,7 +153,8 @@ async function apply(
       await request(tx.objectStore('staging').put({ state: 'garbage', expiresAt: 0 }, id));
   }
   const journal: RestoreJournal = {
-    version: 1,
+    version: 2,
+    restore_id: restoreId,
     created_at: new Date(store.now()).toISOString(),
     applied_at: new Date(store.now()).toISOString(),
     sessions: accepted.map((row) => row.session.id),
@@ -193,9 +195,10 @@ export async function restoreArchive(
   const audio = await verifyAudio(store, manifest, duplicates);
   if (options.dryRun) {
     return transaction(store.database, [...RESTORE_STORES], 'readonly', async (tx) =>
-      summary(await plan(tx, manifest, duplicates, audio), true, manifest)
+      summary(await plan(tx, manifest, duplicates, audio), null, manifest)
     );
   }
+  const restoreId = crypto.randomUUID();
   const staged = new Map<string, string>();
   let published = false;
   try {
@@ -206,8 +209,8 @@ export async function restoreArchive(
       'readwrite',
       async (tx) => {
         const planned = await plan(tx, manifest, duplicates, audio);
-        await apply(tx, store, planned, staged);
-        return summary(planned, false, manifest);
+        await apply(tx, store, planned, staged, restoreId);
+        return summary(planned, restoreId, manifest);
       }
     );
     published = true;
@@ -222,8 +225,12 @@ export async function restoreArchive(
   }
 }
 
-/** Undoes the last restore: removes what it added and puts back the preferences and settings it replaced, except one changed since. */
-export async function undoRestore(store: BrowserStore): Promise<RestoreUndo> {
+/**
+ * Undoes the restore `restoreId` while it is the last one: removes what it added and puts back the
+ * preferences and settings it replaced, except one changed since. Another tab's later restore is left
+ * alone, and the undo refused.
+ */
+export async function undoRestore(store: BrowserStore, restoreId: string): Promise<RestoreUndo> {
   const result = await transaction(
     store.database,
     [...SESSION_DELETE_STORES],
@@ -236,6 +243,12 @@ export async function undoRestore(store: BrowserStore): Promise<RestoreUndo> {
         await request(prefs.delete(JOURNAL_KEY));
         return EXPIRED;
       }
+      if (journal.restore_id !== restoreId)
+        throw new ApplicationError(
+          'RESTORE_UNDO_UNAVAILABLE',
+          'Another backup was restored after this one, so this restore is kept.',
+          409
+        );
       const removed = { recordings: 0, practice_records: 0, speaker_references: 0 };
       // A recording deleted since the restore is already gone, and its tombstone stays.
       for (const id of journal.sessions) {

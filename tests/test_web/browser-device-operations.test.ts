@@ -60,6 +60,7 @@ test('settings backup restore skips recordings already here, checks before it wr
   const checked = await device.restoreBackup(backup, { dryRun: true });
   assert.deepEqual(checked, {
     dry_run: true,
+    restore_id: null,
     backup_version: 4,
     added: counts,
     skipped: counts,
@@ -69,12 +70,13 @@ test('settings backup restore skips recordings already here, checks before it wr
     (await target.store.listSessionSummaries()).map((row) => row.summary.id),
     ['one']
   );
-  assert.deepEqual(await device.restoreBackup(backup), { ...checked, dry_run: false });
+  const applied = await device.restoreBackup(backup);
+  assert.deepEqual({ ...applied, restore_id: null }, { ...checked, dry_run: false });
   assert.deepEqual(
     (await target.store.listSessionSummaries()).map((row) => row.summary.id).sort(),
     ['one', 'two']
   );
-  assert.deepEqual(await device.undoRestore(), {
+  assert.deepEqual(await device.undoRestore(applied.restore_id!), {
     removed: { recordings: 1, practice_records: 0, speaker_references: 0 },
     kept: [],
   });
@@ -82,7 +84,9 @@ test('settings backup restore skips recordings already here, checks before it wr
     (await target.store.listSessionSummaries()).map((row) => row.summary.id),
     ['one']
   );
-  await assert.rejects(device.undoRestore(), { code: 'RESTORE_UNDO_UNAVAILABLE' });
+  await assert.rejects(device.undoRestore(applied.restore_id!), {
+    code: 'RESTORE_UNDO_UNAVAILABLE',
+  });
   const restored = await setup();
   assert.deepEqual(
     (await deviceFor(restored.store).restoreBackup(await device.exportBackup())).added,

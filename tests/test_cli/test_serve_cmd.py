@@ -2,9 +2,13 @@
 
 from __future__ import annotations
 
+import sys
+from collections.abc import Iterator
+from contextlib import contextmanager
 from types import ModuleType
 from unittest.mock import patch
 
+import pytest
 from typer.testing import CliRunner
 
 from vocal_analyzer.cli.app import app
@@ -12,8 +16,20 @@ from vocal_analyzer.cli.app import app
 runner = CliRunner()
 
 
+@contextmanager
+def _installed_uvicorn(module: ModuleType | None) -> Iterator[None]:
+    """Replace uvicorn alone; None makes importing it fail.
+
+    ``patch.dict`` on ``sys.modules`` also drops every module first imported inside it, so
+    the web modules ``serve`` loads would be imported a second time by a later test.
+    """
+    with pytest.MonkeyPatch.context() as patched:
+        patched.setitem(sys.modules, "uvicorn", module)
+        yield
+
+
 def test_serve_requires_uvicorn():
-    with patch.dict("sys.modules", {"uvicorn": None}):
+    with _installed_uvicorn(None):
         result = runner.invoke(app, ["serve", "--no-open"])
 
     assert result.exit_code == 1
@@ -34,7 +50,7 @@ def test_serve_starts_uvicorn_without_opening_browser():
 
     fake_uvicorn.run = _run  # type: ignore[attr-defined]
 
-    with patch.dict("sys.modules", {"uvicorn": fake_uvicorn}):
+    with _installed_uvicorn(fake_uvicorn):
         result = runner.invoke(app, ["serve", "--host", "0.0.0.0", "--port", "9000", "--no-open"])
 
     assert result.exit_code == 0
@@ -68,7 +84,7 @@ def _fake_uvicorn() -> ModuleType:
 def test_serve_warns_when_optional_capabilities_missing():
     """A stripped web install must announce reduced capabilities at startup."""
     with (
-        patch.dict("sys.modules", {"uvicorn": _fake_uvicorn()}),
+        _installed_uvicorn(_fake_uvicorn()),
         patch(
             "vocal_analyzer.capabilities.transcription_capabilities",
             return_value={"faster_whisper": False, "mlx": False},
@@ -90,7 +106,7 @@ def test_serve_warns_when_optional_capabilities_missing():
 def test_serve_no_banner_when_all_capabilities_present():
     """A full install stays quiet — no reduced-capability banner."""
     with (
-        patch.dict("sys.modules", {"uvicorn": _fake_uvicorn()}),
+        _installed_uvicorn(_fake_uvicorn()),
         patch(
             "vocal_analyzer.capabilities.transcription_capabilities",
             return_value={"faster_whisper": True, "mlx": False},
@@ -111,7 +127,7 @@ def _serve(args: list[str]) -> tuple[object, str]:
     captured: dict[str, object] = {}
     module = ModuleType("uvicorn")
     module.run = lambda app_obj, **_kwargs: captured.setdefault("app", app_obj)  # type: ignore[attr-defined]
-    with patch.dict("sys.modules", {"uvicorn": module}):
+    with _installed_uvicorn(module):
         result = runner.invoke(app, ["serve", "--no-open", *args])
     assert result.exit_code == 0, result.output
     return captured["app"], " ".join(result.output.split())

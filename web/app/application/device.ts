@@ -66,7 +66,7 @@ export interface DeviceOperations {
    */
   restoreBackup(file: Blob, options?: { dryRun?: boolean }): Promise<RestoreSummary>;
   /** Undoes the last restore; a preference section or setting changed since is kept and named in `kept`. */
-  undoRestore(): Promise<RestoreUndo>;
+  undoRestore(restoreId: string): Promise<RestoreUndo>;
   unindexedFiles(): string[];
   readUnindexedFile(id: string): Promise<Blob>;
   removeUnindexedFiles(ids: string[]): Promise<void>;
@@ -133,7 +133,7 @@ export function createDeviceOperations(options: {
     exportBackup: () => store.exportArchive(),
     restoreBackup: (file, options = {}) =>
       restoreArchive(store, file, { dryRun: options.dryRun, duplicates: 'skip' }),
-    undoRestore: () => undoRestore(store),
+    undoRestore: (restoreId) => undoRestore(store, restoreId),
     unindexedFiles: () => [...store.unindexedFiles],
     async readUnindexedFile(id) {
       if (!store.unindexedFiles.includes(id))

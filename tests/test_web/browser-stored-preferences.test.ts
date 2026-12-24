@@ -14,7 +14,7 @@ import { createBrowserApplication } from '../../web/app/application/browser';
 import type { PrefsStore } from '../../web/app/prefs';
 import { openBrowserStore } from '../../web/app/storage/store';
 import { request, transaction } from '../../web/app/storage/database';
-import { undoRestore } from '../../web/app/storage/restore';
+import { restoreArchive, undoRestore } from '../../web/app/storage/restore';
 
 test('replacing a goal reference preserves others and deleting a recording clears all its links', async (t) => {
   const { store } = await setup();
@@ -129,13 +129,13 @@ test('restore skips a deleted reference and undo drops the imported link', async
   );
   await saved(target.store, 'removed');
   await target.store.deleteSession('removed');
-  await restoredRecordings(target.store, await source.store.exportArchive(), {
+  const restored = await restoreArchive(target.store, await source.store.exportArchive(), {
     duplicates: 'skip',
   });
   assert.deepEqual((await target.store.getPreferences()).value.reference_recordings, {
     androgynous_reference: 'one',
   });
-  await undoRestore(target.store);
+  await undoRestore(target.store, restored.restore_id!);
   assert.deepEqual((await target.store.getPreferences()).value.reference_recordings ?? {}, {});
 });
 

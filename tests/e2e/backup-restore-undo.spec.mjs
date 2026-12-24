@@ -3,7 +3,7 @@
 // recording and carries 160 to 220 Hz. The sheet names both before anything is written, the
 // restore replaces the band, and Undo removes the recording and puts 170 to 230 Hz back.
 // jsdom covers the sheet's and statuses' wording (tests/test_web/test_settings_device_static.py)
-// and the store covers the journal (tests/test_web/browser-restore.test.ts); this covers the real
+// and the store covers the journal (tests/test_web/browser-restore-undo.test.ts); this covers the real
 // storage behind the page.
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';

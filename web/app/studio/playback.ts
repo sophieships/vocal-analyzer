@@ -35,6 +35,8 @@ export function createPlayback(hosts: PlaybackHosts) {
   const audio = new AudioController();
   let artifact: AudioArtifact | null = null;
   let reportDuration = 0;
+  /** Where a seek made before the audio's duration is known starts it. */
+  let pendingSeek: number | null = null;
   const transport = player({
     clock: (seconds) => clock(seconds) ?? '0:00',
     keyTime: seekTimeFromKey,
@@ -91,14 +93,17 @@ export function createPlayback(hosts: PlaybackHosts) {
   /** A seek the person made: the loop moves to the row there and the transcript follows again. */
   function seekTo(time: number) {
     if (hasAudioTime()) {
+      pendingSeek = null;
       loop.seeking(time);
       audio.seek(time);
-    }
+    } else pendingSeek = time;
     timeline.setCursorTime(time);
     transcript.update(time, true);
     syncTime();
   }
   audio.onTimeUpdate((time) => {
+    // Until the pending seek is applied, the element still plays from 0.
+    if (pendingSeek !== null) return;
     // Past the loop's end it seeks to its start, whose own update draws the new time.
     if (loop.tick(time)) return;
     timeline.setCursorTime(time);
@@ -134,6 +139,7 @@ export function createPlayback(hosts: PlaybackHosts) {
    */
   function show(result: AnalysisReport) {
     const warnings: string[] = [];
+    pendingSeek = null;
     reportDuration = 0;
     hosts.player.classList.remove('hidden');
     hosts.timeline.classList.remove('hidden');
@@ -206,6 +212,9 @@ export function createPlayback(hosts: PlaybackHosts) {
     }
     if (artifact !== next) return;
     transport.setAudio(true);
+    const start = pendingSeek;
+    pendingSeek = null;
+    if (start !== null) audio.seek(start);
     syncTime();
   }
   /** Lets go of the audio's URL when the page unloads. */

@@ -42,7 +42,7 @@ Reached via `DeviceOperations.restoreBackup` (`restore.ts`):
 
 ## Restore journal and 60-second undo
 
-Both builds record a restore journal (version 2 in the installed app, version 1 in the browser) containing `applied_at`, added session/job/practice-record IDs, added speaker references (`name`, creation time), `replaced` keys, and before/after preferences and config (excluded from exports; overwritten by subsequent restores):
+Both builds record a restore journal (version 2 in both; the browser also reads its version 1, which names no restore and so cannot be undone) containing `applied_at`, added session/job/practice-record IDs, added speaker references (`name`, creation time), `replaced` keys, and before/after preferences and config (excluded from exports; overwritten by subsequent restores):
 
 - **Installed server (`last-restore.json` in the data root):** Written whole before the first mutation so crashes, kills, or power loss leave a recoverable record. At startup (before serving requests) and before the next restore:
   - An interrupted (`applying`) journal rolls back using the same rule as Undo: removes added items, restores each replaced preference section and setting that still holds the restored value, keeps and logs any value changed externally (for example via the CLI while the server was down), and removes the journal.
@@ -62,7 +62,7 @@ Undo (`POST /api/v1/backup/restore/undo` on installed; `DeviceOperations.undoRes
 - Removes added sessions (with jobs, summaries, and audio, writing **no** tombstones so the backup can be restored again), added jobs, practice records, and speaker references.
 - Restores each replaced preference section or setting that still holds the value written by the restore; values edited after the restore stay untouched and are listed in `kept`. On the installed server, `config.toml` is removed if none existed before the restore and the restored config equals the defaults.
 - Deletes the journal and returns `{removed: {recordings, practice_records, speaker_references}, kept}`.
-- Fails without mutating state when no journal exists (`404 restore_undo_unavailable` / `RESTORE_UNDO_UNAVAILABLE`) or when a newer-version journal cannot be read (`409`). Fails with `409` (`"This restore is kept and can no longer be undone."`) and **deletes** the journal when more than 60 s have elapsed since `applied_at` or when `applied_at` is missing or unparseable.
+- Fails without mutating state when no journal exists (`404 restore_undo_unavailable` / `RESTORE_UNDO_UNAVAILABLE`) or when a newer-version journal cannot be read (`409`). In the browser, `undoRestore` takes the `restore_id` its restore returned and also fails with `409`, leaving the journal in place, when another tab has restored a backup since. Fails with `409` (`"This restore is kept and can no longer be undone."`) and **deletes** the journal when more than 60 s have elapsed since `applied_at` or when `applied_at` is missing or unparseable.
 
 ## Native CLI reports
 
