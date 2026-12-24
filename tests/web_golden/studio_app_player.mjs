@@ -115,7 +115,8 @@ async function playerFollowsTheElement() {
   await interruptedPlay();
 }
 
-// A key seek made before the audio's metadata arrives moves the audio once it does.
+// A key seek made before the audio's metadata arrives moves the audio once it does, even when a
+// frame of playback has reported the time 0 in between.
 async function seekBeforeMetadata() {
   let loading;
   const { window, doc } = await openWithAudio(({ HTMLMediaElement }) => {
@@ -140,6 +141,13 @@ async function seekBeforeMetadata() {
   scrub.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
   assert.strictEqual(scrub.getAttribute('aria-valuenow'), '1');
   assert.strictEqual(loading.currentTime, 0, 'nothing to seek yet');
+  // Plays until a frame has drawn 0.
+  Object.defineProperty(loading, 'paused', {
+    get: () => scrub.getAttribute('aria-valuenow') === '0',
+  });
+  loading.dispatchEvent(new window.Event('play'));
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  assert.strictEqual(scrub.getAttribute('aria-valuenow'), '0', 'the frame moved the cursor');
   loading.dispatchEvent(new window.Event('loadedmetadata'));
   await drain();
   assert.strictEqual(loading.currentTime, 1, 'the audio starts where the seek left the cursor');

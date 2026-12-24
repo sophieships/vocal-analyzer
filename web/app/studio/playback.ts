@@ -35,6 +35,8 @@ export function createPlayback(hosts: PlaybackHosts) {
   const audio = new AudioController();
   let artifact: AudioArtifact | null = null;
   let reportDuration = 0;
+  /** Where a seek made before the audio's duration is known starts it. */
+  let pendingSeek: number | null = null;
   const transport = player({
     clock: (seconds) => clock(seconds) ?? '0:00',
     keyTime: seekTimeFromKey,
@@ -91,9 +93,10 @@ export function createPlayback(hosts: PlaybackHosts) {
   /** A seek the person made: the loop moves to the row there and the transcript follows again. */
   function seekTo(time: number) {
     if (hasAudioTime()) {
+      pendingSeek = null;
       loop.seeking(time);
       audio.seek(time);
-    }
+    } else pendingSeek = time;
     timeline.setCursorTime(time);
     transcript.update(time, true);
     syncTime();
@@ -134,6 +137,7 @@ export function createPlayback(hosts: PlaybackHosts) {
    */
   function show(result: AnalysisReport) {
     const warnings: string[] = [];
+    pendingSeek = null;
     reportDuration = 0;
     hosts.player.classList.remove('hidden');
     hosts.timeline.classList.remove('hidden');
@@ -206,8 +210,8 @@ export function createPlayback(hosts: PlaybackHosts) {
     }
     if (artifact !== next) return;
     transport.setAudio(true);
-    // A seek made while the metadata loaded moved only the timeline.
-    if (reportDuration && timeline.cursorTime > 0) audio.seek(timeline.cursorTime);
+    if (pendingSeek !== null) audio.seek(pendingSeek);
+    pendingSeek = null;
     syncTime();
   }
   /** Lets go of the audio's URL when the page unloads. */
