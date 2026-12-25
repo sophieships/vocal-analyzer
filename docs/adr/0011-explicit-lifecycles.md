@@ -23,7 +23,7 @@ New lifecycle code and lifecycle code modified to fix a hazard follow eight rule
    - Index rebuild restores any existing `jobs.db*.bak` before completing (never overwriting a `.bak` and refusing to run while a server holds the data-root lock).
 8. **Property-based transition tests:** Python uses Hypothesis `RuleBasedStateMachine` over real SQLite `JobStore` instances; TypeScript uses `fast-check` over pure `step` functions, injecting late async responses, duplicate terminal events, disconnects, and timeouts.
 
-**Static enforcement:** ESLint requires `create*Machine` factories in `web/app/` to build on `createMachine` and rejects hand-rolled multi-handler flag lifecycles outside `web/legacy-lifecycles.txt`. Migrating a listed site deletes its entry and lowers `web_legacy_lifecycles` via `make metrics-baseline` in the same commit.
+**Static enforcement:** ESLint requires `create*Machine` factories in `web/app/` to build on `createMachine` and rejects hand-rolled multi-handler flag lifecycles. `eslint-suppressions.json` holds the count of existing sites per file, so a new site in any file fails. Migrating a site ESLint reports runs `node_modules/.bin/eslint --prune-suppressions web/app`, which lowers its count; migrating the last lifecycle of a `web/legacy-lifecycles.txt` entry deletes the entry. Either lowers `web.implicit_lifecycle_sites` or `web_legacy_lifecycles` via `make metrics-baseline` in the same commit.
 
 ## Rejected options
 

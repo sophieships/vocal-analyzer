@@ -22,7 +22,8 @@
   "web.dialog_roles": 0,
   "web.listeners_without_signal": 157,
   "practice.python_migration_sites": 0,
-  "docs.user_guide_words": 6140
+  "docs.user_guide_words": 6140,
+  "web.implicit_lifecycle_sites": 9
  },
  "detail": {
   "python.clone_percent": 0.5578940335404556,

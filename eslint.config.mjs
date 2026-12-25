@@ -232,12 +232,11 @@ export default defineConfig(
   },
   {
     files: appFiles,
-    rules: { 'frontend/require-machine-factory': 'error' },
-  },
-  {
-    files: appFiles,
-    ignores: legacyLifecycles.map(([, file]) => file),
-    rules: { 'frontend/no-implicit-lifecycle': 'error' },
+    // eslint-suppressions.json holds the count of existing implicit lifecycles per file.
+    rules: {
+      'frontend/no-implicit-lifecycle': 'error',
+      'frontend/require-machine-factory': 'error',
+    },
   },
   ...legacyLifecycles
     .filter(([, , factory]) => factory)

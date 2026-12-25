@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { ESLint } from 'eslint';
 
@@ -70,4 +71,28 @@ test('a new lifecycle can keep the transition state local to createMachine', asy
   );
 
   assert.deepEqual(result.messages, []);
+});
+
+test('a surveyed file keeps its existing lifecycles and fails on a new one', async () => {
+  const suppressing = new ESLint({ applySuppressions: true });
+  const newLifecycle = [
+    'let phase = "idle";',
+    'export function start() { phase = "recording"; }',
+    'export function stop() { phase = "idle"; }',
+  ].join('\n');
+  const lifecycles = async (filePath, added = '') => {
+    const source = await readFile(filePath, 'utf8');
+    const [result] = await suppressing.lintText(`${source}\n${added}`, { filePath });
+    assert.equal(result.fatalErrorCount, 0);
+    return result.messages.filter(({ ruleId }) => ruleId === 'frontend/no-implicit-lifecycle');
+  };
+
+  const player = 'web/app/components/player.ts';
+  assert.equal((await lifecycles(player)).length, 0);
+  // ESLint reports every site of a file whose count is above its suppressed count.
+  assert.equal((await lifecycles(player, newLifecycle)).length, 2);
+
+  const unsuppressed = 'web/app/settings-save.ts';
+  assert.equal((await lifecycles(unsuppressed)).length, 0);
+  assert.equal((await lifecycles(unsuppressed, newLifecycle)).length, 1);
 });

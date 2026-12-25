@@ -200,6 +200,21 @@ file = "web/legacy-lifecycles.txt"
 pattern = '^web/app/\S+ '
 removals_tighten = true
 
+# Implicit lifecycles that eslint-suppressions.json still allows. ESLint stores one count
+# per file, so the nth character of `"count` matches when a file has n sites or more.
+[metrics.metric."web.implicit_lifecycle_sites"]
+tool = "pattern"
+paths = ["eslint-suppressions.json"]
+pattern = '''(?x)
+    "(?=count":\s*[1-9])
+    | c(?=ount":\s*(?:[2-9]|\d\d))
+    | o(?=unt":\s*(?:[3-9]|\d\d))
+    | u(?=nt":\s*(?:[4-9]|\d\d))
+    | n(?=t":\s*(?:[5-9]|\d\d))
+    | t(?=":\s*(?:[6-9]|\d\d))
+'''
+target = 0
+
 # Words in the user guide, code blocks and front matter included, as `wc -w` counts them.
 # The cap makes a new sentence replace an old one (docs/user/STYLE.md).
 [metrics.metric."docs.user_guide_words"]

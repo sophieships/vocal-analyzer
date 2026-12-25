@@ -1,0 +1,42 @@
+{
+  "web/app/components/player.ts": {
+    "frontend/no-implicit-lifecycle": {
+      "count": 1
+    }
+  },
+  "web/app/components/rating.ts": {
+    "frontend/no-implicit-lifecycle": {
+      "count": 1
+    }
+  },
+  "web/app/components/undo-bar.ts": {
+    "frontend/no-implicit-lifecycle": {
+      "count": 1
+    }
+  },
+  "web/app/practice/recap-rating.ts": {
+    "frontend/no-implicit-lifecycle": {
+      "count": 1
+    }
+  },
+  "web/app/practice/segments-logic.ts": {
+    "frontend/no-implicit-lifecycle": {
+      "count": 2
+    }
+  },
+  "web/app/realtime-client.ts": {
+    "frontend/no-implicit-lifecycle": {
+      "count": 1
+    }
+  },
+  "web/app/session-plan-logic.ts": {
+    "frontend/no-implicit-lifecycle": {
+      "count": 1
+    }
+  },
+  "web/app/worker/live-capture.ts": {
+    "frontend/no-implicit-lifecycle": {
+      "count": 1
+    }
+  }
+}
