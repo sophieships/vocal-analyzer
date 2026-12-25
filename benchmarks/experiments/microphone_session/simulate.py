@@ -39,6 +39,8 @@ def _automatic_gain(samples: np.ndarray, block: int, rng: np.random.Generator) -
 
 def _hum(size: int, rng: np.random.Generator, level: float) -> np.ndarray:
     """Fan noise: low-pass filtered noise with a weak blade tone."""
+    if not size:
+        return np.zeros(0)
     spectrum = np.fft.rfft(rng.standard_normal(size))
     hz = np.fft.rfftfreq(size, 1 / RATE)
     noise = np.fft.irfft(spectrum / (1 + (hz / 300) ** 2) ** 0.5, size)
