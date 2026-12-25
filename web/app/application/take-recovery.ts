@@ -181,7 +181,10 @@ export function createTakeRecovery(
       const offered = [];
       for (const row of rows) {
         if (row.record?.owner === 'practice' && deleted.has(row.record.context!.record_id))
-          await takes.forget(row.id);
+          // A row that stays is not offered either, and the next page load tries again.
+          await takes
+            .forget(row.id)
+            .catch((error) => console.warn('A deleted take is still in the take log.', error));
         else offered.push(row);
       }
       return offered.map(({ id, record }) => ({

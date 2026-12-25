@@ -16,6 +16,7 @@ import { button } from './components/button';
 import { notice } from './components/notice';
 import { pendingDeletes } from './pending-deletes';
 import { clock, dateLabel, timeLabel } from './recordings-format';
+import { offerRecovery } from './take-recovery-check';
 
 /** One offered take and what its row's buttons do. */
 interface RecoverableTake {
@@ -193,29 +194,26 @@ export function renderTakeRecovery(list: RecoverableTake[]): HTMLElement | null 
   return region;
 }
 
-async function offerRecovery() {
+/** Every take that can be offered now; rejects when one of the logs cannot be read. */
+async function unsavedTakes(): Promise<RecoverableTake[]> {
   const log = await practiceTakeLog();
   const takes = createTakeRecovery(
     log,
     (...args) => application.finalizeRecording(...args),
     application
   );
+  // Everything is read before `takes.list` clears the log of deleted takes, so a failed read deletes nothing.
+  const held = device ? await (await device()).heldTakes() : [];
   const records = await log.list(true);
   // A held job is the Practice log's own take when the log names its job or the job names the log.
   const linked = new Set(records.map((row) => row.record?.jobId));
   const logged = new Set(records.map((row) => row.id));
-  const recovered = (await takes.list()).map((take) => interruptedTake(take, takes));
-  if (device) {
-    const held = await (await device()).heldTakes();
-    recovered.push(
-      ...held
-        .filter((take) => !linked.has(take.id) && !(take.recordId && logged.has(take.recordId)))
-        .map(heldTake)
-    );
-  }
-  const region = renderTakeRecovery(recovered);
-  if (region) document.querySelector('body > header')!.after(region);
+  return [
+    ...(await takes.list()).map((take) => interruptedTake(take, takes)),
+    ...held
+      .filter((take) => !linked.has(take.id) && !(take.recordId && logged.has(take.recordId)))
+      .map(heldTake),
+  ];
 }
-void offerRecovery().catch((error) =>
-  console.error('Unsaved recordings could not be checked.', error)
-);
+
+void offerRecovery(async () => renderTakeRecovery(await unsavedTakes()));
