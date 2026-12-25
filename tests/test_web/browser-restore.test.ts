@@ -333,8 +333,10 @@ test('a damaged local session neither stops a restore nor counts as a verified c
   const target = await setup();
   await saved(target.store);
   await transaction(target.store.database, ['sessions'], 'readwrite', async (tx) => {
-    const { audioId } = await request(tx.objectStore('sessions').get('one'));
-    await request(tx.objectStore('sessions').put({ audioId, audioType: 'audio/wav' }, 'one'));
+    const row = await request(tx.objectStore('sessions').get('one'));
+    await request(
+      tx.objectStore('sessions').put({ audioId: row?.audioId, audioType: 'audio/wav' }, 'one')
+    );
   });
   const warn = t.mock.method(console, 'warn', () => {});
 
