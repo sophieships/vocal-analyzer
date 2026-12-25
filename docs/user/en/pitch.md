@@ -30,4 +30,4 @@ The androgynous band overlaps the others and comes from clinical guidance ([Davi
 
 ## When it is unreliable
 
-Creaky voice and noise can make pitch read half or double its real value; see [Pitch jumps an octave](/docs/troubleshooting#pitch-jumps-an-octave-or-looks-wrong). Whispered sounds have no pitch. See also [Tracking voice changes on hormone therapy](/docs/troubleshooting#tracking-voice-changes-on-hormone-therapy).
+Creaky voice and noise can make pitch read half or double its real value; see [Pitch jumps an octave](/docs/troubleshooting#pitch-jumps-an-octave-or-looks-wrong). Whispered sounds have no pitch. See [Tracking voice changes on hormone therapy](/docs/troubleshooting#tracking-voice-changes-on-hormone-therapy).
