@@ -343,6 +343,34 @@ test('a record id sent again with the same take returns the stored row; with a d
   store.close();
 });
 
+// Save stores the record before it submits the held job, so after a failed submit the person can
+// rate the take again and press Save a second time.
+test('a take saved again with another rating stores the new rating; a different take is still refused', async () => {
+  const { store } = await setup();
+  const take = { ...practiceRecord('stable'), median_pitch_hz: 200 };
+  const first = await store.createPracticeRecord(
+    validate('PracticeRecord', { ...take, self_rating: 2 })
+  );
+  for (const self_rating of [4, null]) {
+    const again = await store.createPracticeRecord(
+      validate('PracticeRecord', { ...take, self_rating, timestamp: '2026-10-19T00:00:05Z' })
+    );
+    assert.deepEqual(again, { ...first, self_rating });
+    assert.deepEqual(await store.listPracticeRecords(), [again]);
+  }
+  await assert.rejects(
+    store.createPracticeRecord(
+      validate('PracticeRecord', { ...take, median_pitch_hz: 180, self_rating: 5 })
+    ),
+    { code: 'PRACTICE_RECORD_CONFLICT' }
+  );
+  assert.deepEqual(
+    (await store.listPracticeRecords()).map((row) => [row.median_pitch_hz, row.self_rating]),
+    [[200, null]]
+  );
+  store.close();
+});
+
 test('the HTTP client raises the browser store conflict code when the server answers 409', async () => {
   const server: typeof fetch = async () =>
     Response.json(

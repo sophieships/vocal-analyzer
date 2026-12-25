@@ -11,11 +11,15 @@ import { validateJson } from './archive-format';
 import type { BrowserStore } from './types';
 import { RECORD_KEY_PREFIX, normalizePracticeRecord } from './types';
 
-/** The client-supplied take, without the id, the stamp and the analysis link. */
+/**
+ * The client-supplied take, without the id, the stamp, the analysis link and the rating, which the
+ * person can change before retrying a Save that failed half-way.
+ */
 function take({
   id: _id,
   timestamp: _timestamp,
   session_id: _session,
+  self_rating: _rating,
   ...payload
 }: Contracts['PracticeRecord']): string {
   return canonicalDefinition(payload);
@@ -116,7 +120,11 @@ export async function createPracticeRecord(
         // A retry of a lost save carries the same take; a different take under the same id would vanish.
         const stored = normalizePracticeRecord(existing);
         if (!sameTake(stored, record)) throw conflict(record.id);
-        return { ...stored, session_id };
+        const self_rating = record.self_rating ?? null;
+        if ((stored.self_rating ?? null) === self_rating) return { ...stored, session_id };
+        const rated = { ...stored, self_rating };
+        await request(settings.put(rated, key));
+        return { ...rated, session_id };
       }
       await request(settings.add({ ...record, session_id: null }, key));
       return { ...record, session_id };

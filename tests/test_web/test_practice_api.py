@@ -441,6 +441,35 @@ def test_practice_record_id_reused_for_a_different_take_is_refused(client, tmp_p
     assert (row["id"], row["median_offset"]) == ("4e05ed00-0000-4000-8000-000000000001", 10)
 
 
+def test_a_take_saved_again_with_another_rating_stores_the_new_rating(
+    client, tmp_path, monkeypatch
+):
+    """Save stores the record before it submits the held job. When the submit fails, the
+    person can rate the take again before pressing Save a second time."""
+    path = tmp_path / "practice.db"
+    monkeypatch.setattr("vocal_analyzer.web.practice_records.get_practice_path", lambda: path)
+    body = {
+        "duration_seconds": 5,
+        "record_id": "4e05ed00-0000-4000-8000-000000000002",
+        "error_unit": "hz",
+        "median_offset": 10,
+    }
+    first = client.post("/api/v1/practice-records", json={**body, "self_rating": 2})
+    assert first.status_code == 201
+    for rating in (4, None):
+        again = client.post("/api/v1/practice-records", json={**body, "self_rating": rating})
+        assert (again.status_code, again.json().get("self_rating")) == (200, rating)
+        [row] = client.get("/api/v1/practice-records").json()["items"]
+        assert row == {**first.json(), "self_rating": rating}
+
+    other = client.post(
+        "/api/v1/practice-records", json={**body, "median_offset": 12, "self_rating": 5}
+    )
+    assert other.status_code == 409
+    [row] = client.get("/api/v1/practice-records").json()["items"]
+    assert (row["median_offset"], row["self_rating"]) == (10, None)
+
+
 def test_a_negative_cents_offset_round_trips_through_the_api(client, tmp_path, monkeypatch):
     path = tmp_path / "practice.db"
     monkeypatch.setattr("vocal_analyzer.web.practice_records.get_practice_path", lambda: path)

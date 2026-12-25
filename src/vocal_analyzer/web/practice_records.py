@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import json
 import logging
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -146,8 +147,9 @@ def _req_float(value: object) -> float:
 
 
 # Client-supplied take fields. Excludes ``id`` (identical by construction on
-# the dedupe path) and ``timestamp`` (server-stamped per attempt, so it
-# legitimately differs between a save and its retry).
+# the dedupe path), ``timestamp`` (server-stamped per attempt, so it
+# legitimately differs between a save and its retry) and ``self_rating`` (the
+# person can rate the take again before retrying a Save that failed half-way).
 _PAYLOAD_FIELDS = (
     "duration_seconds",
     "percent_in_target",
@@ -159,7 +161,6 @@ _PAYLOAD_FIELDS = (
     "median_dispersion_hz",
     "target_low",
     "target_high",
-    "self_rating",
     "feedback_mode",
     "stage_kind",
     "plan_id",
@@ -228,7 +229,8 @@ def append_practice_record(
     timestamp: str,
     path: Path | None = None,
 ) -> tuple[PracticeRecord, bool]:
-    """Return (stored record, created). A retry returns the first summary."""
+    """Return (stored record, created). A retry returns the first summary, with the
+    rating the retry carries."""
     records_path = path or get_practice_path()
     if context is not None and record_id != context.record_id:
         raise ValueError(
@@ -272,6 +274,9 @@ def append_practice_record(
             # take under the same id is a second take that would vanish.
             if not _same_take(stored, record):
                 raise PracticeRecordConflictError(record_id)
+            if stored.self_rating != record.self_rating:
+                stored = replace(stored, self_rating=record.self_rating)
+                practice_db.put(conn, stored.id, stored.timestamp, stored.to_dict())
             return stored, False
         # An entry this build cannot coerce is replaced by the new take.
         practice_db.put(conn, record.id, record.timestamp, record.to_dict())
