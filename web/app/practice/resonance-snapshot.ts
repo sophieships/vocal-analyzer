@@ -184,6 +184,8 @@ const liveRegion = () => el('p', { class: 'va-visually-hidden', attrs: { 'aria-l
 const announcer = liveRegion();
 /** Says a changed note beside the gauge, whose label is hidden from screen readers, while Take settings is closed. */
 const changed = liveRegion();
+/** True from a change of the mark's note that Take settings did not say until `changed` says it. */
+let unsaid = false;
 /** The snapshot's controls, which Take settings shows under "Your mark"; the gauge keeps the mark. */
 export const resonanceMarkPanel = el('div', {
   class: 'va-snapshot',
@@ -242,9 +244,10 @@ function compareAgain() {
     // Each Start closes one microphone and opens another. The mark keeps its note until that is compared.
     const now = microphone === undefined ? before : microphoneOf(record);
     reference = { ...reference, audio: !!record?.session_id, microphone: now };
-    if (gauge && now !== before)
-      for (const region of [announcer, changed])
-        region.textContent = announcement(reference, gauge.format);
+    if (gauge && now !== before) {
+      announcer.textContent = announcement(reference, gauge.format);
+      unsaid = !announcer.isConnected || !!announcer.closest('[hidden]');
+    }
   }
   sync();
 }
@@ -291,6 +294,7 @@ function setReference(next: Reference | null) {
   reference = next;
   announcer.textContent = announcement(reference, gauge.format);
   changed.textContent = '';
+  unsaid = false;
   sync();
 }
 
@@ -302,9 +306,17 @@ function sync() {
   const nowTask = task();
   const feedbackMode = mainEl?.getAttribute('data-fb');
   const hideLiveNumbers = running && (feedbackMode === 'blind' || feedbackMode === 'glance');
-  gauge.view.setReference(
-    state.exercisesById[state.exercise]?.guardrail ? { variant: 'none' } : mark(reference)
-  );
+  const markless = state.exercisesById[state.exercise]?.guardrail;
+  gauge.view.setReference(markless ? { variant: 'none' } : mark(reference));
+  // A changed note waits while the exercise, Blind or the gauge choice hides the mark. It also waits
+  // from Stop until Save or Discard, when no announcement holds a resonance number.
+  const deciding = ['stopping', 'recap'].includes(takeKind(state));
+  if (markless || deciding || feedbackMode === 'blind' || !gauge.root.isConnected)
+    setText(changed, '');
+  else if (unsaid) {
+    setText(changed, announcement(reference, gauge.format));
+    unsaid = false;
+  }
   const collecting = vowel.kind === 'calibrating' || vowel.kind === 'locking';
   setText(calibrateBtn, collecting ? 'Lock vowel baseline' : 'Calibrate vowel');
 

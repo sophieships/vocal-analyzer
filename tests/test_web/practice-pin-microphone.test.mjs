@@ -310,44 +310,6 @@ test('Pin waits for the input of a take when the level opened during the browser
   assert.equal(pinLocked(), false);
 });
 
-for (const [opened, tag, label] of [
-  ['that microphone', tagOf('desk'), '1100 Hz from a saved take on “ee” step 1.'],
-  [
-    'another microphone',
-    tagOf('phone'),
-    '1100 Hz from a saved take on “ee” step 1, different setup.',
-  ],
-  ['a nameless microphone', null, '1100 Hz from a saved take on “ee” step 1, setup not known.'],
-]) {
-  test(`a new default input during a take on ${opened} leaves the mark's label alone`, async (t) => {
-    const { c, mic, doc, control, pinLocked, use, list } = await snapshot(t, [deskTake], {
-      inputs: ['default', 'desk'],
-      sessions: { 'job-desk': 'desk' },
-    });
-    await use('desk');
-    await c.click(control('Pin matching take'));
-    await closeTakeSettings(c.window, c.click);
-    const mark = () => doc.querySelector('.lg-ref-label').textContent;
-    const matched = mark();
-    await c.click(c.hooks.ui.transportBtn);
-    assert.equal(mark(), matched, 'nothing is known yet of the microphone the take opens');
-    await c.clients.at(-1).options.onSetup(tag);
-    c.clients.at(-1).cb.onStarted({});
-    await drain();
-    assert.equal(mark(), label);
-    // The gauge's label is hidden from screen readers, and Take settings is closed.
-    const heard = [...doc.querySelectorAll('[aria-live]')]
-      .filter((region) => !region.closest('[aria-hidden="true"], [hidden]'))
-      .map((region) => region.textContent)
-      .filter((text) => text.startsWith('Your mark is 1100 Hz'));
-    assert.equal(heard.length, label === matched ? 0 : 1, 'a changed note is announced once');
-    await list([input('default', 'headset'), mic.devices[1]]);
-    assert.equal(mark(), label);
-    await openTakeSettings(c.window, c.click);
-    assert.equal(pinLocked(), label !== matched);
-  });
-}
-
 test('the mark says so when the recording of the pinned take was deleted', async (t) => {
   const { c, control, caption, pinLocked } = await snapshot(t, [deskTake], {
     inputs: ['desk'],

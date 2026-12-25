@@ -241,6 +241,12 @@ for (const [pin, vowel, saved, beforeStart] of [
     );
     await seedPinnedTake(page, vowel);
     await startChainTake(page, pin, beforeStart);
+    // The role leaves out what screen readers cannot reach, such as the gauge's label.
+    await expect(
+      page
+        .getByRole('paragraph')
+        .filter({ hasText: /^Your mark is .+, with a different microphone/ })
+    ).toHaveCount(beforeStart ? 1 : 0);
     await page.reload();
     await changeSelectionAndSave(page);
     await expect.poll(() => savedChains(page)).toEqual([['oo', 2, 4, saved]]);

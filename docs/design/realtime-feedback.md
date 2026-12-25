@@ -123,7 +123,10 @@ as follows.
 > Your mark is 1180 Hz from a live snapshot on “ee” step 1, pitch near 180 Hz. Measured with live_lpc_f1_f3_v1.
 
 The screen reader announcement uses the first sentence. If a live range is available it adds
-“The reading varied over 1120–1240 Hz.” Clear announces “Your mark was cleared.”
+“The reading varied over 1120–1240 Hz.” Clear announces “Your mark was cleared.” When the
+mark's note changes, the first sentence is announced once more. While Take settings is closed, that
+waits in the contrast exercise, in Blind, without the resonance gauge, and from Stop until Save or
+Discard.
 
 Two readings from the same live estimator do not share one bias. The live estimate is
 (F3 - F1) / 2 from a short LPC window, and its error depends on pitch. With the formants held fixed, the reading falls from about

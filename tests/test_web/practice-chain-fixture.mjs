@@ -9,9 +9,8 @@ import { openTakeSettings } from '../web_golden/practice-take-settings.mjs';
 export const catalog = JSON.parse(
   readFileSync(new URL('../../web/app/application/catalog.json', import.meta.url))
 );
-const chains = (await starterLibrary()).items.find(
-  (item) => item.id === 'resonance-target'
-).sequences;
+const starters = (await starterLibrary()).items;
+const starter = (id) => starters.find((item) => item.id === id);
 
 // The tag a take from input `id` saves: a digest of the browser's salt and the input's id.
 export const tagOf = (id) =>
@@ -49,7 +48,10 @@ export async function setup(
     })),
     next_cursor: null,
   });
-  c.bodies.exercises.items.find((item) => item.id === 'resonance-target').sequences = chains;
+  const { items } = c.bodies.exercises;
+  items.find((item) => item.id === 'resonance-target').sequences =
+    starter('resonance-target').sequences;
+  items.push(starter('resonance-contrast'));
   c.M.application.listPracticeRecords = async () => ({ items: records });
   await c.activate();
   await c.pick('resonance-target');
