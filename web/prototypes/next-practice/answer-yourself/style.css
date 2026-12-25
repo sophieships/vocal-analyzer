@@ -1,0 +1,27 @@
+.lt-question { font: var(--text-section); overflow-wrap: anywhere; }
+.lt-words { overflow-wrap: anywhere; max-width: 60ch; }
+.lt-pair { display: grid; gap: var(--space-4); }
+@media (min-width: 640px) { .lt-pair { grid-template-columns: 1fr 1fr; align-items: start; } }
+.lt-side { background: var(--surface-1); border-radius: var(--radius-card); padding: var(--space-5); display: grid; gap: var(--space-3); min-width: 0; }
+.lt-side--now { background: var(--surface-0); border: 1px solid var(--va-line); }
+.lt-side h3, .lt-list h3 { font: var(--text-label); color: var(--text-1); }
+.lt-reply { border-inline-start: 2px solid var(--va-line); padding-inline-start: var(--space-3); color: var(--text-2); }
+.lt-list { display: grid; gap: var(--space-3); padding: 0; margin: 0; list-style: none; }
+.lt-field { display: grid; gap: var(--space-2); }
+.lt-field label { font: var(--text-label); }
+.lt-field textarea { width: 100%; min-height: 88px; padding: var(--space-3); font: inherit; color: var(--text-1); background: var(--surface-0); border: 1px solid var(--text-3); border-radius: var(--radius-control); resize: vertical; }
+.lt-field textarea:focus-visible, .lt-check input:focus-visible { outline: none; box-shadow: var(--shadow-focus); }
+.lt-check { display: flex; gap: var(--space-3); align-items: center; min-height: 44px; }
+.lt-check input { width: 20px; height: 20px; flex: none; accent-color: var(--accent-ink); }
+.lt-pitch { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-4); margin: 0; }
+.lt-pitch dd { margin: 0; font: var(--text-section); color: var(--metric-pitch-ink); }
+.np-main .va-btn { min-height: 44px; }
+.np-main .va-seg__btn { min-height: 44px; }
+.lt-status:empty { position: absolute; }
+.lt-pitch dd.lt-none { font: inherit; color: var(--text-1); }
+.lt-example, .lt-past { display: grid; gap: var(--space-3); }
+.lt-level { height: var(--space-2); border-radius: var(--radius-pill); background: var(--surface-2); overflow: hidden; }
+.lt-level i { display: block; height: 100%; width: 0; border-radius: inherit; background: var(--text-1); }
+/* A long word may not widen the page. */
+.lt-pair, .lt-side, .lt-list, .lt-field, .lt-past, .lt-example { grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 640px) { .lt-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

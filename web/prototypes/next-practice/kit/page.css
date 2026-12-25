@@ -1,0 +1,12 @@
+body { font: var(--text-body); font-family: var(--va-font-sans); }
+.np-header, .np-title, .np-main { max-width: 720px; margin-inline: auto; padding-inline: var(--gutter); }
+.np-header { display: flex; justify-content: space-between; align-items: center; gap: var(--space-4); padding-block: var(--space-4); }
+.np-header__name { font: 600 16px/1.3 var(--va-font-sans); }
+.np-title { padding-block: var(--space-4) var(--space-6); }
+.np-title h1 { font: var(--text-page); letter-spacing: var(--tracking-display); }
+.np-title p { margin-top: var(--space-2); color: var(--text-2); max-width: 60ch; }
+.np-main { display: grid; grid-template-columns: minmax(0, 1fr); overflow-wrap: anywhere; gap: var(--space-6); padding-bottom: var(--space-14); }
+.np-main h2:focus { outline: none; }
+.np-card { background: var(--surface-1); border-radius: var(--radius-card); padding: var(--space-5); display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
+.np-actions { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: center; }
+@media (min-width: 640px) { .np-header, .np-title, .np-main { padding-inline: var(--space-6); } }
