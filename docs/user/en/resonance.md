@@ -22,7 +22,7 @@ These bands are approximations from adult vowel data ([What the bands are](/docs
 
 ## Apparent tract length
 
-In Settings → **Display**, switching **Resonance unit** to **cm** shows the same measurement as apparent tract length in centimeters (shorter is brighter). It is an idealized tube equivalent, not a physical measurement.
+In Settings → **Display**, switching **Resonance unit** to **cm** shows the same measurement as apparent tract length (shorter usually sounds brighter). It is an idealized tube equivalent, not a physical measurement.
 
 ## Resonance (F1–F3)
 

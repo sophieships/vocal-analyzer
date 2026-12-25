@@ -15,12 +15,13 @@ TOOLTIPS: Final[dict[str, str]] = {
     ),
     "formant_dispersion": (
         "How bright or dark your voice sounds, as one number for a whole recording. More "
-        "hertz, or fewer centimeters, is brighter. Choose Hz or cm in Display."
+        "hertz, or fewer centimeters, usually sounds brighter, so compare recordings of the "
+        "same passage. Choose Hz or cm in Display."
     ),
     "pitch_expressiveness": (
         "How much your pitch moves while you speak, in semitones. Every reference profile starts "
-        "with the same band, because expressiveness has no masculine or feminine range; you can "
-        "change it in Settings."
+        "with the same band, which is a starting point and not a gender range; you can change it "
+        "in Settings."
     ),
     "pitch_range": (
         "The gap in Hz between the 5th and 95th percentiles of voiced pitch, "
@@ -99,9 +100,8 @@ TOOLTIPS: Final[dict[str, str]] = {
         "values often go with a breathier voice. It has no reference ranges."
     ),
     "voice_quality_high_f0": (
-        "The level of the first harmonic against a higher part of the spectrum, in dB. Above "
-        "a median pitch of 175 Hz it depends more on the vowel being spoken and is less "
-        "certain."
+        "The level of the first harmonic against a higher part of the spectrum, in dB. It "
+        "changes with the vowels you say. Above a median pitch of 175 Hz it is less certain."
     ),
     "voice_quality_perception": (
         "How a clinician might rate the overall quality of your voice from 0 to 100, "
