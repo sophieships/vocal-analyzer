@@ -21,6 +21,8 @@ const SEMITONE_STEP: f64 = 1.0 / BINS_PER_SEMITONE;
 const MAX_HARMONICS: usize = 8;
 const HARMONIC_DECAY: f64 = 0.85;
 const MIN_WINDOW_AUTOCORR: f64 = 0.15;
+// Two of every three harmonics lie off the multiples of three, but one of two is odd.
+const OFF_THIRDS_SCALE: f64 = 0.5;
 
 /// Configuration for the probabilistic pitch tracker.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -40,6 +42,9 @@ pub struct ProbPitchConfig {
     pub salience_weight: f64,
     pub odd_harmonic_floor: f64,
     pub subharmonic_penalty: f64,
+    /// How much of the level between harmonics to take off each harmonic before the
+    /// subharmonic penalty, which then also covers a third of the pitch. Zero does neither.
+    pub gap_weight: f64,
 }
 
 impl Default for ProbPitchConfig {
@@ -60,6 +65,7 @@ impl Default for ProbPitchConfig {
             salience_weight: 0.22,
             odd_harmonic_floor: 0.15,
             subharmonic_penalty: 0.40,
+            gap_weight: 0.0,
         }
     }
 }
@@ -361,6 +367,7 @@ impl PitchGrid {
         let rate = f64::from(self.sample_rate_hz);
         let bin_per_hz = (self.fft_size as f64) / rate;
         let nyquist = 0.5 * rate;
+        let gap_weight = self.config.gap_weight;
 
         emissions.push(self.config.voicing_threshold);
         for bin in &self.bins {
@@ -378,6 +385,8 @@ impl PitchGrid {
             };
 
             let f0 = bin.hz;
+            let half = libm::round(0.5 * f0 * bin_per_hz) as usize;
+            let mut third_pow = 0.0;
             let mut sal_sum = 0.0;
             let mut odd_pow = 0.0;
             let mut even_pow = 0.0;
@@ -407,7 +416,19 @@ impl PitchGrid {
                 let norm_m = peak * inv_spec_rms;
                 let contrib = norm_m / (norm_m + 1.5);
                 sal_sum += w_h * contrib;
-                let log_m = libm::log1p(norm_m);
+                // Background noise fills the gaps between harmonics too. Counting only what
+                // rises above it keeps noise from passing for a lower voice's harmonics.
+                let gap = if gap_weight > 0.0 {
+                    let level = |i: usize| mag.get(i).copied().unwrap_or(0.0);
+                    let below = level(center_bin.saturating_sub(half));
+                    0.5 * gap_weight * inv_spec_rms * (below + level(center_bin + half))
+                } else {
+                    0.0
+                };
+                let log_m = libm::log1p((norm_m - gap).max(0.0) / (1.0 + gap));
+                if h % 3 == 0 {
+                    third_pow += log_m;
+                }
                 if h % 2 == 1 {
                     odd_pow += log_m;
                 } else {
@@ -422,7 +443,10 @@ impl PitchGrid {
                 0.0
             };
             let total_harm_pow = odd_pow + even_pow;
-            let odd_ratio = if total_harm_pow > 1e-18 {
+            let odd_ratio = if total_harm_pow > 1e-18 && gap_weight > 0.0 {
+                // At a third of the pitch only every third harmonic is real.
+                odd_pow.min(OFF_THIRDS_SCALE * (total_harm_pow - third_pow)) / total_harm_pow
+            } else if total_harm_pow > 1e-18 {
                 odd_pow / total_harm_pow
             } else {
                 0.0

@@ -4,7 +4,12 @@ import numpy as np
 import pytest
 import vocal_analyzer_core
 
-from tests.helpers.streaming_audio import deterministic_noise, harmonic_complex, sine_wave
+from tests.helpers.streaming_audio import (
+    deterministic_noise,
+    harmonic_complex,
+    sine_wave,
+    vowel_like_harmonic,
+)
 from tests.test_realtime.test_analyzer import _exercise
 from vocal_analyzer.realtime.core_analyzer import CoreStreamingAnalyzer
 from vocal_analyzer.realtime.models import RealtimeConfig
@@ -154,3 +159,26 @@ def test_split_packet_and_capture_gap_keep_the_original_pitch_clock():
     assert packets[5].frame.timestamp_s == pytest.approx(5.015)
     assert packets[5].rolling.median_f0_hz is None
     assert packets[6].rolling.median_f0_hz == pytest.approx(200, abs=1)
+
+
+@pytest.mark.parametrize("f0_hz", [110.0, 196.0, 247.0, 330.0])
+def test_a_nearby_fan_does_not_pull_the_voice_down_an_octave(f0_hz: float) -> None:
+    """A fan 8 dB below a steady vowel leaves the vowel's own pitch on screen.
+
+    The fan's low noise fills the gaps between the vowel's harmonics. Read as odd harmonics,
+    that noise made half or a third of the pitch look real, often for the whole vowel.
+    """
+    rate, seconds = 16_000, 2.0
+    voice = vowel_like_harmonic(f0_hz=f0_hz, duration_s=seconds, amplitude=0.4).samples
+    white = np.fft.rfft(deterministic_noise(duration_s=seconds, amplitude=1.0, seed=3).samples)
+    falloff = (np.maximum(np.fft.rfftfreq(len(voice), 1 / rate), 80.0) / 80.0) ** -0.83
+    hiss = np.fft.irfft(white * falloff, len(voice))
+    t = np.arange(len(voice)) / rate
+    fan = hiss / hiss.std() + 0.5 * np.sin(2 * np.pi * 118.0 * t)
+    fan *= voice.std() / fan.std() * 10 ** (-8 / 20)
+
+    packets = _analyze((voice + fan).astype(np.float32))
+
+    shown = [p.frame.f0_hz for p in packets if p.frame.timestamp_s > 0.2 and p.frame.voiced]
+    assert len(shown) > 75
+    assert [hz for hz in shown if abs(hz - f0_hz) > 0.05 * f0_hz] == []

@@ -37,6 +37,9 @@ pub const SIBILANT_FRAME_S: f64 = 0.025;
 // A near-repeat at half the selected period also supports the octave above.
 const AMBIGUOUS_HALF_PERIOD: f64 = 0.95;
 
+// Live takes run in rooms with fans, traffic and music. Saved takes keep the raw harmonics.
+const LIVE_GAP_WEIGHT: f64 = 1.5;
+
 /// A float32 window as the float64 array NumPy's estimators compute on.
 fn widen(samples: &[f32]) -> Vec<f64> {
     samples.iter().map(|&sample| f64::from(sample)).collect()
@@ -108,6 +111,7 @@ impl StreamingAnalyzer {
                 pitch_floor_hz: config.pitch_floor_hz,
                 pitch_ceiling_hz: config.pitch_ceiling_hz,
                 window_s: pitch_window_s,
+                gap_weight: LIVE_GAP_WEIGHT,
                 ..Default::default()
             };
             Some(FixedLagPitchSmoother::new(

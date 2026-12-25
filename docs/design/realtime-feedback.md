@@ -49,6 +49,12 @@ samples and settings the standalone decoders have identical frame centers and
 counts after streaming flush. Later context can change the saved path. Native
 and WASM outputs for each decoder must match bit for bit.
 
+Only live analysis takes the level between harmonics off each harmonic before it
+penalizes candidates at half or a third of the pitch. Fans, traffic and music fill
+those gaps and otherwise pull higher voices down
+([measured effect](../../benchmarks/LIVE_PITCH_ROOMS.md)). A saved take of the same
+sound can therefore still show the lower pitch.
+
 For complete 20 ms packets, the first seven report `warming_up` without adding
 pitch samples. At 160 ms the smoother releases centers at 25 and 35 ms, delayed
 by 135 and 125 ms before computation. Each subsequent packet also delivers two
