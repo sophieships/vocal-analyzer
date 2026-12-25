@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Listening step</title>
+    <link rel="icon" href="data:," />
+    <style>
+      :root { color-scheme: light dark; font: 1.125rem/1.6 system-ui, sans-serif; }
+      body { margin: 0; }
+      main { max-width: 40rem; margin: 0 auto; padding: 1.25rem; }
+      h1 { font-size: 1.75rem; line-height: 1.2; }
+      fieldset { border: 2px solid; border-radius: 0.5rem; margin: 1.25rem 0; }
+      label { display: block; padding: 0.5rem 0; }
+      input { width: 1.25rem; height: 1.25rem; margin-right: 0.6rem; vertical-align: middle; }
+      audio { width: 100%; }
+      button { font: inherit; font-weight: 700; min-height: 3.5rem; width: 100%; border-radius: 0.5rem; border: 2px solid; cursor: pointer; }
+      button:disabled { opacity: 0.5; cursor: default; }
+      :focus-visible { outline: 4px solid Highlight; outline-offset: 3px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div id="warning" role="alert"></div>
+      <section id="stage"></section>
+    </main>
+    <script type="module" src="/listen.js"></script>
+  </body>
+</html>

@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Reading session</title>
+    <link rel="icon" href="data:," />
+    <style>
+      :root { color-scheme: light dark; font: 1.125rem/1.6 system-ui, sans-serif; }
+      body { margin: 0; }
+      main { max-width: 40rem; margin: 0 auto; padding: 1.25rem; }
+      h1 { font-size: 2.25rem; line-height: 1.15; margin: 1rem 0 0.5rem; }
+      .passage { font-size: 1.5rem; line-height: 1.55; margin: 1.5rem 0; min-height: 9rem; }
+      .row { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 1rem; }
+      button { font: inherit; min-height: 3rem; padding: 0.5rem 1.25rem; border-radius: 0.5rem; border: 2px solid; cursor: pointer; }
+      button.main { font-weight: 700; flex: 1 1 100%; min-height: 4rem; }
+      button:disabled { opacity: 0.5; cursor: default; }
+      button:focus-visible { outline: 4px solid Highlight; outline-offset: 3px; }
+      #warning:not(:empty) { border-left: 0.4rem solid #c2410c; padding: 0.5rem 1rem; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <p id="progress"></p>
+      <div id="warning" role="alert"></div>
+      <section id="stage" aria-live="polite"></section>
+    </main>
+    <script type="module" src="/session.js"></script>
+  </body>
+</html>
