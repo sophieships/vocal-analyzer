@@ -13,6 +13,8 @@ export interface MetricRead {
   band: { low: number; high: number } | null;
   status: BandStatus | null;
   unit: string;
+  /** Low confidence: "about" goes before the distance. */
+  approx?: boolean;
 }
 /** A value with its unit: whole Hz, tenths of a centimeter or semitone ("223 Hz", "4.2 ST"). */
 export function valueText(value: number, unit: string) {
@@ -64,7 +66,7 @@ export function headline(reads: MetricRead[]): string | null {
   }
   const phrased = banded.map((read) => ({
     metric: read.metric,
-    phrase: bandStatusText(read.status as BandStatus, read.unit),
+    phrase: bandStatusText(read.status as BandStatus, read.unit, read.approx),
   }));
   const groups = grouped(phrased, (item) => item.phrase);
   const together =

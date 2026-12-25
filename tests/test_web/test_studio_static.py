@@ -131,6 +131,7 @@ def test_low_confidence_metric_reads_about_with_a_hollow_dot_and_its_reason(
     out = studio_runs["lowConfidence"]
 
     assert out["status"] == "about 15 Hz under your band"
+    assert out["headline"].startswith("Your pitch sat about 15 Hz under your band")
     assert out["dot"] == "low"
     assert out["chip"] == "Lower confidence"
     assert out["conditions"] == ["Only 2 seconds were voiced."]

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import test from 'node:test';
+import { channelRead } from '../../web/app/metric-channels';
 import { headline, type MetricRead } from '../../web/app/metric-words';
 
 const PITCH = { low: 165, high: 255 };
@@ -107,4 +108,23 @@ test('tracking only, the headline states pitch and resonance', () => {
     'Your resonance was 14.0 cm.'
   );
   assert.equal(headline([read('pitch', null, null, null, null)]), null);
+});
+
+test('the headline hedges a low-confidence distance as the scale below it does', () => {
+  const pitch = channelRead('f0', 119, null, { pitch: PITCH }, {}, 'dispersion_hz', {
+    approx: true,
+  });
+  assert.equal(pitch.reading.text, 'about 46 Hz under your band');
+  const resonance = channelRead(
+    'formant_dispersion',
+    1129,
+    null,
+    { resonance: RESONANCE },
+    {},
+    'dispersion_hz'
+  );
+  assert.equal(
+    headline([pitch.read, resonance.read]),
+    'Your pitch sat about 46 Hz under your band; your resonance sat 46 Hz under your band.'
+  );
 });

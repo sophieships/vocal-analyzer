@@ -163,6 +163,7 @@ export function channelRead(
   const read: MetricRead = {
     metric: metric,
     unit: shown.unit,
+    approx: opts.approx,
     status: status,
     value: shown.value ?? null,
     prior:

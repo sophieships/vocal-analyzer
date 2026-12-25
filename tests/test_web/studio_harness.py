@@ -305,6 +305,7 @@ const SCENARIOS = {
       dot: hero.querySelector('.bs-dot').getAttribute('data-confidence'),
       chip: hero.querySelector('.va-chip')?.textContent ?? null,
       status: hero.querySelector('.va-status-pill').textContent,
+      headline: doc.querySelector('#studio-top .va-reading__headline').textContent,
       conditions: [...sheet.querySelectorAll('li')].map((li) => li.textContent).filter(Boolean),
       others: [...doc.querySelectorAll('#studio-top .bs-dot[data-confidence]')].length,
     };
