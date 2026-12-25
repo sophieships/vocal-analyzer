@@ -398,3 +398,33 @@ test('a take is saved once while two tabs offer it, and not while it is recordin
   await assert.rejects(recovery.discard(running.id), { code: 'TAKE_BUSY' });
   recordingTab.capture.close();
 });
+
+test('without Web Locks, this page leaves out a take it is still writing or saving', async (t) => {
+  const factory = new IDBFactory();
+  const log = await openTakeLog({ indexedDB: factory, locks: null });
+  // Recovery and a live recording open the log apart from each other.
+  const recovery = await openTakeLog({ indexedDB: factory, locks: null });
+  t.after(() => [log, recovery].forEach((opened) => opened.close()));
+  const writer = log.begin(
+    { sampleRate: 8000, maxSamples: 80_000, settings: {}, label: null },
+    (error) => assert.fail(String(error))
+  );
+  writer.append(new ArrayBuffer(16_000));
+  await writer.flush();
+  const busy = (error: unknown) => error instanceof ApplicationError && error.code === 'TAKE_BUSY';
+  assert.deepEqual(await recovery.list(), []);
+  assert.equal((await recovery.list(true)).length, 1);
+  await assert.rejects(recovery.remove(writer.id), busy);
+
+  await writer.close();
+  assert.deepEqual(
+    (await recovery.list()).map((take) => take.id),
+    [writer.id]
+  );
+  await recovery.withLock(writer.id, async (remove) => {
+    assert.deepEqual(await recovery.list(), []);
+    await assert.rejects(log.remove(writer.id), busy);
+    await remove();
+  });
+  assert.deepEqual(await recovery.list(true), []);
+});

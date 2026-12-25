@@ -6,7 +6,7 @@
 import { application, device } from './application/bootstrap';
 import type { HeldTake } from './application/device';
 import { audioArtifact, type AudioArtifact } from './application/operations';
-import { practiceTakeLog } from './practice-take-log';
+import { storedTakeLog } from './practice-take-log';
 import { ApplicationError } from './application/contracts';
 import { createTakeRecovery, TAKE_RECORD_DELETED } from './application/take-recovery';
 import type { InterruptedTake, TakeRecovery } from './application/take-recovery';
@@ -196,7 +196,7 @@ export function renderTakeRecovery(list: RecoverableTake[]): HTMLElement | null 
 
 /** Every take that can be offered now; rejects when one of the logs cannot be read. */
 async function unsavedTakes(): Promise<RecoverableTake[]> {
-  const log = await practiceTakeLog();
+  const log = await storedTakeLog();
   const takes = createTakeRecovery(
     log,
     (...args) => application.finalizeRecording(...args),

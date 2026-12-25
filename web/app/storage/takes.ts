@@ -11,6 +11,18 @@ const FLUSH_INTERVAL_MS = 500;
 /** Audio queued behind a running flush beyond this length fails the take rather than grow memory. */
 const MAX_PENDING_SECONDS = 10;
 type TakeStore = (typeof TAKE_STORES)[number];
+/**
+ * The logs this page writes or saves, by lock name, where the browser has no Web Locks. Its own
+ * recovery then leaves them alone; another tab cannot see them.
+ */
+const heldInPage = new Set<string>();
+function holdInPage(name: string): () => Promise<void> {
+  heldInPage.add(name);
+  return () => {
+    heldInPage.delete(name);
+    return Promise.resolve();
+  };
+}
 
 export interface LoggedTake {
   id: string;
@@ -161,8 +173,8 @@ async function readMetadata(tx: StoreTransaction, id: string) {
 /**
  * Append-only copies of live takes while they are recorded, so a take survives a closed,
  * killed or evicted tab. The log lives in its own IndexedDB database, next to the recording
- * store. The capture holds a Web Lock named for its log while it writes; `list` leaves those
- * logs out. A log is deleted only by `remove`: after the take was saved, or when the user
+ * store. The capture holds a Web Lock named for its log until its writer closes; `list` leaves
+ * those logs out. A log is deleted only by `remove`: after the take was saved, or when the user
  * discards it.
  */
 export class TakeLog {
@@ -226,7 +238,7 @@ export class TakeLog {
     const startedAt = context?.started_at ?? new Date().toISOString();
     const locked = this.locks
       ? holdLock(this.locks, this.lockName(id))
-      : Promise.resolve(async () => {});
+      : Promise.resolve(holdInPage(this.lockName(id)));
     let writing: Promise<unknown> = locked;
     let pending: ArrayBuffer[] = [];
     let pendingSamples = 0;
@@ -383,9 +395,9 @@ export class TakeLog {
 
   /** Logs that no running capture holds, oldest first. */
   async list(includeOwned = false): Promise<LoggedTake[]> {
-    const held = new Set(
-      this.locks ? ((await this.locks.query()).held ?? []).map((lock) => lock.name) : []
-    );
+    const held = this.locks
+      ? new Set(((await this.locks.query()).held ?? []).map((lock) => lock.name))
+      : new Set(heldInPage);
     const { records, chunkIds } = await this.run('readonly', async (tx) => {
       const records: unknown[] = await request(tx.objectStore('takes').getAll());
       const keys = (await request(tx.objectStore('chunks').getAllKeys())) as [string, number][];
@@ -427,8 +439,10 @@ export class TakeLog {
     id: string,
     operation: (remove: () => Promise<void>) => Promise<T>
   ): Promise<T> {
-    if (!this.locks) return operation(() => this.deleteRows(id));
-    const release = await holdLock(this.locks, this.lockName(id), { ifAvailable: true });
+    const name = this.lockName(id);
+    const release = this.locks
+      ? await holdLock(this.locks, name, { ifAvailable: true })
+      : !heldInPage.has(name) && holdInPage(name);
     if (!release)
       throw new ApplicationError(
         'TAKE_BUSY',

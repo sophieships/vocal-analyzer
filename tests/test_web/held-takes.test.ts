@@ -20,7 +20,7 @@ const { JSDOM } = createRequire(resolve(import.meta.dirname, '../web_golden/pack
   'jsdom'
 );
 const { window } = new JSDOM('<body></body>', { url: 'https://app.test/' });
-Object.assign(globalThis, { window, document: window.document });
+Object.assign(globalThis, { window, document: window.document, indexedDB: new IDBFactory() });
 // Take recovery reads the page and the installed application when it loads, so it loads after the page exists.
 const page = async () => ({
   ...(await import('../../web/app/application/bootstrap')),

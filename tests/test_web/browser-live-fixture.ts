@@ -72,11 +72,11 @@ export const settle = async (done: () => Promise<boolean>) => {
   }
   throw new Error('The take log did not settle.');
 };
-/** Waits until the logs in the database hold `samples` samples (ascending), read without locks as another tab would. */
+/** Waits until the logs in the database, those being written included, hold `samples` samples (ascending). */
 export const logged = (factory: IDBFactory, samples: number[]) =>
   settle(async () => {
     const observer = await openTakeLog({ indexedDB: factory, locks: null });
-    const takes = await observer.list();
+    const takes = await observer.list(true);
     observer.close();
     return (
       JSON.stringify(takes.map((take) => take.record?.sampleCount).sort((a, b) => a! - b!)) ===

@@ -43,7 +43,10 @@ function checkFailed(check: Check): HTMLElement {
       if (offers) {
         region.remove();
         underTopRail(offers);
-      } else region.replaceChildren(next);
+      } else {
+        region.replaceChildren(next);
+        placeSheetNotice(region);
+      }
       if (!hadFocus) return;
       next.setAttribute('tabindex', '-1');
       next.focus();
@@ -52,6 +55,7 @@ function checkFailed(check: Check): HTMLElement {
       status.textContent =
         'The check failed again. Reload the page to check once more. ' + errorMessage(error);
       setControlLocked(again, false);
+      placeSheetNotice(region);
     }
   }
   return region;

@@ -142,6 +142,40 @@ test('the notice opens inside an open sheet, and the takes a retry finds stay on
   assert.equal(document.querySelector('body > header')!.nextElementSibling, region());
 });
 
+for (const [outcome, end, said] of [
+  ['finds nothing', 'resolve', /No unsaved recordings were found/],
+  ['fails again', 'reject', /The check failed again/],
+] as const) {
+  test(`a retry that ${outcome} says so inside a sheet opened while it ran`, async (t) => {
+    region()?.remove();
+    t.mock.method(console, 'error', () => {});
+    const { offerRecovery } = await import('../../web/app/take-recovery-check');
+    const { openSheet } = await import('../../web/app/components/sheet');
+    const { el } = await import('../../web/app/shared/dom-helpers');
+    let finish: () => void = () => assert.fail('No retry is running');
+    let failed = false;
+    await offerRecovery(() => {
+      if (failed)
+        return new Promise((resolve, reject) => {
+          finish = () =>
+            end === 'resolve' ? resolve(null) : reject(new Error('storage is still busy'));
+        });
+      failed = true;
+      return Promise.reject(new Error('storage is busy'));
+    });
+    buttons()[0].click();
+    const inside = el('button');
+    const sheet = openSheet({ label: 'Take settings', content: [inside], opener: null });
+    inside.focus();
+    finish();
+    await until(() => said.test(text()), 'the outcome is said');
+    assert.ok(document.querySelector('dialog')!.contains(region()));
+    assert.equal(document.activeElement, inside);
+    sheet.close();
+    assert.equal(document.querySelector('body > header')!.nextElementSibling, region());
+  });
+}
+
 test('a deleted take that stays in the log is not offered and does not hide the others', async (t) => {
   const warn = t.mock.method(console, 'warn', () => {});
   const { createTakeRecovery } = await import('../../web/app/application/take-recovery');
