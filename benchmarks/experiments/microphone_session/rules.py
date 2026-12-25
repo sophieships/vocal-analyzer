@@ -1,6 +1,7 @@
 """The frozen decision rules of RULES.md, as one function without audio or files.
 
 Change nothing here after a session has been recorded. A new rule needs a new session.
+Version 2 followed an attack on version 1 with simulated sessions. Each change makes a PASS harder.
 """
 
 from __future__ import annotations
@@ -12,7 +13,8 @@ from statistics import median
 
 from benchmarks.experiments.microphone_session.cards import CONTRAST, CONTROLS
 
-RULES_VERSION = 1
+RULES_VERSION = 2
+KINDS = (CONTRAST, *CONTROLS)
 READINGS = ("gauge", "narrow", "scale")
 FAKES = ("treble", "pitch", "loudness", "random")
 
@@ -93,23 +95,30 @@ def judge_meter(meter: str, pairs: Sequence[Pair]) -> Verdict:
     loud = [kind for kind in CONTROLS if sizes[kind] > QUIET_SHARE * shift]
     if loud:
         return result("CANNOT TELL", f"it moved more than half as much for {' and '.join(loud)}")
-    if max(controls["unchanged"]) >= shift:
-        return result("CANNOT TELL", "one repeat moved as much as a brightness change")
-    return result("PASS", "it followed brightness and stayed quiet otherwise")
+    wild = [kind for kind in CONTROLS if max(controls[kind]) >= shift]
+    if wild:
+        names = " and ".join(wild)
+        return result("CANNOT TELL", f"one {names} pair moved as much as a brightness change")
+    return result("PASS", "it followed brightness and moved at most half as much otherwise")
 
 
 def session_problem(pairs: Sequence[Pair], fakes: Sequence[Verdict]) -> str | None:
     """Why this session cannot approve any reading, or ``None``."""
-    steps = {
-        kind: [abs(pair.pitch_st) for pair in pairs if pair.kind == kind]
-        for kind in (CONTRAST, "pitch")
-    }
+    steps = {kind: [pair.pitch_st for pair in pairs if pair.kind == kind] for kind in KINDS}
     if not steps[CONTRAST] or len(steps["pitch"]) < MIN_CONTROL_PAIRS:
         return "too few usable brightness or pitch pairs"
     if median(steps["pitch"]) < MIN_PITCH_STEP_ST:
-        return "the pitch pairs changed pitch by less than two semitones"
-    if median(steps[CONTRAST]) > median(steps["pitch"]):
+        return "the pitch pairs did not raise pitch by two semitones"
+    if median(map(abs, steps[CONTRAST])) > median(steps["pitch"]):
         return "pitch moved more in the brightness pairs than in the pitch pairs"
+    weak = [fake.meter for fake in fakes if fake.pairs < MIN_CONTRAST_PAIRS]
+    if weak:
+        return f"a fake meter has too few numbers: {', '.join(weak)}"
+    loudness = next(fake for fake in fakes if fake.meter == "loudness")
+    if loudness.shift is not None and abs(loudness.shift) > max(
+        loudness.controls.values(), default=0.0
+    ):
+        return "loudness moved more in the brightness pairs than in any other pairs"
     for kind in ("weight", "breathiness"):
         answers = [pair.heard for pair in pairs if pair.kind == kind and pair.heard is not None]
         if answers and sum(answers) < MIN_CONTROL_PAIRS:

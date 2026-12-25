@@ -5,12 +5,18 @@ from dataclasses import replace
 
 import numpy as np
 import pytest
+import vocal_analyzer_core as core
 
-from benchmarks.experiments.microphone_session.cards import plan
-from benchmarks.experiments.microphone_session.replay import measure_session, pairs_of
+from benchmarks.experiments.microphone_session.cards import PASSAGES, plan
+from benchmarks.experiments.microphone_session.replay import (
+    measure,
+    measure_session,
+    pairs_of,
+    replay,
+)
 from benchmarks.experiments.microphone_session.rules import FAKES, READINGS, Pair, judge
-from benchmarks.experiments.microphone_session.store import Session
-from benchmarks.experiments.microphone_session.voices import Speaker, record
+from benchmarks.experiments.microphone_session.store import Reading, Session
+from benchmarks.experiments.microphone_session.voices import RATE, Delivery, Speaker, record, speak
 
 CONTRAST = [("brightness", 0.10)] * 8
 CONTROLS = [(kind, 0.01) for kind in ("unchanged", "pitch", "weight", "breathiness")] * 3
@@ -147,3 +153,56 @@ def test_measured_pitch_and_cut_readings_on_a_known_voice(tmp_path):
     session.append({"type": "reading_end", "card": "r01", "stream": "block-1-1", "sample": 16_000})
     assert measure_session(session)["r01"].problem == "less than four seconds of voice"
     assert np.isfinite(measured["r02"].snr_db)
+
+
+@pytest.mark.parametrize("noise", [1e-3, 1e-2])
+def test_the_narrow_side_path_gets_the_input_the_gauge_gets(noise):
+    """With the shipped filter in its place, the side path must repeat the gauge."""
+    rng = np.random.default_rng(4)
+    speech = speak(PASSAGES[3], Delivery(gain=0.4), rng, 2.6)[: 6 * RATE]
+    sound = np.concatenate([np.zeros(RATE), speech]) + rng.normal(0, noise, RATE + len(speech))
+    track = replay(sound.astype("<f4"), RATE, core.SHIPPED_PEAK_FILTER)
+    assert np.count_nonzero(np.isfinite(track.shown["gauge"])) > 100
+    np.testing.assert_allclose(track.shown["narrow"], track.shown["gauge"], rtol=2e-3)
+
+
+def test_treble_and_level_come_from_the_voice_and_not_the_gaps(tmp_path):
+    """Loud hiss between syllables must not reach the treble fake."""
+    rng = np.random.default_rng(6)
+    voice = speak(PASSAGES[5], Delivery(), rng, 2.6)
+    level = np.sqrt(np.convolve(voice**2, np.ones(320) / 320, "same"))
+    hiss = rng.normal(0, 0.05, len(voice)) * (level < 1e-3)
+    reading = Reading(plan(1)[0], "block-1-1", 0, len(voice), 1)
+    values = []
+    for sound in (voice, voice + hiss):
+        samples = (sound + rng.normal(0, 1e-4, len(sound))).astype("<f4")
+        values.append(measure(reading, replay(samples, RATE), samples, RATE, 1).values["treble"])
+    assert values[1] == pytest.approx(values[0], abs=3.0)
+
+
+def test_lost_sound_and_flattened_peaks_leave_the_session():
+    rng = np.random.default_rng(7)
+    voice = speak(PASSAGES[5], Delivery(), rng, 2.6) + 0.01
+    voice = (voice + rng.normal(0, 1e-4, len(voice))).astype("<f4")
+    reading = Reading(plan(1)[0], "block-1-1", 0, len(voice), 1)
+
+    def problem(samples):
+        return measure(reading, replay(samples, RATE), samples, RATE, 1).problem
+
+    assert problem(voice) is None
+    assert problem(voice[: 7 * RATE]) == "some sound is missing"
+    limit = 0.3 * np.abs(voice).max()
+    assert problem(np.clip(voice, -limit, limit)) == "the microphone clipped"
+
+
+def test_one_wild_control_or_a_louder_bright_voice_blocks_a_pass():
+    pairs = _pairs(GOOD)
+    wild = [replace(p, shifts={**p.shifts, "gauge": 0.5}) if p.pair == "p11" else p for p in pairs]
+    assert judge(wild)[0]["gauge"].verdict == "CANNOT TELL"
+    louder = [
+        replace(p, shifts={**p.shifts, "loudness": 3.0}) if p.kind == "brightness" else p
+        for p in pairs
+    ]
+    assert judge(louder)[0]["gauge"].verdict == "CANNOT TELL"
+    lower = [replace(p, pitch_st=-4.0) if p.kind == "pitch" else p for p in pairs]
+    assert judge(lower)[0]["gauge"].verdict == "CANNOT TELL"

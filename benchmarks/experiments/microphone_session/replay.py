@@ -31,6 +31,8 @@ MIN_VOICED_S = 4.0
 MIN_PAIR_SHARE = 0.6
 MIN_SNR_DB = 15.0
 MAX_CLIPPED = 0.01
+MAX_FAR_PITCH = 0.2
+FAR_PITCH_ST = 7.0
 TREBLE_SPLIT_HZ = 2_000.0
 LOG_METERS = ("gauge", "narrow", "scale", "pitch")
 
@@ -41,6 +43,23 @@ def live_config(rate: int) -> dict[str, object]:
         "sample_rate_hz": rate,
         "enabled_metrics": ["levels", "pitch", "resonance", "resonance_scale"],
     }
+
+
+class Gate:
+    """The core's room-level gate (voicing_gate.rs), which the packet JSON does not carry."""
+
+    def __init__(self) -> None:
+        self._room: deque[float] = deque(maxlen=10 * PACKETS_PER_S)
+
+    def observe(self, rms: float, voiced: bool) -> None:
+        if (not voiced or not self._room) and rms > 1e-5:
+            self._room.append(rms)
+
+    def min_rms(self) -> float:
+        floor = 10 ** (-50 / 20)
+        if not self._room:
+            return floor
+        return float(max(floor, min(10 ** (-30 / 20), min(self._room) * 10 ** (10 / 20))))
 
 
 class Rolling:
@@ -61,33 +80,47 @@ class Rolling:
 
 @dataclass(frozen=True)
 class Track:
-    """One row per 20 ms packet. NaN is a missing number."""
+    """One row per 20 ms packet. NaN is a missing number.
+
+    Voicing is decided some packets after the sound it describes. ``source`` is the packet that
+    holds that sound. ``level_db`` ignores a constant offset.
+    """
 
     hop: int
     voiced: np.ndarray
+    source: np.ndarray
     f0_hz: np.ndarray
     level_db: np.ndarray
-    clipped: np.ndarray
     shown: dict[str, np.ndarray]
 
 
-def replay(samples: np.ndarray, rate: int) -> Track:
+def _levels_db(samples: np.ndarray, hop: int) -> np.ndarray:
+    blocks = samples[: len(samples) // hop * hop].reshape(-1, hop).astype(float)
+    return np.asarray(20 * np.log10(np.maximum(blocks.std(axis=1), 1e-6)))
+
+
+def replay(samples: np.ndarray, rate: int, peak_filter: core.PeakFilter | None = None) -> Track:
+    """Run one stream. ``peak_filter`` replaces the narrow filter in the side path, for tests."""
     hop = rate // PACKETS_PER_S
     live = core.StreamingAnalyzer(json.dumps(live_config(rate)), clock=lambda: 0.0)
     decimator = core.StreamingDecimator(source_rate_hz=rate, target_rate_hz=ANALYSIS_RATE_HZ)
     narrow = core.StreamingResonanceAccumulator(
-        sample_rate_hz=decimator.output_rate_hz, peak_filter=core.NARROW_PEAK_FILTER
+        sample_rate_hz=decimator.output_rate_hz, peak_filter=peak_filter or core.NARROW_PEAK_FILTER
     )
     rolling = {"gauge": Rolling(), "narrow": Rolling()}
-    rows: list[tuple[bool, float | None, float | None, float]] = []
+    gate = Gate()
+    rows: list[tuple[bool, int, float | None]] = []
     shown: dict[str, list[float | None]] = {name: [] for name in READINGS}
     run, voiced_s = 0, 0.0
     for start in range(0, len(samples) - hop + 1, hop):
         block = np.ascontiguousarray(samples[start : start + hop], dtype="<f4")
         meta = json.dumps({"timestamp_s": start / rate})
         (packet,) = json.loads(live.accept_pcm_json(block.tobytes(), meta))
-        narrow.add_samples(decimator.process(block))
         frame = packet["frame"]
+        end = round(frame["timestamp_s"] * rate)
+        heard = samples[max(0, end - hop) : end] if "warming_up" not in frame["reasons"] else block
+        gate.observe(float(np.sqrt(np.mean(heard.astype(float) ** 2))), frame["voiced"])
+        narrow.add_samples(decimator.process(block), min_rms=gate.min_rms())
         run = run + 1 if frame["voiced"] else 0
         voiced = run >= ONSET_PACKETS
         # Added up as Practice does, rounding included, so the same samples leave the window.
@@ -98,16 +131,11 @@ def replay(samples: np.ndarray, rate: int) -> Track:
         }
         for name, display in rolling.items():
             shown[name].append(display.update(voiced_s * 1000, raw[name] if voiced else None))
-        shown["scale"].append(packet["resonance_scale"]["scale"])
+        scale = packet["resonance_scale"]
+        shown["scale"].append(None if scale["confidence"] == "low" else scale["scale"])
         clear = voiced and "pitch_ambiguous" not in frame["reasons"]
-        rows.append(
-            (
-                voiced,
-                frame["f0_hz"] if clear else None,
-                frame["rms_dbfs"],
-                frame["clipping_fraction"],
-            )
-        )
+        source = int(frame["timestamp_s"] * PACKETS_PER_S)
+        rows.append((voiced, source, frame["f0_hz"] if clear else None))
 
     def column(values: list[float | None]) -> np.ndarray:
         return np.array([np.nan if value is None else value for value in values], dtype=float)
@@ -115,9 +143,9 @@ def replay(samples: np.ndarray, rate: int) -> Track:
     return Track(
         hop,
         np.array([row[0] for row in rows], dtype=bool),
-        column([row[1] for row in rows]),
+        np.array([row[1] for row in rows], dtype=int),
         column([row[2] for row in rows]),
-        column([row[3] for row in rows]),
+        _levels_db(samples, hop),
         {name: column(values) for name, values in shown.items()},
     )
 
@@ -143,14 +171,25 @@ def _treble_db(samples: np.ndarray, rate: int) -> float:
     return float(10 * np.log10((high + 1e-20) / (low + 1e-20)))
 
 
+def _steady(f0_hz: np.ndarray) -> bool:
+    """Whether pitch stays within a fifth of its median, so no octave error can set it."""
+    found = f0_hz[np.isfinite(f0_hz)]
+    if len(found) < MIN_SHOWN_PACKETS:
+        return False
+    far = np.abs(12 * np.log2(found / np.median(found))) > FAR_PITCH_ST
+    return bool(np.mean(far) <= MAX_FAR_PITCH)
+
+
 def measure(reading: Reading, track: Track, samples: np.ndarray, rate: int, seed: int) -> Measured:
     """The settled numbers of one reading: its last three seconds of voiced packets."""
     first, last = reading.start // track.hop, min(reading.end // track.hop, len(track.voiced))
     voiced = first + np.flatnonzero(track.voiced[first:last])
     voiced_s = len(voiced) / PACKETS_PER_S
-    if voiced_s < MIN_VOICED_S:
+    lost = reading.end - len(samples) >= rate // PACKETS_PER_S
+    if lost or voiced_s < MIN_VOICED_S:
         empty = dict.fromkeys((*READINGS, *FAKES))
-        return Measured(empty, voiced_s, 0.0, "less than four seconds of voice")
+        reason = "some sound is missing" if lost else "less than four seconds of voice"
+        return Measured(empty, voiced_s, 0.0, reason)
     settled = voiced[-SETTLED_PACKETS:]
 
     def middle(column: np.ndarray) -> float | None:
@@ -158,14 +197,18 @@ def measure(reading: Reading, track: Track, samples: np.ndarray, rate: int, seed
         values = values[np.isfinite(values)]
         return float(np.median(values)) if len(values) >= MIN_SHOWN_PACKETS else None
 
-    level = float(np.nanmedian(track.level_db[voiced]))
-    noise = float(np.nanpercentile(track.level_db[max(0, first - PACKETS_PER_S) : last], 5))
-    clipped = float(np.nanmean(track.clipped[voiced]))
-    sound = np.concatenate([samples[i * track.hop : (i + 1) * track.hop] for i in settled])
+    def cut(packets: np.ndarray) -> np.ndarray:
+        blocks = track.source[packets]
+        return np.concatenate([samples[i * track.hop : (i + 1) * track.hop] for i in blocks])
+
+    level = float(np.median(track.level_db[track.source[voiced]]))
+    noise = float(np.percentile(track.level_db[max(0, first - PACKETS_PER_S) : last], 5))
+    peaks = np.abs(cut(voiced))
+    clipped = float(np.mean(peaks >= 0.99 * peaks.max()))
     digest = hashlib.sha256(f"{seed}/{reading.card.card}".encode()).digest()
     values: dict[str, float | None] = {name: middle(track.shown[name]) for name in READINGS}
     values |= {
-        "treble": _treble_db(sound, rate),
+        "treble": _treble_db(cut(settled), rate),
         "pitch": middle(track.f0_hz),
         "loudness": level,
         "random": int.from_bytes(digest[:4]) / 2**32,
@@ -175,7 +218,7 @@ def measure(reading: Reading, track: Track, samples: np.ndarray, rate: int, seed
         problem = "too noisy"
     elif clipped > MAX_CLIPPED:
         problem = "the microphone clipped"
-    elif values["pitch"] is None:
+    elif not _steady(track.f0_hz[voiced]):
         problem = "no steady pitch"
     return Measured(values, voiced_s, level - noise, problem)
 
@@ -213,6 +256,8 @@ def pairs_of(
             continue
         plain, changed = measured[cards[False]], measured[cards[True]]
         problem = plain.problem or changed.problem
+        if not problem and None in (plain.values["pitch"], changed.values["pitch"]):
+            problem = "no steady pitch"
         short, long = sorted((plain.voiced_s, changed.voiced_s))
         if problem or short < MIN_PAIR_SHARE * long:
             dropped[name] = problem or "one reading is much shorter than the other"

@@ -9,6 +9,7 @@ split by unvoiced gaps, so the two readings of a pair share their content.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from functools import cache
 
 import numpy as np
 
@@ -32,7 +33,8 @@ VOWELS_HZ = (
     (510, 1500, 2550),
     (490, 1400, 1900),
 )
-BANDWIDTHS_HZ = np.array([70.0, 100.0, 140.0, 220.0, 280.0])
+BANDWIDTHS_HZ = (70.0, 100.0, 140.0, 220.0, 280.0)
+GRID_HZ = 4.0
 
 
 @dataclass(frozen=True)
@@ -128,19 +130,25 @@ def speak(text: str, how: Delivery, rng: np.random.Generator, words_per_s: float
     return _filter(source * gate, formants) * how.gain * 0.8
 
 
+@cache
+def _resonances(bandwidth_hz: float) -> np.ndarray:
+    """One two-pole resonance per grid frequency, each with unit gain at zero."""
+    z = np.exp(-2j * np.pi * np.arange(FFT // 2 + 1) / FFT)
+    hz = np.arange(0, RATE / 2, GRID_HZ)[:, None]
+    pole = np.exp(-np.pi * bandwidth_hz / RATE + 2j * np.pi * hz / RATE)
+    response = np.abs(1 - pole) ** 2 / ((1 - pole * z) * (1 - np.conj(pole) * z))
+    return np.asarray(response, dtype=np.complex64)
+
+
 def _filter(source: np.ndarray, formants: np.ndarray) -> np.ndarray:
     """Overlap-added frames through five all-pole resonances with unit gain at zero."""
     window = np.hanning(2 * FRAME + 1)[:-1]
     padded = np.concatenate([np.zeros(FRAME), source, np.zeros(2 * FRAME)])
     starts = np.arange(len(formants)) * FRAME
     frames = padded[starts[:, None] + np.arange(2 * FRAME)] * window
-    z = np.exp(-2j * np.pi * np.arange(FFT // 2 + 1) / FFT)
-    radius = np.exp(-np.pi * BANDWIDTHS_HZ / RATE)
-    turn = np.exp(2j * np.pi * formants / RATE)
-    response = np.ones((len(formants), len(z)), dtype=complex)
-    for k in range(5):
-        pole = radius[k] * turn[:, k, None]
-        response *= np.abs(1 - pole) ** 2 / ((1 - pole * z) * (1 - np.conj(pole) * z))
+    response = np.ones((len(formants), FFT // 2 + 1), dtype=np.complex64)
+    for k, bandwidth in enumerate(BANDWIDTHS_HZ):
+        response *= _resonances(float(bandwidth))[np.round(formants[:, k] / GRID_HZ).astype(int)]
     spoken = np.fft.irfft(np.fft.rfft(frames, FFT) * response, FFT)
     output = np.zeros(len(padded) + FFT)
     for start, frame in zip(starts, spoken, strict=True):

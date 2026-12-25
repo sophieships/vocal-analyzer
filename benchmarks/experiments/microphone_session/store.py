@@ -75,6 +75,8 @@ class Session:
         started: dict[str, Any] | None = None
         for event in self.events():
             kind, card = event["type"], str(event.get("card"))
+            if kind.startswith("reading_") and card not in cards:
+                continue
             if kind == "reading_start":
                 started = event
                 attempts[card] += 1
@@ -102,5 +104,6 @@ class Session:
         }
 
     def audio(self, stream: str) -> np.ndarray:
-        data = (self.folder / "audio" / f"{stream}.f32").read_bytes()
+        path = self.folder / "audio" / f"{stream}.f32"
+        data = path.read_bytes() if path.exists() else b""
         return np.frombuffer(data[: len(data) // 4 * 4], dtype="<f4")
