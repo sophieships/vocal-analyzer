@@ -1,6 +1,8 @@
 // Practice days on the trend: which takes share a day, and which values count toward it.
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import { createRequire } from 'node:module';
+import test, { type TestContext } from 'node:test';
+import { trendSection, type TrendInput } from '../../web/app/progress/trend';
 import {
   clusterPractice,
   compareEligible,
@@ -70,4 +72,37 @@ test('an unknown voiced time uses the short-recording threshold', () => {
   // The floor at 7.78 s and below is 6.12%, shown to one decimal.
   const note = scaleUncertainty([{ id: 'a', resonance_scale_voiced_s: null }] as never);
   assert.match(note ?? '', /under about 6\.1% .*assumes short recordings\.$/);
+});
+
+test('an undated practice take is left off the All chart', (t: TestContext) => {
+  const { JSDOM } = createRequire(new URL('../web_golden/package.json', import.meta.url))('jsdom');
+  const previous = globalThis.document;
+  globalThis.document = new JSDOM('<body></body>').window.document;
+  t.after(() => (globalThis.document = previous));
+  // A restored backup can carry a practice record whose time does not parse.
+  const undated = { id: 'x', timestamp: 'not-a-date', exercise: 'Glide', median_pitch_hz: 170 };
+  const dated = { ...undated, id: 'y', timestamp: '2026-01-10T20:00:00Z', median_pitch_hz: 180 };
+  assert.deepEqual(
+    practiceSeries(clusterPractice([undated, dated]), 'f0').map((p) => p.v),
+    [180]
+  );
+  const result = trendSection({
+    sessions: [1, 20].map((day) => ({
+      id: String(day),
+      timestamp: new Date(Date.UTC(2026, 0, day, 20)).toISOString(),
+      headlines: { f0: 150 + day },
+      audio_info: { sample_rate: 16000, setup_fingerprint: 'a'.repeat(32) },
+    })),
+    field: 'f0',
+    practiceRecords: [undated, dated],
+    targets: {},
+    nearMargins: {},
+    resonanceUnit: 'hz',
+    similarity: null,
+    range: 'all',
+    now: Date.UTC(2026, 0, 21),
+    onField() {},
+    onRange() {},
+  } as unknown as TrendInput)!;
+  assert.doesNotMatch((result.chart as Element).outerHTML, /NaN/);
 });

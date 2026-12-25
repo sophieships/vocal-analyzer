@@ -180,12 +180,13 @@ export function clusterPractice(records: PracticeRecord[]): PracticeCluster[] {
 // analyzed series and is not yet comparable to it or its band, so
 // every other field yields no series (the chart shows the analyzed line).
 // Clusters without a median pitch are dropped rather than plotted as zero,
-// and the points come out oldest -> newest to match the analyzed series.
+// and undated clusters because they have no place on the time axis. The points
+// come out oldest -> newest to match the analyzed series.
 export function practiceSeries(clusters: PracticeCluster[], field: string) {
   if (field !== 'f0') return [];
   return (clusters || [])
     .filter(function (c) {
-      return c.medianPitchHz != null && !isNaN(c.medianPitchHz);
+      return c.dayKey !== 'undated' && c.medianPitchHz != null && !isNaN(c.medianPitchHz);
     })
     .map(function (c) {
       return { t: (c.takes[0] && c.takes[0].timestamp) || '', v: c.medianPitchHz!, at: c.at };
