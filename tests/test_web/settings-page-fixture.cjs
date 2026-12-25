@@ -184,6 +184,7 @@ function bandEditors(doc) {
       ),
       caption: editor.querySelector('.va-caption').textContent,
       last: textOf(editor.querySelector('.va-band-editor__last')),
+      fills: !!editor.querySelector('[data-inside]'),
       note: textOf(editor.querySelector('.va-band-editor__note')),
       profileOutline: !!editor.querySelector('.va-band-editor__ref'),
       reset: reset ? reset.textContent : null,

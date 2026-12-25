@@ -4,7 +4,10 @@
 import * as L from './settings-logic';
 import { el } from './shared/dom-helpers';
 import type { Contracts } from './application/contracts';
-import { docs_links as docsLinks } from './application/catalog.json';
+import {
+  band_edge_tolerances as edgeTolerances,
+  docs_links as docsLinks,
+} from './application/catalog.json';
 import { effectiveBand } from './application/targets';
 import { bandReading } from './band-status';
 import { bandEditor } from './components/band-editor';
@@ -15,6 +18,7 @@ import { radioGroup } from './components/radio-option';
 import { saveStatus, type SaveStatus } from './components/save-status';
 import type { Range } from './components/status-pill';
 import { openFirstRun } from './first-run';
+import { channelRead } from './metric-channels';
 import { pendingDeletes } from './pending-deletes';
 import type { Preferences } from './prefs';
 import { METRICS, RESONANCE_CM_SCALE, type BandMetric } from './settings-metrics';
@@ -128,8 +132,8 @@ const unitOf = (metric: BandMetric) =>
 const stepOf = (metric: BandMetric) => (cm(metric) ? 0.1 : L.DOMAINS[metric.key].step);
 const round = (value: number, step: number) => Number(value.toFixed(step < 1 ? 1 : 0));
 
-function shownValue(metric: BandMetric, value: number) {
-  return cm(metric) ? round(L.vtlCm(value) ?? Number.NaN, 0.1) : value;
+function shownValue(metric: BandMetric, value: number | null) {
+  return value !== null && cm(metric) ? round(L.vtlCm(value) ?? Number.NaN, 0.1) : value;
 }
 function shownBand(metric: BandMetric, band: Range): Range {
   if (!cm(metric)) return band;
@@ -198,7 +202,7 @@ function renderBands() {
 
 function lastValue(metric: BandMetric) {
   const value = state.last?.[metric.catalogKey];
-  return typeof value === 'number' && Number.isFinite(value) ? shownValue(metric, value) : null;
+  return typeof value === 'number' && Number.isFinite(value) ? value : null;
 }
 
 function editorFor(metric: BandMetric): HTMLElement {
@@ -207,11 +211,19 @@ function editorFor(metric: BandMetric): HTMLElement {
   const custom = !L.bandsEqual(band, reference);
   const unit = unitOf(metric);
   const shown = shownBand(metric, band);
-  const value = lastValue(metric);
-  const reading =
-    value === null
-      ? null
-      : bandReading(metric.key, value, shown, unit, { marginSt: state.margins[metric.key] });
+  const raw = lastValue(metric);
+  const value = shownValue(metric, raw);
+  // Read from the stored numbers, as the recording's own page does: rounded to 0.1 cm, a
+  // resonance just outside the band can land on its edge.
+  const { reading } = channelRead(
+    metric.catalogKey,
+    raw,
+    null,
+    { [metric.key]: band },
+    state.margins,
+    state.inputs.resonanceUnit,
+    { tolerance: (edgeTolerances as Record<string, number>)[metric.key] }
+  );
   const scale = cm(metric) ? RESONANCE_CM_SCALE : metric.scale;
   const allowed = cm(metric)
     ? shownBand(metric, { low: L.DOMAINS.resonance.min, high: L.DOMAINS.resonance.max })
@@ -228,7 +240,7 @@ function editorFor(metric: BandMetric): HTMLElement {
     limits: { min: Math.max(scale.min, allowed.low), max: Math.min(scale.max, allowed.high) },
     reference: custom ? shownBand(metric, reference) : null,
     last:
-      value === null || !reading
+      value === null
         ? null
         : {
             value,
@@ -340,7 +352,7 @@ function trackingOnly(): HTMLElement[] {
       ? []
       : [el('p', { class: 'va-body', text: 'Pick a profile above to set your bands.' })]),
     ...METRICS.map((metric) => {
-      const value = lastValue(metric);
+      const value = shownValue(metric, lastValue(metric));
       const unit = unitOf(metric);
       return bandScale({
         metric: metric.key,

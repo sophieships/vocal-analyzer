@@ -148,7 +148,10 @@ export function bandEditor(props: BandEditorProps): HTMLElement {
         : last.value > current.high
           ? 'high'
           : null;
-    band.toggleAttribute('data-inside', last !== null && side === null);
+    // In centimeters a reading just outside can round to the edge; until an edge moves, its words decide.
+    const saved = current.low === props.band.low && current.high === props.band.high;
+    const inside = side === null && !(saved && last?.reading.side);
+    band.toggleAttribute('data-inside', last !== null && inside);
     connector.hidden = side === null;
     if (last && side) {
       const [from, to] = side === 'low' ? [last.value, current.low] : [current.high, last.value];

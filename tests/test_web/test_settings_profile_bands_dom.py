@@ -111,6 +111,13 @@ _DOM_SCENARIOS = {
         "goal_profile_chosen": False,
         "steps": [{"snap": "unchosen"}, {"radio": "Feminine reference"}],
     },
+    # Each value is within a rounding step or the band-edge tolerance of an edge: 1172 Hz is 3 Hz
+    # under 1175 Hz, and both read 14.9 cm.
+    "last_beside_an_edge": {
+        "capabilities": _MLX,
+        "last": {"f0": 166.0, "formant_dispersion": 1172.0, "pitch_expressiveness": 3.1},
+        "steps": [{"snap": "hz"}, {"segment": "cm", "of": "Resonance unit"}],
+    },
     "unit_cm": {"capabilities": _MLX, "steps": [{"segment": "cm", "of": "Resonance unit"}]},
     "unit_fails": {
         "capabilities": _MLX,
@@ -216,15 +223,39 @@ def test_each_band_editor_shows_its_band_caption_and_the_last_recording(
         "fieldError": None,
         "caption": "From your reference profile.",
         "last": "Your last recording, 150 Hz, sits 15 Hz under your band.",
+        "fills": False,
         "note": None,
         "profileOutline": False,
         "reset": None,
     }
     assert editors["resonance"]["handles"] == ["1175 Hz", "1300 Hz"]
     assert editors["resonance"]["last"] == "Your last recording, 1250 Hz, sits inside your band."
+    assert editors["resonance"]["fills"] is True
     assert editors["expressiveness"]["handles"] == ["3.0 ST", "6.0 ST"]
     assert (
         editors["expressiveness"]["last"] == "Your last recording, 4.2 ST, sits inside your band."
+    )
+
+
+def test_the_last_recording_is_read_against_the_unrounded_band_in_either_unit(
+    settings_page: dict[str, dict],
+) -> None:
+    rendered = settings_page["last_beside_an_edge"]
+    in_hz = rendered["snaps"]["hz"]["editors"]["resonance"]["last"]
+    assert in_hz == "Your last recording, 1172 Hz, sits near your band, 3 Hz under."
+    in_cm = rendered["editors"]["resonance"]["last"]
+    assert in_cm == "Your last recording, 14.9 cm, sits near your band, just over."
+    assert rendered["editors"]["resonance"]["fills"] is False
+
+
+def test_the_last_recording_within_the_tolerance_sits_at_the_edge(
+    settings_page: dict[str, dict],
+) -> None:
+    editors = settings_page["last_beside_an_edge"]["editors"]
+    assert editors["pitch"]["last"] == "Your last recording, 166 Hz, sits at the edge of your band."
+    assert (
+        editors["expressiveness"]["last"]
+        == "Your last recording, 3.1 ST, sits at the edge of your band."
     )
 
 
