@@ -3,6 +3,16 @@ use super::{Json, Reading, Result, numeric, object, text};
 
 type Extras = Vec<(String, Json)>;
 
+/// The severity rating's own held-out error for each PVQD model a reading can carry
+/// (`target_mae.cape_v_severity` in its artifact). The error stored with a reading averages the
+/// four ratings, and severity's is the largest of them.
+const SEVERITY_MAE: [(&str, f64); 4] = [
+    ("pvqd-perception-v1", 13.63),
+    ("pvqd-perception-v2", 13.67),
+    ("pvqd-perception-v3", 13.13),
+    ("pvqd-perception-v4", 13.73),
+];
+
 struct Row<'a> {
     key: &'a str,
     label: &'a str,
@@ -207,16 +217,20 @@ impl Reading<'_> {
         let severity = perception.number("severity");
         let label = "Voice-quality perception (PVQD)";
         let mut row = Row::new(key, label, "CAPE-V VAS", severity, 1);
-        if let (Some(value), Some(mae)) = (row.value, perception.number("uncertainty_mae")) {
-            row.formatted =
-                format!("{value:.1} / 100; typical held-out error (MAE) on PVQD: {mae:.1}");
+        if let Some(value) = row.value {
+            row.formatted = format!("{value:.1} / 100");
             row.extras = perception.select("model_name model_version");
             row.extra(
                 "model_evidence_status",
                 perception.or_text("evidence_status", "externally_validated"),
             );
             row.extras
-                .extend(perception.select("severity roughness breathiness strain uncertainty_mae"));
+                .extend(perception.select("severity roughness breathiness strain"));
+            let model = perception.field("model_version").string();
+            if let Some((_, mae)) = SEVERITY_MAE.iter().find(|(version, _)| *version == model) {
+                row.formatted += &format!("; typical held-out error (MAE) on PVQD: {mae:.1}");
+                row.extra("severity_mae", Json::Float(*mae));
+            }
             row.extra("validation_boundary", text("PVQD CAPE-V voice-quality ratings only; not perceived gender, clinical diagnosis, or treatment outcome validation."));
             rows.push(row.finish());
         } else {

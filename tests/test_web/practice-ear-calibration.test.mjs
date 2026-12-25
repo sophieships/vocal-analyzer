@@ -64,26 +64,26 @@ test('the latest setup or pitch method break restarts retention and carryover tr
   c.M.application.listSessions = async () => ({ items: sessions.slice().reverse() });
   await setHash(c.window, 'progress');
   const view = c.window.document.querySelector('#progress-view');
-  assert.doesNotMatch(view.textContent, /Next-day Blind/);
+  assert.doesNotMatch(view.textContent, /Blind retention/);
   assert.match(view.textContent, /spontaneous speech · 2 takes.*Too few/);
   assert.doesNotMatch(view.textContent, /6260 Hz/);
   assert.match(view.textContent, /25.0 Hz/);
   sessions[2].method_versions.f0 = '1';
   await c.M.progress.reload();
   assert.match(view.textContent, /spontaneous speech · 4 takes.*40%, 50%, 60%/);
-  assert.doesNotMatch(view.textContent, /Next-day Blind/);
+  assert.doesNotMatch(view.textContent, /Blind retention/);
   assert.match(view.textContent, /6260 Hz/);
   assert.match(view.textContent, /25.0 Hz/);
   sessions[0].audio_info.setup_fingerprint = 'b'.repeat(32);
   await c.M.progress.reload();
-  assert.match(view.textContent, /Next-day Blind retention · 5 takes/);
+  assert.match(view.textContent, /Blind retention on later days · 5 takes/);
   sessions[2].audio_info = null;
   await c.M.progress.reload();
-  assert.match(view.textContent, /Next-day Blind retention · 5 takes/);
+  assert.match(view.textContent, /Blind retention on later days · 5 takes/);
   assert.match(view.textContent, /spontaneous speech · 5 takes.*40%, 50%, 60%/);
   assert.match(view.textContent, /can’t verify that the microphone stayed the same/);
   await c.click([...view.querySelectorAll('button')].find((b) => b.textContent === '30 days'));
-  assert.doesNotMatch(view.textContent, /Next-day Blind|spontaneous speech/);
+  assert.doesNotMatch(view.textContent, /Blind retention|spontaneous speech/);
 });
 
 test('the 30-day range respects a change from an older setup or method', async (t) => {
@@ -111,7 +111,7 @@ test('the 30-day range respects a change from an older setup or method', async (
   const view = c.window.document.querySelector('#progress-view');
   await c.click([...view.querySelectorAll('button')].find((b) => b.textContent === '30 days'));
   const check = () => {
-    assert.doesNotMatch(view.textContent, /Next-day Blind/);
+    assert.doesNotMatch(view.textContent, /Blind retention/);
     assert.match(view.textContent, /spontaneous speech · 3 takes.*50%, 60%, 70%/);
   };
   check();
