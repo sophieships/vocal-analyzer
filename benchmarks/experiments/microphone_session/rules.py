@@ -71,11 +71,11 @@ def judge_meter(meter: str, pairs: Sequence[Pair]) -> Verdict:
         ]
 
     contrast = shifts(CONTRAST)
-    if len(contrast) < MIN_CONTRAST_PAIRS:
-        return Verdict(
-            meter, "CANNOT TELL", "too few brightness pairs with a number", len(contrast)
-        )
-    count, correct, shift = len(contrast), sum(s > 0 for s in contrast), median(contrast)
+    count, correct = len(contrast), sum(s > 0 for s in contrast)
+    if count < MIN_CONTRAST_PAIRS:
+        reason = "too few brightness pairs with a number"
+        return Verdict(meter, "CANNOT TELL", reason, count, correct)
+    shift = median(contrast)
     controls = {kind: [abs(s) for s in shifts(kind)] for kind in CONTROLS}
     sizes = {kind: median(values) for kind, values in controls.items() if values}
 
