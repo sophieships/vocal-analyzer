@@ -114,7 +114,10 @@ invisible to readers and reclaimed by the orphan sweep. The sweep reclaims a
 rowless directory only when it carries the `.delete-intent` marker that the
 delete writes before its row commit. A delete that cannot write the marker
 fails before the commit and leaves the job intact; the sessions API reports it
-as `session_delete_failed`.
+as `session_delete_failed`. SQLite overwrites the deleted row, and
+each delete and orphan sweep then empties `jobs.db-wal`, whose older page copies
+still hold the file name and label. An open read or write elsewhere, or a
+full disk, postpones that to the next delete or sweep.
 
 Migration prefers existing job blobs over legacy history rows. Deleting a
 session drops its `history.json` row after the row commit, so a failure leaves

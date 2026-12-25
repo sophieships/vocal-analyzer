@@ -46,6 +46,7 @@ from vocal_analyzer.storage.session_embeddings import (
 # Compatibility alias: callers may still import/patch DEFAULT_ROOT, while the
 # platform-specific value itself has one canonical definition.
 DEFAULT_ROOT = DEFAULT_DATA_ROOT
+BUSY_TIMEOUT_MS = 5000
 logger = logging.getLogger(__name__)
 
 
@@ -76,9 +77,11 @@ class JobStorage:
             self.root.mkdir(parents=True, exist_ok=True)
             conn = sqlite3.connect(self.db_path)
             conn.row_factory = sqlite3.Row
-            conn.execute("PRAGMA busy_timeout = 5000")
+            conn.execute(f"PRAGMA busy_timeout = {BUSY_TIMEOUT_MS}")
             conn.execute("PRAGMA journal_mode = WAL")
             conn.execute("PRAGMA foreign_keys = ON")
+            # Some SQLite builds leave a deleted row's file name and label in free pages.
+            conn.execute("PRAGMA secure_delete = ON")
             self._local.conn = conn
         return conn
 
@@ -341,7 +344,23 @@ class JobStorage:
             if legacy_dir := legacy_session_dir(self.root, identity):
                 self._remove_job_dir(legacy_dir)
         self.settle_legacy_history()
+        self._empty_write_ahead_log()
         return True
+
+    def _empty_write_ahead_log(self) -> None:
+        """Drop the earlier page copies in ``jobs.db-wal``, which still name deleted jobs.
+
+        Another connection's open read or write blocks this. It then gives up at once, so
+        a delete never waits for it, and the next delete or orphan sweep tries again.
+        """
+        conn = self._connect()
+        try:
+            conn.execute("PRAGMA busy_timeout = 0")
+            conn.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchone()
+        except sqlite3.Error:
+            logger.warning("Could not empty the jobs.db write-ahead log.", exc_info=True)
+        finally:
+            conn.execute(f"PRAGMA busy_timeout = {BUSY_TIMEOUT_MS}")
 
     def deletion_receipt(self, job_id: str) -> Path:
         return self.root / "deleted-jobs" / job_id
@@ -390,3 +409,4 @@ class JobStorage:
             row_exists=self._row_exists,
             remove_orphan=self._remove_job_dir,
         )
+        self._empty_write_ahead_log()

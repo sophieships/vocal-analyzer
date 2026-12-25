@@ -366,10 +366,13 @@ def test_a_rebuild_killed_inside_the_backup_loop_keeps_the_original_wal(
     tmp_path: Path,
 ) -> None:
     db = tmp_path / "jobs.db"
-    JobStore(tmp_path)
-    holder = sqlite3.connect(db)  # keeps the -wal file alive after the store's connections close
+    # A read begun on the empty database keeps every later write in the -wal file: neither
+    # a delete nor the last store connection to close can move them to the main file.
+    holder = sqlite3.connect(db, isolation_level=None)
     try:
-        holder.execute("SELECT 1 FROM deleted_jobs").fetchall()
+        holder.execute("PRAGMA journal_mode = WAL")
+        holder.execute("BEGIN")
+        holder.execute("SELECT 1 FROM sqlite_master").fetchall()
         _store_with_a_remembered_delete(tmp_path)
         snapshot = tmp_path / "snapshot"
         snapshot.mkdir()

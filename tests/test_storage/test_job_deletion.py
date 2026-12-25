@@ -6,13 +6,16 @@ import json
 import shutil
 import sqlite3
 import threading
+import time
 from contextlib import contextmanager
 from pathlib import Path
+from typing import Any
 
 import pytest
 
 from vocal_analyzer.storage.job_rows import Job
 from vocal_analyzer.storage.jobs import JobStore
+from vocal_analyzer.storage.practice_db import practice_db
 
 
 def test_delete_defers_failed_artifact_cleanup_to_the_orphan_sweep(
@@ -356,3 +359,65 @@ def test_sweep_keeps_receipts_that_stop_a_rebuild_resurrecting_deleted_jobs(
     rebuilt = JobStore(tmp_path)
     assert rebuilt.get("legacy1") is None
     assert rebuilt.get("stranded1") is None
+
+
+def _files_containing(root: Path, *needles: str) -> list[str]:
+    return sorted(
+        f"{needle} in {path.relative_to(root)}"
+        for path in root.rglob("*")
+        if path.is_file()
+        for needle in needles
+        if needle.encode() in path.read_bytes()
+    )
+
+
+def test_deleted_names_leave_no_bytes_in_the_store(tmp_path: Path) -> None:
+    store = JobStore(tmp_path)
+    store.create(Job.new(id="kept", filename="kept.wav"))
+    names = ("zq-unique-file-name.wav", "zq-unique-label")
+    store.create(Job.new(id="gone", filename=names[0], label=names[1]))
+    # The names were on disk, so their absence below is the delete's doing.
+    assert _files_containing(tmp_path, *names)
+
+    assert store.delete("gone") is True
+
+    assert _files_containing(tmp_path, *names) == []
+    assert store.get("kept") is not None
+
+
+def test_a_reader_does_not_delay_or_fail_a_delete(tmp_path: Path) -> None:
+    """The log cannot be emptied under an open read, so the next startup sweep empties it."""
+    store = JobStore(tmp_path)
+    store.create(Job.new(id="gone", filename="zq-unique-file-name.wav"))
+    reader = sqlite3.connect(tmp_path / "jobs.db", isolation_level=None)
+    try:
+        reader.execute("BEGIN")
+        reader.execute("SELECT * FROM jobs").fetchall()
+        started = time.monotonic()
+        assert store.delete("gone") is True
+        assert time.monotonic() - started < 2
+    finally:
+        reader.close()
+    assert store._connect().execute("PRAGMA busy_timeout").fetchone()[0] == 5000
+
+    store.sweep_orphan_job_dirs()
+
+    assert _files_containing(tmp_path, "zq-unique-file-name.wav") == []
+
+
+def test_both_databases_overwrite_deleted_content(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    connect = sqlite3.connect
+
+    def connect_like_a_build_that_keeps_deleted_content(*args: Any, **kwargs: Any) -> Any:
+        conn = connect(*args, **kwargs)
+        conn.execute("PRAGMA secure_delete = OFF")
+        return conn
+
+    monkeypatch.setattr(sqlite3, "connect", connect_like_a_build_that_keeps_deleted_content)
+    jobs = JobStore(tmp_path)._connect()
+    with practice_db(tmp_path / "practice.db") as practice:
+        modes = [conn.execute("PRAGMA secure_delete").fetchone()[0] for conn in (jobs, practice)]
+
+    assert modes == [1, 1]

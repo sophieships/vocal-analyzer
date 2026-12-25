@@ -127,6 +127,8 @@ def practice_db(path: Path, *, write: bool = False) -> Iterator[sqlite3.Connecti
     path.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(path, timeout=5.0, isolation_level=None)
     try:
+        # Some SQLite builds leave a deleted record's entry in free pages.
+        conn.execute("PRAGMA secure_delete = ON")
         apply_migrations(conn, MIGRATIONS, PRACTICE_DB_FILENAME)
         _import_legacy(conn, path)
         if write:
