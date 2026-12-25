@@ -15,6 +15,7 @@ from vocal_analyzer.storage.jobs import JobStore
 from vocal_analyzer.web import analysis_runtime, job_maintenance
 from vocal_analyzer.web.analysis_workers import AnalysisResources
 from vocal_analyzer.web.dto.analysis_settings import AnalysisSettings
+from vocal_analyzer.web.events import JobEvent
 
 STALE_AT = 0.0
 NOW = 10_000.0
@@ -297,7 +298,10 @@ def test_watchdog_does_not_overwrite_job_completed_between_scan_and_flip(client,
         try:
             await asyncio.to_thread(job_maintenance.watchdog_check, now=now)
             # The losing flip stays silent after the worker has completed the job.
-            assert subscriber.empty()
+            # The marker arrives after anything the check published.
+            bus.publish("racer", JobEvent("progress", {"marker": True}))
+            event = await asyncio.wait_for(subscriber.get(), timeout=5)
+            assert event.data == {"marker": True}
         finally:
             bus.unsubscribe("racer", subscriber)
 
