@@ -456,23 +456,20 @@ test('Pin can use a take once its analysis finishes and its details can be read'
 });
 
 // The input of a take closes when the take ends, and the level opens one again after Save or Discard.
-for (const [ending, end] of [
-  ['stopped', ({ c }) => c.click(c.hooks.ui.transportBtn)],
-  [
-    'ended by the recording limit',
-    async ({ c }) => {
-      c.clients.at(-1).cb.onStopped('held', { message: 'Limit reached.', cause: 'failure' });
-      await drain();
-    },
-  ],
-  [
-    'interrupted because its microphone was unplugged',
-    async ({ c, list }) => {
-      await list([input('builtin')]);
-      c.clients.at(-1).cb.onInterrupted({ message: 'It disconnected.', cause: 'failure' });
-      await drain();
-    },
-  ],
+const held = ({ c }) => c.clients.at(-1).cb.onStopped('held');
+async function pressStop({ c }) {
+  await closeTakeSettings(c.window, c.click);
+  await c.click(c.hooks.ui.transportBtn);
+  await openTakeSettings(c.window, c.click);
+}
+async function unplug({ c, list }) {
+  await list([input('builtin')]);
+  c.clients.at(-1).cb.onInterrupted({ message: 'It disconnected.', cause: 'failure' });
+}
+for (const [ending, steps] of [
+  ['stopped', [pressStop, held]],
+  ['stopped by the server', [held]],
+  ['interrupted because its microphone was unplugged', [unplug, held]],
 ])
   test(`Pin does not go by the microphone of a take that was ${ending}`, async (t) => {
     const at = await snapshot(
@@ -493,12 +490,12 @@ for (const [ending, end] of [
     await openTakeSettings(c.window, c.click);
     assert.equal(pinLocked(), false);
     c.clock.now += 5_000;
-    await end(at);
-    assert.equal(pinLocked(), true, 'while the take ends');
-    c.clients.at(-1).cb.onStopped('held');
-    await drain();
+    for (const step of steps) {
+      await step(at);
+      await drain();
+      assert.equal(pinLocked(), true);
+    }
     assert.equal(c.hooks.take().kind, 'recap');
-    assert.equal(pinLocked(), true, 'until the take is decided');
     await closeTakeSettings(c.window, c.click);
     await c.discard();
     await openTakeSettings(c.window, c.click);

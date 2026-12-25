@@ -85,6 +85,8 @@ test('a failed check is shown, stays while it fails again, and gives way to the 
   assert.equal(buttons()[0].getAttribute('aria-disabled'), null);
 
   buttons()[0].click();
+  // Empty while it runs, so that a screen reader says the same failure again.
+  assert.doesNotMatch(text(), /failed again/);
   await until(() => /was stopped but not saved/.test(text()), 'the take is offered');
   assert.doesNotMatch(text(), /Couldn't check/);
   assert.equal(text().match(/was stopped but not saved/g)!.length, 1);
@@ -159,6 +161,35 @@ test('the notice opens inside an open sheet, and the takes a retry finds stay on
   assert.ok(dialog.contains(region()));
   sheet.close();
   assert.equal(document.querySelector('body > header')!.nextElementSibling, region());
+});
+
+test('Got it inside an open sheet leaves the focus in the sheet', async (t) => {
+  region()?.remove();
+  t.mock.method(console, 'error', () => {});
+  const { offerRecovery } = await import('../../web/app/take-recovery-check');
+  const { openSheet } = await import('../../web/app/components/sheet');
+  const { el } = await import('../../web/app/shared/dom-helpers');
+  const inside = el('button');
+  const sheet = openSheet({
+    label: 'Take settings',
+    content: [inside],
+    opener: null,
+    initialFocus: inside,
+  });
+  t.after(() => sheet.close());
+  let failed = false;
+  await offerRecovery(async () => {
+    if (failed) return null;
+    failed = true;
+    throw new Error('storage is busy');
+  });
+  buttons()[0].focus();
+  buttons()[0].click();
+  await until(() => /No unsaved recordings were found/.test(text()), 'the empty result is said');
+  buttons()[0].focus();
+  buttons()[0].click();
+  assert.equal(region(), null);
+  assert.equal(document.activeElement, inside);
 });
 
 for (const [outcome, end, said] of [

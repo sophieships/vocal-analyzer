@@ -438,9 +438,11 @@ test('a microphone that will not open is tried once, and again after another inp
   await list([desk]);
   assert.equal(mic.requests.length, asked + 1);
   await list([desk]);
+  await closeTakeSettings(c.window, c.click);
   await c.pick('resonance-target');
   assert.equal(mic.requests.length, asked + 1);
 
+  await openTakeSettings(c.window, c.click);
   await list([]);
   mic.refuse = null;
   assert.equal(await list([desk]), 1);

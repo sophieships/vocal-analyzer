@@ -127,8 +127,9 @@ The screen reader announcement uses the first sentence. If a live range is avail
 Screen readers cannot reach the gauge label, so the page also has its microphone note as a sentence,
 “Your mark was made with a different microphone, browser or site data.” or “The app can't confirm that
 your mark was made with this microphone.” It is announced when it appears or changes; while a
-sheet is open, that waits until the sheet closes. Like **Your mark** in Take settings, it is absent in
-the contrast exercise and without the resonance gauge.
+sheet is open, that waits until the sheet closes. A mark set in Take settings is announced there and
+not again when the sheet closes. Like **Your mark** in Take settings, the sentence is absent in the
+contrast exercise and without the resonance gauge.
 
 Two readings from the same live estimator do not share one bias. The live estimate is
 (F3 - F1) / 2 from a short LPC window, and its error depends on pitch. With the formants held fixed, the reading falls from about
