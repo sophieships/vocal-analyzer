@@ -1,0 +1,18 @@
+{
+  "_comment": "The practice list fails to load and there is no recording: the page says so, with Try again.",
+  "view": "progress",
+  "routes": [
+    {
+      "url": "/api/v1/practice-records",
+      "status": 500,
+      "body": {
+        "code": "internal_error",
+        "message": "The practice list could not be read."
+      }
+    }
+  ],
+  "expectConsole": [
+    "Progress: failed to load practice records",
+    "Practice takes did not load"
+  ]
+}

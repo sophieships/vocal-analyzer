@@ -34,8 +34,8 @@ view.append(main, summaries);
 const state = {
   // The first load settled (well or not); until then the page is a skeleton.
   ready: false,
-  // The last session-list load, or the preferences read, failed: a notice with Try again.
-  failed: false,
+  // The notice with Try again when the last load failed, in whole or in part.
+  failed: null as { title: string; caption: string } | null,
   sessions: [] as Session[],
   targets: {} as NonNullable<Contracts['SessionList']['targets']>,
   nearMargins: {} as NonNullable<Contracts['SessionList']['near_margins']>,
@@ -78,8 +78,7 @@ function render() {
     if (state.failed) {
       loadError = notice({
         kind: 'error',
-        title: "Your progress didn't load",
-        caption: 'Your recordings are still saved.',
+        ...state.failed,
         actions: [
           {
             label: 'Try again',
@@ -163,7 +162,17 @@ async function load() {
   else console.warn('Progress: failed to load the similarity trajectory', similarity.reason);
   if (prefsRead.status === 'rejected')
     console.warn('Progress: failed to load preferences', prefsRead.reason);
-  state.failed = sessions.status === 'rejected' || prefsRead.status === 'rejected';
+  if (sessions.status === 'rejected' || prefsRead.status === 'rejected')
+    state.failed = {
+      title: "Your progress didn't load",
+      caption: 'Your recordings are still saved.',
+    };
+  else if (practice.status === 'rejected')
+    state.failed = {
+      title: "Your practice days didn't load",
+      caption: 'Practice days may be missing or out of date here.',
+    };
+  else state.failed = null;
   state.ready = true;
   render();
   focusRenderedRoute('progress');

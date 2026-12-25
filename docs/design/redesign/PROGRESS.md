@@ -7,7 +7,7 @@ Specification for the Progress trend page (`#progress`).
 - **Route and heading:** `#progress` (sidebar item and phone tab read `"Progress"`). Page `h1` is `"Progress"`, followed by the trend section whose title follows the active metric (`"Pitch over time"` or `"Resonance over time"` for the two frequency measures).
 - **Loading:** Static chart Skeleton announced as `"Loading your progress"` for screen readers only.
 - **Empty (no analyzed recordings and no practice):** Empty state `"Your trend starts with your first recording"` — `"Every analyzed recording and practice day is plotted here, so you can see how your voice moves over weeks."` with action **Open Practice**.
-- **Load failure:** Error notice `"Your progress didn't load"` / `"Your recordings are still saved."` with **Try again**, displayed above whatever series can still render (such as the practice line alone).
+- **Load failure:** Error notice `"Your progress didn't load"` / `"Your recordings are still saved."` with **Try again**, displayed above whatever series can still render (such as the practice line alone). When only the practice list fails, it reads `"Your practice days didn't load"` / `"Practice days may be missing or out of date here."`.
 - **Live updates:** Changing the resonance unit or band repaints the chart; a recording that finishes analyzing while Progress is open is added immediately.
 
 ## Trend chart
@@ -26,8 +26,8 @@ Specification for the Progress trend page (`#progress`).
   [Compare’s capture checks](COMPARE.md#recording-conditions). At the first mismatch,
   keep all dots and start a new line segment at the current reading. Mark that
   reading with a dashed vertical line. Use a neutral title such as “Pitch over time”.
-  Name the most recent transition date and explain the reasons below the chart, as
-  “Recording setup changed” or “Recording conditions changed” by Compare’s rule.
+  Name the most recent date of each kind of change and explain the reasons below the
+  chart, as “Recording setup changed” or “Recording conditions changed” by Compare’s rule.
   If either of two adjacent recordings lacks a microphone identifier and the
   checks find no mismatch, leave a gap between the dots. Show “Recording setup
   unknown” once below the chart and use the same neutral title. Keep the date

@@ -182,6 +182,22 @@ def test_a_failed_session_list_leaves_the_practice_line_alone(
     assert "Your trend starts" not in trend
 
 
+def test_a_failed_practice_list_never_says_there_is_nothing_yet(
+    rendered_scenarios: dict[str, str],
+) -> None:
+    empty = _text(scenario_dom(rendered_scenarios, "progress_practice_list_error.json"))
+    assert "Your practice days didn't load" in empty
+    assert "Practice days may be missing or out of date here." in empty
+    assert "Your recordings are still saved." not in empty
+    assert "Try again" in empty
+    assert "Your trend starts with your first recording" not in empty
+
+    dom = scenario_dom(rendered_scenarios, "progress_practice_list_error_recording.json")
+    assert len(_dots(_trend(dom), "recordings")) == 1
+    assert "Your practice days didn't load" in _text(dom)
+    assert "Your progress didn't load" not in _text(dom)
+
+
 def test_resonance_in_cm_labels_the_band_in_cm(rendered_scenarios: dict[str, str]) -> None:
     """17500 / 1175 = 14.9 cm at the band's low Hz edge (drawn at the bottom), 17500 / 1300 =
     13.5 cm at the top."""
