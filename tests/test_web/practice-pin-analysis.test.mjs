@@ -333,12 +333,23 @@ test('Pin asks for no analysis while Practice shows pitch alone', async (t) => {
 });
 
 test('Pin stops asking for an analysis that is neither running nor saved, or that cannot be read', async (t) => {
-  const { leave, reopen, sessions, later } = await practice(t);
+  const { c, leave, reopen, sessions, later } = await practice(t);
   await leave();
   await reopen(take('failed', 1200, 2));
   assert.equal(await later(), 1);
   assert.equal(await later(), 1);
   assert.equal(await later(), 0);
+
+  // Recordings lists a failed analysis, so one round settles it.
+  await leave();
+  const { listSessions } = c.M.application;
+  c.M.application.listSessions = async () => ({
+    ...(await listSessions()),
+    errored: [{ id: 'job-failed' }],
+  });
+  await reopen(take('failed', 1200, 2));
+  assert.equal(await later(), 0);
+  c.M.application.listSessions = listSessions;
 
   await leave();
   sessions['job-failed'] = undefined;

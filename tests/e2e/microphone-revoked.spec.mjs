@@ -66,6 +66,7 @@ test('revoking it during a take keeps the take recorded so far and releases the 
     'The take up to that point was kept. Review it, then save or discard it.'
   );
   await expect(page.getByRole('region', { name: 'Take recap' })).toBeHidden();
+  await expect(page.getByText('The app cannot hear strain.')).toBeHidden();
   // Every stream the page opened, the idle level's and the take's, has let go of the microphone.
   const states = await page.evaluate(() =>
     window.capturedStreams.flatMap((stream) => stream.getTracks().map((track) => track.readyState))

@@ -148,8 +148,8 @@ let mainEl: HTMLElement | null = null;
 let reference: Reference = { source: 'none' };
 let records: readonly SavedTake[] = [];
 let gauge: Gauge | null = null;
-/** The setup tag of the microphone Practice listens to; null while it is not known. */
-let microphone: string | null = null;
+/** The setup tag of the microphone Practice listens to: null when the browser gives none, and undefined while none is open. */
+let microphone: string | null | undefined;
 const setups = setupTags({
   wanted: () =>
     !gauge?.root.isConnected || parseRoute().route !== 'practice'
@@ -234,13 +234,12 @@ function choices() {
 function compareAgain() {
   cached = null;
   if ('recordId' in reference) {
-    const { recordId } = reference;
+    const { recordId, microphone: before } = reference;
     const record = records.find(({ id }) => id === recordId);
-    reference = {
-      ...reference,
-      audio: !!record?.session_id,
-      microphone: microphoneOf(record),
-    };
+    // Each Start closes one microphone and opens another. The mark keeps its note until that is compared.
+    const now = microphone === undefined ? before : microphoneOf(record);
+    reference = { ...reference, audio: !!record?.session_id, microphone: now };
+    if (gauge && now !== before) announcer.textContent = announcement(reference, gauge.format);
   }
   sync();
 }

@@ -60,7 +60,7 @@ export const taskText = (task: Task) =>
 /** Compares the setup tag saved with a take to the one of the microphone in use. */
 export const compareMicrophones = (
   saved: string | null | undefined,
-  current: string | null
+  current: string | null | undefined
 ): Microphone => (!saved || !current ? 'unknown' : saved === current ? 'same' : 'other');
 
 /**

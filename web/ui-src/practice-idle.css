@@ -160,7 +160,7 @@
       grid-column: 1 / -1;
     }
   }
-  .va-practice[data-take] .va-practice__safety {
+  .va-practice:is([data-take], [data-interrupted='take']) .va-practice__safety {
     display: none;
   }
 }

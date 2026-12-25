@@ -315,23 +315,31 @@ for (const [opened, tag, label] of [
     tagOf('phone'),
     '1100 Hz from a saved take on “ee” step 1, different setup.',
   ],
+  ['a nameless microphone', null, '1100 Hz from a saved take on “ee” step 1, setup not known.'],
 ]) {
   test(`a new default input during a take on ${opened} leaves the mark's label alone`, async (t) => {
-    const { c, mic, doc, control, use, list } = await snapshot(t, [deskTake], {
+    const { c, mic, doc, control, pinLocked, use, list } = await snapshot(t, [deskTake], {
       inputs: ['default', 'desk'],
       sessions: { 'job-desk': 'desk' },
     });
     await use('desk');
     await c.click(control('Pin matching take'));
+    const spoken = doc.querySelector('.va-snapshot [aria-live]');
     await closeTakeSettings(c.window, c.click);
+    const mark = () => doc.querySelector('.lg-ref-label').textContent;
+    const matched = mark();
+    const said = spoken.textContent;
     await c.click(c.hooks.ui.transportBtn);
+    assert.equal(mark(), matched, 'nothing is known yet of the microphone the take opens');
     await c.clients.at(-1).options.onSetup(tag);
     c.clients.at(-1).cb.onStarted({});
     await drain();
-    const mark = () => doc.querySelector('.lg-ref-label').textContent;
     assert.equal(mark(), label);
+    assert.equal(spoken.textContent === said, label === matched, 'a changed note is announced');
     await list([input('default', 'headset'), mic.devices[1]]);
     assert.equal(mark(), label);
+    await openTakeSettings(c.window, c.click);
+    assert.equal(pinLocked(), label !== matched);
   });
 }
 
@@ -352,6 +360,24 @@ test('the mark says so when the recording of the pinned take was deleted', async
   await openTakeSettings(c.window, c.click);
   assert.match(caption(), /a saved take without audio on “ee” step 1, .*, microphone not known\./);
   assert.equal(pinLocked(), true);
+});
+
+test('an earlier failed request for the takes is told while a second one still runs', async (t) => {
+  const { c } = await snapshot(t, [], { inputs: ['desk'], sessions: {} });
+  const visits = [];
+  c.M.application.listPracticeRecords = () =>
+    new Promise((resolve, reject) => visits.push({ resolve, reject }));
+  await closeTakeSettings(c.window, c.click);
+  for (let visit = 0; visit < 2; visit += 1) {
+    await setHash(c.window, 'recordings');
+    await setHash(c.window, 'practice');
+  }
+  visits[0].reject(new Error('storage is busy'));
+  await drain();
+  assert.equal(c.hooks.state.practiceRecordsFailed, true);
+  visits[1].resolve({ items: [deskTake] });
+  await drain();
+  assert.equal(c.hooks.state.practiceRecordsFailed, false);
 });
 
 for (const late of ['answer', 'failure']) {

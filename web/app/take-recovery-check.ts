@@ -1,6 +1,6 @@
 // Shows the unsaved takes a check finds below the top rail, and says when the check fails.
 import { notice } from './components/notice';
-import { placeSheetNotice } from './components/sheet';
+import { focusBeforeNoticeRemoval, placeSheetNotice } from './components/sheet';
 import { setControlLocked } from './shared/control-lock';
 import { el, errorMessage } from './shared/dom-helpers';
 
@@ -30,13 +30,22 @@ function checkFailed(check: Check): HTMLElement {
     ],
   });
   const again = region.querySelector('button')!;
+  function dismiss() {
+    focusBeforeNoticeRemoval(region);
+    region.remove();
+  }
   async function retry() {
     setControlLocked(again, true);
     status.textContent = '';
     try {
       const offers = await check();
       const next =
-        offers ?? notice({ kind: 'finished', title: 'No unsaved recordings were found' });
+        offers ??
+        notice({
+          kind: 'finished',
+          title: 'No unsaved recordings were found',
+          actions: [{ label: 'Got it', kind: 'quiet', onPress: dismiss }],
+        });
       // Safari does not focus a button that is clicked, which leaves the focus on the page.
       const active = document.activeElement;
       const hadFocus = !active || active === document.body || region.contains(active);

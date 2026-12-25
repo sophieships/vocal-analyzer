@@ -106,8 +106,13 @@ test('a retry that finds nothing says so', async (t) => {
   buttons()[0].focus();
   buttons()[0].click();
   await until(() => /No unsaved recordings were found/.test(text()), 'the empty result is said');
-  assert.deepEqual(buttons(), []);
   assert.ok(region()!.contains(document.activeElement), 'focus stays with the notice');
+  assert.deepEqual(
+    buttons().map((button) => button.textContent),
+    ['Got it']
+  );
+  buttons()[0].click();
+  assert.equal(region(), null);
 });
 
 test('a check that ends after the user has moved on leaves the focus where it is', async (t) => {

@@ -36,7 +36,7 @@ test('the installed app says that blocked storage kept it from checking for unsa
   c.window.indexedDB = new IDBFactory();
   await c.click(region().querySelector('button'));
   await drain();
-  assert.equal(region().textContent, 'No unsaved recordings were found');
+  assert.match(region().textContent, /^No unsaved recordings were found/);
   await c.click(c.hooks.ui.saveBtn);
   assert.equal(c.hooks.ui.status.textContent, 'Saved to your practice log.');
 });

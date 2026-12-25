@@ -32,12 +32,13 @@ export function setupTags(host: SetupTagHost) {
 
   async function saved(): Promise<Set<string> | null> {
     try {
-      const { items } = await listSavedSessions(true);
+      const { items, errored = [] } = await listSavedSessions(true);
       // An analysis that could not be read is listed without its audio details, and is read again later.
       for (const { id, audio_info } of items)
         if (audio_info) tags.set(id, audio_info.setup_fingerprint ?? null);
       host.changed();
-      return new Set(items.map(({ id }) => id));
+      // A failed analysis is listed too, and has no tag to wait for.
+      return new Set([...items, ...errored].map(({ id }) => String(id)));
     } catch (error) {
       console.warn(
         "The saved takes' microphones did not load, so Pin treats them as unknown.",

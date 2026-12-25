@@ -87,8 +87,9 @@ export function createMicrophone(host: {
   setStartLabel(label: 'Start' | 'Try again'): void;
   /** Moves the focus to the circle. */
   focusStart(): void;
-  /** Hears the setup tag of the microphone the idle level opened, the tag a take saves; null when it is not known. */
-  onSetup(tag: string | null): void;
+  /** Hears the setup tag of the microphone the idle level opened, the tag a take saves: null when the
+   * browser gives none, and undefined while no microphone is open. */
+  onSetup(tag: string | null | undefined): void;
 }) {
   // The inputs' Select, filled once the browser shares their names; until then it reads the default.
   const picker = select({
@@ -264,7 +265,7 @@ export function createMicrophone(host: {
     const token = ++openGeneration;
     opening = true;
     opened = null;
-    host.onSetup(null);
+    host.onSetup(undefined);
     openMicrophone(deviceId()).then(
       (stream) => {
         if (token !== openGeneration) {
@@ -309,7 +310,7 @@ export function createMicrophone(host: {
     listening?.();
     listening = null;
     if (idleLevel !== null) showLevel(null);
-    if (wantLevel) host.onSetup(null);
+    if (wantLevel) host.onSetup(undefined);
   }
 
   // The person chose an input or came back to the page, so the level may try again. Named inputs say
