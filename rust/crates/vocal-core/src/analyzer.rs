@@ -9,6 +9,7 @@ use crate::exercise_scoring::{
 };
 use crate::levels::{DEFAULT_CLIPPING_THRESHOLD, DEFAULT_SILENCE_RMS, compute_level_metrics};
 use crate::memo::{Caches, with_caches};
+use crate::numeric::mean;
 use crate::packet::{FrameMetrics, InputMetrics, Packet, Status};
 use crate::pitch::{
     FRAME_PERIODICITY_VOICED_THRESHOLD, PITCH_PREVIEW_SOURCE, PitchEstimate, frame_periodicity_at,
@@ -28,7 +29,7 @@ use crate::ring_buffer::{FramePosition, FrameScheduler, MonoRingBuffer};
 use crate::rolling_stats::{DEFAULT_MIN_VOICED_FRAMES, RollingPitchStats};
 use crate::rounding::python_round;
 use crate::sibilants::{RealtimeSibilantEstimate, StreamingSibilantAccumulator};
-use crate::voicing_gate::{VoicingGate, VoicingGateConfig};
+use crate::voicing_gate::{NOISE_FLOOR_MIN_RMS, VoicingGate, VoicingGateConfig};
 
 pub const QUALITY_WINDOW_S: f64 = 0.120;
 pub const RESONANCE_WINDOW_S: f64 = 0.300;
@@ -40,6 +41,18 @@ const AMBIGUOUS_HALF_PERIOD: f64 = 0.95;
 /// A float32 window as the float64 array NumPy's estimators compute on.
 fn widen(samples: &[f32]) -> Vec<f64> {
     samples.iter().map(|&sample| f64::from(sample)).collect()
+}
+
+/// The level the voicing gate compares: RMS about the mean of `around`, so a sound card's
+/// constant offset reads neither as a room nor as a voice. The room's short hop and the
+/// voice's longer window share one mean, or slow rumble would count in only one of them.
+fn gate_rms(samples: &[f32], around: &[f32]) -> f64 {
+    if samples.is_empty() || around.is_empty() {
+        return 0.0;
+    }
+    let offset = mean(&widen(around));
+    let centered: Vec<f64> = samples.iter().map(|&s| f64::from(s) - offset).collect();
+    mean(&centered.iter().map(|x| x * x).collect::<Vec<_>>()).sqrt()
 }
 
 /// `StreamingAnalyzer`: single-owner streaming state over mono PCM.
@@ -248,17 +261,33 @@ impl StreamingAnalyzer {
             }
             // Digital silence can last past the seed window while a microphone opens.
             if self.voicing_gate.needs_seed() {
-                self.voicing_gate.observe(levels.rms, false, end_sample);
+                self.voicing_gate.observe(
+                    gate_rms(&frame_samples, &frame_samples),
+                    false,
+                    end_sample,
+                );
             } else if let Some((_, center, p)) = pitch {
                 let hop = self
                     .buffer
                     .window_ending_at(center, self.config.packet_duration_s)?;
-                let rms =
-                    compute_level_metrics(&hop, DEFAULT_SILENCE_RMS, DEFAULT_CLIPPING_THRESHOLD)?
-                        .rms;
+                let window_end = center + libm::round(self.pitch_window_s * 0.5 * rate) as u64;
+                let window = self
+                    .buffer
+                    .window_ending_at(window_end, self.pitch_window_s)?;
+                // A constant hop is digital silence, even where its window reaches sound.
+                let own = gate_rms(&hop, &hop);
+                let rms = if own > NOISE_FLOOR_MIN_RMS {
+                    gate_rms(&hop, &window)
+                } else {
+                    own
+                };
                 self.voicing_gate.observe(rms, p.voiced, center);
             } else if self.pitch.is_none() || end_sample <= (rate * self.pitch_window_s) as u64 {
-                self.voicing_gate.observe(levels.rms, false, end_sample);
+                self.voicing_gate.observe(
+                    gate_rms(&frame_samples, &frame_samples),
+                    false,
+                    end_sample,
+                );
             }
             let rolling = self
                 .config
@@ -337,10 +366,8 @@ impl StreamingAnalyzer {
             let window = self
                 .buffer
                 .window_ending_at(window_end, self.pitch_window_s)?;
-            let rms =
-                compute_level_metrics(&window, DEFAULT_SILENCE_RMS, DEFAULT_CLIPPING_THRESHOLD)?
-                    .rms;
-            let voiced = point.voiced && rms > self.voicing_gate.min_voiced_rms();
+            let voiced =
+                point.voiced && gate_rms(&window, &window) > self.voicing_gate.min_voiced_rms();
             let f0_hz = point.f0_hz.filter(|_| voiced);
             let ambiguous = if let Some(f0) = f0_hz {
                 2.0 * f0 <= self.config.pitch_ceiling_hz

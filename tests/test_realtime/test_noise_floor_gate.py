@@ -131,3 +131,21 @@ def test_take_start_seed_gates_a_room_the_estimator_calls_confident(
     after_seed = [p for p in packets if p[0] >= 0.08]
     assert len(after_seed) == 46
     assert [t for t, voiced, _ in after_seed if voiced is not False] == []
+
+
+@BUILDS
+def test_a_constant_offset_does_not_hide_a_quiet_note(
+    feed: Callable[[np.ndarray], Packets],
+) -> None:
+    """A sound card that adds a constant 0.01 leaves a -40 dBFS note audible.
+
+    The offset alone has the note's own RMS. Counted as room level it put the gate 10 dB
+    above the note, and the whole note read unvoiced.
+    """
+    samples = np.concatenate([_room(1.0), _quiet_note(2.0)]) + np.float32(0.01)
+    packets = feed(samples)
+
+    assert [t for t, voiced, _ in packets if t < 0.9 and voiced] == []
+    note = [p for p in packets if p[0] >= 1.5]
+    assert len(note) > 70
+    assert [t for t, voiced, _ in note if voiced is not True] == []
