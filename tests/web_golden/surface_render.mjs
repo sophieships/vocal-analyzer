@@ -192,6 +192,8 @@ async function setHashAndWait(window, hash) {
 //                                    make the next call of this exported
 //                                    module function throw, then restore it
 //   { "markPaint": true }            remember the current Progress <main> content
+//   { "press": "css selector" }      focus the control, then click it, as a keyboard press does
+//   { "expectFocus": "30 days" }     fail unless focus is on the control with this text
 //   { "expectRepaint": false }       fail unless the content was (or was not)
 //                                    rebuilt since the last markPaint
 async function runStep(window, controls, paint, step, scenarioPath) {
@@ -203,6 +205,15 @@ async function runStep(window, controls, paint, step, scenarioPath) {
     const target = window.document.querySelector(step.click);
     if (!target) throw new Error(`step click matched nothing: ${step.click} in ${scenarioPath}`);
     target.click();
+  } else if (step.press) {
+    const target = window.document.querySelector(step.press);
+    if (!target) throw new Error(`step press matched nothing: ${step.press} in ${scenarioPath}`);
+    target.focus();
+    target.click();
+  } else if (step.expectFocus) {
+    const focused = window.document.activeElement.textContent;
+    if (focused !== step.expectFocus)
+      throw new Error(`expected focus on ${step.expectFocus}, not ${focused.slice(0, 40)}`);
   } else if (step.hash) {
     await setHashAndWait(window, step.hash);
   } else if (step.call === 'reload') {

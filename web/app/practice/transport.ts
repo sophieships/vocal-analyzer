@@ -23,22 +23,31 @@ import { syncTransportStatus } from './transport-status';
 import { syncTakeSettings } from './take-settings';
 import type { PracticeUI } from './types';
 
+// Esc ends a take from anywhere on the page. Focus on nothing, or on a control that leaves with the
+// gauges, goes to Save and analyze; focus on anything still showing stays there.
 export function showRecap(surface: PracticeSurface) {
   const { state, ui } = surface;
+  const active = document.activeElement;
+  const unplaced = active === document.body || ui.gaugePanel.contains(active);
   ui.gaugePanel.style.display = 'none';
   ui.recapPanel.style.display = '';
   ui.main.setAttribute('data-recap', '');
   renderSessionPlan(state, ui); // the rail locks while the recap decision pends
   syncTransport(surface);
+  if (unplaced) ui.saveBtn.focus({ preventScroll: true });
 }
 
+// The recap's controls leave with it, so focus on one of them goes to the circle.
 export function showGauges(surface: PracticeSurface) {
   const { state, ui } = surface;
+  const active = document.activeElement;
+  const leaving = [ui.recapPanel, ui.saveBtn, ui.discardBtn].some((node) => node.contains(active));
   ui.recapPanel.style.display = 'none';
   ui.main.removeAttribute('data-recap');
   ui.gaugePanel.style.display = '';
   syncTransport(surface);
   renderSessionPlan(state, ui); // re-render the rail with the current lock state
+  if (leaving) ui.transportBtn.focus({ preventScroll: true });
 }
 
 // The transport circle reads Stop while a take runs and Start otherwise. It stays focusable

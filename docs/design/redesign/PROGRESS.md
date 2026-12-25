@@ -8,7 +8,7 @@ Specification for the Progress trend page (`#progress`).
 - **Loading:** Static chart Skeleton announced as `"Loading your progress"` for screen readers only.
 - **Empty (no analyzed recordings and no practice):** Empty state `"Your trend starts with your first recording"` — `"Every analyzed recording and practice day is plotted here, so you can see how your voice moves over weeks."` with action **Open Practice**.
 - **Load failure:** Error notice `"Your progress didn't load"` / `"Your recordings are still saved."` with **Try again**, displayed above whatever series can still render (such as the practice line alone).
-- **Live updates:** Changing the resonance unit or band repaints the chart; a recording that finishes analyzing while Progress is open is added immediately.
+- **Live updates:** Changing the resonance unit or band repaints the chart; a recording that finishes analyzing while Progress is open is added immediately. A repaint keeps keyboard focus on the control that had it, or moves it to the page title when that control is gone.
 
 ## Trend chart
 

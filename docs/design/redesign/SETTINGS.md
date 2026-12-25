@@ -17,7 +17,7 @@ Behavior and structure of Settings (`#settings`) and first-run onboarding. The w
 ## Targets
 
 - The profile is a radio group of four. Until one is chosen, none is selected, the bands read as tracking only, and a line asks for a choice.
-- Pitch, resonance and expressiveness each have a band editor: a scale with two handles (44 px hit area; arrow keys move one step, Shift ten) and two number fields. The scale is fixed: pitch 80–320 Hz, resonance 900–1500 Hz (11.5–19.5 cm when Display shows cm), expressiveness 0–10 ST.
+- Pitch, resonance and expressiveness each have a band editor: a scale with two handles (44 px hit area; arrow keys move one step, Shift ten) and two number fields. Saving keeps keyboard focus: Tab from an edited field reaches the next control, with a field's value selected. The scale is fixed: pitch 80–320 Hz, resonance 900–1500 Hz (11.5–19.5 cm when Display shows cm), expressiveness 0–10 ST.
 - The last recording's value is drawn on the scale, with a sentence placing it against the band.
 - A custom band shows the profile's band as an outline and offers a reset. A band narrower than one semitone saves and shows a note.
 - Switching profile keeps custom bands on top of the new profile.
@@ -76,7 +76,7 @@ A section the build lacks is hidden together with its index entry.
 
 ## First run
 
-Four steps that cover the page, with Skip setup on the first three and a step indicator. Focus moves to each step's heading.
+Four steps that cover the page, with Skip setup on the first three and a step indicator. Focus moves to each step's heading, and to the page that setup opens when it closes.
 
 It opens when the app starts with no goal profile chosen, except in a browser that skipped it before, at `#recordings/sample`, and for someone still on the old feminine default, whom a notice in Recordings asks instead.
 

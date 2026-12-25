@@ -23,7 +23,11 @@ type Session = Contracts['SessionList']['items'][number];
 
 const view = document.getElementById('progress-view')!;
 const main = el('main', { class: 'va-progress' });
-const title = el('h1', { class: 'va-progress__title', text: 'Progress' });
+const title = el('h1', {
+  class: 'va-progress__title',
+  text: 'Progress',
+  attrs: { tabindex: '-1' },
+});
 let loadError: HTMLElement | null = null;
 const summaries = el('aside', {
   class: 'va-progress',
@@ -64,6 +68,8 @@ function signature() {
   ]);
 }
 
+// Draws the page again, keeping focus on the control that had it, or on the title once that control
+// is gone (Try again after a load that worked).
 function render() {
   const sig = signature();
   if (sig === state.painted) return;
@@ -129,7 +135,15 @@ function render() {
       );
     }
   }
+  const active = document.activeElement;
+  const focused = main.contains(active) ? active! : null;
   main.replaceChildren(title, ...body);
+  if (focused) {
+    const again = [...main.querySelectorAll<HTMLElement>(focused.localName)].find(
+      (node) => node.textContent === focused.textContent
+    );
+    (again ?? title).focus({ preventScroll: true });
+  }
   summaries.hidden = !summaries.childElementCount;
   if (loadError) placeSheetNotice(loadError);
 }

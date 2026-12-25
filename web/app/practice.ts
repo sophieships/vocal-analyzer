@@ -398,7 +398,11 @@ window.addEventListener('hashchange', function () {
 takeKeys({
   active: () => isActive() && !!ui.transport,
   taking: () => takeBusy(state),
-  start: () => start(surface),
+  start: () => {
+    // The circle holds focus from Start to Stop, also when Space started the take from the page.
+    if (document.activeElement === document.body) ui.transportBtn.focus({ preventScroll: true });
+    start(surface);
+  },
   stop: () => stop(surface),
   peek: (on) => {
     if (ui.main) setPeek(ui.main, on);

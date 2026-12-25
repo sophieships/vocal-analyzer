@@ -188,12 +188,17 @@ function chooseProfile(key: string) {
   });
 }
 
+// Draws the editors again, keeping focus on the same control. A field that Tab had just reached has
+// its value selected again, so typing replaces it.
 function renderBands() {
   const focused = document.activeElement?.getAttribute('data-focus');
   const bands = defaults();
   const metrics = METRICS.filter((metric) => bands[metric.key]);
   bandsHost.replaceChildren(...(metrics.length ? metrics.map(editorFor) : trackingOnly()));
-  if (focused) bandsHost.querySelector<HTMLElement>(`[data-focus="${focused}"]`)?.focus();
+  if (!focused) return;
+  const control = bandsHost.querySelector<HTMLElement>(`[data-focus="${focused}"]`);
+  control?.focus();
+  if (control instanceof HTMLInputElement) control.select();
 }
 
 function lastValue(metric: BandMetric) {

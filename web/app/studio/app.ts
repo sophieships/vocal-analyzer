@@ -20,7 +20,13 @@ import { jobProgressText, readingSkeleton, studioNotices } from './studio-notice
 import { pendingReading } from './pending-reading';
 import { createReportStandIn } from './report-stand-in';
 import { compareFlow } from './compare-flow';
-import { ROUTES, focusRenderedRoute, parseRoute, requestRouteFocus } from './routes';
+import {
+  ROUTES,
+  focusRenderedRoute,
+  parseRoute,
+  requestRouteFocus,
+  routeFocusRequested,
+} from './routes';
 import { studioIntake } from './file-intake';
 import type { AnalysisReport } from '../application/contracts';
 import { pendingDeletes } from '../pending-deletes';
@@ -124,6 +130,16 @@ function reanalyzeOpen() {
 if (studioLibrary) {
   studioLibrary.init({
     onSelect: (sessionId) => {
+      // Enter on the row that is already open goes on to its reading, past the rest of the list.
+      if (
+        shows(reading.get(), sessionId) &&
+        document.activeElement?.matches('.va-row__main:focus-visible')
+      ) {
+        const name = document.getElementById('reading-name');
+        name?.setAttribute('tabindex', '-1');
+        name?.focus();
+        return;
+      }
       leaveLibrary(sessionId);
       openSession(sessionId);
     },
@@ -376,7 +392,8 @@ function routeChanged({ route, arg }: ReturnType<typeof parseRoute>) {
 function applyRoute(destination: ReturnType<typeof parseRoute>) {
   if (routeChanged(destination)) {
     const close = captureSheetsForNavigation();
-    requestRouteFocus(shownRoute !== null && close() ? destination : undefined);
+    const covered = shownRoute !== null && (close() || routeFocusRequested(destination));
+    requestRouteFocus(covered ? destination : undefined);
   }
   const { route, arg } = destination;
   // The library loads at boot. Returning to Studio from another surface

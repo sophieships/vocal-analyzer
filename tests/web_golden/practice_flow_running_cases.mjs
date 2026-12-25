@@ -49,6 +49,30 @@ export const RUNNING_CASES = {
     return { seen };
   },
 
+  // Space starts a take from the page and Esc ends it, with focus on nothing at either press.
+  async space_and_escape_from_the_page_keep_focus_on_the_take() {
+    const ctx = await boot();
+    const doc = ctx.window.document;
+    const escape = () =>
+      doc.activeElement.dispatchEvent(
+        new ctx.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })
+      );
+    doc.activeElement.blur();
+    key(ctx, 'keydown');
+    await drain();
+    ctx.client.cb.onStarted({});
+    await drain();
+    const running = text(doc.activeElement);
+    await ctx.sing([200, 200, 200, 200, 200]);
+    ctx.clock.now += 30000;
+    // A press on the page's background takes focus off the circle.
+    doc.activeElement.blur();
+    escape();
+    ctx.client.cb.onStopped('job-1');
+    await drain();
+    return { running, recap: text(doc.activeElement) };
+  },
+
   async space_peeks_in_glance_while_a_take_runs() {
     const ctx = await boot();
     await ctx.click(ctx.ui.feedbackButtons.glance);

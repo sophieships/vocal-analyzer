@@ -112,6 +112,18 @@ async function libraryReloadsOnReturn() {
   );
 }
 
+// Enter on the row whose reading is open skips the rest of the list.
+async function enterOnTheOpenRowGoesToItsReading() {
+  const { doc } = await boot(new FakeServer(TWO));
+  const row = () => libRow(doc, 's1').querySelector('.va-row__main');
+  row().click();
+  await drain();
+  row().focus();
+  row().click();
+  await drain();
+  assert.strictEqual(doc.activeElement.id, 'reading-name', 'the open row moves on to its reading');
+}
+
 // A reload that finds the same sessions keeps the rows, so the row the reader focused
 // keeps focus.
 async function libraryKeepsFocusOnSameList() {
@@ -369,6 +381,7 @@ const CASES = {
   'compare-route-away': compareRouteAway,
   'load-generations': loadGenerations,
   routes: routes,
+  'enter-on-the-open-row-goes-to-its-reading': enterOnTheOpenRowGoesToItsReading,
   'library-keeps-focus-on-same-list': libraryKeepsFocusOnSameList,
   'back-closes-report': backClosesReport,
   'deep-link-boot': deepLinkBoot,

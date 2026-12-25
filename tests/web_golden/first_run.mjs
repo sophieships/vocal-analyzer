@@ -33,6 +33,7 @@ function snapshot(doc, window, server) {
     configUpdates: server.updates.slice(),
     skippedHere: window.localStorage.getItem('va-first-run'),
     uploadPresses: server.uploadPresses,
+    focusedIn: doc.activeElement.closest('[id$="-view"]')?.id ?? null,
     reading: text(doc.getElementById('reading-name')),
     provenance: text(doc.querySelector('[data-block="report-profile"]')),
     heroBands: [...doc.querySelectorAll('.va-reading__heroes .va-band-scale')].map(

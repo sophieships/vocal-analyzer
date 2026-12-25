@@ -26,6 +26,7 @@ WORKER_URL_HOOKS = REPO_ROOT / "tests" / "web_golden" / "worker-url.mjs"
 CASES = [
     # Library page
     "library-reloads-on-return",
+    "enter-on-the-open-row-goes-to-its-reading",
     "library-keeps-focus-on-same-list",
     # Selection
     "select-and-close",

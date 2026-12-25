@@ -117,7 +117,10 @@ export function bandEditor(props: BandEditorProps): HTMLElement {
       onSave: (value) => {
         current[edge] = value;
         paint();
-        commit();
+        // Tab fires change before focus reaches the next control, and a commit draws the editor
+        // again. It waits for that move, so the control Tab was going to is still there.
+        window.clearTimeout(settle);
+        settle = window.setTimeout(commit);
       },
     });
     node.querySelector('input')!.setAttribute('data-focus', `${props.metric}-${edge}-field`);
@@ -171,6 +174,8 @@ export function bandEditor(props: BandEditorProps): HTMLElement {
     }
   }
   paint();
+  const explain = explainControl({ metric: props.name.toLowerCase(), onPress: props.onExplain });
+  explain.setAttribute('data-focus', props.metric + '-explain');
 
   return el('section', {
     class: 'va-band-editor',
@@ -186,7 +191,7 @@ export function bandEditor(props: BandEditorProps): HTMLElement {
               el('span', { class: 'va-band-editor__detail', text: props.detail }),
             ],
           }),
-          explainControl({ metric: props.name.toLowerCase(), onPress: props.onExplain }),
+          explain,
           props.status,
         ],
       }),

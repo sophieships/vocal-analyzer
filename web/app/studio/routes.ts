@@ -56,8 +56,13 @@ export function requestRouteFocus(destination?: ReturnType<typeof parseRoute>) {
   pendingFocus = destination;
 }
 
+/** Whether focus is already asked for at this destination, by a cover that closed onto it (first run). */
+export function routeFocusRequested({ route, arg }: ReturnType<typeof parseRoute>) {
+  return pendingFocus?.route === route && pendingFocus.arg === arg;
+}
+
 export function focusRenderedRoute(route: Route, arg: string | null = null, scope?: HTMLElement) {
-  if (pendingFocus?.route !== route || pendingFocus.arg !== arg) return;
+  if (!routeFocusRequested({ route, arg })) return;
   const current = parseRoute();
   if (current.route !== route || current.arg !== arg) return;
   pendingFocus = undefined;

@@ -22,7 +22,7 @@ import {
 import { saveChange, saveGoalProfile } from './settings-save';
 import { setControlLocked } from './shared/control-lock';
 import { el } from './shared/dom-helpers';
-import { parseRoute } from './studio/routes';
+import { parseRoute, requestRouteFocus } from './studio/routes';
 import { readViewState, writeViewState } from './shared/view-storage';
 
 const TRACKING_ONLY = 'custom_tracking_only';
@@ -180,8 +180,11 @@ function finish(route: string) {
   // Recordings' upload button opens the file picker, which a browser allows only inside this press.
   if (route === 'recordings') document.getElementById('upload-btn')?.click();
   // The page under first run may already be the one chosen; it reads its data again on arrival.
-  if (parseRoute().route === route) window.dispatchEvent(new HashChangeEvent('hashchange'));
-  else window.location.hash = route;
+  // The button that closed first run went with it, so the page it opens takes focus once it is drawn.
+  const arrived = parseRoute().route === route;
+  if (!arrived) window.location.hash = route;
+  requestRouteFocus(parseRoute());
+  if (arrived) window.dispatchEvent(new HashChangeEvent('hashchange'));
 }
 
 /** Opens first run at step 1. From Settings (`rerun`), the saved profile starts chosen. */

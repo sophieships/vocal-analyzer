@@ -265,6 +265,21 @@ def test_practice_live_opens_practice_without_recordings(runs: dict[str, Any]) -
     assert end["uploadPresses"] == 0
 
 
+@pytest.mark.parametrize(
+    ("scenario", "view"),
+    [
+        ("practice_live", "practice-view"),
+        ("skip_on_step_1", "practice-view"),
+        ("open_the_sample", "analyzer-view"),
+        ("rerun_from_settings", "settings-view"),
+    ],
+)
+def test_leaving_first_run_puts_focus_on_the_page_it_opens(
+    runs: dict[str, Any], scenario: str, view: str
+) -> None:
+    assert runs[scenario]["end"]["focusedIn"] == view
+
+
 def test_analyze_a_recording_opens_recordings_and_its_upload_picker(runs: dict[str, Any]) -> None:
     end = runs["analyze_a_recording"]["end"]
     assert not end["open"]

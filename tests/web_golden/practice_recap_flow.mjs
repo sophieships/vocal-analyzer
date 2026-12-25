@@ -251,6 +251,7 @@ const CASES = {
     const ctx = await boot({ ops: { submitHeldJob: () => submit.promise } });
     await ctx.takeToRecap({ jobId: 'job-1' });
     await ctx.click(ctx.ui.ratingRadios[3]);
+    ctx.ui.saveBtn.focus();
     await ctx.click(ctx.ui.saveBtn);
     const inFlight = snapshot(ctx);
     ctx.ui.discardBtn.click();
@@ -271,6 +272,7 @@ const CASES = {
       sheetOpenedMidSave,
       status,
       noticeTookFocus,
+      circleFocused: focusedAfterSave === ctx.ui.transportBtn,
       submitted: ctx.callsOf('submitHeldJob'),
       deletes: ctx.callsOf('deleteSession'),
       record: lastRecord(ctx),

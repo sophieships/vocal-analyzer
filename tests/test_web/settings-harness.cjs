@@ -34,8 +34,12 @@ async function runStep(window, step, faults, held) {
   const doc = window.document;
   if (step.change || step.field) {
     const node = step.field ? field(doc, step.field) : control(doc, step.change);
+    if (step.tabTo) node.focus();
+    const next = step.tabTo ? field(doc, step.tabTo) : null;
     if (step.value !== undefined) node.value = step.value;
     node.dispatchEvent(new window.Event(step.typing ? 'input' : 'change', { bubbles: true }));
+    // Tab picks the next control before change fires, then moves focus to it.
+    next?.focus();
   } else if (step.press) {
     buttonNamed(doc, step.press).click();
   } else if (step.undo) {
@@ -177,6 +181,7 @@ async function render(scenario) {
   return {
     ...snapshotSettings(doc),
     snaps,
+    focused: doc.activeElement.getAttribute('data-focus'),
     goalProfile: configDoc.goal_profile,
     goalProfileChosen: configDoc.goal_profile_chosen,
     sibilantOptions: Array.from(control(doc, 'Sibilant analysis').options).map((o) => o.value),

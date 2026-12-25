@@ -150,7 +150,8 @@
       ]
     }
   },
-  "clicks": [
-    "[aria-label='Range'] .va-seg__btn:nth-child(1)"
+  "steps": [
+    { "press": "[aria-label='Range'] .va-seg__btn:nth-child(1)" },
+    { "expectFocus": "30 days" }
   ]
 }

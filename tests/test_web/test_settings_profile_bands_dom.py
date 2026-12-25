@@ -56,12 +56,24 @@ _DOM_SCENARIOS = {
     },
     "band_typed": {
         "capabilities": _MLX,
-        "steps": [{"field": "Pitch band, low edge", "value": "150"}],
+        "steps": [{"field": "Pitch band, low edge", "value": "150", "waitMs": 10}],
+    },
+    "band_typed_then_tab": {
+        "capabilities": _MLX,
+        "steps": [
+            {
+                "field": "Pitch band, low edge",
+                "value": "150",
+                "tabTo": "Pitch band, high edge",
+                "waitMs": 10,
+                "untilSaved": True,
+            }
+        ],
     },
     "band_typed_fails": {
         "capabilities": _MLX,
         "faults": {"prefs": True},
-        "steps": [{"field": "Pitch band, low edge", "value": "150"}],
+        "steps": [{"field": "Pitch band, low edge", "value": "150", "waitMs": 10}],
     },
     "band_typed_invalid": {
         "capabilities": _MLX,
@@ -255,6 +267,14 @@ def test_a_band_typed_into_a_field_saves_to_target_overrides(
     assert rendered["storedPreferences"]["target_overrides"] == {"pitch": {"low": 150, "high": 255}}
     assert rendered["saves"]["pitch"] == SAVED_STATUS
     assert rendered["editors"]["pitch"]["caption"] == "Custom, from your reference profile."
+
+
+def test_tab_after_typing_a_band_edge_reaches_the_next_field(
+    settings_page: dict[str, dict],
+) -> None:
+    rendered = settings_page["band_typed_then_tab"]
+    assert rendered["editors"]["pitch"]["caption"] == "Custom, from your reference profile."
+    assert rendered["focused"] == "pitch-high-field"
 
 
 def test_a_band_that_fails_to_save_goes_back_and_says_what_is_in_effect(
