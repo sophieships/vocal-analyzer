@@ -52,8 +52,11 @@ export interface PracticeModule {
   onGaugeBuilt?(gauge: Gauge, def: GaugeDefinition, state: PracticeState): void;
   hidesSequenceControls?(state: PracticeState): boolean;
   transportLocked?(state: PracticeState): boolean;
-  /** Read before the take context is made, so its fields are frozen with it, and again once the take's microphone is open; the take log stores them. */
-  takeContext?(state: PracticeState): ModuleTakeFields;
+  /**
+   * Read before the take context is made, so its fields are frozen with it. Read again with that context
+   * once the take's microphone is open and `onMicrophone` has its tag; the take log stores these.
+   */
+  takeContext?(state: PracticeState, frozen?: NonNullable<Take>): ModuleTakeFields;
   onTakeStart?(ctx: Take, state: PracticeState): void;
   onPcm?(samples: Float32Array, sampleRateHz: number, state: PracticeState): void;
   onPacket?(
@@ -161,9 +164,9 @@ export const registry = {
     return modules.map((module) => isolated(module, hook, args));
   },
   /** Every module's take context fields; of two modules returning the same field the last registered wins. */
-  takeContext: (state: PracticeState): ModuleTakeFields =>
+  takeContext: (state: PracticeState, frozen?: NonNullable<Take>): ModuleTakeFields =>
     registry
-      .collect('takeContext', state)
+      .collect('takeContext', state, frozen)
       .reduce<ModuleTakeFields>((fields, next) => Object.assign(fields, next), {}),
   transportLocked: (state: PracticeState) =>
     modules.some((module) => isolated(module, 'transportLocked', [state])),

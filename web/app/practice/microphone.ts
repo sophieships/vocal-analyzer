@@ -130,8 +130,8 @@ export function createMicrophone(host: {
   // open is never taken for the newest.
   let opening = false;
   let openGeneration = 0;
-  // The level's input ended or did not open. Opening an input can itself fire `devicechange`, so the
-  // level waits for another input, a choice, a take or a return to Practice before it opens one again.
+  // The last input ended or did not open. Opening an input can itself fire `devicechange`, so the
+  // level waits for another input, a choice, Start or a return to Practice before it opens one again.
   let failed = false;
   let waiting: HTMLElement | null = null;
   let problemOpener: HTMLElement | null = null;
@@ -157,6 +157,9 @@ export function createMicrophone(host: {
   function showInputs(devices: MediaDeviceInfo[]) {
     const listed = devices.filter((device) => device.kind === 'audioinput');
     const named = listed.filter((device) => device.deviceId && device.label);
+    // With no input at all, or without names after one failed, the browser may have taken its
+    // permission back, and opening another input would ask for it.
+    if (!listed.length || (failed && !named.length)) granted = false;
     // The browser stops naming the inputs when its permission runs out. They are still there, so
     // the choice stands until the next open brings the names back.
     namesHidden = inputs.length > 0 && listed.length > 0 && !named.length;
@@ -185,7 +188,6 @@ export function createMicrophone(host: {
     if (used) choice.value = used.deviceId;
     // An input that opens or closes can fire `devicechange` too, so the level reopens only when
     // an input it uses is another one. Reopening on every event would never end there.
-    // With no input listed any more, the level lets go once and tries the default from there.
     const now = inputs.length ? usedInputs() : null;
     if (now !== lastUsed) {
       quiet();
@@ -202,7 +204,9 @@ export function createMicrophone(host: {
       (devices) => {
         if (list === newestList) showInputs(devices);
       },
-      () => setName(null)
+      () => {
+        if (list === newestList) setName(null);
+      }
     );
     newestList = list;
     return list;
@@ -216,7 +220,7 @@ export function createMicrophone(host: {
   // use the microphone. A take opens its own capture, so the level lets go of it first.
   // While idle, the setup tag is the one of the input the level has open, and is not known without one.
   function follow(idle: boolean) {
-    if (idle && !wantLevel) failed = false;
+    if (!idle) quiet();
     wantLevel = idle;
     lockChoice();
     const on =
@@ -229,7 +233,6 @@ export function createMicrophone(host: {
     level.hidden = !on;
     if (!on) {
       quiet();
-      if (idle) host.onSetup(null);
       return;
     }
     if (listening || opening) return;
@@ -264,13 +267,15 @@ export function createMicrophone(host: {
       }
     );
   }
-  // Stops the level. An open or a tag still pending for it no longer counts.
+  // Stops the level. An open or a tag still pending for it no longer counts, and neither does its
+  // input's tag. A take's tag stands until the take ends: `wantLevel` is false from the take's start.
   function quiet() {
     openGeneration += 1;
     opening = false;
     listening?.();
     listening = null;
     if (idleLevel !== null) showLevel(null);
+    if (wantLevel) host.onSetup(null);
   }
 
   // The person chose an input or came back to the page, so the level may try again. Named inputs say
@@ -281,8 +286,8 @@ export function createMicrophone(host: {
     else void refresh();
   }
 
-  // The browser may have taken its permission back. A new list says whether it did, so that nothing
-  // asks for the microphone before Start does.
+  // An input ended, did not open or was refused, so the browser may have taken its permission back. A
+  // new list says whether it did, and nothing asks for the microphone before Start does.
   function fail() {
     failed = true;
     granted = false;
@@ -392,6 +397,8 @@ export function createMicrophone(host: {
     deviceId,
     follow,
     showProblem,
+    /** The browser refused a take the microphone. Called before the transport is idle again, so the level does not ask once more. */
+    refused: fail,
     /** The chosen input's name once the browser shares names; null before. */
     name: () => deviceName,
     /** The idle level, 0 to 1, while it runs; null while it is off. */
@@ -410,6 +417,7 @@ export function createMicrophone(host: {
       if (!granted) await refresh();
       const permission = granted ? 'granted' : await microphonePermission();
       quiet();
+      failed = false;
       if (permission === 'granted') {
         granted = true;
         clearProblem();

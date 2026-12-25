@@ -135,16 +135,91 @@ test('once the permission is back, a choice of input or a return to Practice ope
     mic.permission = 'granted';
   };
   await revoke();
-  assert.equal(pinLocked(), true);
-  await use('desk');
-  assert.equal(pinLocked(), false);
+  assert.equal(mic.tracks.at(-1).stopped, true);
+  await use('phone');
+  assert.equal(mic.requests.at(-1).audio.deviceId.ideal, 'phone');
+  assert.equal(mic.tracks.at(-1).stopped, false);
 
+  await use('desk');
   await revoke();
+  assert.equal(pinLocked(), true);
   await closeTakeSettings(c.window, c.click);
   await setHash(c.window, 'recordings');
   await setHash(c.window, 'practice');
   await openTakeSettings(c.window, c.click);
   assert.equal(pinLocked(), false);
+});
+
+// What the browser does while its permission is gone, after the input ended or while it is still open.
+for (const [name, ended, change] of [
+  ['its inputs lose their names', true, async ({ list, desk }) => list([desk])],
+  ['the input is unplugged', false, async ({ list }) => list([])],
+  ['the input is unplugged and another one connected', true, replaceInput],
+  ['its list of inputs is slow', false, async ({ stall }) => stall()],
+]) {
+  test(`after a permission ran out, no microphone is asked for when ${name}`, async (t) => {
+    const at = await snapshot(t, [deskTake], {
+      inputs: ['desk'],
+      sessions: { 'job-desk': 'desk' },
+    });
+    const { c, mic } = at;
+    const { mediaDevices } = c.window.navigator;
+    const [desk] = mic.devices;
+    const stall = () => {
+      mediaDevices.enumerateDevices = () => new Promise(() => {});
+      mic.tracks.at(-1).onended();
+    };
+    if (ended) mic.tracks.at(-1).onended();
+    await drain();
+    const asked = mic.requests.length;
+    mic.permission = 'prompt';
+    await change({ ...at, desk, stall });
+    await closeTakeSettings(c.window, c.click);
+    await setHash(c.window, 'recordings');
+    await setHash(c.window, 'practice');
+    assert.equal(mic.requests.length, asked);
+    assert.equal(mic.tracks.at(-1).stopped, true);
+  });
+}
+
+async function replaceInput({ list, desk }) {
+  await list([desk]);
+  await list([]);
+  await list([input('phone')]);
+}
+
+test('a take that was refused the microphone does not ask for it again', async (t) => {
+  const { c, mic, doc } = await snapshot(t, [deskTake], {
+    inputs: ['desk'],
+    sessions: { 'job-desk': 'desk' },
+  });
+  await closeTakeSettings(c.window, c.click);
+  const asked = mic.requests.length;
+  // The browser listed another input by name just before it took the permission back.
+  const { mediaDevices } = c.window.navigator;
+  const { enumerateDevices } = mediaDevices;
+  let answer;
+  mediaDevices.enumerateDevices = () => new Promise((resolve) => (answer = resolve));
+  mic.changed();
+  mediaDevices.enumerateDevices = enumerateDevices;
+  const { create } = c.M.realtimeClient;
+  c.M.realtimeClient.create = (callbacks) =>
+    Object.assign(create(callbacks), {
+      start: async () => {
+        mic.permission = 'prompt';
+        throw new c.M.MicrophoneError('denied', 'Microphone permission was denied.');
+      },
+    });
+  await c.click(c.hooks.ui.transportBtn);
+  await drain();
+  answer([input('phone')]);
+  await drain();
+  assert.match(
+    doc.querySelector('.va-mic-recovery').textContent,
+    /^Your browser blocked the microphone/
+  );
+  assert.equal(mic.requests.length, asked);
+  assert.equal(mic.tracks.at(-1).stopped, true);
 });
 
 test('a refused prompt is not repeated by later device events', async (t) => {
@@ -246,6 +321,25 @@ test('a microphone that will not open is tried once, and again after another inp
   mic.refuse = null;
   assert.equal(await list([desk]), 1);
   assert.equal(pinLocked(), false);
+});
+
+test('a device list that fails after a newer one came back leaves the microphone named', async (t) => {
+  const { c, mic, doc } = await snapshot(t, [deskTake], {
+    inputs: ['desk'],
+    sessions: { 'job-desk': 'desk' },
+  });
+  const { mediaDevices } = c.window.navigator;
+  const answers = [];
+  mediaDevices.enumerateDevices = () =>
+    new Promise((resolve, reject) => answers.push({ resolve, reject }));
+  mic.changed();
+  mic.changed();
+  const [early, late] = answers;
+  late.resolve(mic.devices);
+  await drain();
+  early.reject(new Error('The list failed'));
+  await drain();
+  assert.equal(doc.querySelector('.va-transport__device').textContent, 'desk');
 });
 
 test('a device list that comes back after a newer one does not ask for the microphone', async (t) => {

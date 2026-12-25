@@ -45,8 +45,12 @@ test('Pin leaves a take from another microphone for exploration and follows a ch
     'Pin needs a matching take made with this microphone, browser and site data.'
   );
   await closeTakeSettings(c.window, c.click);
-  await c.start();
-  assert.equal(c.clients.at(-1).storedAtStart.context.snapshot_source_record_id, null);
+  await c.click(c.hooks.ui.transportBtn);
+  await c.clients.at(-1).options.onSetup(tagOf('phone'));
+  const { context } = await storedTake(c.window, c.hooks.state.take.record_id);
+  assert.equal(context.snapshot_source_record_id, null);
+  c.clients.at(-1).cb.onStarted({});
+  await drain();
   await c.stop('phone-take');
   await c.discard();
 
@@ -177,11 +181,52 @@ test('a take started before the idle input is identified stores the pin of its o
   mic.holds = [];
   await setHash(c.window, 'practice');
   await c.click(c.hooks.ui.transportBtn);
-  const client = c.clients.at(-1);
-  assert.equal(client.storedAtStart.context.snapshot_source_record_id, null);
-  await client.options.onSetup(tagOf('desk'));
+  await c.clients.at(-1).options.onSetup(tagOf('desk'));
   const stored = await storedTake(c.window, c.hooks.state.take.record_id);
   assert.equal(stored.context.snapshot_source_record_id, DESK);
+});
+
+test('while a take starts, Pin waits for its input, and the pin chosen at Start stays its reference', async (t) => {
+  const { c, control, pinLocked } = await snapshot(t, [deskTake], {
+    inputs: ['desk'],
+    sessions: { 'job-desk': 'desk' },
+  });
+  await c.click(control('Pin matching take'));
+  await closeTakeSettings(c.window, c.click);
+  await c.click(c.hooks.ui.transportBtn);
+  await openTakeSettings(c.window, c.click);
+  assert.equal(pinLocked(), true);
+  await c.click(control('Clear'));
+  await c.clients.at(-1).options.onSetup(tagOf('desk'));
+  const stored = await storedTake(c.window, c.hooks.state.take.record_id);
+  assert.equal(stored.context.snapshot_source_record_id, DESK);
+  assert.equal(pinLocked(), false);
+});
+
+test('Pin waits for the input of a take when the level opened during the browser prompt', async (t) => {
+  const { c, mic, pinLocked } = await snapshot(t, [deskTake], {
+    inputs: ['desk'],
+    sessions: { 'job-desk': 'desk' },
+  });
+  await closeTakeSettings(c.window, c.click);
+  mic.permission = 'prompt';
+  mic.tracks.at(-1).onended();
+  await drain();
+  mic.holds = [];
+  await c.click(c.hooks.ui.transportBtn);
+  mic.permission = 'granted';
+  mic.changed();
+  await drain();
+  const [prompt, level] = mic.holds;
+  level.resolve();
+  await drain();
+  prompt.resolve();
+  await drain();
+  assert.equal(c.clients.length, 1);
+  await openTakeSettings(c.window, c.click);
+  assert.equal(pinLocked(), true);
+  await c.clients[0].options.onSetup(tagOf('desk'));
+  assert.equal(pinLocked(), false);
 });
 
 for (const [opened, tag, label] of [

@@ -149,10 +149,11 @@ picks a saved take only when it matches the current task and microphone:
   The tag also depends on the browser, its site data and the app's address, so a different tag does not
   name the microphone alone. The task is compared once, when the take is pinned; the tag is compared
   again when the input changes or the take's analysis finishes.
-- Only a matching pin from the microphone in use is written to the take context as
-  `snapshot_source_record_id`. The browser can open another input for the take than the one Practice
-  listened to, so the pin is compared with the tag of the input that opened before anything is
-  recorded, and the take context and its take log drop it unless the two match.
+- The take context gets the **Pin matching take** pin set at Start as `snapshot_source_record_id`, if it
+  is of the task the take starts on. The browser can open another input for the take than the one
+  Practice listened to. So before anything is recorded, the pin is compared with the tag of the input
+  that opened, and the take context and its take log drop it unless the two match. Pin is disabled until
+  that tag is known, and a pin changed after Start does not change the take's reference.
 
 Studio, history and assessment keep whole-recording formant dispersion; the snapshot never feeds
 them, the recap's progress figures or the session plan.

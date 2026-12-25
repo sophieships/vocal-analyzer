@@ -391,16 +391,20 @@ registerPracticeModule({
     microphone = tag;
     microphonesChanged();
   },
-  // A pin of the task and microphone the take starts on names the take's reference; the take context freezes it.
-  takeContext: () => ({
-    snapshot_source_record_id:
+  // A pin of the task the take starts on names the take's reference, and the take context freezes it.
+  // It stays only if the input the take opened also made the pinned take.
+  takeContext(_state, frozen) {
+    const pin =
       !state.takeDefinition?.guardrail &&
       reference.source === 'saved' &&
-      reference.microphone === 'same' &&
       sameTask(reference.task, task())
         ? reference.recordId
-        : null,
-  }),
+        : null;
+    if (!frozen) return { snapshot_source_record_id: pin };
+    const chosen = frozen.snapshot_source_record_id;
+    const same = microphoneOf(records.find((record) => record.id === chosen)) === 'same';
+    return { snapshot_source_record_id: same ? chosen : null };
+  },
   onPcm(samples, sampleRateHz) {
     const vowel = vowelMachine.get();
     if (takeKind(state) !== 'running') return;

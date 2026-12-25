@@ -383,7 +383,7 @@ async function arm(surface: PracticeSurface, take: Take, { signal, dispatch }: E
       onSetup: async (tag) => {
         registry.call('onMicrophone', tag, state);
         context.snapshot_source_record_id =
-          registry.takeContext(state).snapshot_source_record_id ?? null;
+          registry.takeContext(state, context).snapshot_source_record_id ?? null;
         await writer.update({ context });
       },
     });
@@ -394,6 +394,7 @@ async function arm(surface: PracticeSurface, take: Take, { signal, dispatch }: E
       return;
     }
     if (err instanceof MicrophoneError) {
+      surface.microphone.refused();
       dispatch({ type: 'failed', message: 'Ready' });
       surface.microphone.showProblem(err.problem);
       return;
