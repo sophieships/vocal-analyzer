@@ -10,7 +10,7 @@ These measurements describe clarity, breathiness, sibilant sharpness and similar
 
 ## HNR, clarity
 
-**HNR, clarity** (harmonics-to-noise ratio, in dB) measures how much of your voiced sound is regular vibration rather than noise. Breathiness, roughness, creak and room noise lower it; a higher pitch raises it.
+**HNR, clarity** (harmonics-to-noise ratio, in dB) measures how much of your voiced sound is regular vibration rather than noise. Breathiness, roughness, creak and room noise lower it; a higher pitch usually raises it.
 
 ## CPPS
 

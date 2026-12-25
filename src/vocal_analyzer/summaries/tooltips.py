@@ -52,7 +52,8 @@ TOOLTIPS: Final[dict[str, str]] = {
     ),
     "hnr_db": (
         "Harmonics-to-noise ratio: how much of the voiced sound is regular vibration. "
-        "Breathiness, roughness and background noise lower it, and a higher pitch raises it."
+        "Breathiness, roughness and background noise lower it, and a higher pitch usually "
+        "raises it."
     ),
     "cpps_db": (
         "Smoothed cepstral peak prominence: how strongly the voice's repeating pattern stands "
