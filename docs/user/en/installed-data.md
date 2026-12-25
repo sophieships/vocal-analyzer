@@ -16,7 +16,7 @@ versions: installed
 | Windows | `%LOCALAPPDATA%\vocal-analyzer\vocal-analyzer` | Same folder |
 | Docker | `/data/vocal-analyzer` (`vocal-data` volume) | `/config/vocal-analyzer` (`vocal-config` volume) |
 
-The data folder holds recordings, results, transcripts, speaker references and `practice.db`. The config folder holds `config.toml` and `preferences.json`. Downloaded models live in the OS cache folder (`vocal-cache` volume in Docker) and can be redownloaded.
+The data folder holds recordings, results, transcripts, speaker references and `practice.db`. The config folder holds `config.toml` and `preferences.json`. Downloaded models live in the OS cache folder and, for Whisper, `~/.cache/huggingface` (`vocal-cache` volume in Docker) and can be redownloaded.
 
 ## Back up
 
