@@ -4,6 +4,7 @@ import type { AnalysisSettings, Contracts } from '../application/contracts';
 import { session_headline_keys } from '../application/catalog.json';
 import type { SessionSummary } from '../application/generated';
 import { sessionHeadlines } from '../application/headlines';
+import { jobFailure } from '../application/job-failure';
 import type { BlobRepository } from './blobs';
 
 export interface AnalysisProvenance {
@@ -98,13 +99,13 @@ export function readableSummaryOf(row: unknown): StoredSessionSummary | null {
     return null;
   }
 }
+const text = (value: unknown) => (typeof value === 'string' ? value : null);
 /** The list entry for a session row that `readableSummaryOf` rejects: its key plus whichever list fields are intact. */
 export function unreadableSummaryOf(id: string, row: unknown): StoredSessionSummary {
   const session = ((row as { session?: unknown } | undefined)?.session ?? {}) as Record<
     string,
     unknown
   >;
-  const text = (value: unknown) => (typeof value === 'string' ? value : null);
   return {
     summary: {
       id,
@@ -147,6 +148,27 @@ export interface StoredJob {
   owner: string | null;
   leaseUntil: number;
   sessionId: string;
+}
+/**
+ * A stored job as lists show it. A row that fails its contract, as one saved by another version of
+ * the app can, is listed as a failure under its store key, with the name and time it still has. The
+ * stored row is not changed.
+ */
+export function listedJob(id: string, row: StoredJob): Contracts['Job'] {
+  try {
+    return validate('Job', row.job);
+  } catch {
+    const job = ((row as Partial<StoredJob>).job ?? {}) as Record<string, unknown>;
+    const code = 'DETAILS_UNREADABLE';
+    return {
+      id,
+      status: 'error',
+      filename: text(job.filename),
+      label: text(job.label),
+      timestamp: text(job.timestamp) ?? text(job.created_at) ?? '',
+      error: { code, message: jobFailure({ code }).text },
+    };
+  }
 }
 export interface PreferencesSnapshot {
   revision: number;

@@ -65,6 +65,18 @@ export async function rowEntries<Row>(store: ReadStore<Row | null>): Promise<Arr
     return row ? [[key, row] satisfies [string, Row]] : [];
   });
 }
+/** The entries of every job that is not done. The `status` index has no entry for a row without a status. */
+export async function unfinishedJobs(
+  jobs: ReadStore<StoredJob | null>
+): Promise<Array<[string, StoredJob]>> {
+  const done = new Set((await request(jobs.index('status').getAllKeys('done'))).map(String));
+  const entries: Array<[string, StoredJob]> = [];
+  for (const key of (await request(jobs.getAllKeys())).map(String)) {
+    const row = done.has(key) ? null : await request(jobs.get(key));
+    if (row) entries.push([key, row]);
+  }
+  return entries;
+}
 /**
  * Version 6 indexes each analysis by the practice record it was made for: a job by its input's
  * `record_id`, a session by `recordId`. This pass fills those fields: a session takes its job's record

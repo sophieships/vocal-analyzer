@@ -43,6 +43,10 @@ const FAILURES: Record<string, JobFailure> = {
     text: 'The saved recording could not be read, so it cannot be analyzed.',
     retryable: false,
   },
+  DETAILS_UNREADABLE: {
+    text: 'The saved details of this recording cannot be read, so it cannot be analyzed. Nothing was deleted.',
+    retryable: false,
+  },
   STORAGE_QUOTA: {
     text: 'Storage is full. Export recordings, then delete recordings or downloaded models to free space.',
     retryable: false,

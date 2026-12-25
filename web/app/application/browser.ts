@@ -296,7 +296,9 @@ export function createBrowserApplication(
             target_directions: {},
             near_margins: { ...catalogData.near_margins },
           };
-      const jobs = await store.listJobs('error');
+      // A finished recording whose job row cannot be read is already listed as a session.
+      const listed = new Set(sessions.map(({ summary }) => summary.id));
+      const jobs = (await store.listJobs('error')).filter((job) => !listed.has(job.id));
       return {
         items: sessions.map(({ summary, analysis }) => ({
           ...summary,

@@ -11,9 +11,17 @@ import {
   removeUnindexedFiles,
   stageBlob,
 } from './blob-staging';
-import { jobRows, openDatabase, request, transaction, type StoreTransaction } from './database';
+import {
+  jobRows,
+  openDatabase,
+  request,
+  rowEntries,
+  transaction,
+  unfinishedJobs,
+  type StoreTransaction,
+} from './database';
 import { getPreferences, patchPreferences, replaceRecordingReferences } from './preference-rows';
-import { missing, summaryOf, validateProvenance } from './types';
+import { listedJob, missing, summaryOf, validateProvenance } from './types';
 import { listSummaries } from './session-summaries';
 import { putSetting, updateSetting } from './settings';
 import type {
@@ -29,7 +37,7 @@ import type {
   StoredSessionSummary,
 } from './types';
 import { validateJson } from './archive-format';
-import { exportArchive } from './interchange';
+import { exportNamingFailure } from './export-failure';
 import {
   createPracticeRecord,
   deletePracticeRecord,
@@ -250,16 +258,13 @@ export class BrowserStore implements StoreMembers {
       job.result = (await this.getSession(row.sessionId)).result;
     return job;
   }
-  async listJobs(status?: Contracts['Job']['status']): Promise<Contracts['Job'][]> {
+  async listJobs(status?: 'queued' | 'error'): Promise<Contracts['Job'][]> {
     const rows = await transaction(this.database, ['jobs'], 'readonly', async (tx) =>
-      status
-        ? (await request(tx.objectStore('jobs').index('status').getAll(status))).filter(
-            (row) => row !== null
-          )
-        : jobRows(tx.objectStore('jobs'))
+      status ? unfinishedJobs(tx.objectStore('jobs')) : rowEntries(tx.objectStore('jobs'))
     );
-    for (const row of rows) if (claimed(row)) this.claims.watch(row.job.id);
-    return rows.map((row) => validate('Job', row.job));
+    for (const [id, row] of rows) if (claimed(row)) this.claims.watch(id);
+    const jobs = rows.map(([id, row]) => listedJob(id, row));
+    return status ? jobs.filter((job) => job.status === status) : jobs;
   }
   async submitHeldJob(id: string): Promise<void> {
     await transaction(
@@ -451,7 +456,8 @@ export class BrowserStore implements StoreMembers {
     return new Blob([await this.blobs.get(row.audioId!)], { type: row.audioType ?? '' });
   }
   async jobAudio(id: string): Promise<Blob> {
-    const row = await this.getJobRecord(id);
+    const row = (await this.read<StoredJob>('jobs', id)) ?? missing('Job', id);
+    if (typeof row.audioId !== 'string') throw unreadable();
     return new Blob([await this.blobs.get(row.audioId)], { type: row.audioType });
   }
   async deleteSession(id: string): Promise<void> {
@@ -519,6 +525,6 @@ export class BrowserStore implements StoreMembers {
     await collectCheckpoints(this);
   }
   exportArchive(sessionIds?: string[]): Promise<Blob> {
-    return exportArchive(this, sessionIds);
+    return exportNamingFailure(this, sessionIds);
   }
 }

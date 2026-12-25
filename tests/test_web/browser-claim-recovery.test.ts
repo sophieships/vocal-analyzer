@@ -118,3 +118,94 @@ test('a job row that lost its job does not stop the store from opening, saving, 
   source.store.close();
   reopened.close();
 });
+
+const job = (change: object) => (row: object) => ({
+  ...row,
+  job: { ...(row as { job: object }).job, ...change },
+});
+for (const [name, damage, label] of [
+  ['no job', withoutJob, null],
+  ['a status this build does not know', job({ status: 'paused' }), 'Warm-up'],
+  ['an incomplete error', job({ status: 'error', error: { code: 'X' } }), 'Warm-up'],
+  ['a queued job with a malformed input', job({ status: 'queued', input: 'x' }), 'Warm-up'],
+] as const)
+  test(`a job row with ${name} is listed as a failure, keeps its audio and is named by a failed export`, async () => {
+    const { store } = await setup();
+    await saved(store, 'one');
+    for (const id of ['good', 'bad'])
+      await store.createJob(
+        { id, status: 'held', label: 'Warm-up', created_at: '2026-10-01T00:00:00Z' },
+        new Blob([`${id} recording`]),
+        provenance
+      );
+    await damageJob(store, 'good', job({ status: 'error', error: { code: 'X', message: 'Y' } }));
+    await damageJob(store, 'bad', damage);
+    const row = await storedJob(store, 'bad');
+    const entry = {
+      id: 'bad',
+      status: 'error',
+      filename: null,
+      label,
+      timestamp: label ? '2026-10-01T00:00:00Z' : '',
+      error: {
+        code: 'DETAILS_UNREADABLE',
+        message:
+          'The saved details of this recording cannot be read, so it cannot be analyzed. Nothing was deleted.',
+      },
+    };
+    assert.deepEqual(
+      (await store.listJobs()).find(({ id }) => id === 'bad'),
+      entry
+    );
+    assert.deepEqual(
+      (await store.listJobs()).map(({ id }) => id),
+      ['bad', 'good', 'one']
+    );
+    const failed = await store.listJobs('error');
+    assert.deepEqual(failed[0], entry);
+    assert.deepEqual(
+      failed.map(({ id }) => id),
+      ['bad', 'good']
+    );
+    assert.deepEqual(await store.listJobs('queued'), []);
+    assert.equal(await (await store.jobAudio('bad')).text(), 'bad recording');
+    await assert.rejects(store.exportArchive(), {
+      code: 'CONTRACT_INVALID',
+      message: `Nothing was exported, because the saved details of “${label ?? 'bad'}” cannot be read.`,
+    });
+    assert.ok((await store.exportArchive(['one'])).size);
+    assert.deepEqual(await storedJob(store, 'bad'), row);
+    store.close();
+  });
+
+test('job rows from older versions, which have fewer fields, are listed and exported as saved', async () => {
+  const { store } = await setup();
+  for (const id of ['failed', 'waiting'])
+    await store.createJob({ id, status: 'held' }, new Blob([id]), provenance);
+  // No input hashes, no rerun source, no record id and no creation time.
+  const old = {
+    settings: {},
+    config: {},
+    profile: {},
+    runtime: { id: 'p', version: '1' },
+    models: [],
+  };
+  const error = { code: 'INVALID_AUDIO', message: 'Too short.' };
+  await damageJob(store, 'failed', (row) => ({
+    ...row,
+    provenance: old,
+    job: { id: 'failed', status: 'error', error },
+  }));
+  await damageJob(store, 'waiting', (row) => ({
+    ...row,
+    provenance: old,
+    job: { id: 'waiting', status: 'held' },
+  }));
+  assert.deepEqual(await store.listJobs(), [
+    { id: 'failed', status: 'error', error },
+    { id: 'waiting', status: 'held' },
+  ]);
+  assert.deepEqual(await store.listJobs('error'), [{ id: 'failed', status: 'error', error }]);
+  assert.ok((await store.exportArchive()).size);
+  store.close();
+});
