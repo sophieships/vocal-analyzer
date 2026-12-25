@@ -124,7 +124,7 @@ export function buildDeviceSections(afterRestore: () => Promise<unknown>, change
     ),
     settingRow(
       'Backup',
-      null,
+      'Holds your recordings, transcripts and file names, unencrypted.',
       el('div', {
         class: 'va-setting__stack',
         children: [

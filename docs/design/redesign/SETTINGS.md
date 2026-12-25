@@ -62,6 +62,7 @@ A section the build lacks is hidden together with its index entry.
 ## Storage and backup
 
 - While storage is not persistent, the page says the browser can delete recordings, and offers to request persistence where the browser supports it.
+- The Backup row's help names what the file holds and says it is not encrypted.
 - Export includes a recording that has no reading. If a recording's audio is missing, export stops, names the recording and downloads nothing.
 - Restore checks the chosen file first and writes nothing. The confirm sheet then lists what will be added, what is skipped as already here or deleted here, and which settings are replaced. Cancel has focus.
 - After a restore, every surface reads the restored preferences and settings at once. The restore is already written when its undo bar shows, so the bar ending keeps it.

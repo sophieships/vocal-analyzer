@@ -102,6 +102,10 @@ def test_browser_settings_reports_storage_use_and_the_persistence_answer(
 
 def test_browser_settings_exports_and_restores_backups(settings_device: dict[str, dict]) -> None:
     rendered = settings_device["browser_device"]
+    # A backup is shared as one plain file, so the row says what is in it before the export.
+    assert rendered["device"]["backupHelp"] == (
+        "Holds your recordings, transcripts and file names, unencrypted."
+    )
     downloads = rendered["device"]["exportDownloads"]
     assert len(downloads) == 1 and downloads[0].startswith("vocal-analyzer-backup-")
     assert downloads[0].endswith(".vab")

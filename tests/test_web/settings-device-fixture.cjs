@@ -243,6 +243,9 @@ async function driveDevice(window, scenario, device, log) {
   out.persistence = storageRow.querySelector('p[role=status]').textContent;
   out.persistButtonHidden = persistBtn.style.visibility === 'hidden';
 
+  out.backupHelp = rowOf('Export backup').querySelector(
+    '.va-setting__text .va-caption'
+  )?.textContent;
   button(doc, 'Export backup').click();
   await settle();
   const backupStatus = rowOf('Export backup').querySelector('p[role=status]');
