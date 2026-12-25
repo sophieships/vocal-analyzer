@@ -389,6 +389,34 @@ for (const late of ['answer', 'failure']) {
   });
 }
 
+test('the first of two overlapping requests for the takes counts until the second is answered', async (t) => {
+  const { c, control, caption } = await snapshot(t, [], {
+    inputs: ['desk'],
+    sessions: { 'job-desk': 'desk', 'job-newer': 'desk' },
+  });
+  const visits = [];
+  c.M.application.listPracticeRecords = () => new Promise((resolve) => visits.push(resolve));
+  await closeTakeSettings(c.window, c.click);
+  for (let visit = 0; visit < 2; visit += 1) {
+    await setHash(c.window, 'recordings');
+    await setHash(c.window, 'practice');
+  }
+  await openTakeSettings(c.window, c.click);
+  const newer = savedTake('newer', 1200, '2026-10-02T10:00:00Z', {
+    ...ee,
+    session_id: 'job-newer',
+  });
+  for (const [answer, records, hz] of [
+    [visits[0], [deskTake], '1100'],
+    [visits[1], [newer, deskTake], '1200'],
+  ]) {
+    answer({ items: records });
+    await drain();
+    await c.click(control('Pin matching take'));
+    assert.match(caption(), new RegExp(`^Your mark is ${hz} Hz`));
+  }
+});
+
 // A re-analysis replaces a take's session in the list, but the loaded records still name the old one.
 test('Pin keeps a tag it has read when a later list lacks that analysis or its details', async (t) => {
   const sessions = { 'job-desk': 'desk' };

@@ -16,7 +16,8 @@
   saved before this version from the default microphone can have the tag of another one. Its new tag
   can also make **Progress** break the line and **Compare** say “Recording setup changed” between a
   take from before this version and one from after it. If two of those microphones share a name, new
-  takes from the default have no tag, and both pages say “Recording setup unknown”.
+  takes from the default have no tag, and both pages say “Recording setup unknown” unless they find
+  another difference.
 - Practice says before a take that the app cannot hear strain and to stop if your voice hurts.
 - If the check for unsaved recordings fails when the app opens, a notice says so and offers
   **Try again**.

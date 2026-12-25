@@ -17,6 +17,7 @@ interface HttpEnvironment {
 type HttpRequestInit = RequestInit & {
   // An audio upload can take longer than 30 seconds on a slow connection.
   deadlineExemption?: 'audio-upload' | 'speaker-similarity' | 're-analysis';
+  unshared?: boolean;
 };
 
 const segment = (id: string) => {
@@ -106,7 +107,7 @@ export function createHttpApplication(
         return validate(name, payload);
       });
     const payload =
-      !init?.method || init.method === 'GET'
+      (!init?.method || init.method === 'GET') && !init?.unshared
         ? await reads.read(path, load, path === '/config' ? 5000 : 0)
         : await load();
     return payload as Contracts[K];
@@ -257,8 +258,10 @@ export function createHttpApplication(
         throw error;
       }
     },
-    listSessions: (cursor) =>
-      json('/sessions?limit=50' + (cursor ? '&cursor=' + segment(cursor) : ''), 'SessionList'),
+    listSessions: (cursor, unshared) =>
+      json('/sessions?limit=50' + (cursor ? '&cursor=' + segment(cursor) : ''), 'SessionList', {
+        unshared,
+      }),
     getSession: (id) => json('/sessions/' + segment(id), 'Session'),
     async deleteSession(id) {
       try {
@@ -306,7 +309,7 @@ export function createHttpApplication(
     submitHeldJob: (id) =>
       json('/jobs/' + segment(id) + '/analyze', 'JobAccepted', { method: 'POST' }),
     getJob: (id) => json('/jobs/' + segment(id), 'Job'),
-    listActiveJobs: () => json('/jobs?status=active', 'ActiveJobList'),
+    listActiveJobs: (unshared) => json('/jobs?status=active', 'ActiveJobList', { unshared }),
     async hasAnalysis(id) {
       try {
         await json('/jobs/' + segment(id), 'Job');

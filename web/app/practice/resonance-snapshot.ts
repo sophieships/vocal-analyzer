@@ -152,7 +152,7 @@ let gauge: Gauge | null = null;
 let microphone: string | null = null;
 const setups = setupTags({
   wanted: () =>
-    !gauge || parseRoute().route !== 'practice'
+    !gauge?.root.isConnected || parseRoute().route !== 'practice'
       ? []
       : records.flatMap(({ session_id, dispersion_estimator }) =>
           session_id && dispersion_estimator === live_resonance_estimator ? [session_id] : []
@@ -364,7 +364,8 @@ registerPracticeModule({
     if (def.key !== 'formant_dispersion') return;
     gauge = built;
     sync();
-    void setups.read();
+    // The gauge is put on the page after this call.
+    queueMicrotask(() => void setups.read());
   },
   // The list of takes may not load on this visit, and the takes from before still need their tags.
   onActivate: () => void setups.read(),

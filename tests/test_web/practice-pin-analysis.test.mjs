@@ -6,6 +6,8 @@ import { boot, drain } from './practice-registry-fixture.mjs';
 import { holdTimeouts } from '../web_golden/app-shell.mjs';
 import { closeTakeSettings, openTakeSettings } from '../web_golden/practice-take-settings.mjs';
 import { setHash } from '../web_golden/studio_app_harness.mjs';
+import { createHttpApplication } from '../../web/app/application/http.ts';
+import { httpEnvironment } from './http-environment-fixture.ts';
 
 const take = (name, hz, day) =>
   savedTake(name, hz, `2026-10-0${day}T10:00:00Z`, { ...ee, session_id: 'job-' + name });
@@ -50,20 +52,6 @@ async function practice(t, options = {}) {
       await c.click(control('Pin matching take'));
       return /^Your mark is (\d+) Hz from a saved take on “ee” step 1/.exec(caption())?.[1];
     },
-  };
-}
-
-// Another page asks now. Until the returned function lets the answer arrive, equal requests share it.
-async function askElsewhere({ M }, name) {
-  const { [name]: ask } = M.application;
-  const answer = await ask();
-  let arrive;
-  const shared = new Promise((resolve) => (arrive = resolve));
-  M.application[name] = () => shared;
-  return async () => {
-    M.application[name] = ask;
-    arrive(answer);
-    await drain();
   };
 }
 
@@ -201,42 +189,45 @@ test('Pin asks for running analyses only while Practice is shown', async (t) => 
   assert.equal(await pinned(), '1200');
 });
 
-test('Pin reads the saved takes again when their list was asked for before the analysis ended', async (t) => {
-  const { c, leave, reopen, sessions, later, pinned } = await practice(t);
-  let finish;
-  c.M.application.watchJob = (_id, onEvent) => {
-    finish = () => onEvent({ type: 'done' });
-    return { close() {} };
-  };
-  await leave();
-  c.M.uploadQueue.adopt('job-newer', 'Resonance target');
-  await reopen(take('newer', 1200, 2));
-  const arrive = await askElsewhere(c, 'listSessions');
-  sessions['job-newer'] = 'desk';
-  finish();
-  await drain();
-  await arrive();
-  assert.equal(await pinned(), '1100');
-  await later();
-  assert.equal(await pinned(), '1200');
-});
-
-test('Pin asks again after one answer from before the analysis and one from before its end', async (t) => {
-  const { c, leave, reopen, running, sessions, later, pinned } = await practice(t);
-  await leave();
-  const jobsArrive = await askElsewhere(c, 'listActiveJobs');
-  running.add('job-newer');
-  await reopen(take('newer', 1200, 2));
-  await jobsArrive();
-  const sessionsArrive = await askElsewhere(c, 'listSessions');
-  running.delete('job-newer');
-  sessions['job-newer'] = 'desk';
-  await later();
-  await sessionsArrive();
-  assert.equal(await pinned(), '1100');
-  await later();
-  assert.equal(await pinned(), '1200');
-});
+// Overlapping equal reads share one answer, except those of Pin.
+for (const [name, reads, before, after] of [
+  [
+    'listActiveJobs',
+    [[]],
+    { items: [{ id: 'job-newer', name: '', session_id: 'job-newer', phase: '', fraction: 0 }] },
+    { items: [] },
+  ],
+  [
+    'listSessions',
+    [[], ['next page']],
+    { items: [], next_cursor: 'next page' },
+    { items: [], next_cursor: null, errored: [{ id: 'job-newer' }] },
+  ],
+])
+  test(`a page that opens while Pin waits for ${name} gets a newer answer than Pin`, async (t) => {
+    const { c, leave, reopen } = await practice(t);
+    let now = before;
+    const held = [];
+    const server = createHttpApplication(
+      httpEnvironment(() => {
+        const answer = Response.json(now);
+        return new Promise((resolve) => held.push(() => resolve(answer)));
+      })
+    );
+    await leave();
+    c.M.application[name] = server[name];
+    await reopen(take('newer', 1200, 2));
+    now = after;
+    for (const read of reads) {
+      assert.equal(held.length, 1);
+      const pages = [server[name](...read), server[name](...read)];
+      await drain();
+      assert.equal(held.length, 2);
+      for (const answer of held.splice(0)) answer();
+      assert.deepEqual(await Promise.all(pages), [after, after]);
+      await drain();
+    }
+  });
 
 test('an answer to an earlier visit does not end the wait of this one', async (t) => {
   const { c, leave, reopen, running, sessions, later, pinned } = await practice(t);
@@ -307,7 +298,7 @@ test("Pin uses the page's own take when the page lost the events of its analysis
   assert.equal(await pinned(), '1200');
 });
 
-test('Pin waits again for an analysis that failed and that another device runs again', async (t) => {
+test('Pin waits for an analysis that is queued only after its take was stored', async (t) => {
   const { leave, reopen, running, sessions, later, pinned } = await practice(t);
   await leave();
   await reopen(take('newer', 1200, 2));
@@ -316,6 +307,26 @@ test('Pin waits again for an analysis that failed and that another device runs a
   await later();
   running.delete('job-newer');
   await later();
+  sessions['job-newer'] = 'desk';
+  await later();
+  assert.equal(await pinned(), '1200');
+});
+
+test('Pin asks for no analysis while Practice shows pitch alone', async (t) => {
+  const { c, leave, reopen, running, sessions, later, pinned } = await practice(t);
+  const show = async (gauge) => {
+    const layout = { practice: [{ id: 'ring', type: 'ring', fields: [gauge] }] };
+    c.bodies.preferences.layout = layout;
+    await c.M.prefs.patch({ layout });
+    await drain();
+  };
+  await leave();
+  running.add('job-newer');
+  await reopen(take('newer', 1200, 2));
+  await show('f0');
+  assert.equal(await later(), 0);
+  await show('formant_dispersion');
+  running.delete('job-newer');
   sessions['job-newer'] = 'desk';
   await later();
   assert.equal(await pinned(), '1200');

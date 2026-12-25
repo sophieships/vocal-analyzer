@@ -96,7 +96,11 @@ export interface ApplicationOperations {
   getProfiles(): Promise<Contracts['Profiles']>;
   getPreferences(): Promise<Contracts['Preferences']>;
   patchPreferences(patch: Contracts['PreferencesPatch']): Promise<Contracts['Preferences']>;
-  listSessions(cursor?: string): Promise<Contracts['SessionList']>;
+  /**
+   * Equal reads that overlap get one answer, which can be older than the later question. An
+   * `unshared` read is asked for and answered alone.
+   */
+  listSessions(cursor?: string, unshared?: boolean): Promise<Contracts['SessionList']>;
   getSession(id: string): Promise<Contracts['Session']>;
   deleteSession(id: string): Promise<void>;
   sessionAudio(id: string, signal?: AbortSignal): Promise<AudioArtifact>;
@@ -124,7 +128,7 @@ export interface ApplicationOperations {
   putSessionTranscript(id: string, words: TypedWord[]): Promise<Contracts['EditedTranscript']>;
   submitHeldJob(id: string): Promise<Contracts['JobAccepted']>;
   /** Queued and running analyses, including jobs started by another page. */
-  listActiveJobs(): Promise<Contracts['ActiveJobList']>;
+  listActiveJobs(unshared?: boolean): Promise<Contracts['ActiveJobList']>;
   getJob(id: string): Promise<Contracts['Job']>;
   hasAnalysis(id: string): Promise<boolean>;
   watchJob(

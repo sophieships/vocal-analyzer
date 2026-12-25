@@ -5,9 +5,8 @@ import { application } from '../application/bootstrap';
 import { listSavedSessions } from '../studio/library-data';
 
 const ROUND_MS = 3000;
-// Equal requests share one answer, so an answer can be older than the question. The first round can
-// have an older list of the running analyses, and the second an older list of the saved ones; the third
-// asks after both came.
+// A take is stored just before its analysis is queued, so an analysis that is neither running nor saved
+// can still come.
 const ABSENT_ROUNDS = 3;
 
 export interface SetupTagHost {
@@ -23,7 +22,7 @@ export function setupTags(host: SetupTagHost) {
 
   async function running(): Promise<Set<string> | null> {
     try {
-      const { items } = await application.listActiveJobs();
+      const { items } = await application.listActiveJobs(true);
       return new Set(items.map(({ id }) => id));
     } catch (error) {
       console.warn('The running analyses did not load for Pin.', error);
@@ -33,7 +32,7 @@ export function setupTags(host: SetupTagHost) {
 
   async function saved(): Promise<Set<string> | null> {
     try {
-      const { items } = await listSavedSessions();
+      const { items } = await listSavedSessions(true);
       // An analysis that could not be read is listed without its audio details, and is read again later.
       for (const { id, audio_info } of items)
         if (audio_info) tags.set(id, audio_info.setup_fingerprint ?? null);
@@ -50,8 +49,9 @@ export function setupTags(host: SetupTagHost) {
 
   /**
    * Reads the wanted tags, in rounds while an analysis runs. It asks instead of opening an event
-   * stream: a browser has about six connections to one server, and streams could take them all. An
-   * analysis that is neither running nor saved has failed or was deleted. A new call takes over.
+   * stream: a browser has about six connections to one server, and streams could take them all. Its
+   * reads are unshared, so a page that opens meanwhile gets no older answer from here. An analysis that
+   * stays neither running nor saved has failed or was deleted. A new call takes over.
    */
   async function read(): Promise<void> {
     const mine = ++turn;
