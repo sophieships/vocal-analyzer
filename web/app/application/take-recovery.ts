@@ -31,7 +31,11 @@ const unreadable = () =>
     'This recording was stored by another version of Vocal Analyzer. Download it or discard it.'
   );
 export interface TakeRecovery {
-  list(): Promise<InterruptedTake[]>;
+  /**
+   * The takes to offer. The takes whose record was deleted then leave the log, unless a read failed;
+   * `alsoRead` is the last of the reads.
+   */
+  list(alsoRead?: () => Promise<unknown>): Promise<InterruptedTake[]>;
   /** The take in the saved recording format, or the log's raw bytes when it cannot be read. */
   file(id: string): Promise<File>;
   /** Saves the take through the live save path and queues its analysis, then deletes the log. */
@@ -171,13 +175,14 @@ export function createTakeRecovery(
     await remove();
   }
   return {
-    async list() {
+    async list(alsoRead) {
       const rows = await takes.list();
       // A take whose record was deleted is not offered, and its rows go: the delete was on purpose.
       const deleted =
         application && rows.some((row) => row.record?.owner === 'practice')
           ? new Set((await application.listPracticeRecords()).deleted_ids)
           : new Set<string>();
+      await alsoRead?.();
       const offered = [];
       for (const row of rows) {
         if (row.record?.owner === 'practice' && deleted.has(row.record.context!.record_id))

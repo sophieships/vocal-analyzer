@@ -35,12 +35,17 @@ test('a failed check is shown, stays while it fails again, and gives way to the 
   const { app } = await storage(t);
   // The log also holds a take whose record was deleted; a check that succeeds clears it.
   const deleted = context();
+  // Another tab saves a take while the last check reads the practice records, so its job is not held then.
+  let savedMeanwhile = false;
   installApplication({
     ...app,
-    listPracticeRecords: async () => ({ items: [], deleted_ids: [deleted.record_id] }),
+    listPracticeRecords: async () => {
+      savedMeanwhile = true;
+      return { items: [], deleted_ids: [deleted.record_id] };
+    },
   });
   const log = await practiceTakeLog();
-  // Another tab saves this one, and so clears its log, while the last check reads the held jobs.
+  // This one's log goes while the last check reads the held jobs: another tab is saving it.
   const elsewhere = { ...context(), record_id: '5c1d2e3f-0000-4000-8000-0000000000ed' };
   for (const take of [deleted, elsewhere]) await (await log.open(take, settings, () => {})).close();
   const checks: Array<() => ReturnType<DeviceOperations['heldTakes']>> = [
@@ -51,6 +56,7 @@ test('a failed check is shown, stays while it fails again, and gives way to the 
       await log.remove(elsewhere.record_id);
       return [
         { ...held, id: 'held', recordId: null },
+        ...(savedMeanwhile ? [] : [{ ...held, id: 'saved-too', recordId: null }]),
         { ...held, id: 'saved', recordId: elsewhere.record_id },
       ];
     },

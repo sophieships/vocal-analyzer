@@ -454,12 +454,16 @@ export class BrowserStore implements StoreMembers {
     const row = await this.getJobRecord(id);
     return new Blob([await this.blobs.get(row.audioId)], { type: row.audioType });
   }
-  async deleteSession(id: string): Promise<void> {
+  /** With `onlyHeld`, rejects when the take was saved since it was held, maybe in another tab. */
+  async deleteSession(id: string, onlyHeld = false): Promise<void> {
     const changed = await transaction(
       this.database,
       [...SESSION_DELETE_STORES],
       'readwrite',
       async (tx) => {
+        const row = onlyHeld && (await request(tx.objectStore('jobs').get(id)));
+        if (row && row.job.status !== 'held')
+          throw new ApplicationError('JOB_STATE', 'This recording was already saved.', 409);
         await deleteSessionRows(tx, id, this.now());
         return replaceRecordingReferences(tx, [id], null);
       }

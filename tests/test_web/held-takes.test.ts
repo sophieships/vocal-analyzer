@@ -164,9 +164,10 @@ test('Save in take recovery submits the held take and starts its analysis', asyn
 });
 
 test('Discard in take recovery deletes the held take and its recording', async (t) => {
-  const { installApplication, renderTakeRecovery, heldTake } = await page();
+  const { installApplication, installDevice, renderTakeRecovery, heldTake } = await page();
   const { store, files, application, device } = await browser(t, memoryLocks());
   installApplication(application);
+  installDevice(device);
   const { job_id: id } = await application.finalizeRecording(threeSeconds(), {}, 'hold');
   assert.equal(files.size, 1);
   const region = renderTakeRecovery((await device.heldTakes()).map(heldTake))!;
@@ -182,4 +183,45 @@ test('Discard in take recovery deletes the held take and its recording', async (
   await until(() => !region.isConnected, 'the region closes after its only take is discarded');
   await assert.rejects(store.getJob(id), { code: 'NOT_FOUND' });
   assert.equal(files.size, 0);
+});
+
+test('Discard in take recovery keeps a take that another tab saved meanwhile', async (t) => {
+  const { installApplication, installDevice, renderTakeRecovery, heldTake } = await page();
+  const { store, files, application, device } = await browser(t, memoryLocks());
+  installApplication(application);
+  installDevice(device);
+  const { job_id: id } = await application.finalizeRecording(threeSeconds(), {}, 'hold');
+  const region = renderTakeRecovery((await device.heldTakes()).map(heldTake))!;
+  window.document.body.replaceChildren(region);
+  await store.submitHeldJob(id);
+
+  [...region.querySelectorAll('button')]
+    .find((button) => button.textContent === 'Discard')!
+    .click();
+  window.dispatchEvent(new window.Event('pagehide'));
+
+  await until(
+    () => /This recording was already saved\./.test(region.textContent!),
+    'the row says that the take was saved'
+  );
+  assert.equal(region.hidden, false);
+  assert.equal((await store.getJob(id)).status, 'queued');
+  assert.equal(files.size, 1);
+});
+
+test('Discard in take recovery removes the notice of a take that another tab discarded', async (t) => {
+  const { installApplication, installDevice, renderTakeRecovery, heldTake } = await page();
+  const { application, device } = await browser(t, memoryLocks());
+  installApplication(application);
+  installDevice(device);
+  const { job_id: id } = await application.finalizeRecording(threeSeconds(), {}, 'hold');
+  const region = renderTakeRecovery((await device.heldTakes()).map(heldTake))!;
+  window.document.body.replaceChildren(region);
+  await device.discardHeldTake(id);
+
+  [...region.querySelectorAll('button')]
+    .find((button) => button.textContent === 'Discard')!
+    .click();
+  window.dispatchEvent(new window.Event('pagehide'));
+  await until(() => !region.isConnected, 'the region closes');
 });

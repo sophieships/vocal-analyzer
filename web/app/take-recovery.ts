@@ -67,7 +67,7 @@ export function heldTake(take: HeldTake): RecoverableTake {
     async download() {
       return { ...(await application.jobAudio(take.id)), filename: 'unsaved-take.wav' };
     },
-    discard: () => application.deleteSession(take.id),
+    discard: async () => (await device!()).discardHeldTake(take.id),
   };
 }
 
@@ -202,16 +202,18 @@ async function unsavedTakes(): Promise<RecoverableTake[]> {
     (...args) => application.finalizeRecording(...args),
     application
   );
-  // The log is read before the held jobs: another tab can save a take meanwhile, which clears its log, and
-  // its job must not look held without one. Both are read before `takes.list` clears the log of deleted
-  // takes, so a failed read deletes nothing.
+  // Another tab can save a take during these reads: its log goes and its job is no longer held. So the held
+  // jobs are read last, or a job read before that save would look held without a log.
   const records = await log.list(true);
-  const held = device ? await (await device()).heldTakes() : [];
+  let held: HeldTake[] = [];
+  const interrupted = await takes.list(async () => {
+    if (device) held = await (await device()).heldTakes();
+  });
   // A held job is the Practice log's own take when the log names its job or the job names the log.
   const linked = new Set(records.map((row) => row.record?.jobId));
   const logged = new Set(records.map((row) => row.id));
   return [
-    ...(await takes.list()).map((take) => interruptedTake(take, takes)),
+    ...interrupted.map((take) => interruptedTake(take, takes)),
     ...held
       .filter((take) => !linked.has(take.id) && !(take.recordId && logged.has(take.recordId)))
       .map(heldTake),
