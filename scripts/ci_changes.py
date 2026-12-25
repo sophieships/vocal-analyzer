@@ -32,6 +32,9 @@ FULL_PATHS = (
     "pyproject.toml",
     "uv.lock",
     "Makefile",
+    # `make web-lint` reads these; neither reaches the packaged app.
+    "eslint.config.mjs",
+    "eslint-suppressions.json",
     ".github/workflows/**",
     ".github/actions/**",
     # Browser-only sources: tested by the full suite, not part of the packaged app.

@@ -4,6 +4,8 @@ import test from 'node:test';
 import { ESLint } from 'eslint';
 
 const eslint = new ESLint();
+const suppressionsText = await readFile('eslint-suppressions.json', 'utf8');
+const suppressions = JSON.parse(suppressionsText);
 
 test('lifecycle factories use createMachine and the exemption applies only to the surveyed factory', async () => {
   const [result] = await eslint.lintText(
@@ -73,6 +75,17 @@ test('a new lifecycle can keep the transition state local to createMachine', asy
   assert.deepEqual(result.messages, []);
 });
 
+test('the suppressions file holds only lifecycle counts that the metric can read', () => {
+  for (const [file, rules] of Object.entries(suppressions)) {
+    assert.deepEqual(Object.keys(rules), ['frontend/no-implicit-lifecycle'], file);
+    const { count } = rules['frontend/no-implicit-lifecycle'];
+    // The metric in .repo-gates.toml counts at most six sites per file.
+    assert.ok(Number.isInteger(count) && count >= 1 && count <= 6, `${file}: ${count}`);
+  }
+  // ESLint writes this exact form; the metric cannot see a count that is spaced differently.
+  assert.equal(suppressionsText, JSON.stringify(suppressions, null, 2));
+});
+
 test('a surveyed file keeps its existing lifecycles and fails on a new one', async () => {
   const suppressing = new ESLint({ applySuppressions: true });
   const newLifecycle = [
@@ -90,7 +103,8 @@ test('a surveyed file keeps its existing lifecycles and fails on a new one', asy
   const player = 'web/app/components/player.ts';
   assert.equal((await lifecycles(player)).length, 0);
   // ESLint reports every site of a file whose count is above its suppressed count.
-  assert.equal((await lifecycles(player, newLifecycle)).length, 2);
+  const suppressed = suppressions[player]?.['frontend/no-implicit-lifecycle'].count ?? 0;
+  assert.equal((await lifecycles(player, newLifecycle)).length, suppressed + 1);
 
   const unsuppressed = 'web/app/settings-save.ts';
   assert.equal((await lifecycles(unsuppressed)).length, 0);

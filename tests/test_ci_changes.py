@@ -192,6 +192,8 @@ def test_docs_only_skips_full_suite() -> None:
 def test_runtime_and_tooling_changes_run_full_suite() -> None:
     for path in ("Dockerfile", "compose.yml", "scripts/install_service.sh", "src/app.py"):
         assert needs_full_suite([path]), path
+    for path in ("eslint.config.mjs", "eslint-suppressions.json"):
+        assert needs_full_suite([path]), path
 
 
 def test_frontend_changes_verify_built_and_packaged_app() -> None:
