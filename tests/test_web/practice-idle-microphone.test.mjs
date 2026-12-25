@@ -39,21 +39,16 @@ test('the level reopens when the default it opened in place of the choice moves'
   assert.equal(await list([input('default', 'headset'), desk, phone]), 0);
 });
 
+test('with nothing chosen, the system default is in use', async (t) => {
+  const { doc } = await snapshot(t, [], { inputs: ['desk', 'default'] });
+  assert.equal(doc.querySelector('.va-mic select').value, 'default');
+});
+
 test('the level reopens when the chosen default moves, by whatever name the browser opened it', async (t) => {
   const { mic, use, list } = await snapshot(t, [], { inputs: ['desk', 'default'] });
   mic.opens = 'desk';
   await use('default');
   assert.equal(await list([mic.devices[0], input('default', 'headset')]), 1);
-});
-
-test('a default that moves before the browser says which input it opens starts that open again', async (t) => {
-  const { mic, use, list } = await snapshot(t, [], { inputs: ['default', 'desk', 'phone'] });
-  const [, desk, phone] = mic.devices;
-  await use('desk');
-  mic.holds = [];
-  await use('phone');
-  await list([input('default', 'headset'), desk, phone]);
-  assert.equal(mic.holds.length, 2);
 });
 
 test('where the permission may not cover another input, a new system default leaves the chosen one open', async (t) => {

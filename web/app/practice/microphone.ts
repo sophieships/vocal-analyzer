@@ -112,13 +112,12 @@ export function createMicrophone(host: {
   });
   const field = el('div', { class: 'va-mic', children: [picker.root, level] });
   let inputs: MediaDeviceInfo[] = [];
-  // The inputs when they were last listed by name, and the id of the one the level opened last: until the
-  // browser says which one opened, it can be the system's default. The default's entry keeps its id when
-  // another device becomes the default; only its group changes.
+  // The inputs when they were last listed by name, and the id of the one the level opened last, which can be
+  // another one than it asked for. Null until the browser says which one opened.
   let lastNamed: MediaDeviceInfo[] | undefined;
-  let opened = 'default';
-  const groupIn = (list: MediaDeviceInfo[], id: string) =>
-    list.find((device) => device.deviceId === id)?.groupId;
+  let opened: string | null = null;
+  // A list came while an input was opening.
+  let missedList = false;
   const recovery = el('div', { class: 'va-mic-recovery' });
   let granted = false;
   let namesHidden = false;
@@ -158,6 +157,11 @@ export function createMicrophone(host: {
 
   // Names and lists the inputs; names come only once the site may use the microphone.
   function showInputs(devices: MediaDeviceInfo[]) {
+    // Which input is opening is not known yet, so the inputs are listed again once it is.
+    if (opening) {
+      missedList = true;
+      return;
+    }
     const listed = devices.filter((device) => device.kind === 'audioinput');
     const named = listed.filter((device) => device.deviceId && device.label);
     // With no input at all, or without names after one failed, the browser may have taken its
@@ -172,12 +176,12 @@ export function createMicrophone(host: {
     }
     inputs = named;
     granted ||= inputs.length > 0;
-    // The one chosen on this page, else the one this browser remembers, else the system default.
+    // The one chosen on this page, else the one this browser remembers, else the one that opened, else
+    // the system default.
     const before = choice.value;
-    const chosen = [before, readViewState(DEVICE_KEY)];
+    const listedAs = (id: string | null) => inputs.find((device) => device.deviceId === id);
     const used =
-      chosen.map((id) => inputs.find((device) => device.deviceId === id)).find(Boolean) ??
-      inputs.find((device) => device.deviceId === 'default') ??
+      [before, readViewState(DEVICE_KEY), opened, 'default'].map(listedAs).find(Boolean) ??
       inputs[0];
     choice.replaceChildren(
       ...(inputs.length
@@ -192,13 +196,15 @@ export function createMicrophone(host: {
     if (used) choice.value = used.deviceId;
     // An input that opens or closes can fire `devicechange` too, so the level reopens only when
     // an input it uses is another one. Reopening on every event would never end there.
-    const last = lastNamed;
-    const replaced = last
-      ? used?.deviceId !== before ||
-        [before, opened].some((id) => groupIn(last, id) !== groupIn(inputs, id))
-      : // The first names say nothing of the input a level already has open.
-        used && (opening || listening);
-    if (replaced) {
+    const id = used?.deviceId ?? '';
+    const moved = id !== before && id !== opened;
+    // The system default's entry keeps its id when another device becomes the default; its group changes.
+    const replaced = lastNamed?.some(
+      (last) =>
+        [id, opened].includes(last.deviceId) && listedAs(last.deviceId)?.groupId !== last.groupId
+    );
+    // The first names say nothing new to a level that is off.
+    if (replaced || (moved && (lastNamed || listening))) {
       const change = {};
       held = change;
       void microphonePermission().then((permission) => {
@@ -252,7 +258,7 @@ export function createMicrophone(host: {
     if (listening || opening) return;
     const token = ++openGeneration;
     opening = true;
-    opened = 'default';
+    opened = null;
     host.onSetup(null);
     openMicrophone(deviceId()).then(
       (stream) => {
@@ -267,11 +273,12 @@ export function createMicrophone(host: {
         problemOpener = null;
         clearProblem();
         if (focused) host.focusStart();
-        if (namesHidden) void refresh();
         showLevel(0);
         listening = followLevel(stream, showLevel);
         const [track] = stream.getAudioTracks();
         opened = track.getSettings().deviceId ?? 'default';
+        if (namesHidden || missedList) void refresh();
+        missedList = false;
         track.onended = () => {
           if (token === openGeneration) fail();
         };
@@ -294,6 +301,8 @@ export function createMicrophone(host: {
   function quiet() {
     openGeneration += 1;
     opening = false;
+    if (missedList) void refresh();
+    missedList = false;
     listening?.();
     listening = null;
     if (idleLevel !== null) showLevel(null);

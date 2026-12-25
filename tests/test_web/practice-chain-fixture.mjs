@@ -32,7 +32,7 @@ export async function setup(
   const mic = {
     permission,
     amplitude: 0,
-    devices: inputs.map((id) => ({ kind: 'audioinput', deviceId: id, label: id })),
+    devices: inputs.map((id) => input(id)),
   };
   if (inputs.length) {
     c.window.localStorage.setItem('captureSetupSalt', 'salt');
@@ -104,7 +104,7 @@ export const deskTake = savedTake(DESK, 1100, '2026-10-01T10:00:00Z', {
   ...ee,
   session_id: 'job-desk',
 });
-export const input = (deviceId, groupId) => ({
+export const input = (deviceId, groupId = '') => ({
   kind: 'audioinput',
   deviceId,
   groupId,
