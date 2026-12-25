@@ -88,6 +88,11 @@ def test_first_run_opens_full_screen_with_nothing_chosen(runs: dict[str, Any]) -
     assert boot["stepOf"] == "Step 1 of 4"
     assert boot["heading"] == "Choose a starting point"
     assert boot["headingFocused"]
+    assert boot["lead"] == [
+        "A profile sets your bands, the ranges you practice toward. A reference profile starts "
+        "from approximate bands, drawn partly from published averages of adult voices. It "
+        "describes those averages, not you, and you can change it any time."
+    ]
     assert boot["topButtons"] == ["Skip setup"]
     assert boot["stepper"] == [
         "Choose a starting point, current step",
@@ -122,8 +127,8 @@ def test_step_two_shows_two_recordings_against_the_chosen_band(runs: dict[str, A
     assert step["heading"] == "How your band reads"
     assert step["headingFocused"]
     assert step["lead"] == [
-        "Every measurement sits on a scale with your band on it. Here are two recordings "
-        "against the pitch band of the feminine reference you chose."
+        "Pitch, resonance and expressiveness each sit on a scale with your band on it. Here are "
+        "two example recordings against your pitch band."
     ]
     # Feminine 165-255 Hz: the midpoint 210 Hz fills the band, 150 Hz draws the distance line.
     assert [(e["value"], e["fills"], e["distanceLine"]) for e in step["examples"]] == [
@@ -142,7 +147,6 @@ def test_step_two_shows_two_recordings_against_the_chosen_band(runs: dict[str, A
 
 def test_step_two_follows_the_profile_chosen(runs: dict[str, Any]) -> None:
     step = runs["androgynous_step_2"]["end"]
-    assert "pitch band of the androgynous reference you chose." in step["lead"][0]
     assert [e["value"] for e in step["examples"]] == ["160 Hz", "130 Hz"]
 
 
@@ -150,6 +154,10 @@ def test_tracking_only_reads_as_one_rail_and_dot(runs: dict[str, Any]) -> None:
     run = runs["tracking_only"]
     step = run["step2"]
     assert step["heading"] == "How your numbers read"
+    assert step["lead"] == [
+        "Pitch, resonance and expressiveness each sit on a scale. Tracking only draws no band, so "
+        "each recording is a dot on the rail, and Progress shows how your numbers move over time."
+    ]
     assert [(e["value"], e["band"]) for e in step["examples"]] == [("180 Hz", False)]
     assert step["exampleCaptions"] == ["No band: the dot shows where a recording sits."]
     assert run["step4"]["configUpdates"] == [TRACKING_ONLY]
