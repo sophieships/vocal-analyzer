@@ -18,6 +18,17 @@ test('ordinary recordings stay unchanged and unverified readings explain the mis
   assert.match(message!.textContent!, /No verified vowels.*2 of 3/);
 });
 
+test('a reading left out of the baseline names the date or goal it was recorded with', () => {
+  const [, message] = passageSummary({
+    ...report,
+    vowel_baseline: { status: 'outside_goal', count: 0, matched: [] },
+  });
+  assert.equal(
+    message!.textContent,
+    'Recorded before you chose your current goal, or with another goal, so it isn’t in this baseline.'
+  );
+});
+
 test('a new browser reading explains why repeating the passage cannot advance the baseline', async () => {
   const { report: reading } = await savedAnalysis(
     { ...request('reading'), settings: { passage_text: 'Read this passage.' } },

@@ -14,8 +14,8 @@ TOOLTIPS: Final[dict[str, str]] = {
         "How high or low your voice sits, as the middle of your speaking pitch across a recording."
     ),
     "formant_dispersion": (
-        "How bright or dark your voice sounds, as one number for a whole recording. Higher "
-        "is brighter. In Display, choose cm to show it as apparent tract length."
+        "How bright or dark your voice sounds, as one number for a whole recording. More "
+        "hertz, or fewer centimeters, is brighter. Choose Hz or cm in Display."
     ),
     "pitch_expressiveness": (
         "How much your pitch moves while you speak, in semitones. Every reference profile starts "
