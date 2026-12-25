@@ -119,7 +119,7 @@ def test_reading_headline_names_every_banded_metric_with_its_status(studio_runs:
         "Explain resonance",
         "Explain expressiveness",
     ]
-    assert on["provenance"] == "Bands from your reference profile. Edit bands"
+    assert on["provenance"] == "Read against your current bands. Edit bands"
     assert on["editBands"] == "#settings"
 
 

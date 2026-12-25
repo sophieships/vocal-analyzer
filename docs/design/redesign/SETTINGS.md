@@ -19,7 +19,7 @@ Behavior and structure of Settings (`#settings`) and first-run onboarding. The w
 - The profile is a radio group of four. Until one is chosen, none is selected, the bands read as tracking only, and a line asks for a choice.
 - Pitch, resonance and expressiveness each have a band editor: a scale with two handles (44 px hit area; arrow keys move one step, Shift ten) and two number fields. The scale is fixed: pitch 80–320 Hz, resonance 900–1500 Hz (11.5–19.5 cm when Display shows cm), expressiveness 0–10 ST.
 - The last recording's value is drawn on the scale, with a sentence placing it against the band.
-- A custom band shows the profile's band as an outline and offers a reset. A band narrower than one semitone saves and shows a note.
+- The caption says where the band comes from: "From your reference profile." or "Your custom band." A custom band shows the profile's band as an outline and offers a reset. A band narrower than one semitone saves and shows a note.
 - Switching profile keeps custom bands on top of the new profile.
 - Tracking only shows the three measurements on rails, without bands or editors.
 

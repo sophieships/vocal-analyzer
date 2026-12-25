@@ -19,7 +19,7 @@ Part of the design system specification; [Design system](DESIGN.md) is the index
 
 No verdict words: pass, score, feminine-leaning, good, bad, streak, missed. No praise, no exclamation marks, no "just".
 
-**Where honesty copy lives — two places, once each.** (1) A provenance caption under every band: "from your reference profile" / "your custom band". (2) The explain sheet, which carries what the metric is not and any condition in this take that lowered confidence; a small "conditions" chip on the metric opens it. Nothing else is footnoted. Citations, environment variables and model names stay in the docs behind "Read more".
+**Where honesty copy lives — two places, once each.** (1) A provenance caption: under each band in Settings, "From your reference profile." or "Your custom band."; under a reading's scales, "Read against your current bands." (2) The explain sheet, which carries what the metric is not and any condition in this take that lowered confidence; a small "conditions" chip on the metric opens it. Nothing else is footnoted. Citations, environment variables and model names stay in the docs behind "Read more".
 
 **Sample profile.** Every example, canvas and Figma frame uses one sample profile, the feminine reference: pitch 165–255 Hz, resonance 1175–1300 Hz, expressiveness 3.0–6.0 ST. No other demo band is used for the same profile.
 
@@ -42,7 +42,7 @@ No verdict words: pass, score, feminine-leaning, good, bad, streak, missed. No p
 
 **Four rewrites.**
 
-1. *Studio verdict.* Before: "Feminine-leaning pitch, feminine-leaning resonance. Median 200 Hz sits inside your 165–255 Hz target band ✎. Resonance is tracking well too — both leads are in their target bands." After — headline: **Your pitch and resonance both sat inside your bands.** Subline: "Median pitch 200 Hz, resonance 1227 Hz. Bands from your reference profile — change them."
+1. *Studio verdict.* Before: "Feminine-leaning pitch, feminine-leaning resonance. Median 200 Hz sits inside your 165–255 Hz target band ✎. Resonance is tracking well too — both leads are in their target bands." After — headline: **Your pitch and resonance both sat inside your bands.** Subline: "Median pitch 200 Hz, resonance 1227 Hz. Read against your current bands. Edit bands"
 2. *Practice gauge tooltip* (~70 words, hover only). After — the explain sheet for "Live pitch": "Your pitch right now, with the last eight seconds behind it. Gaps are moments the analyzer wasn't sure. This is a preview; the saved take gets a full reading afterward."
 3. *PVQD caption.* Before: "PVQD perception · severity 23 / 100 · CAPE-V VAS (predicted) · not a gender score · typical held-out error (MAE) on PVQD: 9.1". After — label "Voice quality, estimated", value **severity 23 / 100**, and no caption (Recordings reading revision 2). Its explain sheet says: "How a clinician might rate the overall quality of your voice from 0 to 100, estimated by a model; 0 is a voice with nothing unusual to hear. It is not about gender, and it is not a diagnosis. Typically off by about 9 points.", the last sentence from this take's typical error.
 4. *Settings resonance help.* **Resonance** reads “How bright or dark your voice sounds, as one number for a whole recording. Higher is brighter. In Display, choose cm to show it as apparent tract length.”

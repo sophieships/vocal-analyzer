@@ -179,7 +179,7 @@ def test_a_profile_switch_saves_at_once_and_keeps_custom_bands(
     assert rendered["saves"]["profile"] == SAVED_STATUS
     assert rendered["profile"]["checked"] == ["Masculine reference"]
     assert rendered["editors"]["pitch"]["fields"] == ["150", "255"]
-    assert rendered["editors"]["pitch"]["caption"] == "Custom, from your reference profile."
+    assert rendered["editors"]["pitch"]["caption"] == "Your custom band."
     assert rendered["editors"]["resonance"]["fields"] == ["990", "1100"]
     assert rendered["storedPreferences"]["target_overrides"] == {"pitch": {"low": 150, "high": 255}}
 
@@ -263,7 +263,7 @@ def test_a_custom_band_shows_its_provenance_the_profile_outline_and_reset(
     settings_page: dict[str, dict],
 ) -> None:
     pitch = settings_page["custom_band"]["editors"]["pitch"]
-    assert pitch["caption"] == "Custom, from your reference profile."
+    assert pitch["caption"] == "Your custom band."
     assert pitch["profileOutline"] is True
     assert pitch["reset"] == "Reset to profile"
     resonance = settings_page["custom_band"]["editors"]["resonance"]
@@ -285,7 +285,7 @@ def test_a_band_typed_into_a_field_saves_to_target_overrides(
     assert _target_patches(rendered) == [{"pitch": {"low": 150, "high": 255}}]
     assert rendered["storedPreferences"]["target_overrides"] == {"pitch": {"low": 150, "high": 255}}
     assert rendered["saves"]["pitch"] == SAVED_STATUS
-    assert rendered["editors"]["pitch"]["caption"] == "Custom, from your reference profile."
+    assert rendered["editors"]["pitch"]["caption"] == "Your custom band."
 
 
 def test_a_band_that_fails_to_save_goes_back_and_says_what_is_in_effect(

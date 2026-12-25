@@ -298,6 +298,12 @@ def test_first_run_does_not_open(runs: dict[str, Any], scenario: str) -> None:
     assert end["configUpdates"] == []
 
 
+def test_the_goal_notice_names_the_goal_and_not_the_bands_in_effect(runs: dict[str, Any]) -> None:
+    # A custom band stays in effect, so the notice cannot say what recordings are read against.
+    notice = runs["legacy_default"]["end"]["goalNotice"]
+    assert notice == "Your goal is still the feminine reference, the old default."
+
+
 def test_settings_reopens_first_run_with_the_saved_profile_chosen(runs: dict[str, Any]) -> None:
     run = runs["rerun_from_settings"]
     opened = run["opened"]

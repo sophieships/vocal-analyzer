@@ -177,7 +177,7 @@ function provenance(banded: boolean, presented: AnalysisReport['presented_profil
       text: `Bands from the ${presented.display_name.toLowerCase()}.`,
     });
   }
-  const lead = banded ? 'Bands from your reference profile. ' : 'No bands yet. ';
+  const lead = banded ? 'Read against your current bands. ' : 'No bands yet. ';
   return el('p', {
     class: 'va-reading__provenance',
     attrs: { 'data-block': 'report-profile' },

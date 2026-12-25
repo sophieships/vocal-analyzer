@@ -20,7 +20,7 @@ export function showLegacyGoalNotice(host: HTMLElement, before: Element | null) 
       const slot = el('div', { attrs: { id: 'goal-notice' } });
       const card = notice({
         kind: 'warning',
-        title: 'Your recordings are shown against the feminine reference, the old default.',
+        title: 'Your goal is still the feminine reference, the old default.',
         caption: 'Keep it or choose a goal.',
         body: status,
         actions: [

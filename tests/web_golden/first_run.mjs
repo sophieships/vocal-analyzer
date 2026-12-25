@@ -34,6 +34,7 @@ function snapshot(doc, window, server) {
     skippedHere: window.localStorage.getItem('va-first-run'),
     uploadPresses: server.uploadPresses,
     reading: text(doc.getElementById('reading-name')),
+    goalNotice: text(doc.querySelector('#goal-notice .va-notice__title')),
     provenance: text(doc.querySelector('[data-block="report-profile"]')),
     heroBands: [...doc.querySelectorAll('.va-reading__heroes .va-band-scale')].map(
       (scale) => scale.querySelector('.bs-band') !== null
@@ -256,6 +257,7 @@ const SCENARIOS = {
   },
   legacy_default: {
     config: { goal_profile: 'feminine_reference', goal_profile_origin: 'legacy_default' },
+    hash: 'recordings',
   },
   skipped_in_this_browser: { skippedHere: true },
   rerun_from_settings: {

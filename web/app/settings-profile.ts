@@ -247,7 +247,7 @@ function editorFor(metric: BandMetric): HTMLElement {
             reading,
             sentence: `Your last recording, ${round(value, stepOf(metric))} ${unit}, sits ${reading.text}.`,
           },
-    caption: custom ? 'Custom, from your reference profile.' : 'From your reference profile.',
+    caption: custom ? 'Your custom band.' : 'From your reference profile.',
     note: L.narrowBandNote(metric.key, band.low, band.high),
     validate: (next) => {
       const stored = storedBand(metric, next);

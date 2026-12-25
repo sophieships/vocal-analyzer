@@ -65,9 +65,7 @@ for (const size of [100, 200]) {
       'aria-valuenow',
       '176'
     );
-    await expect(editor(page, 'pitch').locator('.va-caption')).toHaveText(
-      'Custom, from your reference profile.'
-    );
+    await expect(editor(page, 'pitch').locator('.va-caption')).toHaveText('Your custom band.');
   });
 
   test(`dragging a band handle moves that edge to where it is released at ${size}% text`, async ({
