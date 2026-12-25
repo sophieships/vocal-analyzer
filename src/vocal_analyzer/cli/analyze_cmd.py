@@ -299,7 +299,9 @@ def analyze(
         metrics = build_metric_displays(result, goal_profile=display_profile)
         summary = generate_summary(result, profile=display_profile)
         if output_format == "md":
-            md_content = render_markdown(result, summary, label=label, metrics=metrics)
+            md_content = render_markdown(
+                result, summary, label=label, metrics=metrics, profile=display_profile
+            )
             out_path = output or _derive_md_path(audio_file)
             out_path.write_text(md_content, encoding="utf-8")
             # soft_wrap: never hard-wrap the path mid-token — a wrapped path is
@@ -307,14 +309,16 @@ def analyze(
             # tmp-path-length-dependent, which makes output assertions flaky on CI.
             console.print(f"[green]Analysis saved to:[/green] {out_path}", soft_wrap=True)
         elif output_format == "html":
-            html_content = render_html(result, summary, label=label, metrics=metrics)
+            html_content = render_html(
+                result, summary, label=label, metrics=metrics, profile=display_profile
+            )
             out_path = output or _derive_html_path(audio_file)
             out_path.write_text(html_content, encoding="utf-8")
             # soft_wrap: see the Markdown branch above — keep the saved path on one
             # logical line so it stays copy-pasteable and assertions stay stable.
             console.print(f"[green]HTML report saved to:[/green] {out_path}", soft_wrap=True)
         else:
-            render_analysis(result, summary, metrics=metrics)
+            render_analysis(result, summary, metrics=metrics, profile=display_profile)
         if show_provenance:
             console.print_json(json.dumps(report["provenance"], indent=2))
         if goal_profile is None and not user_config.goal_profile_chosen:

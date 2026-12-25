@@ -12,8 +12,9 @@ import math
 
 from vocal_analyzer.cli._voice_quality_render import format_hnr, voice_quality_render_parts
 from vocal_analyzer.cli.display import format_optional_hz, safe_strftime
+from vocal_analyzer.cli.report_header import file_label, goal_label
 from vocal_analyzer.engine.vowel_segments import VOWEL_CLASSES, vowel_class_label
-from vocal_analyzer.models.profiles import profile_for
+from vocal_analyzer.models.profiles import VoiceGoalProfile
 from vocal_analyzer.models.ranges import (
     ALL_RANGES,
     FORMANT_DISPERSION_RANGES,
@@ -558,7 +559,9 @@ def _html_head(title: str) -> str:
     )
 
 
-def _html_header(result: AnalysisResult, label: str | None, *, coding: bool = True) -> str:
+def _html_header(
+    result: AnalysisResult, label: str | None, profile: VoiceGoalProfile | None
+) -> str:
     analyzed_str = safe_strftime(result.timestamp, "%Y-%m-%d")
     if result.audio_info.recording_date:
         title_date = safe_strftime(result.audio_info.recording_date, "%Y.%m.%d")
@@ -571,21 +574,15 @@ def _html_header(result: AnalysisResult, label: str | None, *, coding: bool = Tr
     if label:
         title += f" {_esc(label)}"
 
-    profile = profile_for(result.goal_profile)
-    goal_label = (
-        profile.display_name
-        if coding or profile.key == "custom_tracking_only"
-        else "Personal tracking"
-    )
     return (
         f"<h1>{title}</h1>\n"
-        f'<p class="meta">{_esc(result.audio_info.file_path)}</p>\n'
+        f'<p class="meta">{_esc(file_label(result))}</p>\n'
         f'<p class="meta">Recorded: {rec_str} <span>|</span> '
         f"Analyzed: {analyzed_str}</p>\n"
         f'<p class="meta">Duration: {result.audio_info.duration_seconds:.1f}s '
         f"<span>|</span> {result.audio_info.sample_rate} Hz "
         f"<span>|</span> Voiced: {result.pitch.percentage_voiced:.0%}</p>\n"
-        f'<p class="meta">Goal: {_esc(goal_label)}</p>\n'
+        f'<p class="meta">Goal: {_esc(goal_label(result, profile))}</p>\n'
     )
 
 
@@ -907,6 +904,7 @@ def render_html(
     *,
     label: str | None = None,
     metrics: list[MetricDisplay] | None = None,
+    profile: VoiceGoalProfile | None = None,
 ) -> str:
     """Render the full analysis as a self-contained HTML document.
 
@@ -933,7 +931,7 @@ def render_html(
 
     sections = [
         _html_head(page_title),
-        _html_header(result, label, coding=any(m.classification for m in metrics)),
+        _html_header(result, label, profile),
         _html_gauges(metrics),
         _html_coherence(metrics),
         _html_spectrum(metrics),

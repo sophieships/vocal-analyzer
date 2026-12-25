@@ -156,14 +156,14 @@ def test_render_markdown_with_label():
 
 def test_render_markdown_without_label():
     md = _render()
-    # Header should end with the recording date, no trailing label text
+    # The header ends with the recording date, not a label
     header_line = md.split("\n")[0]
     assert header_line == "# Voice Analysis — 2026.03.28"
 
 
 def test_render_markdown_metadata():
     md = _render()
-    assert "`/tmp/test.wav`" in md
+    assert "`test.wav`" in md
     assert "**Recorded:** 2026-03-28" in md
     assert "**Analyzed:** 2026-03-30" in md
     assert "**Goal:** Feminine reference" in md
@@ -904,7 +904,7 @@ def test_presentation_matrix_across_cli_and_json(key, coding, custom):
         assert pitch.extras["target_state"] == goal_profile_target_state(profile, "pitch", value)
         summary = generate_summary(result, profile=profile)
         with console.capture() as capture:
-            render_analysis(result, summary, metrics=metrics)
+            render_analysis(result, summary, metrics=metrics, profile=profile)
             render_comparison("before", _make_result(250), "after", result, goal_profile=profile)
             render_history(
                 [{"date": "2026-09-19", "pitch_median": value, "hnr": 20}], goal_profile=profile

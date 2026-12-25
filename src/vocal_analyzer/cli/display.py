@@ -11,6 +11,7 @@ from rich.table import Table
 from rich.text import Text
 
 from vocal_analyzer.cli._voice_quality_render import format_hnr, voice_quality_render_parts
+from vocal_analyzer.cli.report_header import file_label, goal_label
 from vocal_analyzer.engine.method_versions import method_version
 from vocal_analyzer.engine.vowel_labels import vowel_class_label
 from vocal_analyzer.models.profiles import VoiceGoalProfile, profile_for
@@ -130,6 +131,7 @@ def render_analysis(
     summary: str,
     *,
     metrics: list[MetricDisplay] | None = None,
+    profile: VoiceGoalProfile | None = None,
 ) -> None:
     """Render the full analysis to the terminal.
 
@@ -148,12 +150,6 @@ def render_analysis(
     else:
         recorded_line = ""
     analyzed_str = safe_strftime(result.timestamp, "%Y-%m-%d")
-    profile = profile_for(result.goal_profile)
-    goal_label = (
-        profile.display_name
-        if profile.key == "custom_tracking_only" or any(m.classification for m in metrics)
-        else "Personal tracking"
-    )
     console.print(
         Panel(
             f"[bold]Voice Analysis Results[/bold]\n"
@@ -162,7 +158,7 @@ def render_analysis(
             f"Duration: {result.audio_info.duration_seconds:.1f}s | "
             f"Sample rate: {result.audio_info.sample_rate} Hz | "
             f"Voiced: {result.pitch.percentage_voiced:.0%}\n"
-            f"Goal: {goal_label}",
+            f"Goal: {goal_label(result, profile)}",
             border_style="bright_cyan",
         )
     )
@@ -472,6 +468,7 @@ def render_markdown(
     *,
     label: str | None = None,
     metrics: list[MetricDisplay] | None = None,
+    profile: VoiceGoalProfile | None = None,
 ) -> str:
     """Render the full analysis as a markdown document.
 
@@ -495,19 +492,13 @@ def render_markdown(
     if label:
         title += f" {label}"
 
-    profile = profile_for(result.goal_profile)
-    goal_label = (
-        profile.display_name
-        if profile.key == "custom_tracking_only" or any(m.classification for m in metrics)
-        else "Personal tracking"
-    )
     lines: list[str] = [
         title,
         "",
-        f"**File:** `{result.audio_info.file_path}`  ",
+        f"**File:** `{file_label(result)}`  ",
         f"**Recorded:** {recorded_str}  ",
         f"**Analyzed:** {analyzed_str}  ",
-        f"**Goal:** {goal_label}  ",
+        f"**Goal:** {goal_label(result, profile)}  ",
         f"**Duration:** {result.audio_info.duration_seconds:.1f}s | "
         f"**Sample rate:** {result.audio_info.sample_rate} Hz | "
         f"**Voiced:** {result.pitch.percentage_voiced:.0%}",

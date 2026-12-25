@@ -214,9 +214,11 @@ def test_html_contains_both_dates():
     assert "2026-03-30" in html  # analysis date
 
 
-def test_html_contains_file_path():
+def test_html_names_the_recording_without_its_folder():
+    """A shared report must not show the folder, which usually holds the account name."""
     html = _render()
-    assert "/tmp/test.wav" in html
+    assert '<p class="meta">test.wav</p>' in html
+    assert "/tmp" not in html
 
 
 def test_html_contains_metric_values():
