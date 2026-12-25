@@ -42,6 +42,29 @@ function settingsButton(surface: PracticeSurface) {
   return node;
 }
 
+// The page a phone keeps in view between the header and the transport at rest, in px.
+const PAGE_IN_VIEW = 160;
+
+// On a phone the transport at rest stays above the tab bar (practice-transport.css). The page
+// scrolls a focused control clear of the bar's measured height, since its caption wraps. A bar that
+// would leave too little of the page in view (a short window) stays at the page's end (data-tall).
+function keepClearOfTransport(root: HTMLElement) {
+  if (typeof ResizeObserver !== 'function') return;
+  const page = document.documentElement;
+  const measure = () => {
+    const height = root.offsetHeight;
+    if (!height || !phoneLayout?.matches || root.hasAttribute('data-docked')) return;
+    page.style.setProperty('--practice-transport-h', `${height}px`);
+    const style = getComputedStyle(page);
+    const bars =
+      parseFloat(style.getPropertyValue('--header-h-phone')) +
+      parseFloat(style.getPropertyValue('--tabbar-h'));
+    root.toggleAttribute('data-tall', window.innerHeight - bars - height < PAGE_IN_VIEW);
+  };
+  new ResizeObserver(measure).observe(root);
+  window.addEventListener('resize', measure);
+}
+
 export function buildTransportControls(surface: PracticeSurface) {
   const { state, ui } = surface;
   // One circle starts and stops a take. When the server acknowledges quickly, the second click
@@ -56,6 +79,7 @@ export function buildTransportControls(surface: PracticeSurface) {
     },
   });
   ui.transportBtn = ui.transport.button;
+  keepClearOfTransport(ui.transport.root);
   // The take's messages go to the transport's caption; the microphone's name and idle level to its right end.
   ui.status = ui.transport.caption;
   surface.microphone.watch({

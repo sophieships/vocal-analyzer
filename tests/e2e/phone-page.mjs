@@ -79,6 +79,8 @@ export const pageProblems = (page) =>
       .filter(
         (node) =>
           getComputedStyle(node).position === 'sticky' &&
+          // A bar held to the foot of the window (Practice's transport) is not in this stack.
+          getComputedStyle(node).top !== 'auto' &&
           visible(node) &&
           node.getBoundingClientRect().height > 0
       )

@@ -11,6 +11,7 @@ import {
   openTakeSettings,
   site,
 } from './releases.mjs';
+import { setTextSize } from './phone-page.mjs';
 import { skipWithoutFileSystem } from './seed.mjs';
 
 test.use({ launchOptions: fakeMicrophone() });
@@ -194,4 +195,80 @@ test('on a phone the transport sits on the first screen with Settings beside Sta
   expect(stop.y + stop.height).toBeLessThanOrEqual(844);
   await page.getByRole('button', { name: 'Stop', exact: true }).click();
   await expect(transport(page)).not.toHaveAttribute('data-running');
+});
+
+// A chosen exercise or large text makes the page longer than the window: the transport stays above
+// the tab bar while the page scrolls behind it, and a control that takes focus scrolls clear of it.
+for (const [width, height, textSize] of [
+  [390, 844, 100],
+  [360, 740, 200],
+  [320, 568, 200],
+]) {
+  test(`on a ${width} x ${height} phone at ${textSize}% text Start stays above the tab bar on a page longer than the window`, async ({
+    page,
+    browserName,
+  }) => {
+    await page.setViewportSize({ width, height });
+    await openPractice(page);
+    await page
+      .getByRole('combobox', { name: 'Exercise', exact: true })
+      .selectOption({ label: 'Pitch glide' });
+    if (textSize !== 100) await setTextSize(page, textSize);
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () => document.documentElement.scrollHeight - document.documentElement.clientHeight
+        )
+      )
+      .toBeGreaterThan(0);
+    const start = page.getByRole('button', { name: 'Start', exact: true });
+    const tabbar = await page.locator('.va-tabbar').boundingBox();
+    const startAboveTabs = async () => {
+      const box = await start.boundingBox();
+      expect(box.y).toBeGreaterThan(0);
+      expect(box.y + box.height).toBeLessThanOrEqual(tabbar.y);
+    };
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+    await startAboveTabs();
+
+    // WebKit on macOS follows Safari: Tab skips buttons and Option-Tab reaches them.
+    const tab = browserName === 'webkit' && process.platform === 'darwin' ? 'Alt+Tab' : 'Tab';
+    await page.getByRole('combobox', { name: 'Exercise', exact: true }).focus();
+    const covered = [];
+    for (let press = 0; press < 40; press += 1) {
+      const stop = await page.evaluate(() => {
+        const control = document.activeElement;
+        if (!control.closest('#practice-view') || control.closest('.va-transport')) return null;
+        const bar = document.querySelector('.va-transport').getBoundingClientRect();
+        const box = control.getBoundingClientRect();
+        const header = document.querySelector('.va-header').getBoundingClientRect();
+        const name = control.getAttribute('aria-label') ?? control.textContent.trim();
+        // A control taller than the page in view cannot clear both bars.
+        const fits = box.height <= bar.top - header.bottom;
+        const covered = box.bottom > bar.top + 1;
+        return {
+          name: `${name}, ${Math.round(box.top)} to ${Math.round(box.bottom)} px over ${Math.round(bar.top)} px`,
+          covered: fits ? covered : covered && box.top > header.bottom + 1,
+        };
+      });
+      if (!stop) break;
+      if (stop.covered) covered.push(stop.name);
+      await page.keyboard.press(tab);
+    }
+    expect(covered).toEqual([]);
+    await page.evaluate(() =>
+      window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' })
+    );
+    await startAboveTabs();
+  });
+}
+
+test('in a window too short for the page and the transport, the transport stays at the end of the page', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 568, height: 320 });
+  await openPractice(page);
+  await expect(transport(page)).toHaveCSS('position', 'static');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(transport(page)).toHaveCSS('position', 'sticky');
 });

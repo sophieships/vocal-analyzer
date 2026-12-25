@@ -370,4 +370,6 @@ export function watchSavedAnalysis(host: SavedFollowHost, jobId: string, name: s
   });
   // The follow may have ended while the machine started (the queue could not adopt the job).
   view.render(machine.get());
+  // Save sits under the recap's numbers; the notice tops the page that replaces them.
+  if (!host.away()) window.scrollTo({ top: 0, behavior: 'instant' });
 }

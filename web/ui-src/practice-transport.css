@@ -4,9 +4,8 @@
  * take's state, the input level and Settings. Imported by input.css into the same `components` layer.
  */
 @layer components {
-  /* The transport (components/transport.ts): in the page at idle; from Start until the recap
-     resolves, docked in the tab bar's place on phones and at the foot of the window on wider
-     screens. */
+  /* The transport (components/transport.ts): at idle above the tab bar on phones; from Start until
+     the recap resolves, docked in the tab bar's place; at the foot of the window on wider screens. */
   .va-transport {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
@@ -16,6 +15,15 @@
     font-family: var(--va-font-sans);
   }
   @media (max-width: 639px) {
+    /* At rest the bar stays above the tab bar while a longer page scrolls behind it, and comes to
+       rest at the page's end. In a window too short for both it stays at the end (data-tall). */
+    .va-transport:not([data-docked], [data-tall]) {
+      position: sticky;
+      bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom));
+      z-index: 20;
+      background: var(--surface-1);
+      border-top: 1px solid var(--va-line);
+    }
     .va-transport[data-docked] {
       position: fixed;
       inset: auto 0 0;
@@ -247,6 +255,12 @@
 }
 
 @layer utilities {
+  @media (max-width: 639px) {
+    /* A control that takes focus scrolls clear of the transport at rest (transport-bar.ts). */
+    html:has(#practice-view:not(.hidden) .va-transport:not([data-docked], [data-tall])) {
+      scroll-padding-bottom: calc(var(--tabbar-h) + var(--practice-transport-h, 6.5rem) + env(safe-area-inset-bottom));
+    }
+  }
   @media (max-width: 639px) and (orientation: portrait) {
     /* Leave room for the clock and a wrapped listening caption at large text sizes. */
     html:has(#practice-view:not(.hidden) .va-transport[data-running]:not([data-clock])) {

@@ -138,6 +138,26 @@ for (const width of [390, 1280]) {
   });
 }
 
+for (const [width, height] of [
+  [390, 667],
+  [1024, 600],
+]) {
+  test(`Save brings the saved take's card into view at ${width} x ${height}`, async ({ page }) => {
+    await skipWithoutFileSystem(page, server.url);
+    await page.setViewportSize({ width, height });
+    await recordAndStop(page);
+    await page.evaluate(() =>
+      window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' })
+    );
+    await transport(page).getByRole('button', { name: 'Save and analyze' }).click();
+    const card = page
+      .locator('#practice-view .va-practice__panel .va-notice')
+      .filter({ hasText: /Analyzing your take|The full reading is ready/ });
+    await expect(card).toBeInViewport({ ratio: 1 });
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  });
+}
+
 test('on a desktop the transport names the take and holds Discard and Save; the numbers wait for the rating', async ({
   page,
 }) => {
