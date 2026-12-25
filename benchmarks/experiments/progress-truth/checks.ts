@@ -97,7 +97,7 @@ export function sameExerciseDays(takes: PracticeRecord[]) {
   ).size;
 }
 
-/** How far the drawn line and the known voice each move from the first dot to the last. */
+/** How far the dots and the known voice each move from the first dot to the last. */
 export function lineAndTruth(
   points: { t: string; v: number }[],
   truth: (day: number) => number,
@@ -146,11 +146,13 @@ export function checkPage(view: PageView): Tally {
   );
 
   const pair = /^#recordings\/(.+)\/vs\/(.+)$/.exec(page.link ?? '');
-  say(
-    'link: hear one against the other',
-    !!pair,
-    !!pair && learner.speech.get(pair[1]) !== learner.speech.get(pair[2])
-  );
+  if (pair && metric === 'f0') {
+    const kinds = pair.slice(1).map((id) => learner.speech.get(id));
+    const mixed = kinds[0] !== kinds[1];
+    const exercise = kinds.includes('exercise');
+    say('link: pairs an exercise with speech', true, mixed && exercise);
+    say('link: pairs a reading with conversation', true, mixed && !exercise);
+  }
 
   if (metric === 'resonance_scale') {
     const scale = recordings.filter((row) => row.headlines?.resonance_scale != null);
@@ -196,6 +198,7 @@ function checkSummaries(
     const days = comparedDays(counted);
     const known = learner.truePitchSt(days.at(-1)!) - learner.truePitchSt(days[0]);
     const moved = direction(values[2] - values[0], 10);
+    say(`${name}: percentages span a real gain of half a semitone`, true, known >= 0.5);
     say(`${name}: rises 10 points with no gain`, known < 0.5, moved === 'up');
     say(`${name}: falls 10 points with no loss`, known > -0.5, moved === 'down');
   }
@@ -211,7 +214,7 @@ function checkSummaries(
 const microphoneSince = (learner: Learner, day: number) =>
   learner.history === 'new microphone' && day >= 180 ? 180 : 0;
 
-/** The solid and dashed pitch lines, and the resonance line, against the known voice. */
+/** The first and last dots of each series against the known voice. */
 export function checkLines(view: PageView) {
   const { learner, metric, targets } = view;
   const { sessions, practice } = until(learner, view.day);
@@ -231,7 +234,8 @@ export function checkLines(view: PageView) {
   const values = solid.map((p) => p.v);
   const free = trendDomain(values.length ? values : [0], null, null);
   const spread = Math.max(...values) - Math.min(...values);
-  // The page breaks its line at a new microphone, so no line there runs from first dot to last.
+  // Dots on both sides of a real microphone change are not comparable. The page can also break
+  // the line at a false one, so this compares dots, whether or not a line joins them.
   const oneMicrophone =
     learner.history !== 'new microphone' || view.day < 180 || Math.max(0, from) >= 180;
   const start = median(points.slice(0, 20).map((p) => p.v))!;

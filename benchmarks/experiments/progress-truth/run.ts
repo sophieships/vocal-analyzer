@@ -17,7 +17,15 @@ import { fullyBlind } from '../../../web/app/practice/ear-calibration';
 import { loadVocalCore } from '../../../web/vocal-core/vocal-core';
 import { checkLines, checkPage, type PageView } from './checks';
 import { captures, changeInShare, dailyShares, setupChanges, steadyLine } from './rules';
-import { GOAL, HISTORIES, simulateLearner, SPREAD, type History, type Learner } from './learners';
+import {
+  GOAL,
+  HISTORIES,
+  random,
+  simulateLearner,
+  SPREAD,
+  type History,
+  type Learner,
+} from './learners';
 
 const METRICS = ['f0', 'formant_dispersion', 'pitch_expressiveness', 'resonance_scale'];
 const RANGES: TrendRange[] = ['30', '90', 'all'];
@@ -27,22 +35,17 @@ const GAINS: History[] = ['steady gain', 'plateau', 'month off'];
 const UNCHANGED = HISTORIES.filter((h) => !GAINS.includes(h) && h !== 'gain that fades');
 const SECTIONS = {
   statements: 'Statements',
-  lines: 'First dot against last dot, as drawn',
+  lines: 'First dot against last dot, whether or not a line joins them',
   steady: 'First four against last four weekly readings',
-  shares: 'Blind share in the band, first against last days, any anchor',
+  shares: 'Blind free practice, share in the band, first against last days, any anchor',
 };
 
-/** How often a case came up, how often the known year contradicts it, and for which learners. */
-interface Count {
-  said: number;
-  wrong: number;
-  people: number[];
-  misled: number[];
-}
+/** For each learner, how often a case came up and how often it was as the case says. */
+type Count = Record<number, [shown: number, wrong: number]>;
 type Counts = Record<string, Count>;
 interface Part {
   counts: Counts;
-  filled: Record<string, number[]>;
+  means: Record<string, number[]>;
   rows: string[][];
 }
 type Job = { from: number; to: number; seed: number; roomDb: number } | { setupDb: number };
@@ -59,12 +62,27 @@ function table(title: string, head: string[], rows: (string | number)[][]) {
 
 function add(counts: Counts, key: string, learner: number, said: boolean, wrong: boolean) {
   if (!said) return;
-  const count = (counts[key] ??= { said: 0, wrong: 0, people: [], misled: [] });
-  count.said += 1;
-  if (!count.people.includes(learner)) count.people.push(learner);
-  if (!wrong) return;
-  count.wrong += 1;
-  if (!count.misled.includes(learner)) count.misled.push(learner);
+  const count = ((counts[key] ??= {})[learner] ??= [0, 0]);
+  count[0] += 1;
+  if (wrong) count[1] += 1;
+}
+
+/** The share of cases, with a 95% interval from 1,000 resamples of whole learners. */
+function summarizeCount(count: Count) {
+  const learners = Object.values(count);
+  const total = (rows: Count[number][], i: 0 | 1) => rows.reduce((sum, row) => sum + row[i], 0);
+  const rng = random(1376);
+  const draws = Array.from({ length: 1000 }, () => {
+    const rows = learners.map(() => learners[Math.floor(rng.uniform() * learners.length)]);
+    return total(rows, 1) / total(rows, 0);
+  }).sort((a, b) => a - b);
+  const [shown, wrong] = [total(learners, 0), total(learners, 1)];
+  return [
+    shown,
+    percent(wrong, shown),
+    `${percent(draws[25], 1)} to ${percent(draws[974], 1)}`,
+    `${learners.filter((row) => row[1]).length} of ${learners.length}`,
+  ];
 }
 
 async function study({ from, to, seed, roomDb }: Extract<Job, { from: number }>): Promise<Part> {
@@ -79,7 +97,8 @@ async function study({ from, to, seed, roomDb }: Extract<Job, { from: number }>)
   const targets = resolveTargets({ goal_profile: GOAL }, { target_overrides: {} }, core);
   const spread = { ...SPREAD, noiseFloorDb: roomDb, voiceLevelDb: roomDb };
   const counts: Counts = {};
-  const filled: Part['filled'] = {};
+  const means: Part['means'] = {};
+  const mean = (name: string, value: number) => (means[name] ??= []).push(value);
   for (let id = from; id < to; id++) {
     const learner = await simulateLearner(core, id, seed, spread);
     for (const day of OPENED)
@@ -93,12 +112,37 @@ async function study({ from, to, seed, roomDb }: Extract<Job, { from: number }>)
           if (metric === 'resonance_scale') continue;
           const share = countLines(view, counts);
           if (learner.history !== 'no change' || range !== 'all' || day !== OPENED.at(-1)) continue;
-          (filled[`${metric}, with a band`] ??= []).push(share.band);
-          (filled[`${metric}, Tracking only`] ??= []).push(share.trackingOnly);
+          mean(`Chart height covered by an unchanged voice: ${metric}, with a band`, share.band);
+          mean(
+            `Chart height covered by an unchanged voice: ${metric}, Tracking only`,
+            share.trackingOnly
+          );
         }
     countShares(learner, counts);
+    if (learner.history === 'new microphone') continue;
+    const oldestFirst = [...learner.sessions].reverse();
+    mean(
+      'False setup changes a year',
+      setupChanges(
+        oldestFirst.map((row) => row.audio_info!),
+        'any earlier'
+      )
+    );
+    // The app withholds both levels when a take leaves too little silence to measure them.
+    const silent = { noise_floor_dbfs: null, estimated_snr_db: null };
+    mean(
+      'False setup changes a year, no levels on exercises',
+      setupChanges(
+        oldestFirst.map((row) =>
+          learner.speech.get(row.id) === 'exercise'
+            ? { ...row.audio_info!, ...silent }
+            : row.audio_info!
+        ),
+        'any earlier'
+      )
+    );
   }
-  return { counts, filled, rows: [] };
+  return { counts, means, rows: [] };
 }
 
 function countLines(view: PageView, counts: Counts) {
@@ -121,10 +165,7 @@ function countLines(view: PageView, counts: Counts) {
 }
 
 function countShares(learner: Learner, counts: Counts) {
-  const blind = learner.practice.filter(
-    (take) => fullyBlind(take) && take.exercise_id === 'carryover-prompt'
-  );
-  const days = dailyShares(blind);
+  const days = dailyShares(learner.practice.filter(fullyBlind));
   for (const size of [1, 3, 6, 12]) {
     const change = changeInShare(days, size);
     if (change === null) continue;
@@ -155,7 +196,7 @@ function setupRow(sd: number): Part {
   );
   return {
     counts: {},
-    filled: {},
+    means: {},
     rows: [[`${sd} dB`, ...cells, percent(found.length, YEARS)]],
   };
 }
@@ -180,23 +221,13 @@ async function runJobs(jobs: Job[]) {
 
 function merge(parts: Part[]) {
   const counts: Counts = {};
-  const filled: Part['filled'] = {};
+  const means: Part['means'] = {};
   for (const part of parts) {
-    for (const [key, value] of Object.entries(part.counts)) {
-      const count = (counts[key] ??= {
-        said: 0,
-        wrong: 0,
-        people: [],
-        misled: [],
-      });
-      count.said += value.said;
-      count.wrong += value.wrong;
-      count.people.push(...value.people);
-      count.misled.push(...value.misled);
-    }
-    for (const [key, values] of Object.entries(part.filled)) (filled[key] ??= []).push(...values);
+    for (const [key, count] of Object.entries(part.counts))
+      Object.assign((counts[key] ??= {}), count);
+    for (const [key, values] of Object.entries(part.means)) (means[key] ??= []).push(...values);
   }
-  return { counts, filled };
+  return { counts, means };
 }
 
 async function report() {
@@ -206,49 +237,39 @@ async function report() {
     jobs.push({ from, to: Math.min(total, from + 10), seed, roomDb });
   const setups = [1, 2, 3, 4, 5].map((setupDb) => ({ setupDb }));
   const parts = await runJobs([...jobs, ...setups]);
-  const { counts, filled } = merge(parts);
+  const { counts, means } = merge(parts);
   console.log(
     `${total} learners, seed ${seed}, room and level spread ${roomDb} dB, ${OPENED.length} visits each`
   );
   for (const [section, title] of Object.entries(SECTIONS)) {
     const rows = Object.entries(counts)
       .filter(([key]) => key.startsWith(section + '|'))
-      .map(([key, c]): (string | number)[] => [
-        key.slice(section.length + 1),
-        c.said,
-        percent(c.wrong, c.said),
-        `${c.misled.length} of ${c.people.length}`,
-      ]);
+      .map(([key, count]) => [key.slice(section.length + 1), ...summarizeCount(count)]);
     if (section !== 'statements') rows.sort((a, b) => String(a[0]).localeCompare(String(b[0])));
-    table(title, ['Case', 'Cases', 'Contradicted', 'Learners'], rows);
+    table(title, ['Case', 'Shown', 'True of', '95% interval', 'Learners'], rows);
   }
   const names = Object.keys(counts).flatMap((key) =>
     key.startsWith('statements|') ? [key.slice('statements|'.length)] : []
   );
   table(
-    'Contradicted, by history',
+    'True of, by history',
     ['Case', ...HISTORIES],
     names.map((name) => [
       name,
       ...HISTORIES.map((h) => {
-        const c = counts[`${h}|${name}`];
-        return c ? percent(c.wrong, c.said) : 'none';
+        const count = counts[`${h}|${name}`];
+        return count ? String(summarizeCount(count)[1]) : 'none';
       }),
     ])
   );
+  const average = (values: number[]) => values.reduce((sum, v) => sum + v, 0) / values.length;
   table(
-    'Chart height the dots of an unchanged voice cover after a year, mean',
-    ['Chart', 'Height covered'],
-    Object.entries(filled).map(([name, values]) => [
-      name,
-      percent(
-        values.reduce((sum, v) => sum + v, 0),
-        values.length
-      ),
-    ])
+    'Means over learners',
+    ['Quantity', 'Mean'],
+    Object.entries(means).map(([name, values]) => [name, average(values).toFixed(2)])
   );
   table(
-    'A year on one microphone: 450 recordings, 200 years a row',
+    '450 recordings on one microphone, each with its own levels, 200 years a row',
     [
       'Spread of noise and of level',
       'Years with a false change, today',

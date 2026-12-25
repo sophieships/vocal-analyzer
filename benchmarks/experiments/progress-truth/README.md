@@ -14,7 +14,10 @@ TZ=UTC node_modules/.bin/tsx --test benchmarks/experiments/progress-truth/progre
 ```
 
 The arguments are the number of learners, the seed, and the spread in dB of both room noise and
-speaking level. A run takes a few minutes on four cores.
+speaking level. A run takes about three minutes on four cores.
+[`results.md`](results.md) holds the output for a 3 dB spread and
+[`results-quiet-room.md`](results-quiet-room.md) for 1 dB. Intervals resample whole learners, because
+one learner's visits share most of their records.
 
 ## Design
 
@@ -33,10 +36,10 @@ speaking level. A run takes a few minutes on four cores.
 - **Visits.** Progress is opened every four weeks for pitch, resonance, expressiveness and
   resonance scale, each over 30 days, 90 days and All, with the feminine reference bands.
 - **Contradicted.** A trend is wrong when the voice did not move that way between the days it
-  covers. A line counts as rising or falling when its last dot is at least a twentieth of the
-  chart's height from its first. A Blind summary counts as rising or falling at 10 points. A
-  statement that data is missing is wrong when the learner has Blind takes of that exercise, on
-  one microphone, on at least three days in the range.
+  covers. A series counts as rising or falling when its last dot is at least a twentieth of the
+  chart's height from its first. A Blind summary counts as rising or falling at 10 points.
+  "Too few comparable days" is wrong when the learner has Blind takes of that exercise, on one
+  microphone, on at least three days in the range.
 
 | Assumed spread, one standard deviation | Value | Source |
 | --- | --- | --- |
@@ -50,34 +53,51 @@ speaking level. A run takes a few minutes on four cores.
 
 ## Results
 
-Two hundred learners, seed 1, 3 dB of room and level spread, 13 visits a learner.
+Two hundred learners, seed 1, 3 dB of room and level spread, 13 visits a learner. Brackets give 95%
+intervals.
 
-| What Progress says or draws | How often the known year contradicts it | Cause |
+| What Progress says | How often the known year contradicts it | Cause |
 | --- | --- | --- |
-| "Too few comparable days for a pitch trend" (Blind carryover) | 99% of 6,571; every learner | The comparison key holds the pitch anchor to 0.1 Hz, and the anchor is the median of the newest 100 recordings, so saving a take usually changes it. The rest follow a false setup change |
-| "Recording setup changed" on one microphone | all 6,908; every learner | Each reading is compared with every earlier one, so the largest difference grows with the number of recordings |
-| Three percentages, "oldest first", 10 points or more higher | 26% of 906 carryover and 31% of 447 retention summaries | Three days of short takes spread that much with no gain |
-| "How your expressiveness has moved" | all 480 | The title does not look at the readings; no learner's expressiveness changed |
-| "Practice takes show on the pitch view only" | all 23,400 | Saved practice takes are dots on the solid line of every view |
-| "Hear one date against another" | 56% of 30,872 pair different kinds of speech | Only reading passages are matched, so a hum can be paired with conversation |
+| "Too few comparable days for a pitch trend", in 88% of Blind carryover summaries | 99% [99, 100] of 6,571 | In 60%, the comparison key changed: it holds the pitch anchor to 0.1 Hz and a digest of the exercise's targets, and both follow the median of the newest 100 recordings. In 40%, a false setup change removed the earlier takes |
+| "Recording setup changed", on one microphone | All 6,908, for every learner | Each reading is compared with every earlier one since the last change, so the chance of a 15 dB difference grows with the number of recordings |
+| Three daily percentages, "oldest first" | 26% [21, 31] of carryover and 31% [24, 39] of retention summaries rose 10 points or more with no gain | Three days of short takes spread that much |
+| "How your expressiveness has moved" | All 480; no learner's expressiveness changed | The title does not depend on the readings |
+| "Practice takes show on the pitch view only" | All 23,400 | Saved practice takes are also dots on the solid line of every view |
+| "Hear one date against another" | 44% [39, 49] pair an exercise with speech, and 16% [13, 20] a reading with conversation | Only the passages of two readings are matched |
 
-No sentence on Progress says that a voice is getting better. Two things can still be read that way:
-the three ordered percentages, and a line whose last dot is higher than its first.
+No sentence on Progress says that a voice is getting better. The three ordered percentages and the
+height of the last dot against the first can still be read that way.
 
-- The ordered percentages carry no information about a gain: they rose by 10 points in 9% of
-  carryover summaries for steady gainers and 30% for learners with no change.
-- On All, the solid pitch line rose with no gain in 9% of views, fell with no loss in 61%, and hid
-  a real gain in 51%. The first exercises aim at 180 Hz until a recording exists, so the first
-  dots of a lower voice are high.
-- The solid resonance line rose with no gain in 47% of views and fell with no loss in 35%.
-- On All, the medians of the first and last four weekly readings gave false pitch rises in 4% of
-  views and hid 9% of real gains. Resonance still rose falsely in 25%, so its change needs more
-  readings than this.
+- **Percentages.** They covered a real gain of half a semitone in 6 of 912 carryover summaries and in
+  no retention summary, so a rise in them was almost never a gain.
+- **First and last dots.** On All, the last pitch recording was visibly higher than the first with no
+  gain in 9% [6, 12] of views, lower with no loss in 61% [54, 67], and not higher after a real gain in
+  51% [42, 61]. The first and last dots usually hold different exercises. For resonance, 47% [41, 53]
+  were higher with no gain. False setup changes also cut the line into pieces.
+- **Tracking only.** The axis stretches to the values, so an unchanged voice always covers 83% of the
+  chart's height. With a band, its pitch covers 23%.
+- **Statements that held.** The resonance scale's variation note was exceeded by an unchanged voice in
+  3.5% of cases. Blind ear ratings gave 3 of 3 to random raters in 13%, which is chance.
+
+## Rules tried
+
+The first two rows ran the study on a changed copy of the page, which is not part of this folder.
+
+| Rule | Effect in the same simulated year |
+| --- | --- |
+| A noise or signal-to-noise difference starts a new setup only against most readings since the last change; one difference in microphone, sample rate or bandwidth is still enough | Years with a false change at 2 dB: 93% to 0%; at 3 dB: 100% to 19%. A room 20 dB noisier was found within three recordings in 99.5% of years. At 4 dB the rule still fails in most years. In the shipped page with this rule, 45 of 200 learners saw a false change, down from all 200 |
+| Free practice is compared by its band alone, without the exercise anchor | With the setup rule as well, "too few comparable days" fell from 86% to 15% of Blind retention summaries. Carryover is scored against the anchor and stayed withheld in 77% |
+| Compare weekly readings only, the first four against the last four | False pitch rises on All: 4% [3, 6]; hidden gains 9% [6, 13]. Resonance still rose falsely in 25% [20, 30] |
+| Compare the first six and last six days of Blind free practice | 9% [2, 18] rose 10 points with no gain, and none of 28 real gains was missed |
 
 ## Limits
 
-- The rate of false setup changes depends on the assumed room and level spread. At 1 dB there are
-  none in a year of 450 recordings, at 2 dB about three, and at 3 dB about thirty.
-- Real takes on one day are not independent, and a real learner's schedule is less regular.
-- Similarity, method changes, uploads with no microphone identifier, Tracking only summaries and
-  the centimeter unit are not covered.
+- False setup changes depend on the assumed room and level spread. At 1 dB there are none. At 3 dB a
+  learner has 26 a year, or 14 if no hum or glide leaves enough silence to measure its levels.
+- "Too few comparable days" depends on the schedule. Free practice every day returns to earlier
+  anchors often enough to get percentages, and a saved anchor keeps the key of the exercises that aim
+  only at the anchor. The glide, stair, arc and phrase also aim at the lowest and highest recorded
+  pitch, so their key changes with a saved anchor too.
+- The comparison of first and last dots is a way to read the chart. Progress does not state it.
+- Similarity, method changes, uploads with no microphone identifier, Blind summaries with Tracking
+  only, and the centimeter unit are not covered.

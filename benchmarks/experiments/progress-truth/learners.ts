@@ -7,7 +7,7 @@
 import type { Contracts } from '../../../web/app/application/contracts';
 import type { SessionSummary } from '../../../web/app/application/generated';
 import { resolveTargets } from '../../../web/app/application/targets';
-import { percentile, summarize } from '../../../web/app/practice-logic';
+import { exerciseBand, percentile, summarize } from '../../../web/app/practice-logic';
 import { createTakeContext } from '../../../web/app/practice/take-context';
 import type { PracticeRecord } from '../../../web/app/progress/trend-math';
 import { resonanceScaleMdc95Pct } from '../../../web/app/studio/compare-logic';
@@ -246,7 +246,9 @@ export async function simulateLearner(
         : Array.from({ length: Math.round(duration * 9) }, (_, i, n = Math.round(duration * 9)) =>
             shift(target(i, n), bias + rng.normal(0.4))
           );
-      const summary = summarize(frames, [], band.low, band.high);
+      // An exercise is scored in its own range, free practice in the learner's band.
+      const scored = exercise ? exerciseBand(exercise) : band;
+      const summary = summarize(frames, [], scored?.low ?? null, scored?.high ?? null);
       const adherence =
         exercise &&
         (100 *
@@ -278,8 +280,8 @@ export async function simulateLearner(
         exercise_id: exercise?.id ?? null,
         exercise_adherence: adherence,
         percent_in_target: summary.percentInTarget,
-        target_low: band.low,
-        target_high: band.high,
+        target_low: scored?.low ?? null,
+        target_high: scored?.high ?? null,
         median_pitch_hz: summary.medianPitch,
         duration_seconds: duration,
         feedback_mode: mode,

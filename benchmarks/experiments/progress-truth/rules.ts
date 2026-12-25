@@ -1,6 +1,5 @@
 /** The smallest rule found for each wrong statement, applied to the same simulated records. */
 import { captureMismatches } from '../../../web/app/studio/compare-logic';
-import { pitchOutcome } from '../../../web/app/practice/ear-calibration';
 import { median, type PracticeRecord } from '../../../web/app/progress/trend-math';
 import { dayOf, lineAndTruth } from './checks';
 import { random } from './learners';
@@ -35,7 +34,7 @@ export function setupChanges(captures: Capture[], against: 'any earlier' | 'most
   return changes;
 }
 
-/** Recordings from one microphone whose room moves by `moveDb` halfway through. */
+/** Recordings from one microphone, each with its own noise, in a room that gets `moveDb` louder halfway. */
 export function captures(seed: number, count: number, sdDb: number, moveDb: number): Capture[] {
   const rng = random(seed);
   return Array.from({ length: count }, (_, i) => {
@@ -50,11 +49,11 @@ export function captures(seed: number, count: number, sdDb: number, moveDb: numb
   });
 }
 
-/** Daily medians of one exercise's Blind takes, oldest first, whatever the anchor was. */
+/** Daily medians of the share in the band over Blind free practice, oldest first. */
 export function dailyShares(takes: PracticeRecord[]) {
   const days = new Map<number, number[]>();
   for (const take of [...takes].sort((a, b) => dayOf(a.timestamp) - dayOf(b.timestamp))) {
-    if (!pitchOutcome(take) || take.percent_in_target == null) continue;
+    if (take.exercise_id != null || take.percent_in_target == null) continue;
     const day = Math.floor(dayOf(take.timestamp));
     days.set(day, [...(days.get(day) ?? []), take.percent_in_target]);
   }
