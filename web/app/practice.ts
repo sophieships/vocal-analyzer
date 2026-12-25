@@ -400,7 +400,7 @@ window.addEventListener('hashchange', function () {
   // story, and a started ack racing the stop is refused (take-machine.ts).
   state.liveTake?.machine.dispatch({ type: 'leave', atMs: Date.now() });
   if (!ui.transport) return;
-  cancelPendingStart(surface);
+  cancelPendingStart();
   syncTransport(surface); // the Running header belongs to #practice
 });
 // Space starts a take and Esc stops it while #practice shows; during a take Space peeks in Glance.

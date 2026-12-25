@@ -85,7 +85,7 @@ for (const [opened, tag, expected] of [
     const stored = await storedTake(c.window, record_id);
     assert.equal(stored.context.snapshot_source_record_id, expected);
     const mark = doc.querySelector('.lg-ref-label').textContent;
-    assert.equal(/microphone/.test(mark), expected === null, mark);
+    assert.equal(/setup/.test(mark), expected === null, mark);
     client.cb.onStarted({});
     await drain();
     await c.stop('held');
@@ -234,7 +234,7 @@ for (const [opened, tag, label] of [
   [
     'another microphone',
     tagOf('phone'),
-    '1100 Hz from a saved take on “ee” step 1, with a different microphone, browser or site data.',
+    '1100 Hz from a saved take on “ee” step 1, different setup.',
   ],
 ]) {
   test(`a new default input during a take on ${opened} leaves the mark's label alone`, async (t) => {

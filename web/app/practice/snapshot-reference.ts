@@ -104,10 +104,13 @@ export function pinChoices(
 
 type ActiveReference = Exclude<Reference, { source: 'none' }>;
 
-const MICROPHONE_NOTE: Record<Microphone, string> = {
-  same: '',
-  other: ', with a different microphone, browser or site data',
-  unknown: ', microphone not known',
+const MICROPHONE_NOTE: Record<'panel' | 'gauge', Record<Microphone, string>> = {
+  panel: {
+    same: '',
+    other: ', with a different microphone, browser or site data',
+    unknown: ', microphone not known',
+  },
+  gauge: { same: '', other: ', different setup', unknown: ', setup not known' },
 };
 
 function sourceText(reference: ActiveReference, surface: 'panel' | 'gauge') {
@@ -125,7 +128,10 @@ function sourceText(reference: ActiveReference, surface: 'panel' | 'gauge') {
   const audio = reference.audio ? '' : ' without audio';
   const date = surface === 'panel' && reference.takenAt ? `, recorded ${reference.takenAt}` : '';
   const other = reference.otherTask ? ', not your current task' : '';
-  return `a saved take${audio} ${task}${date}${other}${MICROPHONE_NOTE[reference.microphone]}`;
+  const setup = MICROPHONE_NOTE[surface][reference.microphone];
+  // A phone's gauge has room for one of the two; the panel says both.
+  const differs = surface === 'panel' ? other + setup : other || setup;
+  return `a saved take${audio} ${task}${date}${differs}`;
 }
 
 function markSentence(reference: ActiveReference, format: ValueFormat) {

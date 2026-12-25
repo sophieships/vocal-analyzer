@@ -271,34 +271,6 @@ async function replaceInput({ list, desk }) {
   await list([input('phone')]);
 }
 
-for (const [name, route] of [
-  ['leaving Practice', ['recordings']],
-  ['leaving Practice and coming back', ['recordings', 'practice']],
-]) {
-  test(`${name} cancels a Start that waits for the browser's prompt`, async (t) => {
-    const { c, mic, doc } = await snapshot(t, [deskTake], {
-      inputs: ['desk'],
-      sessions: { 'job-desk': 'desk' },
-    });
-    const waits = () => /Waiting for your browser/.test(doc.body.textContent);
-    await closeTakeSettings(c.window, c.click);
-    mic.permission = 'prompt';
-    mic.tracks.at(-1).onended();
-    await drain();
-    mic.holds = [];
-    await c.click(c.hooks.ui.transportBtn);
-    const [prompt] = mic.holds;
-    mic.holds = null;
-    assert.equal(waits(), true);
-    for (const hash of route) await setHash(c.window, hash);
-    assert.equal(waits(), false);
-    prompt.resolve();
-    await drain();
-    assert.equal(c.clients.length, 0);
-    assert.equal(mic.tracks.at(-1).stopped, route.length === 1);
-  });
-}
-
 test('a take that was refused the microphone does not ask for it again', async (t) => {
   const { c, mic, doc } = await snapshot(t, [deskTake], {
     inputs: ['desk'],

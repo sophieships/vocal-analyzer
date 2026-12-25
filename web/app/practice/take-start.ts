@@ -108,7 +108,7 @@ export async function freezeTake(surface: PracticeSurface) {
 // take's notice off the page for good, so no result of its analysis shows during that question or
 // the take. A newer press replaces one still waiting on the microphone, so a take run and saved
 // meanwhile is not followed by a second take nobody asked for, with the newer Save's notice still up.
-let presses = 0;
+let pressed = new AbortController();
 export function start(surface: PracticeSurface) {
   const { state } = surface;
   if (
@@ -119,23 +119,24 @@ export function start(surface: PracticeSurface) {
     registry.transportLocked(state)
   )
     return;
-  const press = ++presses;
+  cancelPendingStart();
+  const { signal } = pressed;
   dismissSavedNotice();
   const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
   surface.microphone
-    .ready(opener)
+    .ready(opener, signal)
     .then(function (allowed) {
-      if (allowed && press === presses) startTake(surface);
+      if (allowed && !signal.aborted) startTake(surface);
     })
     .catch(function (err) {
       surface.setStatus(errorMessage(err));
     });
 }
 
-/** The person left Practice, so a Start still waiting for the browser's permission starts no take. */
-export function cancelPendingStart(surface: PracticeSurface) {
-  presses += 1;
-  surface.microphone.stopWaiting();
+/** A Start still waiting for the browser's permission starts no take: the person left Practice or pressed again. */
+export function cancelPendingStart() {
+  pressed.abort();
+  pressed = new AbortController();
 }
 
 // The busy check also covers the startup window (microphone prompt and handshake), so a second

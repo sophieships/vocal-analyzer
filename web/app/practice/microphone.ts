@@ -132,7 +132,8 @@ export function createMicrophone(host: {
   let openGeneration = 0;
   // Set while the level must not open an input by itself: the last one ended, did not open or is
   // another one now. Opening an input can itself fire `devicechange`, and a browser can ask again for
-  // another input. A choice, Start or a return to Practice ends it, and so does a permission for all inputs.
+  // another input. A choice, Start or a return to Practice ends it. When the input is another one, a
+  // permission for all inputs ends it too.
   let held: object | null = null;
   let waiting: HTMLElement | null = null;
   let problemOpener: HTMLElement | null = null;
@@ -253,6 +254,10 @@ export function createMicrophone(host: {
           return;
         }
         opening = false;
+        // The microphone is on, so no page says that it is blocked. Nobody pressed for that just now, so
+        // the focus moves only when it would be lost with the page.
+        if (!recovery.contains(document.activeElement)) problemOpener = null;
+        clearProblem();
         if (namesHidden) void refresh();
         showLevel(0);
         listening = followLevel(stream, showLevel);
@@ -294,7 +299,7 @@ export function createMicrophone(host: {
   }
 
   // An input ended, did not open or was refused, so the browser may have taken its permission back. A
-  // new list says whether it did, and nothing asks for the microphone before Start does.
+  // new list says whether it did, and no device event after it makes the level ask for the microphone.
   function fail() {
     held = {};
     granted = false;
@@ -406,8 +411,6 @@ export function createMicrophone(host: {
     showProblem,
     /** The browser refused a take the microphone. Called before the transport is idle again, so the level does not ask once more. */
     refused: fail,
-    /** Start no longer waits for the browser's prompt, so the notice about it goes. */
-    stopWaiting: () => wait(false, null),
     /** The chosen input's name once the browser shares names; null before. */
     name: () => deviceName,
     /** The idle level, 0 to 1, while it runs; null while it is off. */
@@ -418,13 +421,15 @@ export function createMicrophone(host: {
     },
     /**
      * Resolves true when a take may open the microphone: the site may use it, or the browser just
-     * allowed it at its prompt. A block or a missing microphone shows the recovery page.
+     * allowed it at its prompt. A block or a missing microphone shows the recovery page. Once `start` is
+     * aborted, this opens no prompt and takes back the notice of one that is open.
      */
-    async ready(opener: HTMLElement | null): Promise<boolean> {
+    async ready(opener: HTMLElement | null, start: AbortSignal): Promise<boolean> {
       if (!capturable()) return true;
       // Device names mean the site may already use the microphone, whatever the Permissions API says.
       if (!granted) await refresh();
       const permission = granted ? 'granted' : await microphonePermission();
+      if (start.aborted) return false;
       quiet();
       held = null;
       if (permission === 'granted') {
@@ -433,19 +438,22 @@ export function createMicrophone(host: {
         return true;
       }
       wait(permission === 'prompt', opener);
+      start.onabort = () => wait(false, opener);
       try {
         (await openMicrophone(deviceId())).getTracks().forEach((track) => track.stop());
       } catch (error) {
+        if (start.aborted) return false;
         wait(false, opener);
         const refused = microphoneError(error);
         if (!refused) throw error;
         showProblem(refused.problem);
         return false;
       }
-      wait(false, opener);
       granted = true;
-      clearProblem();
       void refresh();
+      if (start.aborted) return false;
+      wait(false, opener);
+      clearProblem();
       return true;
     },
   };

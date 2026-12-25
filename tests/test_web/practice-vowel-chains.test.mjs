@@ -169,8 +169,7 @@ test('Pin reads the newest take of the current vowel and step from the live esti
     line: true,
     variant: 'unavailable',
     spread: false,
-    label:
-      '900 Hz from a saved take without audio on “oo” step 1, not your current task, microphone not known.',
+    label: '900 Hz from a saved take without audio on “oo” step 1, not your current task.',
   });
   await closeTakeSettings(c.window, c.click);
   await c.click(button('More complex'));
