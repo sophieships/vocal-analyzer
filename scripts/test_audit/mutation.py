@@ -122,6 +122,8 @@ def _pytest(out: Path, mutate: Path, root: Path, env: dict[str, str], args: list
         "scripts.test_audit.mutation",
         "-p",
         "no:xdist",
+        "-o",
+        "addopts=",  # the project's addopts hold xdist options, unknown without xdist
         "-p",
         "no:cacheprovider",
         "-m",

@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 import subprocess
+import tomllib
 from collections.abc import Callable
 from pathlib import Path
 
@@ -97,7 +98,12 @@ def toy(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     names it."""
     toy = tmp_path / "toy"
     (toy / "tests").mkdir(parents=True)
-    (toy / "pyproject.toml").write_text('[tool.pytest.ini_options]\npythonpath = ["."]\n')
+    # The repository's own addopts, which name options of plugins the audit turns off.
+    options = tomllib.loads((REPO / "pyproject.toml").read_text())["tool"]["pytest"]["ini_options"]
+    (toy / "pyproject.toml").write_text(
+        '[tool.pytest.ini_options]\npythonpath = ["."]\n'
+        f"addopts = {json.dumps(options['addopts'])}\n"
+    )
     (toy / "tests/test_toy.py").write_text(TOY_TESTS)
     source = toy / "toy.py"
     source.write_text("def f():\n    return 1\n")
