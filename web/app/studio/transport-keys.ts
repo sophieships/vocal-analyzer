@@ -1,8 +1,13 @@
 import type { AudioController } from './audio';
 
+// The controls the browser presses on Space; canceling the keydown would leave them dead to it.
+// A transcript row's time is a button too, but Space there plays or pauses: Escape from correcting
+// a row lands on it, and a press would start the phrase again.
+const PRESSED_BY_SPACE = 'button:not(.va-trow__time), summary';
+
 // Space plays or pauses and the arrow keys seek 5 s within the recording while Studio shows,
-// except in form fields. A seek goes through the reading's seek, so the loop moves and the
-// transcript follows.
+// except in form fields, and Space on a button presses it. A seek goes through the reading's seek,
+// so the loop moves and the transcript follows.
 export function bindTransportKeys(
   isActive: () => boolean,
   toggle: () => void,
@@ -14,6 +19,7 @@ export function bindTransportKeys(
     if (e.target instanceof Element && e.target.closest('input, select, textarea, dialog')) return;
 
     if (e.code === 'Space') {
+      if (e.target instanceof Element && e.target.closest(PRESSED_BY_SPACE)) return;
       e.preventDefault();
       toggle();
     } else if (e.code === 'ArrowLeft') {
