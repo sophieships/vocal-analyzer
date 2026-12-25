@@ -43,6 +43,7 @@ MAX_BODY = 32 * 1024 * 1024
 CLIP_RMS = 0.05
 CLIP_PEAK = 0.95
 SAMPLE_BYTES = 4
+LIVE_KEYS = ("voiced", "f0_hz", "rms_dbfs", "gauge_hz", "scale", "scale_confidence")
 
 
 class RefusedError(Exception):
@@ -80,15 +81,20 @@ class InstalledLive:
         for start in range(0, len(samples) - self._hop + 1, self._hop):
             meta = json.dumps({"timestamp_s": self._packets * self._hop / self._rate})
             pcm = samples[start : start + self._hop].tobytes()
-            (packet,) = json.loads(self._analyzer.accept_pcm_json(pcm, meta))
             self._packets += 1
+            try:
+                (packet,) = json.loads(self._analyzer.accept_pcm_json(pcm, meta))
+            except ValueError:  # The core can refuse one packet and take the next.
+                packet = None
             # After a restart the saved sound runs again, and rows already on disk stay.
             if self._packets > self._written:
                 rows.append(self._row(packet))
         self._rest = samples[len(samples) // self._hop * self._hop :]
         _append(self._path, "".join(json.dumps(row) + "\n" for row in rows).encode())
 
-    def _row(self, packet: dict[str, Any]) -> dict[str, Any]:
+    def _row(self, packet: dict[str, Any] | None) -> dict[str, Any]:
+        if packet is None:
+            return {"sample": self._packets * self._hop, **dict.fromkeys(LIVE_KEYS)}
         frame = packet["frame"]
         return {
             "sample": self._packets * self._hop,

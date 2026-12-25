@@ -140,8 +140,17 @@ class Capture {
     this.lastPacketMs = performance.now();
     const pcm = new Uint8Array(samples.buffer, samples.byteOffset, samples.byteLength);
     const meta = JSON.stringify({ timestamp_s: this.packets * PACKET_S });
-    const [packet]: Packet[] = JSON.parse(this.live.acceptPcmJson(pcm, meta));
     this.packets += 1;
+    let packet: Packet;
+    try {
+      [packet] = JSON.parse(this.live.acceptPcmJson(pcm, meta));
+    } catch {
+      // The core can refuse one packet. The sound still has to be saved.
+      const peak = samples.reduce((most, value) => Math.max(most, Math.abs(value)), 0);
+      this.levels.push({ db: 20 * Math.log10(peak + 1e-6), clipped: 0 });
+      this.outbox.add(samples, { sample: this.outbox.samples + samples.length, failed: true });
+      return;
+    }
     const { frame } = packet;
     const raw = packet.resonance?.formant_dispersion_hz ?? null;
     const voiced = this.gate.accept(frame.voiced);
