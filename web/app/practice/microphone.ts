@@ -292,7 +292,10 @@ export function createMicrophone(host: {
           (tag) => {
             if (token === openGeneration) host.onSetup(tag ?? null);
           },
-          (error) => console.warn('The microphone could not be identified.', error)
+          (error) => {
+            console.warn('The microphone could not be identified.', error);
+            if (token === openGeneration) host.onSetup(null);
+          }
         );
       },
       (error) => {

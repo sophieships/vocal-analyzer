@@ -186,11 +186,12 @@ test('a microphone that no longer opens locks Pin', async (t) => {
   assert.equal(pinLocked(), true);
 });
 
-test('a microphone whose tag cannot be read locks Pin', async (t) => {
-  const { c, pinLocked } = await snapshot(t, [deskTake], {
+test('a microphone whose tag cannot be read locks Pin, and the mark says so', async (t) => {
+  const { c, control, caption, pinLocked } = await snapshot(t, [deskTake], {
     inputs: ['desk'],
     sessions: { 'job-desk': 'desk' },
   });
+  await c.click(control('Pin matching take'));
   await closeTakeSettings(c.window, c.click);
   await setHash(c.window, 'recordings');
   c.window.crypto.subtle.digest = async () => {
@@ -199,6 +200,7 @@ test('a microphone whose tag cannot be read locks Pin', async (t) => {
   await setHash(c.window, 'practice');
   await openTakeSettings(c.window, c.click);
   assert.equal(pinLocked(), true);
+  assert.match(caption(), /, microphone not known\./);
 });
 
 test('Pin waits until the input that opened after a take is identified', async (t) => {
@@ -324,18 +326,21 @@ for (const [opened, tag, label] of [
     });
     await use('desk');
     await c.click(control('Pin matching take'));
-    const spoken = doc.querySelector('.va-snapshot [aria-live]');
     await closeTakeSettings(c.window, c.click);
     const mark = () => doc.querySelector('.lg-ref-label').textContent;
     const matched = mark();
-    const said = spoken.textContent;
     await c.click(c.hooks.ui.transportBtn);
     assert.equal(mark(), matched, 'nothing is known yet of the microphone the take opens');
     await c.clients.at(-1).options.onSetup(tag);
     c.clients.at(-1).cb.onStarted({});
     await drain();
     assert.equal(mark(), label);
-    assert.equal(spoken.textContent === said, label === matched, 'a changed note is announced');
+    // The gauge's label is hidden from screen readers, and Take settings is closed.
+    const heard = [...doc.querySelectorAll('[aria-live]')]
+      .filter((region) => !region.closest('[aria-hidden="true"], [hidden]'))
+      .map((region) => region.textContent)
+      .filter((text) => text.startsWith('Your mark is 1100 Hz'));
+    assert.equal(heard.length, label === matched ? 0 : 1, 'a changed note is announced once');
     await list([input('default', 'headset'), mic.devices[1]]);
     assert.equal(mark(), label);
     await openTakeSettings(c.window, c.click);

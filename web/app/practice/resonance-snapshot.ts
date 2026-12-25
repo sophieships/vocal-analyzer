@@ -180,7 +180,10 @@ const clearVowelBtn = control('Clear vowel', () => clearVowelBaseline());
 const liveReadoutText = el('p', { class: 'va-snapshot__live' });
 const captionText = el('p', { class: 'va-snapshot__caption' });
 const reasonText = el('p', { class: 'va-snapshot__reason' });
-const announcer = el('p', { class: 'va-visually-hidden', attrs: { 'aria-live': 'polite' } });
+const liveRegion = () => el('p', { class: 'va-visually-hidden', attrs: { 'aria-live': 'polite' } });
+const announcer = liveRegion();
+/** Says a changed note beside the gauge, whose label is hidden from screen readers, while Take settings is closed. */
+const changed = liveRegion();
 /** The snapshot's controls, which Take settings shows under "Your mark"; the gauge keeps the mark. */
 export const resonanceMarkPanel = el('div', {
   class: 'va-snapshot',
@@ -239,7 +242,9 @@ function compareAgain() {
     // Each Start closes one microphone and opens another. The mark keeps its note until that is compared.
     const now = microphone === undefined ? before : microphoneOf(record);
     reference = { ...reference, audio: !!record?.session_id, microphone: now };
-    if (gauge && now !== before) announcer.textContent = announcement(reference, gauge.format);
+    if (gauge && now !== before)
+      for (const region of [announcer, changed])
+        region.textContent = announcement(reference, gauge.format);
   }
   sync();
 }
@@ -285,6 +290,7 @@ function setReference(next: Reference | null) {
   if (!next || !gauge) return;
   reference = next;
   announcer.textContent = announcement(reference, gauge.format);
+  changed.textContent = '';
   sync();
 }
 
@@ -362,6 +368,7 @@ registerPracticeModule({
   onGaugeBuilt(built, def) {
     if (def.key !== 'formant_dispersion') return;
     gauge = built;
+    gauge.root.append(changed);
     sync();
     // The gauge is put on the page after this call.
     queueMicrotask(() => void setups.read());
