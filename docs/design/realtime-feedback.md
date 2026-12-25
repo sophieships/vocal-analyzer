@@ -153,7 +153,8 @@ picks a saved take only when it matches the current task and has the setup tag o
   input its default is, so a take from the default input has no tag there.
 - On Windows, the inputs of one sound chip can share a group. A take saved from the default input by
   v0.4.0 or earlier then has the tag of the first input of that group, so Pin can match it with the wrong
-  microphone. A new take has the tag of its own microphone, or none if two of them share a name.
+  microphone. A new take has the tag of its own microphone, or none if another one of the group shares
+  its name.
 - **Pin another take (exploration)** uses the newest eligible take of another task. Without a match it
   uses the newest take of the current task, whose microphone differs or is unknown, if there is one.
 - After the task and any recording date, the panel appends “, not your current task” and
