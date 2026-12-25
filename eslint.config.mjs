@@ -21,8 +21,13 @@ const noDoubleCast = {
     'Avoid double-casting through unknown; narrow the value or document an interop boundary.',
 };
 const noParsedJsonCast = {
-  selector:
-    ':matches(TSAsExpression, TSTypeAssertion)[typeAnnotation.type!="TSUnknownKeyword"][expression.callee.object.name="JSON"][expression.callee.property.name="parse"]',
+  // The call sits under the cast directly, or inside one `??`, `||`, `&&`, `await` or `!`.
+  selector: ['', ' > :matches(LogicalExpression, AwaitExpression, TSNonNullExpression).expression']
+    .map(
+      (wrapper) =>
+        `:matches(TSAsExpression, TSTypeAssertion)[typeAnnotation.type!="TSUnknownKeyword"]${wrapper} > CallExpression[callee.object.name="JSON"][callee.property.name="parse"]`
+    )
+    .join(', '),
   message:
     'Assign parsed JSON to an unknown variable and validate it before narrowing; a cast checks nothing at run time.',
 };

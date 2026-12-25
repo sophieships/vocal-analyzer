@@ -12,6 +12,12 @@ for (const filePath of ['web/parsed-json-probe.ts', 'web/app/page-outline.ts']) 
         'export const angled = <string[]>JSON.parse(text);',
         'export const checked: unknown = JSON.parse(text);',
         'export const widened = JSON.parse(text) as unknown;',
+        'export const fallback = (JSON.parse(text) ?? {}) as { id: string };',
+        'export const second = (text && JSON.parse(text)) as { id: string };',
+        'export const awaited = (await JSON.parse(text)) as { id: string };',
+        'export const asserted = JSON.parse(text)! as { id: string };',
+        'export const angledFallback = <string[]>(JSON.parse(text) || []);',
+        'export const widenedFallback = (JSON.parse(text) ?? {}) as unknown;',
       ].join('\n'),
       { filePath }
     );
@@ -21,7 +27,7 @@ for (const filePath of ['web/parsed-json-probe.ts', 'web/app/page-outline.ts']) 
       result.messages
         .filter((message) => message.ruleId === 'no-restricted-syntax')
         .map((message) => message.line),
-      [1, 2]
+      [1, 2, 5, 6, 7, 8, 9]
     );
   });
 }
