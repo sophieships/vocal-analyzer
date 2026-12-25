@@ -88,7 +88,8 @@ for (const [name, inside] of [
   test(`the page that says the microphone is blocked goes once the level opens it, and ${name}`, async (t) => {
     const { c, mic, doc, press } = await unasked(t);
     mic.refuse = 'NotAllowedError';
-    c.hooks.ui.transportBtn.focus();
+    // Some browsers do not focus a button that is pressed, so Start is not always what had the focus.
+    doc.activeElement.blur();
     await press();
     const page = doc.querySelector('.va-mic-recovery');
     assert.match(page.textContent, /blocked the microphone/);
@@ -110,6 +111,27 @@ for (const [name, inside] of [
     assert.doesNotMatch(c.hooks.ui.transport.root.textContent, /Try again|blocked/);
     assert.equal(doc.activeElement, inside ? c.hooks.ui.transportBtn : link);
   });
+
+test('the notice of a take without a voice goes when Start is pressed, also when the microphone is then refused', async (t) => {
+  const { c, mic, doc } = await snapshot(t, [deskTake], { inputs: ['desk'] });
+  const { ui } = c.hooks;
+  await closeTakeSettings(c.window, c.click);
+  await c.start();
+  c.clock.now += 3000;
+  await c.click(ui.transportBtn);
+  c.clients.at(-1).cb.onStopped('quiet');
+  await drain();
+  assert.match(doc.body.textContent, /No voice was heard/);
+
+  mic.permission = 'prompt';
+  mic.refuse = 'NotAllowedError';
+  mic.tracks.at(-1).onended();
+  await drain();
+  await c.click(ui.transportBtn);
+  assert.doesNotMatch(doc.body.textContent, /No voice was heard/);
+  assert.match(doc.querySelector('.va-mic-recovery').textContent, /blocked the microphone/);
+  assert.match(ui.transport.root.textContent, /Try again/);
+});
 
 test('a permission given after the person left takes back the page that says it is blocked', async (t) => {
   const { c, mic, doc, press } = await unasked(t);

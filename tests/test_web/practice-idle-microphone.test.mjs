@@ -20,12 +20,52 @@ test('the idle level reopens only when an input it uses is another one', async (
   assert.equal(mic.tracks.at(-1).stopped, false);
   assert.equal(pinLocked(), false);
 
-  // The desk microphone is unplugged, then the system default moves to another device.
+  // The desk microphone is unplugged, then the system default, which the level does not use, moves.
   assert.equal(await list([phone]), 1);
   assert.equal(mic.tracks.at(-2).stopped, true);
   assert.equal(pinLocked(), true);
-  assert.equal(await list([input('default', 'phone'), phone]), 1);
-  assert.equal(await list([input('default', 'headset'), phone]), 1);
+  assert.equal(await list([input('default', 'phone'), phone]), 0);
+  assert.equal(await list([input('default', 'headset'), phone]), 0);
+  assert.equal(mic.tracks.at(-1).stopped, false);
+});
+
+// Chromium can open the system default although another input was asked for.
+test('the level reopens when the default it opened in place of the choice moves', async (t) => {
+  const { mic, use, list } = await snapshot(t, [], { inputs: ['default', 'desk', 'phone'] });
+  const [, desk, phone] = mic.devices;
+  mic.opens = 'default';
+  await use('desk');
+  assert.equal(await list([input('default', 'headset'), desk, phone]), 1);
+  assert.equal(await list([input('default', 'headset'), desk, phone]), 0);
+});
+
+test('the level reopens when the chosen default moves, by whatever name the browser opened it', async (t) => {
+  const { mic, use, list } = await snapshot(t, [], { inputs: ['desk', 'default'] });
+  mic.opens = 'desk';
+  await use('default');
+  assert.equal(await list([mic.devices[0], input('default', 'headset')]), 1);
+});
+
+test('a default that moves before the browser says which input it opens starts that open again', async (t) => {
+  const { mic, use, list } = await snapshot(t, [], { inputs: ['default', 'desk', 'phone'] });
+  const [, desk, phone] = mic.devices;
+  await use('desk');
+  mic.holds = [];
+  await use('phone');
+  await list([input('default', 'headset'), desk, phone]);
+  assert.equal(mic.holds.length, 2);
+});
+
+test('where the permission may not cover another input, a new system default leaves the chosen one open', async (t) => {
+  const { c, mic, pinLocked, use, list } = await snapshot(t, [deskTake], {
+    inputs: ['default', 'desk'],
+    sessions: { 'job-desk': 'desk' },
+  });
+  await use('desk');
+  c.window.navigator.permissions.query = async () => ({ state: 'prompt' });
+  assert.equal(await list([input('default', 'headset'), mic.devices[1]]), 0);
+  assert.equal(mic.tracks.at(-1).stopped, false);
+  assert.equal(pinLocked(), false);
 });
 
 // Firefox allows one input at a time unless the person has it remembered, and then says `prompt`.

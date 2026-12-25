@@ -242,6 +242,7 @@ function build() {
     noticeSlot: ui.noticeSlot,
     main,
     setStartLabel: (label) => setStartLabel(surface, label),
+    focusStart: () => ui.transportBtn.focus(),
     onSetup: (tag) => registry.call('onMicrophone', tag, state),
   });
   buildTransportControls(surface);

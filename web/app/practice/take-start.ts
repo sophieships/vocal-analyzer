@@ -122,6 +122,7 @@ export function start(surface: PracticeSurface) {
   cancelPendingStart();
   const { signal } = pressed;
   dismissSavedNotice();
+  closeInterruption();
   const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
   surface.microphone
     .ready(opener, signal)
@@ -310,7 +311,6 @@ async function arm(surface: PracticeSurface, take: Take, { signal, dispatch }: E
     const s = take.machine.get();
     return s.kind === 'starting' && s.leaving;
   };
-  closeInterruption();
   syncTransport(surface);
   // On a phone Start sits at the end of the page; the take runs with the gauge on the first
   // screen, so the page goes back to the top.

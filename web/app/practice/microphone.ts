@@ -85,6 +85,8 @@ export function createMicrophone(host: {
   main: HTMLElement;
   /** The circle reads Try again while the recovery page shows, and Start otherwise. */
   setStartLabel(label: 'Start' | 'Try again'): void;
+  /** Moves the focus to the circle. */
+  focusStart(): void;
   /** Hears the setup tag of the microphone the idle level opened, the tag a take saves; null when it is not known. */
   onSetup(tag: string | null): void;
 }) {
@@ -96,7 +98,6 @@ export function createMicrophone(host: {
     onChange: () => {
       writeViewState(DEVICE_KEY, choice.value);
       setName(choice.selectedOptions[0]?.textContent ?? null);
-      lastUsed = usedInputs();
       quiet();
       retry();
     },
@@ -111,13 +112,13 @@ export function createMicrophone(host: {
   });
   const field = el('div', { class: 'va-mic', children: [picker.root, level] });
   let inputs: MediaDeviceInfo[] = [];
-  // The chosen input and the system's default when inputs were last listed by name. The default's entry
-  // keeps its id when another device becomes the default; only its group changes.
-  let lastUsed: string | undefined;
-  const usedInputs = () =>
-    [choice.value, 'default']
-      .map((id) => id + ' ' + inputs.find((device) => device.deviceId === id)?.groupId)
-      .join();
+  // The inputs when they were last listed by name, and the id of the one the level opened last: until the
+  // browser says which one opened, it can be the system's default. The default's entry keeps its id when
+  // another device becomes the default; only its group changes.
+  let lastNamed: MediaDeviceInfo[] | undefined;
+  let opened = 'default';
+  const groupIn = (list: MediaDeviceInfo[], id: string) =>
+    list.find((device) => device.deviceId === id)?.groupId;
   const recovery = el('div', { class: 'va-mic-recovery' });
   let granted = false;
   let namesHidden = false;
@@ -172,7 +173,8 @@ export function createMicrophone(host: {
     inputs = named;
     granted ||= inputs.length > 0;
     // The one chosen on this page, else the one this browser remembers, else the system default.
-    const chosen = [choice.value, readViewState(DEVICE_KEY)];
+    const before = choice.value;
+    const chosen = [before, readViewState(DEVICE_KEY)];
     const used =
       chosen.map((id) => inputs.find((device) => device.deviceId === id)).find(Boolean) ??
       inputs.find((device) => device.deviceId === 'default') ??
@@ -190,9 +192,13 @@ export function createMicrophone(host: {
     if (used) choice.value = used.deviceId;
     // An input that opens or closes can fire `devicechange` too, so the level reopens only when
     // an input it uses is another one. Reopening on every event would never end there.
-    const now = inputs.length ? usedInputs() : null;
-    // The first names say nothing of the input a level already has open.
-    if (lastUsed === undefined ? now && (opening || listening) : now !== lastUsed) {
+    const last = lastNamed;
+    const replaced = last
+      ? used?.deviceId !== before ||
+        [before, opened].some((id) => groupIn(last, id) !== groupIn(inputs, id))
+      : // The first names say nothing of the input a level already has open.
+        used && (opening || listening);
+    if (replaced) {
       const change = {};
       held = change;
       void microphonePermission().then((permission) => {
@@ -201,7 +207,7 @@ export function createMicrophone(host: {
         follow(wantLevel);
       });
     }
-    if (now) lastUsed = now;
+    if (used) lastNamed = inputs;
     lockChoice();
     setName(used ? choice.selectedOptions[0].textContent : null);
     follow(wantLevel);
@@ -246,6 +252,7 @@ export function createMicrophone(host: {
     if (listening || opening) return;
     const token = ++openGeneration;
     opening = true;
+    opened = 'default';
     host.onSetup(null);
     openMicrophone(deviceId()).then(
       (stream) => {
@@ -256,12 +263,15 @@ export function createMicrophone(host: {
         opening = false;
         // The microphone is on, so no page says that it is blocked. Nobody pressed for that just now, so
         // the focus moves only when it would be lost with the page.
-        if (!recovery.contains(document.activeElement)) problemOpener = null;
+        const focused = recovery.contains(document.activeElement);
+        problemOpener = null;
         clearProblem();
+        if (focused) host.focusStart();
         if (namesHidden) void refresh();
         showLevel(0);
         listening = followLevel(stream, showLevel);
         const [track] = stream.getAudioTracks();
+        opened = track.getSettings().deviceId ?? 'default';
         track.onended = () => {
           if (token === openGeneration) fail();
         };

@@ -31,7 +31,9 @@ export function installMicrophone(window, mic) {
         mic.permission = 'granted';
         const track = {
           request,
-          getSettings: () => ({ deviceId: constraints.audio.deviceId?.ideal ?? 'default' }),
+          getSettings: () => ({
+            deviceId: mic.opens ?? constraints.audio.deviceId?.ideal ?? 'default',
+          }),
           stopped: false,
           stop() {
             this.stopped = true;
