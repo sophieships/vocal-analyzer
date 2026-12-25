@@ -86,8 +86,8 @@ def test_a_control_that_moves_the_reading_blocks_a_pass(kind, size, verdict):
 
 
 def test_missing_numbers_never_pass_or_fail_a_reading():
-    pairs = _pairs([None] * 3 + GOOD[3:])
-    assert judge(pairs)[0]["gauge"].verdict == "CANNOT TELL"
+    verdict = judge(_pairs([None] * 3 + GOOD[3:]))[0]["gauge"]
+    assert (verdict.verdict, verdict.correct, verdict.pairs) == ("CANNOT TELL", 5, 5)
     no_weight = [pair for pair in _pairs(GOOD) if pair.kind != "weight"]
     assert judge(no_weight)[0]["gauge"].verdict == "CANNOT TELL"
 
