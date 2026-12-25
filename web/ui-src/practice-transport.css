@@ -16,10 +16,11 @@
   }
   @media (max-width: 639px) {
     /* At rest the bar stays above the tab bar while a longer page scrolls behind it, and comes to
-       rest at the page's end. In a window too short for both it stays at the end (data-tall). */
-    .va-transport:not([data-docked], [data-tall]) {
+       rest at the page's end. In a window too short for both, --transport-room is far below zero,
+       so the bar never sticks and stays at the page's end. */
+    .va-transport:not([data-docked]) {
       position: sticky;
-      bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom));
+      bottom: min(calc(var(--tabbar-h) + env(safe-area-inset-bottom)), var(--transport-room, 0px));
       z-index: 20;
       background: var(--surface-1);
       border-top: 1px solid var(--va-line);
@@ -256,9 +257,17 @@
 
 @layer utilities {
   @media (max-width: 639px) {
-    /* A control that takes focus scrolls clear of the transport at rest (transport-bar.ts). */
-    html:has(#practice-view:not(.hidden) .va-transport:not([data-docked], [data-tall])) {
-      scroll-padding-bottom: calc(var(--tabbar-h) + var(--practice-transport-h, 6.5rem) + env(safe-area-inset-bottom));
+    /* The transport at rest (transport-bar.ts measures its height). --transport-room is large when
+       at least 160 px of the page stays in view between the header and the bar, and far below zero
+       when it does not; --transport-clear is then what the bar covers above the tab bar, or 0. A
+       control that takes focus scrolls clear of it, and the undo bar stands on it. */
+    html:has(#practice-view:not(.hidden) .va-transport:not([data-docked])) {
+      --transport-room: calc((100dvh - var(--header-h-phone) - var(--tabbar-h) - env(safe-area-inset-bottom) - var(--practice-transport-h, 6.5rem) - 160px) * 9999);
+      --transport-clear: clamp(0px, var(--transport-room), var(--practice-transport-h, 6.5rem));
+      scroll-padding-bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + var(--transport-clear));
+    }
+    html:has(#practice-view:not(.hidden) .va-transport:not([data-docked])) .va-undo:not(.va-undo--row) {
+      bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + var(--transport-clear) + var(--space-4));
     }
   }
   @media (max-width: 639px) and (orientation: portrait) {

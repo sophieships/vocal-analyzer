@@ -268,7 +268,9 @@ test('in a window too short for the page and the transport, the transport stays 
 }) => {
   await page.setViewportSize({ width: 568, height: 320 });
   await openPractice(page);
-  await expect(transport(page)).toHaveCSS('position', 'static');
+  const top = () => transport(page).evaluate((bar) => bar.getBoundingClientRect().top);
+  // At the top of the page the bar is still below the window, so it covers none of the page.
+  await expect.poll(top).toBeGreaterThanOrEqual(320);
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(transport(page)).toHaveCSS('position', 'sticky');
+  await expect.poll(top).toBeLessThan(844);
 });
