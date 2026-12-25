@@ -85,6 +85,10 @@ include benchmarks/resonance_scale/resonance_scale.mk
 bench-tube-truth: ## Render the tube-model corpus and tabulate saved-analysis error against its true resonances (takes minutes)
 	uv run python -m benchmarks.tube.report --output benchmarks/.artifacts/tube-truth $(TUBE_TRUTH_ARGS)
 
+.PHONY: bench-resonance-truth
+bench-resonance-truth: ## Score every resonance reading on voices with a known tract change (under 5 minutes on 4 cores)
+	uv run --group anchors --group pitch-bench python -m benchmarks.resonance_truth.run --output benchmarks/.artifacts/resonance-truth $(RESONANCE_TRUTH_ARGS)
+
 .PHONY: bench-prob-pitch-cache
 bench-prob-pitch-cache: ## Populate the pitch comparison cache, including research-only OPENGLOT
 	uv run --group pitch-bench python -m benchmarks.validation.prob_pitch_cache

@@ -9,6 +9,9 @@ resonance that produced the sound. Set `VOCAL_ANALYZER_DATA_DIR` and
 minutes; `TUBE_TRUTH_ARGS="--workers 6"` sets the worker count. Output goes to
 `benchmarks/.artifacts/tube-truth/` (`tube-truth.json`, `tube-truth.md`, `wav/`).
 
+[RESONANCE_TRUTH.md](RESONANCE_TRUTH.md) uses the same tube to check how each resonance reading moves
+when the tract changes, along with two other ways of making a voice.
+
 ## Model
 
 - `tube/tract.py`: a chain of cylindrical sections with yielding-wall, viscous and heat
