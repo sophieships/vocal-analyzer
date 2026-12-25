@@ -202,9 +202,11 @@ async function unsavedTakes(): Promise<RecoverableTake[]> {
     (...args) => application.finalizeRecording(...args),
     application
   );
-  // Everything is read before `takes.list` clears the log of deleted takes, so a failed read deletes nothing.
-  const held = device ? await (await device()).heldTakes() : [];
+  // The log is read before the held jobs: another tab can save a take meanwhile, which clears its log, and
+  // its job must not look held without one. Both are read before `takes.list` clears the log of deleted
+  // takes, so a failed read deletes nothing.
   const records = await log.list(true);
+  const held = device ? await (await device()).heldTakes() : [];
   // A held job is the Practice log's own take when the log names its job or the job names the log.
   const linked = new Set(records.map((row) => row.record?.jobId));
   const logged = new Set(records.map((row) => row.id));

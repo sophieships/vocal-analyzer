@@ -40,14 +40,20 @@ test('a failed check is shown, stays while it fails again, and gives way to the 
     listPracticeRecords: async () => ({ items: [], deleted_ids: [deleted.record_id] }),
   });
   const log = await practiceTakeLog();
-  await (await log.open(deleted, settings, () => {})).close();
+  // Another tab saves this one, and so clears its log, while the last check reads the held jobs.
+  const elsewhere = { ...context(), record_id: '5c1d2e3f-0000-4000-8000-0000000000ed' };
+  for (const take of [deleted, elsewhere]) await (await log.open(take, settings, () => {})).close();
   const checks: Array<() => ReturnType<DeviceOperations['heldTakes']>> = [
     () => Promise.reject(new Error('storage is busy')),
     () => Promise.reject(new Error('storage is still busy')),
-    () =>
-      Promise.resolve([
-        { id: 'held', startedAt: null, label: null, durationSeconds: 4, recordId: null },
-      ]),
+    async () => {
+      const held = { startedAt: null, label: null, durationSeconds: 4 };
+      await log.remove(elsewhere.record_id);
+      return [
+        { ...held, id: 'held', recordId: null },
+        { ...held, id: 'saved', recordId: elsewhere.record_id },
+      ];
+    },
   ];
   installDevice({
     heldTakes: () => checks.shift()!(),
@@ -58,7 +64,7 @@ test('a failed check is shown, stays while it fails again, and gives way to the 
   await until(() => region() !== null, 'the page says that the check failed');
   assert.match(text(), /Couldn't check for unsaved recordings/);
   assert.match(text(), /Nothing was deleted\./);
-  assert.equal((await log.list(true)).length, 1);
+  assert.equal((await log.list(true)).length, 2);
   assert.deepEqual(
     buttons().map((button) => button.textContent),
     ['Try again']
@@ -75,6 +81,7 @@ test('a failed check is shown, stays while it fails again, and gives way to the 
   buttons()[0].click();
   await until(() => /was stopped but not saved/.test(text()), 'the take is offered');
   assert.doesNotMatch(text(), /Couldn't check/);
+  assert.equal(text().match(/was stopped but not saved/g)!.length, 1);
   assert.equal((await log.list(true)).length, 0);
   assert.equal(document.querySelectorAll('[aria-label="Unsaved recordings"]').length, 1);
   assert.ok(region()!.contains(document.activeElement), 'focus stays with the notice');
