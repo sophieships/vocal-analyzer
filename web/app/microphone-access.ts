@@ -74,11 +74,14 @@ export async function setupFingerprint(track: MediaStreamTrack): Promise<string 
         d.deviceId !== 'default' &&
         d.deviceId !== 'communications'
     );
-    // The inputs of one sound chip can share a group. The default's label ends in the name of its own.
-    const device =
-      group.length > 1 ? group.find((d) => track.label.endsWith(' - ' + d.label)) : group[0];
-    if (!device?.deviceId) return;
-    id = device.deviceId;
+    // The inputs of one sound chip can share a group. The default's label is then “Default - ” and the name
+    // of its own, and two inputs of that name cannot be told apart.
+    const matches =
+      group.length > 1
+        ? group.filter((d) => d.label === track.label.slice(track.label.indexOf(' - ') + 3))
+        : group;
+    if (matches.length !== 1 || !matches[0].deviceId) return;
+    id = matches[0].deviceId;
   }
   if (!readViewState(SALT_KEY)) writeViewState(SALT_KEY, crypto.randomUUID());
   const salt = readViewState(SALT_KEY);

@@ -69,22 +69,43 @@ test('Pin leaves a take from another microphone for exploration and follows a ch
 });
 
 // Chromium on Windows can give the inputs of one sound chip a single group, so only the label names the default.
-test('Pin tells two microphones on one sound chip apart when the system default is in use', async (t) => {
-  const chip = (id) => input(id, 'chip');
-  const theDefault = (id) => input('default', 'chip', 'Default - ' + id);
-  const { c, doc, control, pinLocked, use, list } = await snapshot(t, [deskTake], {
+const chip = (inUse, desk, headset) => [
+  input('default', 'chip', 'Default - ' + inUse),
+  input('desk', 'chip', desk),
+  input('headset', 'chip', headset),
+];
+
+for (const [desk, headset] of [
+  ['Desk (Audio)', 'Headset (Audio)'],
+  ['Microphone (Audio)', 'Rear - Microphone (Audio)'],
+])
+  test(`Pin tells the default “${desk}” from “${headset}” on its sound chip`, async (t) => {
+    const { c, doc, control, pinLocked, use, list } = await snapshot(t, [deskTake], {
+      inputs: ['desk'],
+      sessions: { 'job-desk': 'desk' },
+    });
+    await list(chip(desk, desk, headset));
+    await use('default');
+    await c.click(control('Pin matching take'));
+    await list(chip(headset, desk, headset));
+    assert.equal(pinLocked(), true);
+    assert.match(doc.querySelector('.lg-ref-label').textContent, /, different setup\.$/);
+    await list(chip(desk, desk, headset));
+    assert.equal(pinLocked(), false);
+  });
+
+test('Pin does not guess between two microphones of one name on one sound chip', async (t) => {
+  const { doc, pinLocked, use, list } = await snapshot(t, [deskTake], {
     inputs: ['desk'],
     sessions: { 'job-desk': 'desk' },
   });
-  await list([theDefault('desk'), chip('headset'), chip('desk')]);
+  await list(chip('Microphone', 'Microphone', 'Microphone'));
   await use('default');
-  assert.equal(pinLocked(), false);
-  await c.click(control('Pin matching take'));
-  assert.equal(await list([theDefault('headset'), chip('headset'), chip('desk')]), 1);
   assert.equal(pinLocked(), true);
-  assert.match(doc.querySelector('.lg-ref-label').textContent, /, different setup\.$/);
-  assert.equal(await list([theDefault('desk'), chip('desk')]), 1);
-  assert.equal(pinLocked(), false);
+  assert.equal(
+    doc.querySelector('.va-snapshot__reason').textContent,
+    "Pin can't confirm that your matching take used this microphone."
+  );
 });
 
 test('a tag that comes after another microphone opened does not count', async (t) => {
