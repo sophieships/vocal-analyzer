@@ -87,40 +87,44 @@ async function movePracticeTakes(
     return storageError(error);
   });
   if (!legacy) return;
-  if (TAKE_STORES.every((store) => legacy.objectStoreNames.contains(store))) {
-    const rows = await transaction<Record<TakeStore, [IDBValidKey[], unknown[]]>, TakeStore>(
-      legacy,
-      [...TAKE_STORES],
-      'readonly',
-      async (tx) => {
-        const read = async (store: TakeStore): Promise<[IDBValidKey[], unknown[]]> => [
-          await request(tx.objectStore(store).getAllKeys()),
-          await request(tx.objectStore(store).getAll()),
-        ];
-        return { takes: await read('takes'), chunks: await read('chunks') };
-      }
-    );
-    await transaction<void, TakeStore>(into, [...TAKE_STORES], 'readwrite', async (tx) => {
-      for (const store of TAKE_STORES) {
-        const [keys, values] = rows[store];
-        for (const [index, key] of keys.entries()) {
-          if ((await request(tx.objectStore(store).getKey(key))) !== undefined) continue;
-          const value = values[index];
-          await request(
-            tx
-              .objectStore(store)
-              .add(
-                store === 'takes' && value && typeof value === 'object'
-                  ? { ...value, owner: 'practice' }
-                  : value,
-                key
-              )
-          );
+  try {
+    if (TAKE_STORES.every((store) => legacy.objectStoreNames.contains(store))) {
+      const rows = await transaction<Record<TakeStore, [IDBValidKey[], unknown[]]>, TakeStore>(
+        legacy,
+        [...TAKE_STORES],
+        'readonly',
+        async (tx) => {
+          const read = async (store: TakeStore): Promise<[IDBValidKey[], unknown[]]> => [
+            await request(tx.objectStore(store).getAllKeys()),
+            await request(tx.objectStore(store).getAll()),
+          ];
+          return { takes: await read('takes'), chunks: await read('chunks') };
         }
-      }
-    });
+      );
+      await transaction<void, TakeStore>(into, [...TAKE_STORES], 'readwrite', async (tx) => {
+        for (const store of TAKE_STORES) {
+          const [keys, values] = rows[store];
+          for (const [index, key] of keys.entries()) {
+            if ((await request(tx.objectStore(store).getKey(key))) !== undefined) continue;
+            const value = values[index];
+            await request(
+              tx
+                .objectStore(store)
+                .add(
+                  store === 'takes' && value && typeof value === 'object'
+                    ? { ...value, owner: 'practice' }
+                    : value,
+                  key
+                )
+            );
+          }
+        }
+      });
+    }
+  } finally {
+    // An open connection would block deleting the old database at every later open.
+    legacy.close();
   }
-  legacy.close();
   await request(factory.deleteDatabase(name));
 }
 

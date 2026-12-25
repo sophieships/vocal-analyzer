@@ -84,7 +84,9 @@ test('a Practice take logged after an interrupted move still moves when the firs
   assert.deepEqual(await databaseNames(factory), ['va-takes']);
 });
 
-test('a move that runs out of storage is reported and leaves the takes for the next open', async (t) => {
+test('a move that runs out of storage is reported and works in the same page once space is free', {
+  timeout: 10_000,
+}, async (t) => {
   const factory = new IDBFactory();
   await seed(factory, 'va-practice-takes', [practiceTake(MOVED)]);
   const add = IDBObjectStore.prototype.add;
@@ -96,20 +98,11 @@ test('a move that runs out of storage is reported and leaves the takes for the n
       return add.apply(this, args);
     }
   );
-  const connections: IDBDatabase[] = [];
-  const open = factory.open.bind(factory);
-  const opens = t.mock.method(factory, 'open', (name: string, version?: number) => {
-    const opening = open(name, version);
-    opening.addEventListener('success', () => connections.push(opening.result));
-    return opening;
-  });
   await assert.rejects(openTakeLog({ indexedDB: factory, name: 'va', locks: null }), {
     code: 'STORAGE_QUOTA',
   });
   full.mock.restore();
-  opens.mock.restore();
-  // The user frees space and reopens the page; closing a page closes its database connections.
-  for (const connection of connections) connection.close();
+  // The user frees space and opens Practice again in the same page.
   assert.deepEqual(await databaseNames(factory), ['va-practice-takes', 'va-takes']);
 
   const log = await openTakeLog({ indexedDB: factory, name: 'va', locks: null });
