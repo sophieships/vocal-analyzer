@@ -423,9 +423,15 @@ registerPracticeModule({
   onRenderLive: () => sync(),
   onExerciseChange: () => sync(),
   onTransportSync: () => {
+    const kind = takeKind(state);
     // Stop empties the announcement until the take is rated or skipped (U1-03).
-    if (takeKind(state) === 'stopping') announcer.textContent = '';
-    if (takeKind(state) !== 'running') vowelMachine.dispatch({ type: 'reset_take' });
+    if (kind === 'stopping') announcer.textContent = '';
+    if (kind !== 'running') vowelMachine.dispatch({ type: 'reset_take' });
+    // The take's input is closed, or was unplugged, and the next one opens only after Save or Discard.
+    if (kind === 'stopping' || kind === 'recap') {
+      microphone = undefined;
+      cached = null;
+    }
     sync();
   },
   onReset: () => sync(),

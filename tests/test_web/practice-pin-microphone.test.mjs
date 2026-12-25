@@ -203,37 +203,40 @@ test('a microphone whose tag cannot be read locks Pin, and the mark says so', as
   assert.match(caption(), /, microphone not known\./);
 });
 
-test('Pin waits until the input that opened after a take is identified', async (t) => {
-  const { c, mic, pinLocked, list } = await snapshot(t, [deskTake], {
-    inputs: ['desk', 'phone'],
-    sessions: { 'job-desk': 'desk' },
+for (const ending of ['was discarded', 'failed before a voice was heard'])
+  test(`Pin waits until the input that opened after a take that ${ending} is identified`, async (t) => {
+    const { c, mic, pinLocked, list } = await snapshot(t, [deskTake], {
+      inputs: ['desk', 'phone'],
+      sessions: { 'job-desk': 'desk' },
+    });
+    const [, phone] = mic.devices;
+    const { subtle } = c.window.crypto;
+    const digest = subtle.digest;
+    await closeTakeSettings(c.window, c.click);
+    await c.click(c.hooks.ui.transportBtn);
+    await c.clients.at(-1).options.onSetup(tagOf('desk'));
+    c.clients.at(-1).cb.onStarted({});
+    await drain();
+    await list([phone]);
+    if (ending === 'was discarded') await c.stop('held');
+    let identify;
+    const identified = new Promise((resolve) => {
+      identify = resolve;
+    });
+    subtle.digest = async (...input) => {
+      await identified;
+      return digest.apply(subtle, input);
+    };
+    if (ending === 'was discarded') await c.discard();
+    else c.clients.at(-1).cb.onError('Microphone error');
+    await drain();
+    await openTakeSettings(c.window, c.click);
+    assert.equal(mic.tracks.at(-1).stopped, false);
+    assert.equal(pinLocked(), true);
+    identify();
+    await drain();
+    assert.equal(pinLocked(), true);
   });
-  const [, phone] = mic.devices;
-  const { subtle } = c.window.crypto;
-  const digest = subtle.digest;
-  await closeTakeSettings(c.window, c.click);
-  await c.click(c.hooks.ui.transportBtn);
-  await c.clients.at(-1).options.onSetup(tagOf('desk'));
-  c.clients.at(-1).cb.onStarted({});
-  await drain();
-  await list([phone]);
-  await c.stop('held');
-  let identify;
-  const identified = new Promise((resolve) => {
-    identify = resolve;
-  });
-  subtle.digest = async (...input) => {
-    await identified;
-    return digest.apply(subtle, input);
-  };
-  await c.discard();
-  await openTakeSettings(c.window, c.click);
-  assert.equal(mic.tracks.at(-1).stopped, false);
-  assert.equal(pinLocked(), true);
-  identify();
-  await drain();
-  assert.equal(pinLocked(), true);
-});
 
 test('Pin waits until the input that opened on the return to Practice is identified', async (t) => {
   const { c, mic, pinLocked } = await snapshot(t, [deskTake], {
@@ -451,3 +454,57 @@ test('Pin can use a take once its analysis finishes and its details can be read'
   await c.click(control('Pin matching take'));
   assert.match(caption(), /^Your mark is 1000 Hz /);
 });
+
+// The input of a take closes when the take ends, and the level opens one again after Save or Discard.
+for (const [ending, end] of [
+  ['stopped', ({ c }) => c.click(c.hooks.ui.transportBtn)],
+  [
+    'ended by the recording limit',
+    async ({ c }) => {
+      c.clients.at(-1).cb.onStopped('held', { message: 'Limit reached.', cause: 'failure' });
+      await drain();
+    },
+  ],
+  [
+    'interrupted because its microphone was unplugged',
+    async ({ c, list }) => {
+      await list([input('builtin')]);
+      c.clients.at(-1).cb.onInterrupted({ message: 'It disconnected.', cause: 'failure' });
+      await drain();
+    },
+  ],
+])
+  test(`Pin does not go by the microphone of a take that was ${ending}`, async (t) => {
+    const at = await snapshot(
+      t,
+      [
+        savedTake('usb', 1100, '2026-10-01T10:00:00Z', { ...ee, session_id: 'job-usb' }),
+        savedTake('builtin', 1200, '2026-10-02T10:00:00Z', { ...ee, session_id: 'job-builtin' }),
+      ],
+      { inputs: ['usb', 'builtin'], sessions: { 'job-usb': 'usb', 'job-builtin': 'builtin' } }
+    );
+    const { c, control, caption, pinLocked } = at;
+    await closeTakeSettings(c.window, c.click);
+    await c.click(c.hooks.ui.transportBtn);
+    await c.clients.at(-1).options.onSetup(tagOf('usb'));
+    c.clients.at(-1).cb.onStarted({});
+    await drain();
+    c.voice();
+    await openTakeSettings(c.window, c.click);
+    assert.equal(pinLocked(), false);
+    c.clock.now += 5_000;
+    await end(at);
+    assert.equal(pinLocked(), true, 'while the take ends');
+    c.clients.at(-1).cb.onStopped('held');
+    await drain();
+    assert.equal(c.hooks.take().kind, 'recap');
+    assert.equal(pinLocked(), true, 'until the take is decided');
+    await closeTakeSettings(c.window, c.click);
+    await c.discard();
+    await openTakeSettings(c.window, c.click);
+    await c.click(control('Pin matching take'));
+    assert.match(
+      caption(),
+      ending.startsWith('interrupted') ? /^Your mark is 1200 Hz / : /^Your mark is 1100 Hz /
+    );
+  });

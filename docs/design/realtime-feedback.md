@@ -146,7 +146,8 @@ picks a saved take only when it matches the current task and has the setup tag o
   current ones (both null outside a chain) and whose saved analysis has the setup tag of the
   microphone Practice listens to between takes. Without one, Pin is disabled and says what it needs.
   A take without a saved analysis or tag is unknown, and so is a microphone that is still opening or
-  that the browser does not name. Firefox and Safari name none until the page has opened one, so there
+  that the browser does not name. From the end of a take until Save or Discard no microphone is open, so
+  Pin waits. Firefox and Safari name none until the page has opened one, so there
   Pin waits for the first Start after each page load. By Chromium's source, Chrome on Android does not say which
   input its default is, so a take from the default input has no tag there.
 - On Windows, the inputs of one sound chip can share a group. A take saved from the default input by
