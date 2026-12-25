@@ -142,14 +142,16 @@ picks a saved take only when it matches the current task and microphone:
   microphone Practice listens to between takes. Without one, Pin is disabled and says what it needs.
   A take without a saved analysis or tag, and a microphone the browser has not named yet, are unknown.
 - **Pin another take (exploration)** uses the newest eligible take of another task. Without a match it
-  uses the newest take of the current task, whose microphone differs or is unknown.
+  uses the newest take of the current task, whose microphone differs or is unknown, if there is one.
 - After the task and any recording date, both labels append “, not your current task” and
   “, with a different microphone, browser or site data” or “, microphone not known” where they apply.
   The tag also depends on the browser, its site data and the app's address, so a different tag does not
   name the microphone alone. The task is compared once, when the take is pinned; the tag is compared
   again when the input changes or the take's analysis finishes.
 - Only a matching pin from the microphone in use is written to the take context as
-  `snapshot_source_record_id`.
+  `snapshot_source_record_id`. The browser can open another input for the take than the one Practice
+  listened to, so the pin is compared with the tag of the input that opened before anything is
+  recorded, and the take context and its take log drop it unless the two match.
 
 Studio, history and assessment keep whole-recording formant dispersion; the snapshot never feeds
 them, the recap's progress figures or the session plan.

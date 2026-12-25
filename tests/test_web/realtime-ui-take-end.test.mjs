@@ -103,6 +103,46 @@ test('capture identifies a microphone only by its locally salted setup hash', as
   assert.notEqual(await capture('input-one'), first);
 });
 
+test('capture waits until the take has stored the tag of the microphone it opened', async () => {
+  const h = await microphone();
+  h.track.getSettings = () => ({ deviceId: 'input-one' });
+  Object.assign(h.sandbox, {
+    crypto,
+    TextEncoder,
+    localStorage: { getItem: () => 'salt', setItem() {} },
+  });
+  const configs = [];
+  const { startLive } = h.sandbox.__application;
+  h.sandbox.__application.startLive = (config, callback) => {
+    configs.push(config);
+    return startLive(config, callback);
+  };
+  const tags = [];
+  let stored;
+  const client = h.api.create({});
+  const starting = client.start({
+    onSetup(tag) {
+      tags.push(tag);
+      return new Promise((resolve) => {
+        stored = resolve;
+      });
+    },
+  });
+  for (let i = 0; i < 100 && !tags.length; i++) await tick();
+  await tick();
+  assert.match(tags[0], /^[0-9a-f]{32}$/);
+  assert.deepEqual(configs, []);
+  stored();
+  await tick();
+  h.pcm();
+  await starting;
+  assert.deepEqual(
+    configs.map((config) => config.setup_fingerprint),
+    tags
+  );
+  client.close();
+});
+
 for (const failure of ['rejects', 'hangs']) {
   test(`recording starts without a fingerprint when device enumeration ${failure}`, async () => {
     const h = await microphone();
@@ -115,7 +155,8 @@ for (const failure of ['rejects', 'hangs']) {
     const client = h.api.create({
       onStarted: (config) => assert.equal(config.setup_fingerprint, undefined),
     });
-    const starting = client.start();
+    const tags = [];
+    const starting = client.start({ onSetup: async (tag) => void tags.push(tag) });
     await tick();
     if (failure === 'hangs') {
       const deadline = [...h.timers.values()].find(({ delay }) => delay <= 1000);
@@ -127,6 +168,7 @@ for (const failure of ['rejects', 'hangs']) {
     await starting;
     assert.equal(client.getState(), 'running');
     assert.equal(h.timers.size, 0);
+    assert.deepEqual(tags, [null]);
     client.close();
   });
 }

@@ -1,0 +1,94 @@
+// The booted Practice surface on Resonance target with its vowel chains, saved takes and microphones.
+import { starterLibrary } from './browser-application-fixture.ts';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { boot, drain } from './practice-registry-fixture.mjs';
+import { installMicrophone } from '../web_golden/practice_microphone_fixture.mjs';
+
+export const catalog = JSON.parse(
+  readFileSync(new URL('../../web/app/application/catalog.json', import.meta.url))
+);
+const chains = (await starterLibrary()).items.find(
+  (item) => item.id === 'resonance-target'
+).sequences;
+
+// The tag a take from input `id` saves: a digest of the browser's salt and the input's id.
+export const tagOf = (id) =>
+  createHash('sha256')
+    .update(JSON.stringify(['salt', id]))
+    .digest('hex')
+    .slice(0, 32);
+
+// `inputs` are the microphones this browser lists, the first in use; `sessions` maps an analysis to
+// the input its take used, to null when the analysis has no setup tag, or to undefined when the list
+// gives it without its audio details, as for an analysis that could not be read.
+export async function setup(t, records = [], { inputs = [], sessions = {} } = {}) {
+  const c = await boot(t);
+  const mic = {
+    permission: 'granted',
+    amplitude: 0,
+    devices: inputs.map((id) => ({ kind: 'audioinput', deviceId: id, label: id })),
+  };
+  if (inputs.length) {
+    c.window.localStorage.setItem('captureSetupSalt', 'salt');
+    installMicrophone(c.window, mic);
+  }
+  c.M.application.listSessions = async () => ({
+    items: Object.entries(sessions).map(([id, input]) => ({
+      id,
+      timestamp: '2026-10-01T10:00:00Z',
+      ...(input !== undefined && {
+        audio_info: { sample_rate: 48000, setup_fingerprint: input && tagOf(input) },
+      }),
+    })),
+    next_cursor: null,
+  });
+  c.bodies.exercises.items.find((item) => item.id === 'resonance-target').sequences = chains;
+  c.M.application.listPracticeRecords = async () => ({ items: records });
+  await c.activate();
+  await c.pick('resonance-target');
+  // The resonance gauge alone in the ring block, as the gauge picker saves it.
+  c.bodies.preferences.layout = {
+    practice: [{ id: 'ring', type: 'ring', fields: ['formant_dispersion'] }],
+  };
+  await c.M.prefs.patch({ layout: c.bodies.preferences.layout });
+  await drain();
+  const doc = c.window.document;
+  const button = (name) =>
+    [...doc.querySelectorAll('.va-vowel-chains button')].find((node) => node.textContent === name);
+  const vowel = doc.querySelector('.va-vowel-chains select');
+  // The Vowel select, chosen the way a person does: the value changes, then the select says so.
+  const pick = async (value) => {
+    vowel.value = value;
+    vowel.dispatchEvent(new c.window.Event('change'));
+    await drain();
+  };
+  const prompt = doc.querySelector('[data-block="chain_prompt"]');
+  return {
+    c,
+    mic,
+    doc,
+    button,
+    vowel,
+    pick,
+    prompt,
+    text: () =>
+      [
+        prompt.querySelector('.va-chain-prompt__counter'),
+        prompt.querySelector('.va-chain-prompt__text'),
+      ].map((node) => node.textContent),
+  };
+}
+
+export const savedTake = (id, hz, timestamp, more = {}) => ({
+  id,
+  median_dispersion_hz: hz,
+  timestamp,
+  dispersion_estimator: catalog.live_resonance_estimator,
+  exercise_id: 'resonance-target',
+  duration_seconds: 10,
+  chain_vowel: null,
+  chain_index: null,
+  chain_step: null,
+  ...more,
+});

@@ -8,7 +8,7 @@ import { deferred } from './practice_flow_fixture.mjs';
 // deferred in `mic.holds` when that is an array, and turns the permission to granted when it succeeds. Inputs list as `mic.devices`, unnamed until the
 // permission is granted. The idle level reads a constant `mic.amplitude` from each frame the case
 // runs from `mic.frames`. Every track opened is kept in `mic.tracks`, with the index of its request.
-// `mic.changed()` is the browser's `devicechange` event.
+// `mic.changed()` is the browser's `devicechange` event. A track's `onended` is the handler the page set.
 export function installMicrophone(window, mic) {
   Object.assign(mic, { requests: [], tracks: [], frames: [], ...mic });
   Object.defineProperty(window, 'isSecureContext', { configurable: true, value: true });

@@ -136,8 +136,17 @@ async function seedPinnedTake(page, vowel) {
   await confirmRestore(page);
 }
 
-// `pin` names the snapshot control clicked before Start, if any.
-async function startChainTake(page, pin) {
+// The browser opens another input from now on and fires no event for it.
+const openAnotherInput = (page) =>
+  page.evaluate(() => {
+    const { getSettings } = MediaStreamTrack.prototype;
+    MediaStreamTrack.prototype.getSettings = function () {
+      return { ...getSettings.call(this), deviceId: 'another-input' };
+    };
+  });
+
+// `pin` names the snapshot control clicked before Start, if any; `beforeStart` runs just before it.
+async function startChainTake(page, pin, beforeStart) {
   await page.goto(`${server.url}#practice`);
   await chooseFeminineReference(page);
   if (pin) await chooseTakeSetting(page, 'Show', 'Resonance');
@@ -157,6 +166,7 @@ async function startChainTake(page, pin) {
   }
   const start = page.getByRole('button', { name: 'Start', exact: true });
   await expect(start).toBeEnabled();
+  await beforeStart?.(page);
   await start.click();
   await expect(page.getByRole('button', { name: 'Stop', exact: true })).toBeVisible();
   await expect(page.getByRole('combobox', { name: 'Vowel', exact: true })).toBeDisabled();
@@ -216,11 +226,12 @@ test('a reload after Stop and before Save recovers one record with the chain it 
   await expect.poll(() => savedChains(page)).toEqual([['oo', 2, 4, null]]);
 });
 
-for (const [pin, vowel, saved] of [
+for (const [pin, vowel, saved, beforeStart] of [
   ['Pin matching take', 'oo', PINNED],
+  ['Pin matching take', 'oo', null, openAnotherInput],
   ['Pin another take (exploration)', 'ee', null],
 ]) {
-  test(`a take recovered after a reload during capture saves ${saved ? 'the pinned take' : 'no pinned take'} after ${pin}`, async ({
+  test(`a take recovered after a reload during capture saves ${saved ? 'the pinned take' : 'no pinned take'} after ${pin}${beforeStart ? ' when Start opens another input' : ''}`, async ({
     page,
     browserName,
   }) => {
@@ -229,7 +240,7 @@ for (const [pin, vowel, saved] of [
       'Playwright WebKit cannot open the application store and package cache together'
     );
     await seedPinnedTake(page, vowel);
-    await startChainTake(page, pin);
+    await startChainTake(page, pin, beforeStart);
     await page.reload();
     await changeSelectionAndSave(page);
     await expect.poll(() => savedChains(page)).toEqual([['oo', 2, 4, saved]]);

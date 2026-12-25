@@ -327,16 +327,17 @@ async function arm(surface: PracticeSurface, take: Take, { signal, dispatch }: E
       ui.storageNotice.textContent = SITE_STORAGE_BLOCKED;
       ui.storageNotice.hidden = false;
     }
-    const passage_id = state.take?.supplied.passage_id;
+    const context = state.take!;
+    const passage_id = context.supplied.passage_id;
     const passage =
       passage_id &&
       state.takeDefinition?.sequences
-        ?.find((row) => row.id === state.take?.supplied.sequence_id)
+        ?.find((row) => row.id === context.supplied.sequence_id)
         ?.segments.map((row) => row.text)
         .join(' ');
     const reading = passage ? { passage_id, passage_text: passage } : {};
-    take.writer = await log.open(
-      state.take!,
+    const writer = await log.open(
+      context,
       {
         sampleRate: 48000,
         maxSamples: Number.MAX_SAFE_INTEGER,
@@ -345,11 +346,12 @@ async function arm(surface: PracticeSurface, take: Take, { signal, dispatch }: E
       },
       (error) => take.client.interrupt(error)
     );
+    take.writer = writer;
     if (leaving()) {
       dispatch(CANCEL);
       return;
     }
-    run.takeWriter = take.writer;
+    run.takeWriter = writer;
     setupExerciseContour(state, ui);
     registry.call('onTakeStart', state.take, state);
     showGauges(surface);
@@ -375,8 +377,15 @@ async function arm(surface: PracticeSurface, take: Take, { signal, dispatch }: E
     await take.client.start({
       config: config,
       finalize: finalize,
-      take: run.takeWriter,
+      take: writer,
       deviceId: surface.microphone.deviceId(),
+      // The browser may open another input than the one the take context was frozen with.
+      onSetup: async (tag) => {
+        registry.call('onMicrophone', tag, state);
+        context.snapshot_source_record_id =
+          registry.takeContext(state).snapshot_source_record_id ?? null;
+        await writer.update({ context });
+      },
     });
   } catch (err) {
     if (signal.aborted) return;

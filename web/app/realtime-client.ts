@@ -49,6 +49,8 @@ interface RealtimeStartOptions {
   finalize?: { mode: 'hold'; label?: string };
   /** The microphone the person chose; the browser's default when left out or gone. */
   deviceId?: string;
+  /** Hears the setup tag of the microphone the take opened, null when it is not known; recording waits for it. */
+  onSetup?(tag: string | null): Promise<void>;
 }
 export interface RealtimeController {
   readonly captureClock: { now(): number };
@@ -381,6 +383,7 @@ export function create(callbacks: RealtimeCallbacks = {}): RealtimeController {
           ])
         ).finally(() => clearTimeout(fingerprintTimer));
         if (fingerprint) config.setup_fingerprint = fingerprint;
+        if (options.onSetup) await wait(options.onSetup(fingerprint ?? null));
         ({ liveMaxSeconds } = await wait(application.getCapabilities()));
         maxFrames =
           liveMaxSeconds === null

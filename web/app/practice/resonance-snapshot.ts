@@ -249,7 +249,9 @@ async function readSetups() {
     return;
   try {
     const { items } = await listSavedSessions();
-    for (const item of items) setups.set(item.id, item.audio_info?.setup_fingerprint ?? null);
+    // An analysis that could not be read is listed without its audio details, and is read again later.
+    for (const { id, audio_info } of items)
+      if (audio_info) setups.set(id, audio_info.setup_fingerprint ?? null);
   } catch (error) {
     console.warn(
       "The saved takes' microphones did not load, so Pin treats them as unknown.",
