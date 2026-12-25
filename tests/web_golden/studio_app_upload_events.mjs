@@ -324,7 +324,7 @@ async function startJob(kind, options) {
     } else stream.emit('error', JSON.stringify({ code: 'ANALYSIS_FAILED', message: 'No voice' }));
     await drain();
   };
-  return { ...page, jobId, end };
+  return { ...page, server, jobId, end };
 }
 
 // A job that ends while Practice shows leaves Practice open, where a take may be recording,
@@ -349,6 +349,24 @@ export async function jobEndsBehindPractice() {
       assert.deepStrictEqual(openSessions(doc), ['s2'], `${what}: a recording opens`);
     }
   }
+}
+
+// A finished re-analysis deletes its source, so Back from Practice to the source's address opens the
+// recording that replaced it, not a recording that is gone.
+export async function backOpensTheReplacement() {
+  const { window, doc, server, end } = await startJob('re-analysis');
+  await setHash(window, 'practice');
+  server.handlers.unshift(async (method, path) =>
+    method === 'GET' && path === '/api/v1/sessions/n1'
+      ? jsonResponse({ ...sessionPayload('n1'), has_audio: true })
+      : method === 'GET' && path === '/api/v1/sessions/s1'
+        ? operationError(404, 'session_not_found')
+        : undefined
+  );
+  await end('done');
+  await setHash(window, 'recordings/s1');
+  assert.strictEqual(window.location.hash, '#recordings/n1', 'the address follows');
+  assert.deepStrictEqual(openSessions(doc), ['n1'], 'the replacement opens');
 }
 
 // From 1024 px a library with nothing open opens its latest recording, but not over an upload it

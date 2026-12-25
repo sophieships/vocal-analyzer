@@ -34,6 +34,7 @@ import {
   uploadDoneRacesARowPress,
   jobEndsBehindPractice,
   returningKeepsTheUpload,
+  backOpensTheReplacement,
 } from './studio_app_upload_events.mjs';
 
 exitOnUnhandledRejection();
@@ -283,6 +284,7 @@ const CASES = {
   'upload-done-races-a-row-press': uploadDoneRacesARowPress,
   'job-ends-behind-practice': jobEndsBehindPractice,
   'returning-keeps-the-upload': returningKeepsTheUpload,
+  'back-opens-the-replacement': backOpensTheReplacement,
   'older-entry-after-a-reading': olderEntryAfterAReading,
 };
 

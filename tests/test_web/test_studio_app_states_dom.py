@@ -23,6 +23,7 @@ CASES = [
     "upload-done-races-a-row-press",
     "job-ends-behind-practice",
     "returning-keeps-the-upload",
+    "back-opens-the-replacement",
     "older-entry-after-a-reading",
 ]
 

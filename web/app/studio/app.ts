@@ -213,7 +213,10 @@ const deletes = createSessionDeletes({
   pendingDeletes,
   library: studioLibrary,
   notices,
-  openSession,
+  // A delete refused while another page shows leaves that page alone.
+  openSession: (id) => {
+    if (onRecordings()) openSession(id);
+  },
   isOpen: (id) => shows(reading.get(), id),
   deleted: (id) => dispatch({ type: 'deleted', id }),
 });
@@ -225,6 +228,10 @@ function readingRendered(id: string, signal: AbortSignal) {
   renderedReading = signal;
   focusRenderedRoute('recordings', id, dashboardMain);
 }
+
+// A re-analysis replaces its source recording. When it ends behind another page, Back still leads to
+// the source's address, which then opens the recording that replaced it.
+const replacedBehind = new Map<string, string>();
 
 const reading = readingMachine({
   async pending(id) {
@@ -315,8 +322,10 @@ const reading = readingMachine({
   // A job that ends while another page shows must not leave that page, where a take may be
   // recording: the reading closes behind it, and the library lists the finished recording.
   navigate(target, replace) {
-    if (onRecordings()) navigate(target, replace);
-    else closeReading();
+    if (onRecordings()) return navigate(target, replace);
+    const source = openId(reading.get());
+    if (source) replacedBehind.set(source, target);
+    closeReading();
   },
 });
 
@@ -382,6 +391,12 @@ function routeChanged({ route, arg }: ReturnType<typeof parseRoute>) {
 }
 
 function applyRoute(destination: ReturnType<typeof parseRoute>) {
+  const source = destination.route === 'recordings' ? (destination.arg ?? '') : '';
+  const replacement = replacedBehind.get(source);
+  if (replacement) {
+    replacedBehind.delete(source);
+    return navigate(replacement, true);
+  }
   if (routeChanged(destination)) {
     const close = captureSheetsForNavigation();
     requestRouteFocus(shownRoute !== null && close() ? destination : undefined);
