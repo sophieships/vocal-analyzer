@@ -4,6 +4,7 @@
  * The step size and the center window are chosen progression parameters (docs/design/adaptive-pitch-target.md).
  */
 import { median } from '../practice-logic';
+import { isRecord } from '../application/is-record';
 import type { TakeContext } from './take-context';
 
 /** One step is half an equal-tempered semitone. */
@@ -135,16 +136,20 @@ export function stepContext(initialHz: number, target: TakeContext['target']): S
 
 /** The saved initial anchor when the saved context still describes `target`'s goal, else null. */
 export function savedInitial(saved: string | null | undefined, target: TakeContext['target']) {
-  let parsed: Partial<StepContext>;
+  let parsed: unknown;
   try {
-    parsed = (JSON.parse(saved ?? 'null') as Partial<StepContext> | null) ?? {};
+    parsed = JSON.parse(saved ?? 'null');
   } catch {
     return null;
   }
+  if (!isRecord(parsed)) return null;
   const same =
     parsed.goal_fingerprint === target.goal_fingerprint &&
     parsed.goal_low_hz === target.goal_low_hz &&
     parsed.goal_high_hz === target.goal_high_hz &&
     parsed.goal_direction === target.goal_direction;
-  return same && typeof parsed.initial_anchor_hz === 'number' ? parsed.initial_anchor_hz : null;
+  const anchor = parsed.initial_anchor_hz;
+  return same && typeof anchor === 'number' && Number.isFinite(anchor) && anchor > 0
+    ? anchor
+    : null;
 }

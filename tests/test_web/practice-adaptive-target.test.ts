@@ -174,6 +174,18 @@ test('a saved step context applies only to the goal it was saved for', () => {
   assert.equal(savedInitial(saved, { ...target, goal_fingerprint: 'goal-b' }), null);
   assert.equal(savedInitial('not json', target), null);
   assert.equal(savedInitial(null, target), null);
+  for (const malformed of ['null', '5', '[]', '"text"'])
+    assert.equal(savedInitial(malformed, target), null, malformed);
+  // JSON.parse reads 1e999 as Infinity.
+  for (const anchor of ['"150"', 'null', '1e999', '-5', '0'])
+    assert.equal(
+      savedInitial(
+        saved.replace('"initial_anchor_hz":150', `"initial_anchor_hz":${anchor}`),
+        target
+      ),
+      null,
+      anchor
+    );
 });
 
 test('the recap statistics take the median of an even count as the mean of its middle pair', () => {

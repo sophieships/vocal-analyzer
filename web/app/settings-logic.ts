@@ -3,6 +3,7 @@ import { VTL_SPEED_OF_SOUND_CM_S } from './application/acoustics.generated';
 import * as validators from './application/validators.js';
 import { validateSettings } from './application/contracts';
 import { bandWidthSt } from './band-status';
+import { isRecord } from './application/is-record';
 
 export interface Band {
   low: number;
@@ -181,13 +182,6 @@ function normalizeBackendKey(value: string | null | undefined) {
   return String(value == null ? '' : value).replace(/-/g, '_');
 }
 
-// Arrays are typeof "object" too, so a plain-object check keeps a malformed
-// report (e.g. transcription serialized as a list) from slipping past the
-// shape guard and yielding inconsistent per-backend answers.
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return !!value && typeof value === 'object' && !Array.isArray(value);
-}
-
 // True when a /config `capabilities` value is PRESENT but not the expected
 // {transcription: {...}} object shape — a server-side schema regression the
 // caller should leave a breadcrumb for. Absent (null/undefined) is NOT
@@ -196,9 +190,9 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
 // other capability families only).
 export function capabilitiesMalformed(capabilities: unknown) {
   if (capabilities == null) return false;
-  if (!isPlainObject(capabilities)) return true;
+  if (!isRecord(capabilities)) return true;
   const transcription = capabilities.transcription;
-  return transcription != null && !isPlainObject(transcription);
+  return transcription != null && !isRecord(transcription);
 }
 
 export function whisperOptionLabel(value: string) {
@@ -233,8 +227,8 @@ export function backendAvailability(
   capabilities: unknown,
   backendValue: string | null | undefined
 ) {
-  const transcription = isPlainObject(capabilities) ? capabilities.transcription : null;
-  if (!isPlainObject(transcription)) {
+  const transcription = isRecord(capabilities) ? capabilities.transcription : null;
+  if (!isRecord(transcription)) {
     return { available: true, annotation: null };
   }
   // Per-key fail-open rule: explicitly reported false -> unavailable;
