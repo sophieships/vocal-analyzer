@@ -8,6 +8,7 @@ import {
 } from '../application/contracts';
 import { presentReport } from '../application/presentation';
 import { resolveProfile } from '../application/targets';
+import { isRecord } from '../application/is-record';
 import { acoustics, type Request } from './saved-acoustics';
 import { charts, words } from './saved-report';
 import { tracks, type Tracks } from './saved-tracks';
@@ -37,19 +38,42 @@ function encode({ times, f0, rows, ...metadata }: Tracks) {
   return new Blob([size, header, times, f0, rows as BlobPart]);
 }
 
-async function restore(blob: Blob) {
-  const length = new Uint32Array(await blob.slice(0, 4).arrayBuffer())[0];
-  const { count, ...metadata } = JSON.parse(await blob.slice(4, 4 + length).text()) as Omit<
-    Tracks,
-    'rows' | 'times' | 'f0'
-  > & { count: number };
-  const data = new Float64Array(await blob.slice(4 + length).arrayBuffer());
-  return {
-    ...metadata,
-    times: data.subarray(0, count),
-    f0: data.subarray(count, 2 * count),
-    rows: data.subarray(2 * count),
-  };
+// Only what the second stage cannot do without. Other numbers may be null (NaN) or absent (undefined).
+function isHeader(
+  value: unknown
+): value is Omit<Tracks, 'rows' | 'times' | 'f0'> & { count: number } {
+  return (
+    isRecord(value) &&
+    Number.isInteger(value.count) &&
+    isRecord(value.pitch) &&
+    Number.isFinite(value.pitch.median) &&
+    Number.isFinite(value.pitch.effective_floor_hz) &&
+    isRecord(value.formants) &&
+    Array.isArray(value.formants.available_modes)
+  );
+}
+
+// The checkpoint only saves time, so an unreadable one means measuring the recording again.
+async function restore(blob: Blob, rate: number): Promise<Tracks | null> {
+  try {
+    const length = new Uint32Array(await blob.slice(0, 4).arrayBuffer())[0];
+    if (!(4 + length <= blob.size)) return null;
+    const header: unknown = JSON.parse(await blob.slice(4, 4 + length).text());
+    if (!isHeader(header)) return null;
+    const { count, ...metadata } = header;
+    const data = new Float64Array(await blob.slice(4 + length).arrayBuffer());
+    // Every recording with tracks has a voiced frame, and formant rows of 11 values from 16 kHz up.
+    const rows = data.length - 2 * count;
+    if (count < 1 || rows < 0 || rows % 11 || rows > 0 !== rate >= 16000) return null;
+    return {
+      ...metadata,
+      times: data.subarray(0, count),
+      f0: data.subarray(count, 2 * count),
+      rows: data.subarray(2 * count),
+    };
+  } catch {
+    return null;
+  }
 }
 
 export async function savedAnalysis(
@@ -73,12 +97,13 @@ export async function savedAnalysis(
   const filtered = first.preprocessSavedAudio(samples, sampleRate, !!s.preprocess);
   const rate = filtered.length ? 16000 : sampleRate;
   const x = filtered.length ? filtered : Float64Array.from(samples);
-  progress(checkpoint ? 'Restoring pitch and formants' : 'Measuring pitch');
+  const restored = checkpoint && (await restore(checkpoint, rate));
+  progress(restored ? 'Restoring pitch and formants' : 'Measuring pitch');
   const batch = { x, rate, source: samples, sourceRate: sampleRate, s, progress };
-  const t = checkpoint ? await restore(checkpoint) : tracks(first, batch);
+  const t = restored || tracks(first, batch);
   const heap = first.memoryBytes();
   first = undefined;
-  if (!checkpoint && persist) await persist(encode(t));
+  if (!restored && persist) await persist(encode(t));
   const core = await newCore();
   const { analysis, timeline, analysis_method_version, voiced } = acoustics(core, t, batch, req);
   const {

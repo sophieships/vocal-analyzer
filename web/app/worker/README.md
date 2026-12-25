@@ -28,7 +28,8 @@ and extracts the selected tracks and vowels. Its checkpoint contains JSON summar
 and binary float64 tracks. The scheduler acknowledges the IndexedDB write before
 the second stage starts. The journal checks the owner, generation, input digest,
 settings, release digest and core hash. Retry rebuilds PCM from the durable source and resumes
-with the saved tracks. A completed job clears its journal entry.
+with the saved tracks. If the checkpoint is unreadable, the first stage runs again.
+A completed job clears its journal entry.
 
 The second stage computes acoustics, evidence, voice quality, timeline and presentation.
 Long harmonics transforms combine strided FFTs on the full recording’s frequency grid. PCM and tracks still grow with
