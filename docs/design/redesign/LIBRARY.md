@@ -5,7 +5,7 @@ Specification for the Recordings list, grouping, search, filter, Select mode, de
 ## Routes and responsive layout
 
 - `#recordings` shows the library (full width below 1024 px). `#recordings/<id>` opens a reading (`#studio` and `#analyze` redirect to `#recordings` preserving arguments).
-- **Below 1024 px:** Library and reading are separate screens. Opening `#recordings` does not auto-open a recording. Phone Back returns to the library at its previous scroll position with focus on the opened row (re-applying scroll for up to 3 s if rows are still laying out, stopping on user scroll).
+- **Below 1024 px:** Library and reading are separate screens. Opening `#recordings` does not auto-open a recording. Phone Back returns to the library at its previous scroll position with focus on the opened row (re-applying scroll for up to 3 s if rows are still laying out, stopping on user scroll). Pressing **Recordings** in the tab bar or the sidebar opens the library at its top instead, and its rail too ([App shell](DESIGN-SHELL.md)).
 - **From 1024 px:** The library renders as a sticky 330 px scrollable rail beside the reading (40 px gap; reading takes the remaining column width). Opening `#recordings` with nothing selected automatically opens the latest recording via `history.replaceState` when the library has a recording, including offline. The open row carries `aria-current="page"` and a 2 px outline.
 
 ## Header, grouping, search, and filter

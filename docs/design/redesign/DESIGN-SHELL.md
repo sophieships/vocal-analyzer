@@ -8,6 +8,8 @@ Part of the Session 0 design system; [Design system](DESIGN.md) is the index.
 
 **Pages and routes (29 Oct 2026).** Four pages: Practice (`#practice`, the page the app opens on), Recordings (`#recordings` is the library, `#recordings/<id>` one reading, `#recordings/<a>/vs/<b>` Compare), Progress (`#progress`, the trend) and Settings (`#settings`). Benchmarks (`#benchmarks`) is reached by its URL and from Settings in the installed app. Old links still open: `#studio` and `#analyze`, with their argument, are rewritten to `#recordings` and `#home` to `#practice`, in place, so Back never returns to them; a URL with no hash is rewritten to `#practice` the same way, so the address always names the page. Home is gone: its trend is the Progress page ([Progress](PROGRESS.md)), its rows are the Recordings library, and its goal question for someone on the old feminine default is a notice above the library.
 
+A page chosen from the sidebar, the tab bar or the brand opens at its top, and pressing the current page's own link returns to the top, both at once, without a scroll animation. The focus stays on the link. Browser Back returns to the place the page was left at, and the phone header's Back to the library's ([Recordings library](LIBRARY.md)).
+
 The browser tab starts with the page name, followed by ` | Vocal Analyzer`.
 A reading uses "Analysis" and a comparison uses "Compare".
 

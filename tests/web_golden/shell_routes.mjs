@@ -14,14 +14,17 @@ import { sessionPayload } from './studio_app_fixture.mjs';
 
 exitOnUnhandledRejection();
 
-// The boot bodies, plus one saved session for any /sessions/<id>.
+// The boot bodies with s1 in the list, plus one saved session for any /sessions/<id>.
 async function fetchStub(input) {
   const url = typeof input === 'string' ? input : input.url;
   const session = new URL(url, 'http://localhost').pathname.match(/^\/api\/v1\/sessions\/([^/]+)$/);
   if (session && session[1] !== 'similarity-trajectory')
     return jsonResponse(sessionPayload(session[1]));
   const key = bootBodyKey(url);
-  if (key) return jsonResponse(defaultBootBodies()[key]);
+  const body = key && defaultBootBodies()[key];
+  if (key === 'sessions')
+    body.items = [{ id: 's1', filename: 's1.wav', timestamp: '2026-10-07T07:05:00Z' }];
+  if (key) return jsonResponse(body);
   throw new Error(`shell_routes harness has no route for ${url}`);
 }
 
@@ -261,7 +264,58 @@ async function headerStates() {
   assert.strictEqual(back.hidden, true);
 }
 
+// A page chosen from the sidebar or the tab bar opens at its top, also over the place the library
+// keeps for Back, and the current page's own link returns to it. The page left keeps its place
+// until the new one shows, because the browser returns Back there; Back itself scrolls nothing.
+async function pagesOpenAtTheTop() {
+  const { window, doc } = await boot('settings');
+  let scrollY = 1500;
+  const from = [];
+  Object.defineProperty(window, 'scrollY', { get: () => scrollY });
+  window.scrollTo = ({ top, behavior }) => {
+    assert.strictEqual(behavior, 'instant');
+    from.push(window.location.hash);
+    scrollY = top;
+  };
+  const press = async (selector, options = {}) => {
+    const link = doc.querySelector(selector);
+    link.focus();
+    link.dispatchEvent(
+      new window.MouseEvent('click', { bubbles: true, cancelable: true, ...options })
+    );
+    await drain();
+    return link;
+  };
+  await press('.va-tabbar [data-route="recordings"]');
+  assert.strictEqual(window.location.hash, '#recordings');
+  assert.strictEqual(scrollY, 0, 'the tab bar opens Recordings at its top');
+  assert.ok(!from.includes('#settings'), 'Settings keeps its place for Back');
+
+  scrollY = 900;
+  const library = doc.getElementById('studio-library');
+  library.scrollTop = 4000;
+  await press('.va-sidebar__nav [data-route="recordings"]');
+  assert.deepStrictEqual([scrollY, library.scrollTop], [0, 0], "the current page's link");
+
+  scrollY = 900;
+  doc.querySelector('[data-session-id="s1"] .va-row__main').click();
+  await drain();
+  assert.strictEqual(window.location.hash, '#recordings/s1');
+  const link = await press('.va-tabbar [data-route="recordings"]');
+  assert.strictEqual(scrollY, 0, 'a reading left by the tab bar opens the list at its top');
+  assert.strictEqual(doc.activeElement, link, 'focus stays on the pressed link');
+
+  scrollY = 700;
+  await press('.va-tabbar [data-route="settings"]', { ctrlKey: true });
+  await setHash(window, 'practice');
+  assert.strictEqual(scrollY, 700, 'a link opened in a new tab scrolls nothing here');
+  window.history.back();
+  await drain();
+  assert.strictEqual(scrollY, 700, 'Back leaves the scroll to the browser');
+}
+
 const CASES = {
+  'pages-open-at-the-top': pagesOpenAtTheTop,
   'header-states': headerStates,
   'legacy-route-redirects': legacyRouteRedirects,
   'bare-url-opens-practice': bareUrlOpensPractice,

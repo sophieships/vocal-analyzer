@@ -72,6 +72,16 @@ export function showLibrary(library: HTMLElement) {
   return kept;
 }
 
+/**
+ * Recordings was chosen from the sidebar or the tab bar: it opens at its top, not at a kept
+ * position. `library` scrolls on its own as the rail beside a reading.
+ */
+export function showLibraryTop(library: HTMLElement) {
+  stopScrollRestore();
+  forgetLibraryScroll();
+  library.scrollTop = 0;
+}
+
 /** Drops the kept positions, as the page switches while Studio is not on screen. */
 export function forgetLibraryScroll() {
   leaving = returnTo = null;

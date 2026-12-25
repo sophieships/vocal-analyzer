@@ -32,6 +32,7 @@ CASES = [
     "theme-toggle",
     "offline-chip",
     "header-states",
+    "pages-open-at-the-top",
 ]
 
 

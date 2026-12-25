@@ -3,6 +3,7 @@ import { header, type HeaderBack } from './components/header';
 import { offlineNoticeSlot } from './components/offline-notice';
 import { sidebar } from './components/sidebar';
 import { tabBar } from './components/tab-bar';
+import { showLibraryTop } from './studio/library-scroll';
 import { parseRoute, ROUTES, type Route } from './studio/routes';
 import { theme } from './theme';
 
@@ -19,6 +20,26 @@ const top = header(chrome);
 const tabs = tabBar();
 document.body.prepend(side.root, top.root);
 document.body.append(tabs.root);
+
+// A page chosen from the shell opens at its top, and the current page's own link returns to it.
+// The scroll waits until the new page shows: the browser keeps the place in the page being left,
+// where Back returns. The library moves the focus to the row last opened, which can be far down,
+// so the focus goes back to the link.
+function openAtTop(event: MouseEvent) {
+  if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return; // opens elsewhere
+  const link = (event.target as Element).closest<HTMLAnchorElement>('a[href^="#"]');
+  if (!link) return;
+  const focused = document.activeElement;
+  const toTop = () => {
+    const library = document.getElementById('studio-library');
+    if (library && parseRoute().route === 'recordings') showLibraryTop(library);
+    window.scrollTo({ top: 0, behavior: 'instant' });
+    if (document.activeElement !== focused) link.focus({ preventScroll: true });
+  };
+  if (link.hash === window.location.hash) toTop();
+  else window.addEventListener('hashchange', toTop, { once: true });
+}
+for (const { root } of [side, top, tabs]) root.addEventListener('click', openAtTop);
 
 let back: HeaderBack | null = null;
 let running = false;
