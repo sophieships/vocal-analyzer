@@ -23,7 +23,7 @@ const HARMONIC_DECAY: f64 = 0.85;
 const MIN_WINDOW_AUTOCORR: f64 = 0.15;
 /// Quiet frames dominated by energy near the pitch floor are rejected below this RMS.
 const RUMBLE_RMS: f64 = 0.005;
-/// Loudest-frame RMS at which the fixed gates were set, about -16 dBFS.
+/// Loudest-frame RMS at which scaling leaves both gates unchanged, about -16 dBFS.
 const GATE_REFERENCE_RMS: f64 = 0.158;
 
 /// Configuration for the probabilistic pitch tracker.

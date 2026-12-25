@@ -23,7 +23,7 @@ results with today's map. Unchanged methods in the initial map remain implicitly
 All saved `pitch.*` fields except range are version `"2"`, including effective
 bounds, voicing, percentiles and semitone spread. Version 1 used Praat
 autocorrelation. Version 2 uses the Rust probabilistic tracker with a 55 Hz
-high-pass, selective noise suppression for autocorrelation, 50 ms windows (extended at the lowest floors for two periods
+high-pass, silence and rumble gates that follow the loudest frame, selective noise suppression for autocorrelation, 50 ms windows (extended at the lowest floors for two periods
 and four samples), 10 ms hops and exact Viterbi decoding. The adaptive
 60–700 Hz pass still narrows to 0.75 × Q1 and 1.5 × Q3, clamped to that
 range. Fewer than four voiced frames use 75–600 Hz. Explicit bounds and

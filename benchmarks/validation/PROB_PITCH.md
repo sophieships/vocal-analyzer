@@ -111,14 +111,20 @@ This can also exclude very quiet low tones. Clean ARCTIC false voicing
 was then 6.47% offline and 5.53% saved, down from 5.55% saved
 with the high-pass alone. Both rates remained above Praat.
 
-That gate and the 0.0001 RMS silence gate were set on recordings whose
-loudest 50 ms frame was near 0.158 RMS (−16 dBFS). The offline and saved
-trackers now scale both gates with the loudest frame of the recording, so
-input gain does not change which frames are voiced. A recording that never
+The offline and saved trackers now scale that gate and the 0.0001 RMS silence
+gate with the loudest 50 ms frame of the recording, so input gain does not
+change which frames are voiced. Scaling changes nothing for a recording whose
+loudest frame is 0.158 RMS (−16 dBFS). A recording that never
 rises above 0.0001 RMS keeps the fixed gates and stays unvoiced. The live
 smoother cannot know the loudest frame in advance and keeps the fixed gates,
 so its decisions still depend on input gain and can differ from the offline
 ones in quiet passages.
+
+Following the loudest frame has two known costs. A loud event that fills a
+frame, such as a door slam, raises both gates and can leave a much quieter low
+voice in the same recording unvoiced. A quiet take with mains hum is now read
+like the same take at normal level, so hum near the pitch floor can count as
+voice in its pauses.
 
 All offline and saved results on this page were measured with fixed gates.
 They have not been measured again since the gates began to follow the

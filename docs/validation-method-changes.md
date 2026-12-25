@@ -27,6 +27,15 @@ steady when both recordings have at least 32.31 seconds of usable voiced speech
 and compatible recording setups and methods. This changes the interpretation of
 saved measurements. The stored estimates use the same method versions.
 
+## Offline pitch level gates
+
+The offline pitch tracker scales its silence and rumble gates with the
+loudest frame of the recording. Before, both were fixed, so a quieter copy
+of a take could lose voiced frames. Four public clips kept every voiced
+frame and pitch value at their original level. The PVQD and ARCTIC
+comparisons have not been run with this change, and the `pitch.*` method
+versions are unchanged until they are.
+
 ## Saved audio resampling
 
 The clean-room Rust resampler downsamples saved audio above 16 kHz.
