@@ -499,3 +499,58 @@ test('legacy reports are summarized before the next full report is fetched', asy
     'summarize c',
   ]);
 });
+
+test('a summary that fails validation is rebuilt from its session and hides no other recording', async () => {
+  const { store } = await setup();
+  const damages = {
+    empty: () => ({}),
+    metric: (row: object) => ({ ...row, analysis: { pitch: 'high' } }),
+    name: (row: { summary: object }) => ({ ...row, summary: { ...row.summary, filename: 7 } }),
+  };
+  for (const id of ['good', ...Object.keys(damages)]) await saved(store, id);
+  const listed = await store.listSessionSummaries();
+  assert.equal(listed.length, 4);
+  const stored = (id: string) => store.read<{ summary: object }>('session_summaries', id);
+  const session = await store.read('sessions', 'name');
+  for (const [id, damage] of Object.entries(damages)) {
+    const row = damage((await stored(id))!);
+    await transaction(store.database, ['session_summaries'], 'readwrite', async (tx) =>
+      request(tx.objectStore('session_summaries').put(row, id))
+    );
+  }
+  assert.deepEqual(await store.listSessionSummaries(), listed);
+  for (const row of listed) assert.deepEqual(await stored(row.summary.id), row);
+  assert.deepEqual(await store.read('sessions', 'name'), session);
+  store.close();
+});
+
+test('a session and summary from an older version, which have fewer fields, read as saved', async () => {
+  const { store } = await setup();
+  await saved(store, 'old');
+  const [listed] = await store.listSessionSummaries();
+  await transaction(store.database, ['sessions', 'session_summaries'], 'readwrite', async (tx) => {
+    // The report inline, with no practice record, analysis time or edited transcript.
+    await request(
+      tx
+        .objectStore('sessions')
+        .put(
+          {
+            session: { ...headlinedSession('old', '2026-09-22T00:00:00Z', 190), result: report },
+            audioId: null,
+            audioType: null,
+            models: [],
+          },
+          'old'
+        )
+    );
+    const { record_id: _record, ...summary } = listed.summary;
+    const { reading: _reading, ...row } = listed;
+    await request(tx.objectStore('session_summaries').put({ ...row, summary }, 'old'));
+  });
+  assert.deepEqual(
+    (await store.listSessionSummaries()).map((row) => [row.summary.id, row.summary.record_id]),
+    [['old', null]]
+  );
+  assert.deepEqual((await store.getSession('old')).result, report);
+  store.close();
+});

@@ -1,11 +1,11 @@
 import { isBlob } from '../application/analysis-report-payload';
-import { ApplicationError, validate } from '../application/contracts';
+import { ApplicationError } from '../application/contracts';
 import { request, transaction } from './database';
 import { decodeSession } from './session-reports';
 import { isCurrentSummary, readableSummaryOf, unreadableSummaryOf } from './types';
 import type { SessionRow, StoredSessionSummary } from './types';
 
-/** Newest first. Only open reports whose summary is missing or uses obsolete headline keys. */
+/** Newest first. Only open reports whose summary is missing, unreadable or uses obsolete headline keys. */
 export async function listSummaries(database: IDBDatabase): Promise<StoredSessionSummary[]> {
   const rows: StoredSessionSummary[] = [];
   const repairs = new Map<string, StoredSessionSummary>();
@@ -43,8 +43,6 @@ export async function listSummaries(database: IDBDatabase): Promise<StoredSessio
     }
   }
   for (const summary of repairs.values()) rows.push(summary);
-  validate('SessionList', { items: rows.map((row) => row.summary), next_cursor: null });
-  for (const row of rows) if (row.analysis) validate('AnalysisReport', { analysis: row.analysis });
   // A failed repair (e.g. storage quota) must not prevent listing. The next list retries it.
   if (repairs.size) await repairSummaries(database, repairs).catch(() => undefined);
   return rows.sort(

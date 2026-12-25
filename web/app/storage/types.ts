@@ -87,13 +87,16 @@ export function summaryOf(
     headlineKeys: [...session_headline_keys],
   };
 }
+function validateSummary(stored: StoredSessionSummary): void {
+  validate('SessionList', { items: [stored.summary], next_cursor: null });
+  if (stored.analysis) validate('AnalysisReport', { analysis: stored.analysis });
+}
 /** The summary of a stored session row, or null when the row is too malformed to summarize. */
 export function readableSummaryOf(row: unknown): StoredSessionSummary | null {
   try {
     const { session, recordId } = row as StoredSession;
     const stored = summaryOf(session, recordId);
-    validate('SessionList', { items: [stored.summary], next_cursor: null });
-    if (stored.analysis) validate('AnalysisReport', { analysis: stored.analysis });
+    validateSummary(stored);
     return stored;
   } catch {
     return null;
@@ -118,7 +121,13 @@ export function unreadableSummaryOf(id: string, row: unknown): StoredSessionSumm
     headlineKeys: [...session_headline_keys],
   };
 }
+/** Whether a stored summary can be listed as it is; any other is rebuilt from its session. */
 export function isCurrentSummary(stored: StoredSessionSummary): boolean {
+  try {
+    validateSummary(stored);
+  } catch {
+    return false;
+  }
   return (
     'record_id' in stored.summary &&
     Array.isArray(stored.headlineKeys) &&
