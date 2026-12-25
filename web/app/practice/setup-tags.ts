@@ -7,8 +7,9 @@ import { listSavedSessions } from '../studio/library-data';
 const ROUND_MS = 3000;
 // Equal requests share one answer, so an answer can be older than the question. The first round can
 // have an older list of the running analyses, and the second an older list of the saved ones; the third
-// asks after both came.
-const ABSENT_ROUNDS = 3;
+// asks after both came. A round with a failed request says nothing about an analysis, so those are
+// counted apart, and as many in a row end the wait.
+const MAX_ROUNDS = 3;
 
 export interface SetupTagHost {
   /** The analyses whose tag Practice needs now. */
@@ -21,17 +22,17 @@ export function setupTags(host: SetupTagHost) {
   const tags = new Map<string, string | null>();
   let turn = 0;
 
-  async function running(): Promise<Set<string>> {
+  async function running(): Promise<Set<string> | null> {
     try {
       const { items } = await application.listActiveJobs();
       return new Set(items.map(({ id }) => id));
     } catch (error) {
       console.warn('The running analyses did not load for Pin.', error);
-      return new Set();
+      return null;
     }
   }
 
-  async function saved(): Promise<Set<string>> {
+  async function saved(): Promise<Set<string> | null> {
     try {
       const { items } = await listSavedSessions();
       // An analysis that could not be read is listed without its audio details, and is read again later.
@@ -44,7 +45,7 @@ export function setupTags(host: SetupTagHost) {
         "The saved takes' microphones did not load, so Pin treats them as unknown.",
         error
       );
-      return new Set();
+      return null;
     }
   }
 
@@ -56,19 +57,21 @@ export function setupTags(host: SetupTagHost) {
   async function read(): Promise<void> {
     const mine = ++turn;
     const absent = new Map<string, number>();
+    let failed = 0;
     const waiting = () =>
-      mine === turn
-        ? host.wanted().filter((id) => !tags.has(id) && (absent.get(id) ?? 0) < ABSENT_ROUNDS)
+      mine === turn && failed < MAX_ROUNDS
+        ? host.wanted().filter((id) => !tags.has(id) && (absent.get(id) ?? 0) < MAX_ROUNDS)
         : [];
     while (waiting().length) {
       const jobs = await running();
-      for (const id of jobs) absent.delete(id);
-      const ended = waiting().filter((id) => !jobs.has(id));
-      if (ended.length) {
-        const listed = await saved();
+      for (const id of jobs ?? []) absent.delete(id);
+      const ended = waiting().filter((id) => !jobs?.has(id));
+      const listed = ended.length ? await saved() : new Set<string>();
+      if (jobs && listed) {
+        failed = 0;
         for (const id of ended)
-          absent.set(id, listed.has(id) ? ABSENT_ROUNDS : (absent.get(id) ?? 0) + 1);
-      }
+          absent.set(id, listed.has(id) ? MAX_ROUNDS : (absent.get(id) ?? 0) + 1);
+      } else failed += 1;
       if (waiting().length) await new Promise((resolve) => setTimeout(resolve, ROUND_MS));
     }
   }

@@ -283,6 +283,50 @@ test('Pin keeps waiting when a request fails now and then during a long analysis
   assert.equal(await pinned(), '1200');
 });
 
+for (const name of ['listActiveJobs', 'listSessions'])
+  test(`a failure of ${name} does not count as an answer that the analysis is gone`, async (t) => {
+    const { c, leave, reopen, sessions, later, pinned } = await practice(t);
+    const { [name]: ask } = c.M.application;
+    await leave();
+    await reopen(take('newer', 1200, 2));
+    await later();
+    c.M.application[name] = () => Promise.reject(new Error('network'));
+    await later();
+    c.M.application[name] = ask;
+    sessions['job-newer'] = 'desk';
+    await later();
+    assert.equal(await pinned(), '1200');
+  });
+
+test('Pin stops asking after requests failed in three rounds in a row', async (t) => {
+  const { c, requests, leave, reopen, running, later } = await practice(t);
+  await leave();
+  running.add('job-newer');
+  await reopen(take('newer', 1200, 2));
+  const before = requests();
+  const { listActiveJobs } = c.M.application;
+  c.M.application.listActiveJobs = async () => {
+    await listActiveJobs();
+    throw new Error('network');
+  };
+  for (let round = 0; round < 5; round += 1) await later();
+  assert.equal(requests() - before, 3);
+});
+
+test('Pin waits again for an analysis that failed and that another device runs again', async (t) => {
+  const { leave, reopen, running, sessions, later, pinned } = await practice(t);
+  await leave();
+  await reopen(take('newer', 1200, 2));
+  await later();
+  running.add('job-newer');
+  await later();
+  running.delete('job-newer');
+  await later();
+  sessions['job-newer'] = 'desk';
+  await later();
+  assert.equal(await pinned(), '1200');
+});
+
 test('Pin stops asking for an analysis that is neither running nor saved, or that cannot be read', async (t) => {
   const { leave, reopen, sessions, later } = await practice(t);
   await leave();
