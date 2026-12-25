@@ -1,7 +1,6 @@
 // Where the next take's pitch target stops moving, and which measured anchors are offered.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type { TakeTarget } from '../../web/app/application/generated';
 import {
   nextAnchor,
   offeredAnchor,
@@ -90,12 +89,12 @@ test('the first anchor is saved to the tenth and dropped once any part of the go
     goal_fingerprint: 'goal',
     goal_low_hz: 165,
     goal_high_hz: 255,
-    goal_direction: 'higher',
-  } as TakeTarget;
+    goal_direction: 'up',
+  };
   const saved = JSON.stringify(stepContext(173.44, target));
   assert.equal(savedInitial(saved, target), 173.4);
   assert.equal(savedInitial(saved, { ...target, goal_low_hz: 170 }), null);
   assert.equal(savedInitial(saved, { ...target, goal_high_hz: 260 }), null);
-  assert.equal(savedInitial(saved, { ...target, goal_direction: 'lower' }), null);
+  assert.equal(savedInitial(saved, { ...target, goal_direction: 'down' }), null);
   assert.equal(savedInitial(saved, { ...target, goal_fingerprint: 'other' }), null);
 });

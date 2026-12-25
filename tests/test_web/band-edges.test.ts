@@ -43,7 +43,7 @@ test('at the edge, the pill says inside from inside the band and near from outsi
   assert.deepEqual(read(201), ['near', 'over']);
 });
 
-test("an exercise's wide tolerance moves the drawn near boundary as far as the status it draws", () => {
+test('a wide tolerance moves the drawn near boundary as far as the status it draws', () => {
   // One semitone reaches 150 - 150 / 1.059463 = 8.4 Hz down and 200 * 1.059463 - 200 = 11.9 Hz up;
   // twice a 12 Hz tolerance is 24 Hz, so the near zone runs from 126 to 224 Hz.
   const read = (value: number) =>
