@@ -4,13 +4,18 @@ import type { PracticeRecordCreate2 } from './generated';
 
 type TakeContext = Contracts['TakeContext'];
 
+/**
+ * The record of a take whose take log holds `audioSeconds` of audio. The length in `values` was
+ * timed with the device clock, so a clock set back during the take can make it negative, which
+ * storage refuses; the logged audio's length then replaces it.
+ */
 export function practiceRecord(
   context: TakeContext,
-  duration: number,
+  audioSeconds: number,
   values: Partial<PracticeRecordCreate2> = {}
 ): Contracts['PracticeRecordCreate'] {
+  const timed = values.duration_seconds;
   return {
-    duration_seconds: duration,
     percent_in_target: null,
     median_pitch_hz: null,
     median_dispersion_hz: null,
@@ -20,6 +25,7 @@ export function practiceRecord(
     scored_seconds: null,
     segment_scores: null,
     ...values,
+    duration_seconds: timed !== undefined && timed >= 0 ? timed : audioSeconds,
     ...contextFields(context),
   } as Contracts['PracticeRecordCreate'];
 }
