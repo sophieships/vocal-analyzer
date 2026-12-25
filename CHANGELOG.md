@@ -5,6 +5,9 @@
 - The user guide is rewritten at about a fifth of its length, in 18 pages instead of 27.
   **All measurements** shows 11 measurements, and Settings has half the text. Every other
   metric is still saved and appears in the CLI, HTML and Markdown reports.
+- **Voice quality, estimated** gives the typical error of its severity rating, about 14 points.
+  It gave the average over four ratings, about 11. Its help text also says that longer pauses
+  raise it, and the text for CPPS and HNR says what else moves them: pauses and pitch.
 
 ## v0.4.0
 

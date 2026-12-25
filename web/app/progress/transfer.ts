@@ -60,7 +60,7 @@ export function transferNotes(records: PracticeRecord[]) {
     }
   }
   const notes = [];
-  if (retention.length) notes.push(summarize('Next-day Blind retention', retention));
+  if (retention.length) notes.push(summarize('Blind retention on later days', retention));
   if (carryover.length) notes.push(summarize('Blind carryover in spontaneous speech', carryover));
   return notes;
 }

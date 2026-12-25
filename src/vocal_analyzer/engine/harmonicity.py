@@ -14,7 +14,7 @@ def extract_hnr(
 ) -> HarmonicityResult:
     """Extract mean harmonics-to-noise ratio.
 
-    HNR measures voice quality — higher values indicate a clearer,
-    more harmonic voice with less noise/breathiness.
+    Higher values mean more periodic voicing with less noise or breathiness.
+    A higher pitch usually raises it.
     """
     return HarmonicityResult(mean_hnr_db=core.hnr_db(*pcm(sound), min_pitch=min_pitch))
