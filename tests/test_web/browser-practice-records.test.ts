@@ -208,7 +208,8 @@ test('practice writes reject nested nonfinite values without changing stored row
 });
 
 for (const { name, fields } of malformedPracticeDetails)
-  test(`practice import rejects ${name} before writes`, async () => {
+  test(`practice import never writes ${name}`, async (t) => {
+    t.mock.method(console, 'warn', () => {});
     const source = await setup();
     const target = await setup();
     await target.store.createPracticeRecord(validate('PracticeRecord', practiceRecord('kept')));
@@ -225,7 +226,13 @@ for (const { name, fields } of malformedPracticeDetails)
           typeof value === 'number' && !Number.isFinite(value) ? 'NONFINITE' : value
         ).replaceAll('"NONFINITE"', '1e999')
     );
-    await assert.rejects(restoreArchive(target.store, archive), ApplicationError);
+    // A number JSON cannot hold means the file itself is bad; any other damage costs only this record.
+    if (name.includes('nonfinite'))
+      await assert.rejects(restoreArchive(target.store, archive), { code: 'ARCHIVE_INVALID' });
+    else {
+      const { added, skipped } = await restoreArchive(target.store, archive);
+      assert.deepEqual([added.practice_records, skipped.practice_records], [0, 1]);
+    }
     const [kept] = await target.store.listPracticeRecords();
     assert.equal(kept.id, 'kept');
     assert.equal(kept.duration_seconds, 5);
