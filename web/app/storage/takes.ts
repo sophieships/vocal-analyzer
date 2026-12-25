@@ -12,8 +12,8 @@ const FLUSH_INTERVAL_MS = 500;
 const MAX_PENDING_SECONDS = 10;
 type TakeStore = (typeof TAKE_STORES)[number];
 /**
- * The logs this page writes or saves, by lock name, where the browser has no Web Locks. Its own
- * recovery then leaves them alone; another tab cannot see them.
+ * The logs this page writes or saves, by lock name, where the browser has no Web Locks. This page's
+ * recovery then leaves them alone. Another tab does not know they are held and still lists them.
  */
 const heldInPage = new Set<string>();
 function holdInPage(name: string): () => Promise<void> {
