@@ -108,8 +108,21 @@ floor. On clean ARCTIC the extra false positives had a median near
 false voicing from 4.94% to 6.81%. The tracker now rejects frames below
 0.005 RMS when over half the spectral power is in bins below about 80 Hz.
 This can also exclude very quiet low tones. Clean ARCTIC false voicing
-is now 6.47% offline and 5.53% saved, down from 5.55% saved
-with the high-pass alone. Both rates remain above Praat.
+was then 6.47% offline and 5.53% saved, down from 5.55% saved
+with the high-pass alone. Both rates remained above Praat.
+
+That gate and the 0.0001 RMS silence gate were set on recordings whose
+loudest 50 ms frame was near 0.158 RMS (−16 dBFS). The offline and saved
+trackers now scale both gates with the loudest frame of the recording, so
+input gain does not change which frames are voiced. A recording that never
+rises above 0.0001 RMS keeps the fixed gates and stays unvoiced. The live
+smoother cannot know the loudest frame in advance and keeps the fixed gates,
+so its decisions still depend on input gain and can differ from the offline
+ones in quiet passages.
+
+All offline and saved results on this page were measured with fixed gates.
+They have not been measured again since the gates began to follow the
+loudest frame.
 
 ## Scoring and samples
 

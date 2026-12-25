@@ -21,6 +21,10 @@ const SEMITONE_STEP: f64 = 1.0 / BINS_PER_SEMITONE;
 const MAX_HARMONICS: usize = 8;
 const HARMONIC_DECAY: f64 = 0.85;
 const MIN_WINDOW_AUTOCORR: f64 = 0.15;
+/// Quiet frames dominated by energy near the pitch floor are rejected below this RMS.
+const RUMBLE_RMS: f64 = 0.005;
+/// Loudest-frame RMS at which the fixed gates were set, about -16 dBFS.
+const GATE_REFERENCE_RMS: f64 = 0.158;
 
 /// Configuration for the probabilistic pitch tracker.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -115,6 +119,16 @@ pub fn validate_config(
     Ok(())
 }
 
+/// Mean of one analysis frame and its RMS about that mean, the level both gates compare.
+fn frame_level(frame: &[f64]) -> (f64, f64) {
+    let dc = mean(frame);
+    let sum_sq = frame.iter().fold(0.0, |sum, &sample| {
+        let c = sample - dc;
+        sum + c * c
+    });
+    (dc, (sum_sq / (frame.len() as f64)).sqrt())
+}
+
 #[derive(Debug, Clone)]
 struct PitchBin {
     hz: f64,
@@ -133,6 +147,7 @@ struct Observation {
 pub(crate) struct PitchGrid {
     sample_rate_hz: u32,
     config: ProbPitchConfig,
+    rumble_rms: f64,
     win_len: usize,
     hop_len: usize,
     fft_size: usize,
@@ -213,6 +228,7 @@ impl PitchGrid {
         Ok(Self {
             sample_rate_hz,
             config,
+            rumble_rms: RUMBLE_RMS,
             win_len,
             hop_len,
             fft_size,
@@ -236,25 +252,35 @@ impl PitchGrid {
         self.hop_len
     }
 
+    /// Set the level gates relative to the loudest frame, so recording gain cannot change
+    /// which frames are voiced. The loudest frame, unlike the sample peak, is measured as the
+    /// gates are, and one click barely moves it. A recording that never rises above the silence
+    /// gate keeps the fixed gates, so silence stays unvoiced.
+    fn scale_gates_to<'a>(&mut self, frames: impl Iterator<Item = &'a [f64]>) {
+        let loudest = frames.map(|f| frame_level(f).1).fold(0.0, f64::max);
+        if loudest > self.config.min_rms {
+            let scale = loudest / GATE_REFERENCE_RMS;
+            self.config.min_rms *= scale;
+            self.rumble_rms *= scale;
+        }
+    }
+
     /// Compute window-corrected NACF, spectral magnitudes, and total spectral power for one frame.
     /// Returns `None` for silent/degenerate frames.
     fn frame_nacf_and_mag(&self, frame: &[f64]) -> Result<Option<Observation>, InvalidArgument> {
         if frame.len() != self.win_len {
             return Err(InvalidArgument("pitch frame length differs from window"));
         }
-        let dc = mean(frame);
-        let mut sum_sq = 0.0;
-        let mut windowed = Vec::with_capacity(self.win_len);
-        for (sample, &w) in frame.iter().zip(&self.window) {
-            let c = *sample - dc;
-            sum_sq += c * c;
-            windowed.push(c * w);
-        }
-        let rms = (sum_sq / (self.win_len as f64)).sqrt();
+        let (dc, rms) = frame_level(frame);
         if !rms.is_finite() || rms <= self.config.min_rms {
             return Ok(None);
         }
 
+        let windowed: Vec<f64> = frame
+            .iter()
+            .zip(&self.window)
+            .map(|(&sample, &w)| (sample - dc) * w)
+            .collect();
         let spectrum = fft::rfft(&windowed, self.fft_size)?;
         let n_spec = spectrum.len();
         let mut power = Vec::with_capacity(n_spec);
@@ -273,7 +299,8 @@ impl PitchGrid {
         let bins_per_hz = self.fft_size as f64 / f64::from(self.sample_rate_hz);
         // Removing rumble exposes quiet residue close to the default pitch floor.
         let low_bins = (80.0 * bins_per_hz) as usize;
-        if rms < 0.005 && power.iter().take(low_bins).map(|p| p.re).sum::<f64>() > 0.5 * total_power
+        if rms < self.rumble_rms
+            && power.iter().take(low_bins).map(|p| p.re).sum::<f64>() > 0.5 * total_power
         {
             return Ok(None);
         }
@@ -446,6 +473,9 @@ impl PitchGrid {
 
 /// Offline exact Viterbi pitch tracking over a full mono recording.
 ///
+/// `min_rms` applies to a recording whose loudest frame is near -16 dBFS RMS and scales with
+/// that frame. Streaming cannot know the loudest frame in advance and keeps fixed gates.
+///
 /// # Errors
 /// Rejects non-finite samples, invalid tracker settings and windows that
 /// cannot hold two pitch-floor periods plus four samples or fit the FFT.
@@ -457,7 +487,7 @@ pub fn track_pitch_viterbi(
     if !samples.iter().all(|s| s.is_finite()) {
         return Err(InvalidArgument("samples must be finite"));
     }
-    let grid = PitchGrid::new(sample_rate_hz, *config)?;
+    let mut grid = PitchGrid::new(sample_rate_hz, *config)?;
     if samples.len() < grid.win_len {
         return Ok(Vec::new());
     }
@@ -465,7 +495,9 @@ pub fn track_pitch_viterbi(
     for sample in &mut samples {
         *sample = hp.filter(*sample);
     }
-    let windows = || samples.windows(grid.win_len).step_by(grid.hop_len);
+    let (win_len, hop_len) = (grid.win_len, grid.hop_len);
+    let windows = || samples.windows(win_len).step_by(hop_len);
+    grid.scale_gates_to(windows());
     let n_frames = windows().len();
     let rate = f64::from(sample_rate_hz);
     let mut backpointers: Vec<Vec<u16>> = Vec::with_capacity(n_frames);
