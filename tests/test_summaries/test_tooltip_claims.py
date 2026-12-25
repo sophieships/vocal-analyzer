@@ -10,6 +10,10 @@ def test_the_brighter_direction_is_named_in_both_units() -> None:
     assert "Higher is brighter" not in tooltip
 
 
+def test_tract_length_makes_the_same_hedged_claim() -> None:
+    assert "Shorter usually sounds brighter." in TOOLTIPS["vtl_cm"]
+
+
 def test_the_shared_expressiveness_band_makes_no_claim_about_gender() -> None:
     # Studies disagree on whether pitch movement affects perceived gender, so the sheet
     # describes the band and not the voice.

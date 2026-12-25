@@ -117,10 +117,11 @@ class MetricRanges:
 # Male typical: ~90-155 Hz (avg ~120 Hz)
 # Female typical: ~165-255 Hz (avg ~210 Hz)
 # Both are adult speaking-pitch production ranges. The androgynous range is
-# this app's convention, with no listener test behind it: clinical sources
-# disagree, from 145-165 Hz (Davies & Goldberg 2006) to 150-185 Hz (Leyns et
-# al. 2021). It overlaps both production ranges. Profile target bands are
-# set separately in ``vocal-core``.
+# this app's convention, with no listener test behind it. Clinical sources
+# differ: 145-165 Hz is where men's and women's averages overlap (Davies &
+# Goldberg 2006), and 150-185 Hz has been called gender ambiguous (Leyns et
+# al. 2021). The band overlaps both production ranges. Profile target bands
+# are set separately in ``vocal-core``.
 PITCH_RANGES = MetricRanges(
     metric_name="Fundamental Frequency (F0)",
     unit="Hz",

@@ -49,7 +49,8 @@ TOOLTIPS: Final[dict[str, str]] = {
     ),
     "vtl_cm": (
         "The length in centimeters of an idealized tube with the same formant spacing. "
-        "It is the speed of sound divided by twice the dispersion. Shorter is brighter."
+        "It is the speed of sound divided by twice the dispersion. Shorter usually sounds "
+        "brighter."
     ),
     "hnr_db": (
         "Harmonics-to-noise ratio: how much of the voiced sound is regular vibration. "
