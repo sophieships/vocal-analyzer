@@ -22,7 +22,8 @@ test('a tract length edited in centimeters converts back to the exact dispersion
 });
 
 test('a series in centimeters keeps each missing frame in its place', () => {
-  assert.deepEqual(vtlCmValues([1250, null, 1000]), [14, null, 17.5]);
+  // 35000 / (2 * 1200) = 14.583, shown to two decimals.
+  assert.deepEqual(vtlCmValues([1250, null, 1200]), [14, null, 14.58]);
 });
 
 test('a resonance band swaps its edges in centimeters and keeps them in Hz', () => {
