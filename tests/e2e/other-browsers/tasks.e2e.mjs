@@ -1,6 +1,7 @@
 // The ten tasks a person most needs to finish, in every engine at desktop and phone sizes. The
 // analyzer is the fixture runtime's stand-in, which answers every recording with one stored
-// report; live pitch comes from the application's own WebAssembly core.
+// report, so a reading here shows that a recording was saved and presented, not that its numbers
+// are right. Live pitch comes from the application's own WebAssembly core.
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { expect, sidewaysScroll, speak, test } from './engines.mjs';
@@ -72,12 +73,11 @@ test.describe('first visit', () => {
 });
 
 test('2. practice with live pitch, stop, save and find the take in Recordings', async ({
-  browserName,
   context,
   page,
   uncaught,
 }) => {
-  await speak(context, browserName, 200);
+  await speak(context, 200);
   await openPractice(page);
   await start(page).click();
   await expect(stop(page)).toBeVisible();
@@ -92,7 +92,10 @@ test('2. practice with live pitch, stop, save and find the take in Recordings', 
   expect(uncaught).toEqual([]);
 });
 
-test('3. a blocked microphone gives steps that fit this browser', async ({ page, browserName }) => {
+test('3. a blocked microphone names this browser and offers to add a recording', async ({
+  page,
+  browserName,
+}) => {
   await page.addInitScript(() => {
     MediaDevices.prototype.getUserMedia = async () => {
       throw new DOMException('Permission denied', 'NotAllowedError');
@@ -108,13 +111,8 @@ test('3. a blocked microphone gives steps that fit this browser', async ({ page,
   expect(await sidewaysScroll(page)).toBe(0);
 });
 
-test('4. a reload during a take offers the take again', async ({
-  browserName,
-  context,
-  page,
-  uncaught,
-}) => {
-  await speak(context, browserName, 200);
+test('4. a reload during a take offers the take again', async ({ context, page, uncaught }) => {
+  await speak(context, 200);
   await openPractice(page);
   await start(page).click();
   await takeLogged(page);
@@ -128,6 +126,9 @@ test('4. a reload during a take offers the take again', async ({
   expect(download.suggestedFilename()).toBe('unsaved-take.wav');
   const wav = readFileSync(await download.path());
   expect(wav.subarray(0, 4).toString()).toBe('RIFF');
+  // At least a second of sound at 8 kHz or more, and not silence.
+  expect(wav.length).toBeGreaterThan(16_000);
+  expect(wav.subarray(44).some((byte) => byte !== 0)).toBe(true);
   await offer.getByRole('button', { name: 'Save and analyze' }).click();
   await expect(page.getByText('The take was saved')).toBeVisible();
   expect(uncaught).toEqual([]);
@@ -149,23 +150,27 @@ for (const [kind, file] of [
     expect(await sidewaysScroll(page)).toBe(0);
     expect(uncaught).toEqual([]);
   });
-}
 
-test('6. play a saved recording', async ({ page, uncaught }) => {
-  await page.goto(server.url);
-  await upload(page, SPEECH_WAV);
-  await expect(
-    page.locator('#studio-top .va-band-scale[data-metric="pitch"] .bs-value')
-  ).toHaveText(/^\d+ Hz$/);
-  await expectPlayback(page);
-  expect(uncaught).toEqual([]);
-});
+  test(`6. play a saved recording (${kind})`, async ({ page, uncaught }) => {
+    await page.goto(server.url);
+    await upload(page, file);
+    await expect(
+      page.locator('#studio-top .va-band-scale[data-metric="pitch"] .bs-value')
+    ).toHaveText(/^\d+ Hz$/);
+    await expectPlayback(page);
+    expect(uncaught).toEqual([]);
+  });
+}
 
 test('7. compare two recordings', async ({ page, uncaught }) => {
   await restoreBackup(page, server.url, reportBackup(DAYS));
   await go(page, '#recordings/take-2/vs/take-3');
-  await expect(page.locator('#studio-compare h1')).toHaveText(/^Compare Sep \d+/);
-  await expect(page.locator('#studio-compare .va-compare__row[data-metric="pitch"]')).toBeVisible();
+  await expect(page.locator('#studio-compare h1')).toHaveText(
+    /^Compare Sep 10(?:, 2026)? and Sep 20(?:, 2026)?$/
+  );
+  await expect(page.locator('#studio-compare .va-compare__row[data-metric="pitch"]')).toContainText(
+    /\d+\s*Hz/
+  );
   expect(await sidewaysScroll(page)).toBe(0);
   expect(uncaught).toEqual([]);
 });
@@ -174,7 +179,7 @@ test('8. see progress over time', async ({ page, uncaught }) => {
   await restoreBackup(page, server.url, reportBackup(DAYS));
   await go(page, '#progress');
   await expect(page).toHaveTitle('Progress | Vocal Analyzer');
-  await expect(page.locator('#progress-view svg').filter({ visible: true }).first()).toBeVisible();
+  await expect(page.locator('#progress-view .va-trend-chart').first()).toBeVisible();
   await expect(page.locator('#progress-view')).toContainText('Hz');
   expect(await sidewaysScroll(page)).toBe(0);
   expect(uncaught).toEqual([]);
@@ -217,19 +222,14 @@ test('9. export a backup and restore it in a new profile', async ({
   expect(uncaught).toEqual([]);
 });
 
-test('10. open the app and practice with no connection', async ({
-  browserName,
-  context,
-  page,
-  uncaught,
-}) => {
-  await speak(context, browserName, 200);
+test('10. open the app and practice with no connection', async ({ context, page, uncaught }) => {
+  await speak(context, 200);
   const own = await site({ dir: process.env.E2E_RELEASE_DIR });
   try {
     await openInstalledApplication(page, own.url);
     await chooseFeminineReference(page);
   } finally {
-    // A stopped server is offline for the service worker too; setOffline is not in every engine.
+    // `setOffline` does not reach Chromium's service worker; a stopped server does.
     await own.close();
   }
   await page.reload();

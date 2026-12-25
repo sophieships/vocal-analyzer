@@ -1,16 +1,15 @@
 // What lets one test run in Chromium, Firefox and WebKit: a profile whose origin private file
 // system works, and a microphone that needs no device.
 import { expect as baseExpect, test as base } from '@playwright/test';
-import { fakeMicrophone, playTone } from '../browsers.mjs';
+import { fakeMicrophone } from '../browsers.mjs';
 import { skipFirstRun } from '../fixtures.mjs';
 
 export const expect = baseExpect.configure({ timeout: 15_000 });
 
-// Playwright's WebKit refuses every microphone request, so this stands in for the device: a sawtooth
-// at `hz` that goes only into the captured stream. WebKit runs an audio context only after a press,
-// so a stream that Practice opens for its idle level starts at the first one. (`playTone` resumes
-// at once, which WebKit rejects, and the rejection puts the application's error notice up.)
-export function steadyVoice(hz) {
+// The microphone in every engine: a sawtooth at `hz` that goes only into the captured stream, because
+// Playwright's WebKit refuses every microphone request. WebKit runs an audio context only after a
+// press, so a stream that Practice opens for its idle level starts at the first one.
+function steadyVoice(hz) {
   // On the prototype: WebKit can collect the `navigator.mediaDevices` object and hand out a new one,
   // and a function set on the object itself is then gone.
   MediaDevices.prototype.getUserMedia = async () => {
@@ -34,8 +33,7 @@ export function steadyVoice(hz) {
 }
 
 // Makes the microphone of every page `context` opens a voice at `hz`. Call it before they load.
-export const speak = (context, browserName, hz) =>
-  browserName === 'webkit' ? context.addInitScript(steadyVoice, hz) : playTone(context, [[hz, 1]]);
+export const speak = (context, hz) => context.addInitScript(steadyVoice, hz);
 
 // Every media element plays muted, because WebKit has no launch option that mutes it, and is
 // listed in `window.playedMedia` when it starts.

@@ -15,7 +15,7 @@ export default defineConfig({
   forbidOnly: Boolean(process.env.CI),
   reporter: 'list',
   timeout: 45_000,
-  use: { contextOptions: { reducedMotion: 'reduce' } },
+  use: { contextOptions: { reducedMotion: 'reduce' }, timezoneId: 'UTC' },
   projects: [
     { name: 'chromium-desktop', use: { ...devices['Desktop Chrome'] } },
     { name: 'chromium-phone', use: { ...pixel, browserName: 'chromium' } },

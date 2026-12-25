@@ -13,14 +13,15 @@ Firefox needs a sound server (PulseAudio on Linux, with a sink that discards the
 one its audio clock stands still and no take starts.
 
 - `tasks.e2e.mjs`: first run, a live take saved, a blocked microphone, a take recovered after a
-  reload, adding a WAV and an MP3, playback, Compare, Progress, backup and restore, and practice
+  reload, adding and playing a WAV and an MP3, Compare, Progress, backup and restore, and practice
   with no connection.
-- `defects.e2e.mjs`: what is wrong today. Each test states the right behavior and is marked as
-  failing, so it reports a failure once the defect is fixed and the mark must go.
+- `defects.e2e.mjs`: what is wrong today. Each test states the right behavior and, in the engines
+  that get it wrong, is marked as failing, so it reports a failure once the defect is fixed and the
+  mark must go.
 - `engines.mjs`: what lets the same test run in WebKit. The application keeps recordings in the
   origin private file system. WebKit refuses it in the ephemeral context Playwright makes by default
   and allows it in a persistent one, so each WebKit test gets a new persistent profile. WebKit has no
-  fake microphone, so a synthetic voice replaces `getUserMedia`.
+  fake microphone, so in every engine a synthetic voice replaces `getUserMedia`.
 
 ## What an emulated iPhone cannot show
 
@@ -32,6 +33,6 @@ one its audio clock stands still and no take starts.
 - Safari's bars and the on-screen keyboard, which change the visible height, and its zoom on a text
   field smaller than 16 px;
 - the file picker, the share sheet, saving a download to Files, or a Home Screen app's own storage;
-- Safari deleting a site's data after seven days without a visit;
+- Safari deleting a site's data after seven days of browser use without a visit;
 - Apple's audio decoders: WebKit on Linux decodes through GStreamer;
 - the speed and heat of a phone.

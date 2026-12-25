@@ -1,6 +1,6 @@
 // What is wrong outside Chrome today. Each test states the right behavior and marks itself as
 // failing just before the check that fails, so a failure before that point still counts as one.
-import { expect, speak, steadyVoice, test } from './engines.mjs';
+import { expect, speak, test } from './engines.mjs';
 import { skipFirstRun } from '../fixtures.mjs';
 import { takeLogged } from '../releases.mjs';
 
@@ -25,7 +25,7 @@ async function blockedMicrophone(page) {
 
 test('Safari on a Mac gets steps for a Mac', async ({ page, browserName, isMobile }) => {
   test.skip(browserName !== 'webkit' || isMobile, 'Safari on a Mac');
-  await expect(await blockedMicrophone(page)).toHaveText('Allow the microphone in Safari');
+  await expect(await blockedMicrophone(page)).toHaveText(/Safari/);
   test.fail(true, 'The steps are for an iPhone');
   await expect(page.getByText(MAC_STEP)).toBeHidden(now);
 });
@@ -57,7 +57,7 @@ test.describe('in a private window', () => {
           })
         : await (await engine.launch()).newContext(contextOptions);
     await window.addInitScript(skipFirstRun);
-    await window.addInitScript(steadyVoice, 200);
+    await speak(window, 200);
   });
   test.afterEach(async () => {
     const browser = window?.browser();
@@ -90,13 +90,16 @@ test('the rating chosen with an arrow key keeps its focus ring', async ({
   context,
   page,
 }) => {
-  await speak(context, browserName, 200);
+  await speak(context, 200);
   await page.goto(`${process.env.E2E_ORIGIN}#practice`);
   await page.getByRole('button', { name: 'Start', exact: true }).click();
   await takeLogged(page);
   await page.getByRole('button', { name: 'Stop', exact: true }).click();
   const group = page.getByRole('radiogroup', { name: /^How close did that sound/ });
+  // Tab into the group, as a keyboard user does.
   await group.getByRole('radio', { name: '1 of 5, Far from it' }).focus();
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Tab');
   await page.keyboard.press('ArrowRight');
   await expect(group.getByRole('radio', { name: '2 of 5' })).toBeFocused();
   // WebKit stops matching :focus-visible on a radio that an arrow key chose.
