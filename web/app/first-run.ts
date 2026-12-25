@@ -6,7 +6,7 @@
 // saves tracking only and opens Practice.
 import { application } from './application/bootstrap';
 import { SAMPLE_ROUTE } from './adapters/sample-recording';
-import type { Contracts } from './application/contracts';
+import { effectiveBand } from './application/targets';
 import { brandMark } from './components/brand-mark';
 import { button } from './components/button';
 import { saveStatus } from './components/save-status';
@@ -16,9 +16,11 @@ import {
   chooseStep,
   privacyStep,
   startStep,
+  type SetupProfile,
   type Step,
   type StepContext,
 } from './first-run-steps';
+import { prefs, type Preferences } from './prefs';
 import { saveChange, saveGoalProfile } from './settings-save';
 import { setControlLocked } from './shared/control-lock';
 import { el } from './shared/dom-helpers';
@@ -34,7 +36,7 @@ const STEPS: Array<(ctx: StepContext) => Step> = [chooseStep, bandStep, privacyS
 const state = {
   step: 0,
   choice: '',
-  profiles: [] as Contracts['Profiles']['profiles'],
+  profiles: [] as SetupProfile[],
   /** Opened from Settings by someone who already has a profile: Skip then keeps it. */
   rerun: false,
   /** Where a skipped rerun returns to. */
@@ -184,24 +186,41 @@ function finish(route: string) {
   else window.location.hash = route;
 }
 
+/** `profile` with the pitch band it would have in effect: a saved custom band stays over any reference profile's. */
+function withPitchInEffect(
+  profile: SetupProfile,
+  overrides: Preferences['target_overrides']
+): SetupProfile {
+  const pitch = profile.target_bands.pitch;
+  if (!pitch) return profile;
+  const band = { ...pitch, ...effectiveBand(pitch, overrides?.pitch) };
+  const customPitch = band.low !== pitch.low || band.high !== pitch.high;
+  return { ...profile, customPitch, target_bands: { ...profile.target_bands, pitch: band } };
+}
+
 /** Opens first run at step 1. From Settings (`rerun`), the saved profile starts chosen. */
 export function openFirstRun(rerun = false): Promise<void> {
-  return Promise.all([application.getConfig(), application.getProfiles()]).then(
-    ([config, list]) => {
-      Object.assign(state, {
-        step: 0,
-        busy: false,
-        rerun,
-        returnTo: parseRoute().route,
-        profiles: list.profiles,
-        choice: rerun && config.goal_profile_chosen ? config.goal_profile : '',
-      });
-      status.clear();
-      document.documentElement.dataset.firstRun = '';
-      document.body.append(root);
-      render();
-    }
-  );
+  return Promise.all([
+    application.getConfig(),
+    application.getProfiles(),
+    // Only someone who already set up can have a custom band, so a new person never waits for this.
+    prefs.get() ?? (rerun ? prefs.load().catch(() => null) : null),
+  ]).then(([config, list, preferences]) => {
+    Object.assign(state, {
+      step: 0,
+      busy: false,
+      rerun,
+      returnTo: parseRoute().route,
+      profiles: list.profiles.map((profile) =>
+        withPitchInEffect(profile, preferences?.target_overrides)
+      ),
+      choice: rerun && config.goal_profile_chosen ? config.goal_profile : '',
+    });
+    status.clear();
+    document.documentElement.dataset.firstRun = '';
+    document.body.append(root);
+    render();
+  });
 }
 
 /** Opens first run when the app starts for someone with no goal profile chosen, except at the sample's link. */

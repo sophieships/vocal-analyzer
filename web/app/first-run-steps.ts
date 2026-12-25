@@ -13,10 +13,11 @@ import type { Range } from './components/status-pill';
 import { METRICS } from './settings-metrics';
 import { el } from './shared/dom-helpers';
 
-type Profile = Contracts['Profiles']['profiles'][number];
+/** A profile with the pitch band it would have in effect; `customPitch` when that is a saved custom band. */
+export type SetupProfile = Contracts['Profiles']['profiles'][number] & { customPitch?: boolean };
 
 export interface StepContext {
-  profiles: Profile[];
+  profiles: SetupProfile[];
   /** The chosen profile's key, or '' while nothing is chosen. */
   choice: string;
   choose(this: void, key: string): void;
@@ -39,15 +40,17 @@ const chosenProfile = (ctx: StepContext) =>
 const chosenBand = (ctx: StepContext): Range | null =>
   chosenProfile(ctx)?.target_bands.pitch ?? null;
 
-/** A profile as a radio option: its name, and its pitch band to start or that it has none. */
-function profileOption(profile: Profile) {
+/** A profile as a radio option: its name, and its pitch band to start, the custom one that stays, or that it has none. */
+function profileOption(profile: SetupProfile) {
   const pitch = profile.target_bands.pitch;
   return {
     value: profile.key,
     label: profile.display_name,
-    caption: pitch
-      ? `Pitch band ${pitch.low}–${pitch.high} Hz to start.`
-      : 'No bands, just your numbers over time.',
+    caption: !pitch
+      ? 'No bands, just your numbers over time.'
+      : profile.customPitch
+        ? `Your custom pitch band, ${pitch.low}–${pitch.high} Hz, stays.`
+        : `Pitch band ${pitch.low}–${pitch.high} Hz to start.`,
   };
 }
 
@@ -134,8 +137,8 @@ export function bandStep(ctx: StepContext): Step {
       el('p', {
         class: 'va-body',
         text:
-          'Every measurement sits on a scale with your band on it. Here are two recordings against the ' +
-          `pitch band of the ${chosenProfile(ctx)!.display_name.toLowerCase()} you chose.`,
+          'Pitch, resonance and expressiveness each sit on a scale with your band on it. Here are two ' +
+          'example recordings against your pitch band.',
       }),
       examples,
     ],

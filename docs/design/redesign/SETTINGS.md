@@ -80,7 +80,7 @@ Four steps that cover the page, with Skip setup on the first three and a step in
 
 It opens when the app starts with no goal profile chosen, except in a browser that skipped it before, at `#recordings/sample`, and for someone still on the old feminine default, whom a notice in Recordings asks instead.
 
-1. **Starting point.** The four profiles, each with its starting pitch band, and nothing chosen. Continue stays disabled until one is.
+1. **Starting point.** The four profiles, each with the pitch band it would put in effect (a saved custom band stays), and nothing chosen. Continue stays disabled until one is.
 2. **How the band reads.** Two example recordings against the chosen pitch band, or one without a band for tracking only.
 3. **Privacy.** Where audio goes for this build and host ([Voice and copy](DESIGN-VOICE.md#where-audio-goes)), with a link to the guide's privacy page. Continue saves the profile and marks it chosen; a failed save stays on this step with Retry.
 4. **Where to start.** Practice, Recordings with its file picker open, or the sample recording.

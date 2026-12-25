@@ -42,6 +42,8 @@ SCENARIOS = [
     "legacy_default",
     "skipped_in_this_browser",
     "rerun_from_settings",
+    "rerun_with_a_custom_band",
+    "preferences_unreadable",
 ]
 
 TRACKING_ONLY = {"goal_profile": "custom_tracking_only"}
@@ -122,8 +124,8 @@ def test_step_two_shows_two_recordings_against_the_chosen_band(runs: dict[str, A
     assert step["heading"] == "How your band reads"
     assert step["headingFocused"]
     assert step["lead"] == [
-        "Every measurement sits on a scale with your band on it. Here are two recordings "
-        "against the pitch band of the feminine reference you chose."
+        "Pitch, resonance and expressiveness each sit on a scale with your band on it. Here are "
+        "two example recordings against your pitch band."
     ]
     # Feminine 165-255 Hz: the midpoint 210 Hz fills the band, 150 Hz draws the distance line.
     assert [(e["value"], e["fills"], e["distanceLine"]) for e in step["examples"]] == [
@@ -142,7 +144,6 @@ def test_step_two_shows_two_recordings_against_the_chosen_band(runs: dict[str, A
 
 def test_step_two_follows_the_profile_chosen(runs: dict[str, Any]) -> None:
     step = runs["androgynous_step_2"]["end"]
-    assert "pitch band of the androgynous reference you chose." in step["lead"][0]
     assert [e["value"] for e in step["examples"]] == ["160 Hz", "130 Hz"]
 
 
@@ -316,3 +317,24 @@ def test_settings_reopens_first_run_with_the_saved_profile_chosen(runs: dict[str
     assert not end["open"]
     assert end["hash"] == "#settings"
     assert end["configUpdates"] == []
+
+
+def test_a_saved_custom_band_is_the_band_setup_shows(runs: dict[str, Any]) -> None:
+    # The custom 180-220 Hz band stays in effect whichever reference profile is chosen.
+    run = runs["rerun_with_a_custom_band"]
+    assert [radio["caption"] for radio in run["opened"]["radios"]] == [
+        "Your custom pitch band, 180\u2013220 Hz, stays.",
+        "Your custom pitch band, 180\u2013220 Hz, stays.",
+        "Your custom pitch band, 180\u2013220 Hz, stays.",
+        "No bands, just your numbers over time.",
+    ]
+    assert [example["value"] for example in run["step2"]["examples"]] == ["200 Hz", "165 Hz"]
+    assert "masculine reference" not in run["step2"]["lead"][0]
+
+
+def test_setup_opens_for_a_new_person_when_the_preferences_cannot_be_read(
+    runs: dict[str, Any],
+) -> None:
+    boot = runs["preferences_unreadable"]["boot"]
+    assert boot["heading"] == "Choose a starting point"
+    assert boot["radios"][0]["caption"] == "Pitch band 165\u2013255 Hz to start."

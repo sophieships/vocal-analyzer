@@ -139,6 +139,7 @@ function fakeServer(scenario) {
     },
     scenario.config || {}
   );
+  Object.assign(bodies.preferences, scenario.preferences || {});
   const server = { bodies, updates: [], uploadPresses: 0, failSaves: Boolean(scenario.failSaves) };
   server.fetch = async (input, init = {}) => {
     const url = typeof input === 'string' ? input : input.url;
@@ -152,6 +153,8 @@ function fakeServer(scenario) {
         Object.assign(bodies.config, { goal_profile_chosen: true, goal_profile_origin: null });
       return jsonResponse(bodies.config);
     }
+    if (key === 'preferences' && scenario.failPreferences)
+      return jsonResponse({ detail: 'the file could not be read' }, 500);
     if (key) return jsonResponse(bodies[key]);
     // The sample recording's stored files, which the app resolves against the page.
     const sample = url.match(/\/sample\/(reading\.json)$/);
@@ -268,6 +271,21 @@ const SCENARIOS = {
     },
     hash: 'settings',
     steps: [{ settingsRerun: true, snap: 'opened' }, { press: 'Skip setup' }],
+  },
+  preferences_unreadable: { failPreferences: true },
+  rerun_with_a_custom_band: {
+    config: {
+      goal_profile: 'feminine_reference',
+      goal_profile_chosen: true,
+      goal_profile_origin: null,
+    },
+    preferences: { target_overrides: { pitch: { low: 180, high: 220 } } },
+    hash: 'settings',
+    steps: [
+      { settingsRerun: true, snap: 'opened' },
+      { radio: 'Masculine reference' },
+      { press: 'Continue', snap: 'step2' },
+    ],
   },
 };
 
