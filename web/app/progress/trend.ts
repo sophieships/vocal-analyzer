@@ -97,7 +97,7 @@ export function trendSection(input: TrendInput) {
     : input.sessions
         .flatMap((s) => {
           const value = s.headlines?.[channel.key];
-          return value == null || !isFinite(value)
+          return value == null || !isFinite(value) || Number.isNaN(Date.parse(s.timestamp))
             ? []
             : [{ t: s.timestamp, v: value, method: s.method_versions?.[channel.key], id: s.id }];
         })

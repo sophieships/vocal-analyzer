@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import test, { type TestContext } from 'node:test';
-import { trendSection, type TrendInput } from '../../web/app/progress/trend';
+import { trendSection } from '../../web/app/progress/trend';
 import {
   clusterPractice,
   compareEligible,
@@ -58,12 +58,15 @@ test('the compare link opens the widest pair recorded on one setup', () => {
     record_id: null,
     audio_info: { sample_rate: 16000, setup_fingerprint: setup.repeat(32) },
   });
-  // Setup a spans days 0 to 20; setup b spans days 10 to 40, ten days wider.
+  // Setup a spans days 0 to 20; setup b spans days 10 to 40, the widest; setup c, seen last, spans
+  // days 22 to 37.
   const pair = compareEligible([
     session('b-late', 40, 'b'),
     session('a-late', 20, 'a'),
     session('b-early', 10, 'b'),
     session('a-early', 0, 'a'),
+    session('c-early', 22, 'c'),
+    session('c-late', 37, 'c'),
   ] as never);
   assert.deepEqual(pair, { aId: 'b-early', bId: 'b-late' });
 });
@@ -74,7 +77,7 @@ test('an unknown voiced time uses the short-recording threshold', () => {
   assert.match(note ?? '', /under about 6\.1% .*assumes short recordings\.$/);
 });
 
-test('an undated practice take is left off the All chart', (t: TestContext) => {
+test('undated practice takes and recordings are left off the All chart', (t: TestContext) => {
   const { JSDOM } = createRequire(new URL('../web_golden/package.json', import.meta.url))('jsdom');
   const previous = globalThis.document;
   globalThis.document = new JSDOM('<body></body>').window.document;
@@ -86,23 +89,25 @@ test('an undated practice take is left off the All chart', (t: TestContext) => {
     practiceSeries(clusterPractice([undated, dated]), 'f0').map((p) => p.v),
     [180]
   );
-  const result = trendSection({
-    sessions: [1, 20].map((day) => ({
-      id: String(day),
-      timestamp: new Date(Date.UTC(2026, 0, day, 20)).toISOString(),
-      headlines: { f0: 150 + day },
-      audio_info: { sample_rate: 16000, setup_fingerprint: 'a'.repeat(32) },
-    })),
-    field: 'f0',
-    practiceRecords: [undated, dated],
-    targets: {},
-    nearMargins: {},
-    resonanceUnit: 'hz',
-    similarity: null,
-    range: 'all',
-    now: Date.UTC(2026, 0, 21),
-    onField() {},
-    onRange() {},
-  } as unknown as TrendInput)!;
-  assert.doesNotMatch((result.chart as Element).outerHTML, /NaN/);
+  const chart = (practiceRecords: object[], days: number[]) =>
+    trendSection({
+      sessions: days.map((day) => ({
+        id: String(day),
+        timestamp: day ? new Date(Date.UTC(2026, 0, day, 20)).toISOString() : 'not-a-date',
+        headlines: { f0: 150 + day },
+        audio_info: { sample_rate: 16000, setup_fingerprint: 'a'.repeat(32) },
+      })),
+      field: 'f0',
+      practiceRecords,
+      targets: {},
+      nearMargins: {},
+      resonanceUnit: 'hz',
+      similarity: null,
+      range: 'all',
+      now: Date.UTC(2026, 0, 21),
+      onField() {},
+      onRange() {},
+    } as never)!.chart as Element;
+  assert.doesNotMatch(chart([undated, dated], [1, 20]).outerHTML, /NaN/);
+  assert.doesNotMatch(chart([], [0, 1, 20]).outerHTML, /NaN/);
 });
