@@ -99,6 +99,25 @@ test("Space on a transcript row's time plays or pauses instead of starting the p
   assert.deepEqual({ toggles, phrases }, { toggles: 2, phrases: [] });
 });
 
+// Opening a recording leaves the focus on its row in the list, or on Back at phone width.
+test('Space plays the recording just opened, from its row and from Back', () => {
+  const button = (className: string, attributes: Record<string, string> = {}) => {
+    const node = doc.createElement('button');
+    node.className = className;
+    for (const [name, value] of Object.entries(attributes)) node.setAttribute(name, value);
+    return node;
+  };
+  const allowed = (node: HTMLElement) => press(shown(node));
+  assert.equal(allowed(button('va-row__main', { 'aria-current': 'true' })), false);
+  assert.equal(toggles, 1);
+  assert.equal(allowed(button('va-btn va-header__back')), false);
+  assert.equal(toggles, 1);
+  // Another row opens its recording, and in Select mode the open row is a checkbox.
+  assert.equal(allowed(button('va-row__main')), true);
+  assert.equal(allowed(button('va-row__main', { 'aria-current': 'true', role: 'checkbox' })), true);
+  assert.equal(toggles, 0);
+});
+
 test('Space plays or pauses from the page, a link and the scrub, which it does not press', () => {
   const link = shown(doc.createElement('a'));
   link.href = '#practice';
