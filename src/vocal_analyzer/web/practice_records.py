@@ -134,7 +134,7 @@ def _coerce(record: dict[str, Any]) -> PracticeRecord | None:
             plan_id=opt_str(record.get("plan_id")),
             **_coerce_details(record),
         )
-    except (KeyError, TypeError, ValueError) as exc:
+    except (KeyError, TypeError, ValueError, OverflowError) as exc:
         logger.warning("Ignoring malformed practice record %r (%s).", record.get("id"), exc)
         return None
 

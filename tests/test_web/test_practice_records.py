@@ -143,6 +143,7 @@ def test_an_oversized_number_costs_its_field_not_the_practice_history(tmp_path: 
         json.dumps(
             [
                 {**record, "id": "bad", "median_pitch_hz": 10**400, "percent_in_target": 40},
+                {**record, "id": "no-length", "duration_seconds": 10**400},
                 {**record, "id": "good", "median_pitch_hz": 200},
             ]
         ),
