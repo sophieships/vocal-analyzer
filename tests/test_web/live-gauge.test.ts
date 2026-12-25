@@ -204,6 +204,8 @@ const saved = {
   task: { vowel: 'ee', step: 1 },
   takenAt: 'Oct 1',
   audio: true,
+  otherTask: false,
+  microphone: 'same',
 } as const;
 
 test('no reference draws nothing, and a saved take without audio draws apart from a playable one', () => {
@@ -240,7 +242,7 @@ test('a saved gauge mark uses the selected units and identifies a different task
   const label = q(gauge, '.lg-ref-label');
   gauge.setReference(mark(saved));
   assert.equal(label.textContent, '15.9 cm from a saved take on “ee” step 1.');
-  gauge.setReference(mark({ ...saved, source: 'exploration' }));
+  gauge.setReference(mark({ ...saved, source: 'exploration', otherTask: true }));
   assert.equal(
     label.textContent,
     '15.9 cm from a saved take on “ee” step 1, not your current task.'

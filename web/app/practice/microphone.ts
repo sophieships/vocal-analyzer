@@ -16,6 +16,7 @@ import {
   microphoneError,
   microphonePermission,
   openMicrophone,
+  setupFingerprint,
 } from '../microphone-access';
 import { realtimeClient } from '../realtime-client';
 import { icon } from '../components/icons';
@@ -84,6 +85,8 @@ export function createMicrophone(host: {
   main: HTMLElement;
   /** The circle reads Try again while the recovery page shows, and Start otherwise. */
   setStartLabel(label: 'Start' | 'Try again'): void;
+  /** Hears the setup tag of the microphone the idle level opened, the tag a take saves; null when it is not known. */
+  onSetup(tag: string | null): void;
 }) {
   // The inputs' Select, filled once the browser shares their names; until then it reads the default.
   const picker = select({
@@ -93,10 +96,9 @@ export function createMicrophone(host: {
     onChange: () => {
       writeViewState(DEVICE_KEY, choice.value);
       setName(choice.selectedOptions[0]?.textContent ?? null);
-      if (listening) {
-        quiet();
-        follow(wantLevel);
-      }
+      release();
+      lastUsed = usedInputs();
+      follow(wantLevel);
     },
   });
   const choice = picker.control;
@@ -108,7 +110,14 @@ export function createMicrophone(host: {
     children: [fill],
   });
   const field = el('div', { class: 'va-mic', children: [picker.root, level] });
-  let inputCount = 0;
+  let inputs: MediaDeviceInfo[] = [];
+  // The chosen input and the system's default when they were last listed. The default's entry keeps its
+  // id when another device becomes the default; only its group changes.
+  let lastUsed: string | null = null;
+  const usedInputs = () =>
+    [choice.value, 'default']
+      .map((id) => id + ' ' + inputs.find((device) => device.deviceId === id)?.groupId)
+      .join();
   const recovery = el('div', { class: 'va-mic-recovery' });
   let granted = false;
   // Practice is built with no take, so idle; syncTransport says when that changes.
@@ -134,14 +143,14 @@ export function createMicrophone(host: {
   }
   // One input or none leaves nothing to choose, and a take keeps the one it opened.
   function lockChoice() {
-    choice.disabled = inputCount < 2 || !wantLevel;
+    choice.disabled = inputs.length < 2 || !wantLevel;
   }
 
   // Names and lists the inputs; names come only once the site may use the microphone.
   function refresh() {
     return navigator.mediaDevices?.enumerateDevices?.().then(
       (devices) => {
-        const inputs = devices.filter(
+        inputs = devices.filter(
           (device) => device.kind === 'audioinput' && device.deviceId && device.label
         );
         granted ||= inputs.length > 0;
@@ -162,7 +171,13 @@ export function createMicrophone(host: {
             : [unnamed(host.main.dataset.micProblem === 'missing')])
         );
         if (used) choice.value = used.deviceId;
-        inputCount = inputs.length;
+        // An input that opens or closes can fire `devicechange` too, so the level reopens only when
+        // an input it uses is another one. Reopening on every event would never end there.
+        if (inputs.length) {
+          const now = usedInputs();
+          if (lastUsed !== null && now !== lastUsed) release();
+          lastUsed = now;
+        }
         lockChoice();
         setName(used ? choice.selectedOptions[0].textContent : null);
         follow(wantLevel);
@@ -203,6 +218,12 @@ export function createMicrophone(host: {
         opening = false;
         showLevel(0);
         listening = followLevel(stream, showLevel);
+        setupFingerprint(stream.getAudioTracks()[0]).then(
+          (tag) => {
+            if (token === openGeneration) host.onSetup(tag ?? null);
+          },
+          (error) => console.warn('The microphone could not be identified.', error)
+        );
       },
       (error) => {
         if (token === openGeneration) opening = false;
@@ -217,6 +238,14 @@ export function createMicrophone(host: {
     listening?.();
     listening = null;
     if (idleLevel !== null) showLevel(null);
+  }
+
+  // The input may be another one now: the level lets go of the old one, and its tag, even one still
+  // being read, no longer counts.
+  function release() {
+    quiet();
+    openGeneration += 1;
+    host.onSetup(null);
   }
 
   function showProblem(problem: MicrophoneError['problem']) {
@@ -268,7 +297,7 @@ export function createMicrophone(host: {
     host.main.dataset.micProblem = problem;
     if (!denied) {
       choice.replaceChildren(unnamed(true));
-      inputCount = 0;
+      inputs = [];
       lockChoice();
       setName(null);
     }
@@ -308,9 +337,7 @@ export function createMicrophone(host: {
     } else if (focused && opener?.isConnected) opener.focus();
   }
 
-  navigator.mediaDevices?.addEventListener?.('devicechange', () => {
-    void refresh();
-  });
+  navigator.mediaDevices?.addEventListener?.('devicechange', () => void refresh());
   document.addEventListener('visibilitychange', () => follow(wantLevel));
   window.addEventListener('hashchange', () => follow(wantLevel));
   void refresh();

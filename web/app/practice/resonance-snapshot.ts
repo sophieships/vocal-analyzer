@@ -5,14 +5,18 @@
  * at. It is neutral: no verdict color, no goal band, no score. The live reading moves with pitch as well as resonance, so the reference
  * names its task and the panel asks for the same vowel at a similar pitch.
  *
- * Pin takes the newest saved take from the current estimator whose vowel and step match the task
- * now; another task's take can be pinned only as a labeled exploration. The reference lasts for
- * this page load and is never stored; eligibility reads canonical Hz, whatever unit the gauge shows.
+ * Pin takes the newest saved take from the current estimator whose vowel, step and microphone match
+ * the ones now; a take of another task, or from another or unknown microphone, can be pinned only as
+ * a labeled exploration. A take's microphone is the setup tag in its saved analysis. The reference
+ * lasts for this page load and is never stored; eligibility reads canonical Hz, whatever unit the
+ * gauge shows.
  */
 import { live_resonance_estimator } from '../application/catalog.json';
 import { button } from '../components/button';
 import { prefs as P } from '../prefs';
 import { dateLabel } from '../recordings-format';
+import { listSavedSessions } from '../studio/library-data';
+import { uploadQueue } from '../upload-queue';
 import { openVowelSnapshot } from '../application/bootstrap';
 import type {
   SnapshotCalibrationSummary,
@@ -27,6 +31,7 @@ import { currentChain } from './chain-position';
 import {
   announcement,
   caption,
+  compareMicrophones,
   mark,
   pinChoices,
   sameTask,
@@ -142,6 +147,10 @@ let mainEl: HTMLElement | null = null;
 let reference: Reference = { source: 'none' };
 let records: readonly SavedTake[] = [];
 let gauge: Gauge | null = null;
+/** The setup tag of the microphone Practice listens to; null while it is not known. */
+let microphone: string | null = null;
+/** The setup tag of each analysis read so far, null for one saved without a tag. */
+const setups = new Map<string, string | null>();
 let cached: {
   records: readonly SavedTake[];
   key: string;
@@ -197,13 +206,57 @@ function live(): Reference | null {
   };
 }
 
-/** Pin's choices for the task now, recomputed only when the records or the task change (sync runs per frame). */
+const microphoneOf = (record: SavedTake | undefined) =>
+  compareMicrophones(record?.session_id && setups.get(record.session_id), microphone);
+
+/** Pin's choices for the task now, recomputed only when the records, the task or a microphone change (sync runs per frame). */
 function choices() {
   const now = task(),
     key = taskText(now);
   if (cached?.records !== records || cached.key !== key)
-    cached = { records, key, choices: pinChoices(records, live_resonance_estimator, now) };
+    cached = {
+      records,
+      key,
+      choices: pinChoices(records, live_resonance_estimator, now, microphoneOf),
+    };
   return cached.choices;
+}
+
+/** Compares the pinned take and Pin's choices again, after either microphone's tag changed. */
+function microphonesChanged() {
+  cached = null;
+  if ('recordId' in reference) {
+    const { recordId } = reference;
+    reference = {
+      ...reference,
+      microphone: microphoneOf(records.find((record) => record.id === recordId)),
+    };
+  }
+  sync();
+}
+
+/** Reads the saved analyses' setup tags when a take Pin could use has one that was not read. */
+async function readSetups() {
+  if (
+    !gauge ||
+    !records.some(
+      (record) =>
+        record.session_id &&
+        record.dispersion_estimator === live_resonance_estimator &&
+        !setups.has(record.session_id)
+    )
+  )
+    return;
+  try {
+    const { items } = await listSavedSessions();
+    for (const item of items) setups.set(item.id, item.audio_info?.setup_fingerprint ?? null);
+  } catch (error) {
+    console.warn(
+      "The saved takes' microphones did not load, so Pin treats them as unknown.",
+      error
+    );
+  }
+  microphonesChanged();
 }
 
 function pinned(source: 'saved' | 'exploration'): Reference | null {
@@ -217,6 +270,8 @@ function pinned(source: 'saved' | 'exploration'): Reference | null {
       takenAt: record.timestamp ? dateLabel(record.timestamp) : null,
       task: taskOf(record),
       audio: !!record.session_id,
+      otherTask: !sameTask(taskOf(record), task()),
+      microphone: microphoneOf(record),
     }
   );
 }
@@ -313,21 +368,33 @@ registerPracticeModule({
     state = practiceState;
     mainEl = slots.main;
     P.subscribe(() => sync());
+    // A take's analysis, and the tag in it, can finish after its record loaded.
+    uploadQueue.subscribe((event) => {
+      if (event.type === 'done' && records.some((record) => record.session_id === event.id))
+        void readSetups();
+    });
   },
   onGaugeBuilt(built, def) {
     if (def.key !== 'formant_dispersion') return;
     gauge = built;
     sync();
+    void readSetups();
   },
   onRecordsLoaded(list) {
     records = list;
     sync();
+    void readSetups();
   },
-  // A pin of the task the take starts on names the take's reference; the take context freezes it.
+  onMicrophone(tag) {
+    microphone = tag;
+    microphonesChanged();
+  },
+  // A pin of the task and microphone the take starts on names the take's reference; the take context freezes it.
   takeContext: () => ({
     snapshot_source_record_id:
       !state.takeDefinition?.guardrail &&
       reference.source === 'saved' &&
+      reference.microphone === 'same' &&
       sameTask(reference.task, task())
         ? reference.recordId
         : null,

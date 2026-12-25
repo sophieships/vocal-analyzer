@@ -4,7 +4,9 @@ import test from 'node:test';
 import {
   announcement,
   caption,
+  compareMicrophones,
   pinChoices,
+  type Microphone,
   type Reference,
   type SavedTake,
 } from '../../web/app/practice/snapshot-reference';
@@ -27,13 +29,14 @@ const take = (
   ...more,
 });
 const none = { vowel: null, step: null };
+const sameMicrophone = (): Microphone => 'same';
 
 test('Pin skips a newer take from another estimator for the older compatible one', () => {
   const records = [
     take('old', 1100, '2026-10-01T10:00:00Z'),
     take('new', 700, '2026-10-20T10:00:00Z', { dispersion_estimator: 'lpc_v0' }),
   ];
-  const choices = pinChoices(records, LIVE, none);
+  const choices = pinChoices(records, LIVE, none, sameMicrophone);
   assert.equal(choices.matched?.median_dispersion_hz, 1100);
   assert.equal(choices.reason, '');
 });
@@ -42,13 +45,14 @@ test('Pin is unavailable, with its reason, when every saved take is from another
   const choices = pinChoices(
     [take('new', 700, '2026-10-20T10:00:00Z', { dispersion_estimator: 'lpc_v0' })],
     LIVE,
-    none
+    none,
+    sameMicrophone
   );
   assert.equal(choices.matched, null);
   assert.equal(choices.other, null);
   assert.equal(choices.reason, 'Pin needs a saved take from the current live estimator.');
   assert.equal(
-    pinChoices([], LIVE, none).reason,
+    pinChoices([], LIVE, none, sameMicrophone).reason,
     'Pin needs a saved take with a live resonance reading.'
   );
 });
@@ -58,10 +62,10 @@ test('Pin defaults to the take of the current vowel and step; another task is on
     take('ee', 1150, '2026-10-01T10:00:00Z', { chain_vowel: 'ee', chain_step: 2 }),
     take('oo', 900, '2026-10-02T10:00:00Z', { chain_vowel: 'oo', chain_step: 2 }),
   ];
-  const ee = pinChoices(records, LIVE, { vowel: 'ee', step: 2 });
+  const ee = pinChoices(records, LIVE, { vowel: 'ee', step: 2 }, sameMicrophone);
   assert.equal(ee.matched?.id, 'ee');
   assert.equal(ee.other?.id, 'oo');
-  const step3 = pinChoices(records, LIVE, { vowel: 'ee', step: 3 });
+  const step3 = pinChoices(records, LIVE, { vowel: 'ee', step: 3 }, sameMicrophone);
   assert.equal(step3.matched, null);
   assert.equal(step3.other?.id, 'oo');
   assert.equal(step3.reason, 'Pin needs a saved take of ee, step 3.');
@@ -69,7 +73,7 @@ test('Pin defaults to the take of the current vowel and step; another task is on
 
 test('a saved mark outside a chain uses the display unit after matching in Hz', () => {
   const records = [take('a', 1100, '2026-10-01T10:00:00Z')];
-  assert.equal(pinChoices(records, LIVE, none).matched?.id, 'a');
+  assert.equal(pinChoices(records, LIVE, none, sameMicrophone).matched?.id, 'a');
   const saved: Reference = {
     source: 'saved',
     median: 1100,
@@ -77,6 +81,8 @@ test('a saved mark outside a chain uses the display unit after matching in Hz', 
     takenAt: 'Oct 1',
     task: none,
     audio: true,
+    otherTask: false,
+    microphone: 'same',
   };
   assert.equal(
     caption(saved, hz, LIVE),
@@ -135,6 +141,8 @@ test('a missing recording is identified in the accessible caption and announceme
     takenAt: 'Oct 1',
     task: { vowel: 'ee', step: 1 },
     audio: false,
+    otherTask: false,
+    microphone: 'same',
   };
   assert.equal(
     caption(saved, hz, LIVE),
@@ -147,14 +155,16 @@ test('a missing recording is identified in the accessible caption and announceme
 });
 
 test('a different task is identified after the recording date when available', () => {
-  const ref: Reference = {
+  const ref = {
     source: 'exploration',
     median: 900,
     recordId: 'oo',
     takenAt: null,
     task: { vowel: 'oo', step: 1 },
     audio: true,
-  };
+    otherTask: true,
+    microphone: 'same',
+  } as const satisfies Reference;
   assert.equal(
     caption(ref, hz, LIVE),
     'Your mark is 900 Hz from a saved take on “oo” step 1, not your current task. Measured with live_lpc_f1_f3_v1.'
@@ -168,4 +178,61 @@ test('a different task is identified after the recording date when available', (
 test('Clear removes the caption and announces the change', () => {
   assert.equal(caption({ source: 'none' }, hz, LIVE), '');
   assert.equal(announcement({ source: 'none' }, hz), 'Your mark was cleared.');
+});
+
+test('Pin takes the newest matching take from this microphone, past a newer one from another', () => {
+  const records = [
+    take('desk', 1100, '2026-10-01T10:00:00Z', { session_id: 's-desk' }),
+    take('headset', 1000, '2026-10-02T10:00:00Z', { session_id: 's-headset' }),
+    take('oo', 900, '2026-10-03T10:00:00Z', { chain_vowel: 'oo', chain_step: 1 }),
+  ];
+  const tags: Record<string, string> = { 's-desk': 'desk-tag', 's-headset': 'headset-tag' };
+  const choose = (current: string | null) =>
+    pinChoices(records, LIVE, none, (record) =>
+      compareMicrophones(record.session_id && tags[record.session_id], current)
+    );
+  const desk = choose('desk-tag');
+  assert.deepEqual([desk.matched?.id, desk.other?.id, desk.reason], ['desk', 'oo', '']);
+  // From a third microphone the newest matching take is left for exploration.
+  const phone = choose('phone-tag');
+  assert.deepEqual(
+    [phone.matched, phone.other?.id, phone.reason],
+    [null, 'headset', 'Pin needs a matching take made with this microphone, browser and site data.']
+  );
+  const unnamed = choose(null);
+  assert.deepEqual(
+    [unnamed.matched, unnamed.other?.id, unnamed.reason],
+    [null, 'headset', "Pin can't confirm that your matching take used this microphone."]
+  );
+});
+
+test('a take without a saved microphone is never a match', () => {
+  const choices = pinChoices([take('a', 1100, '2026-10-01T10:00:00Z')], LIVE, none, (record) =>
+    compareMicrophones(record.session_id, 'desk-tag')
+  );
+  assert.deepEqual(
+    [choices.matched, choices.other?.id, choices.reason],
+    [null, 'a', "Pin can't confirm that your matching take used this microphone."]
+  );
+});
+
+test('a mark names a microphone that differs or is not known', () => {
+  const pinned = {
+    source: 'exploration',
+    median: 1100,
+    recordId: 'a',
+    takenAt: 'Oct 1',
+    task: { vowel: 'ee', step: 1 },
+    audio: true,
+    otherTask: false,
+    microphone: 'other',
+  } as const satisfies Reference;
+  assert.equal(
+    announcement(pinned, hz),
+    'Your mark is 1100 Hz from a saved take on “ee” step 1, recorded Oct 1, with a different microphone, browser or site data.'
+  );
+  assert.equal(
+    announcement({ ...pinned, otherTask: true, microphone: 'unknown' }, hz),
+    'Your mark is 1100 Hz from a saved take on “ee” step 1, recorded Oct 1, not your current task, microphone not known.'
+  );
 });

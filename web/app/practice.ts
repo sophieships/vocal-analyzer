@@ -236,6 +236,7 @@ function build() {
     noticeSlot: ui.noticeSlot,
     main,
     setStartLabel: (label) => setStartLabel(surface, label),
+    onSetup: (tag) => registry.call('onMicrophone', tag, state),
   });
   buildTransportControls(surface);
   buildSessionControls(surface);

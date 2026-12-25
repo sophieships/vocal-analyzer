@@ -38,6 +38,8 @@ export interface PracticeModule {
   /** After the list, the picked exercise and the session plan are in place; `state.sessionMachine` is current. */
   onLibraryLoaded?(library: Contracts['ExerciseLibrary'], state: PracticeState): void;
   onRecordsLoaded?(records: PracticeState['practiceRecords'], state: PracticeState): void;
+  /** The setup tag of the microphone Practice listens to between takes changed; null while it is not known. */
+  onMicrophone?(tag: string | null, state: PracticeState): void;
   /** Fires on a user change and on every library load, with the same exercise when it did not change. */
   onExerciseChange?(def: Exercise | null, state: PracticeState): void;
   onSegmentChange?(state: PracticeState): void;

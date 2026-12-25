@@ -11,7 +11,7 @@ import {
   site,
   takeLogged,
 } from './releases.mjs';
-import { backupFile, confirmRestore } from './seed.mjs';
+import { backupFile, confirmRestore, SPEECH_REPORT } from './seed.mjs';
 
 test.use({ launchOptions: fakeMicrophone() });
 
@@ -56,7 +56,41 @@ const savedChains = (page) =>
     return found;
   }, PINNED);
 
-// Restores one saved take of `vowel`, chain 2, step 4 with a live resonance reading, so Pin can use it.
+// A computer lists its default input twice: as "default" and under its own id, in one group. Chromium's
+// fake default is in a group of its own, so this puts the first listed input in that group.
+const groupDefaultInput = (page) =>
+  page.addInitScript(() => {
+    const list = navigator.mediaDevices.enumerateDevices.bind(navigator.mediaDevices);
+    navigator.mediaDevices.enumerateDevices = async () => {
+      const devices = await list();
+      const inputs = devices.filter((device) => device.kind === 'audioinput');
+      const byDefault = inputs.find((device) => device.deviceId === 'default');
+      const own = inputs.find((device) => device.deviceId !== 'default');
+      if (byDefault && own) Object.defineProperty(own, 'groupId', { value: byDefault.groupId });
+      return devices;
+    };
+  });
+
+// The setup tag a take from the default input saves (web/app/microphone-access.ts): a digest of the
+// browser's own salt, which this sets, and the input's id.
+const defaultInputTag = (page) =>
+  page.evaluate(async () => {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    const { deviceId, groupId } = stream.getAudioTracks()[0].getSettings();
+    stream.getTracks().forEach((track) => track.stop());
+    const own = (await navigator.mediaDevices.enumerateDevices()).find(
+      (device) =>
+        device.kind === 'audioinput' && device.groupId === groupId && device.deviceId !== 'default'
+    );
+    localStorage.setItem('captureSetupSalt', 'salt');
+    const id = deviceId === 'default' ? own.deviceId : deviceId;
+    const bytes = new TextEncoder().encode(JSON.stringify(['salt', id]));
+    const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+    return [...digest.slice(0, 16)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+  });
+
+// Restores one saved take of `vowel`, chain 2, step 4 with a live resonance reading and an analysis
+// recorded on the microphone Practice uses, so Pin can use it.
 async function seedPinnedTake(page, vowel) {
   const record = {
     id: PINNED,
@@ -71,7 +105,7 @@ async function seedPinnedTake(page, vowel) {
     median_dispersion_hz: 1180,
     target_low: null,
     target_high: null,
-    session_id: null,
+    session_id: 'pinned-take',
     self_rating: null,
     feedback_mode: null,
     stage_kind: null,
@@ -80,14 +114,26 @@ async function seedPinnedTake(page, vowel) {
     chain_index: 2,
     chain_step: 4,
   };
+  await groupDefaultInput(page);
   await page.goto(`${server.url}#settings`);
-  await page
-    .getByLabel('Backup file')
-    .setInputFiles(
-      backupFile([], { settings: [{ key: `practice-record:${PINNED}`, value: record }] })
-    );
+  const result = structuredClone(SPEECH_REPORT);
+  result.analysis.audio_info.setup_fingerprint = await defaultInputTag(page);
+  const session = {
+    id: 'pinned-take',
+    record_id: PINNED,
+    filename: 'pinned-take.wav',
+    label: null,
+    timestamp: record.timestamp,
+    has_audio: true,
+    result,
+  };
+  await page.getByLabel('Backup file').setInputFiles(
+    backupFile([session], {
+      audio: true,
+      settings: [{ key: `practice-record:${PINNED}`, value: record }],
+    })
+  );
   await confirmRestore(page);
-  await expect(page.getByText('Restored 1 practice record.')).toBeVisible();
 }
 
 // `pin` names the snapshot control clicked before Start, if any.

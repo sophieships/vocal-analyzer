@@ -18,6 +18,11 @@ export interface Task {
   vowel: string | null;
   step: number | null;
 }
+/**
+ * Whether a saved take's setup tag equals the one of the microphone Practice uses now; `unknown` when
+ * either has none. The tag also changes with the browser, its site data and the app's address.
+ */
+export type Microphone = 'same' | 'other' | 'unknown';
 export type Reference =
   | { source: 'none' }
   | {
@@ -35,6 +40,9 @@ export type Reference =
       takenAt: string | null;
       task: Task;
       audio: boolean;
+      /** True when the take was of another task than the current one when it was pinned. */
+      otherTask: boolean;
+      microphone: Microphone;
     };
 export interface ValueFormat {
   numeral(value: number): string;
@@ -49,8 +57,23 @@ export const sameTask = (a: Task, b: Task) => a.vowel === b.vowel && a.step === 
 export const taskText = (task: Task) =>
   task.vowel ? task.vowel + ', step ' + task.step : 'no vowel chain';
 
-/** Pin's choices among `records`: the newest take of `task` and the newest of any other task, both from `estimator`. */
-export function pinChoices(records: readonly SavedTake[], estimator: string, task: Task) {
+/** Compares the setup tag saved with a take to the one of the microphone in use. */
+export const compareMicrophones = (
+  saved: string | null | undefined,
+  current: string | null
+): Microphone => (!saved || !current ? 'unknown' : saved === current ? 'same' : 'other');
+
+/**
+ * Pin's choices among the `records` from `estimator`. `matched` is the newest take of `task` from
+ * the microphone in use. `other`, for exploration, is the newest take of another task, or without a
+ * match the newest take of `task`, whose microphone differs or is not known.
+ */
+export function pinChoices(
+  records: readonly SavedTake[],
+  estimator: string,
+  task: Task,
+  microphoneOf: (record: SavedTake) => Microphone
+) {
   const ms = (record: SavedTake) => {
     const at = Date.parse(record.timestamp ?? '');
     return Number.isNaN(at) ? -Infinity : at;
@@ -59,19 +82,33 @@ export function pinChoices(records: readonly SavedTake[], estimator: string, tas
   const eligible = read
     .filter((record) => record.dispersion_estimator === estimator)
     .sort((a, b) => ms(b) - ms(a));
-  const matched = eligible.find((record) => sameTask(taskOf(record), task)) ?? null;
-  const other = eligible.find((record) => !sameTask(taskOf(record), task)) ?? null;
+  const ofTask = eligible.filter((record) => sameTask(taskOf(record), task));
+  const matched = ofTask.find((record) => microphoneOf(record) === 'same') ?? null;
+  const other =
+    (matched ? null : ofTask[0]) ??
+    eligible.find((record) => !sameTask(taskOf(record), task)) ??
+    null;
   const reason = matched
     ? ''
-    : !eligible.length
-      ? read.length
-        ? 'Pin needs a saved take from the current live estimator.'
-        : 'Pin needs a saved take with a live resonance reading.'
-      : 'Pin needs a saved take of ' + taskText(task) + '.';
+    : ofTask.length
+      ? ofTask.some((record) => microphoneOf(record) === 'unknown')
+        ? "Pin can't confirm that your matching take used this microphone."
+        : 'Pin needs a matching take made with this microphone, browser and site data.'
+      : eligible.length
+        ? 'Pin needs a saved take of ' + taskText(task) + '.'
+        : read.length
+          ? 'Pin needs a saved take from the current live estimator.'
+          : 'Pin needs a saved take with a live resonance reading.';
   return { matched, other, reason };
 }
 
 type ActiveReference = Exclude<Reference, { source: 'none' }>;
+
+const MICROPHONE_NOTE: Record<Microphone, string> = {
+  same: '',
+  other: ', with a different microphone, browser or site data',
+  unknown: ', microphone not known',
+};
 
 function sourceText(reference: ActiveReference, surface: 'panel' | 'gauge') {
   const { vowel, step } = reference.task;
@@ -87,8 +124,8 @@ function sourceText(reference: ActiveReference, surface: 'panel' | 'gauge') {
   }
   const audio = reference.audio ? '' : ' without audio';
   const date = surface === 'panel' && reference.takenAt ? `, recorded ${reference.takenAt}` : '';
-  const other = reference.source === 'exploration' ? ', not your current task' : '';
-  return `a saved take${audio} ${task}${date}${other}`;
+  const other = reference.otherTask ? ', not your current task' : '';
+  return `a saved take${audio} ${task}${date}${other}${MICROPHONE_NOTE[reference.microphone]}`;
 }
 
 function markSentence(reference: ActiveReference, format: ValueFormat) {
