@@ -151,17 +151,12 @@ let gauge: Gauge | null = null;
 /** The setup tag of the microphone Practice listens to; null while it is not known. */
 let microphone: string | null = null;
 const setups = setupTags({
-  // The page learns the end of the analyses in its own queue from the queue.
   wanted: () =>
     !gauge || parseRoute().route !== 'practice'
       ? []
-      : records.flatMap(({ session_id, dispersion_estimator }) => {
-          const job = session_id && uploadQueue.jobs.get(session_id);
-          const followed = job && job.status !== 'error';
-          return session_id && !followed && dispersion_estimator === live_resonance_estimator
-            ? [session_id]
-            : [];
-        }),
+      : records.flatMap(({ session_id, dispersion_estimator }) =>
+          session_id && dispersion_estimator === live_resonance_estimator ? [session_id] : []
+        ),
   changed: compareAgain,
 });
 let cached: {
@@ -359,7 +354,7 @@ registerPracticeModule({
     state = practiceState;
     mainEl = slots.main;
     P.subscribe(() => sync());
-    // A take's analysis, and the tag in it, can finish after its record loaded.
+    // The page hears at once when an analysis it follows ends, before the next round asks.
     uploadQueue.subscribe((event) => {
       if (event.type === 'done' && records.some((record) => record.session_id === event.id))
         void setups.read();
@@ -371,6 +366,8 @@ registerPracticeModule({
     sync();
     void setups.read();
   },
+  // The list of takes may not load on this visit, and the takes from before still need their tags.
+  onActivate: () => void setups.read(),
   onRecordsLoaded(list) {
     records = list;
     compareAgain();

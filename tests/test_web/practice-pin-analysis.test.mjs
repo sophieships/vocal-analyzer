@@ -161,8 +161,8 @@ test('waiting for an analysis opens no event stream and changes nothing in Recor
   sessions['job-newer'] = 'desk';
   await later();
   assert.equal(await pinned(), '1200');
-  // The page's own job says itself when it ends, and no take has the upload's recording.
-  assert.equal(await later(), 0);
+  // One request asks for all of them.
+  assert.equal(await later(), 1);
   assert.deepEqual(streams, ['job-followed']);
   assert.deepEqual([...uploadQueue.jobs.keys()], ['job-followed']);
   assert.deepEqual(events, []);
@@ -265,52 +265,46 @@ test('an answer to an earlier visit does not end the wait of this one', async (t
   assert.equal(await pinned(), '1200');
 });
 
-test('Pin keeps waiting when a request fails now and then during a long analysis', async (t) => {
-  const { c, leave, reopen, running, sessions, later, pinned } = await practice(t);
-  const { listActiveJobs } = c.M.application;
-  await leave();
-  running.add('job-newer');
-  await reopen(take('newer', 1200, 2));
-  for (let failures = 0; failures < 3; failures += 1) {
-    c.M.application.listActiveJobs = () => Promise.reject(new Error('network'));
-    await later();
-    c.M.application.listActiveJobs = listActiveJobs;
-    await later();
-  }
-  running.delete('job-newer');
-  sessions['job-newer'] = 'desk';
-  await later();
-  assert.equal(await pinned(), '1200');
-});
-
 for (const name of ['listActiveJobs', 'listSessions'])
-  test(`a failure of ${name} does not count as an answer that the analysis is gone`, async (t) => {
+  test(`Pin keeps waiting while ${name} fails`, async (t) => {
     const { c, leave, reopen, sessions, later, pinned } = await practice(t);
     const { [name]: ask } = c.M.application;
     await leave();
     await reopen(take('newer', 1200, 2));
-    await later();
     c.M.application[name] = () => Promise.reject(new Error('network'));
-    await later();
+    for (let round = 0; round < 5; round += 1) await later();
     c.M.application[name] = ask;
     sessions['job-newer'] = 'desk';
     await later();
     assert.equal(await pinned(), '1200');
   });
 
-test('Pin stops asking after requests failed in three rounds in a row', async (t) => {
-  const { c, requests, leave, reopen, running, later } = await practice(t);
+test('Pin uses a take that was analyzed meanwhile when the list of takes does not load again', async (t) => {
+  const { c, leave, reopen, running, sessions, later, pinned } = await practice(t);
   await leave();
   running.add('job-newer');
   await reopen(take('newer', 1200, 2));
-  const before = requests();
-  const { listActiveJobs } = c.M.application;
-  c.M.application.listActiveJobs = async () => {
-    await listActiveJobs();
-    throw new Error('network');
-  };
-  for (let round = 0; round < 5; round += 1) await later();
-  assert.equal(requests() - before, 3);
+  await leave();
+  await later();
+  running.delete('job-newer');
+  sessions['job-newer'] = 'desk';
+  c.M.application.listPracticeRecords = () => Promise.reject(new Error('network'));
+  await setHash(c.window, 'practice');
+  await openTakeSettings(c.window, c.click);
+  assert.equal(await pinned(), '1200');
+});
+
+test("Pin uses the page's own take when the page lost the events of its analysis", async (t) => {
+  const { c, leave, reopen, running, sessions, later, pinned } = await practice(t);
+  c.M.application.watchJob = () => ({ close() {} });
+  await leave();
+  c.M.uploadQueue.adopt('job-newer', 'Resonance target');
+  running.add('job-newer');
+  await reopen(take('newer', 1200, 2));
+  running.delete('job-newer');
+  sessions['job-newer'] = 'desk';
+  await later();
+  assert.equal(await pinned(), '1200');
 });
 
 test('Pin waits again for an analysis that failed and that another device runs again', async (t) => {

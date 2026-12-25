@@ -13,7 +13,10 @@
   browser does not say which microphone is in use, **Pin another take** offers the newest take of
   that vowel and step, or else of another one, and **Your mark** says what differs or is not known.
   On Windows, record a new take to pin if your sound chip has more than one microphone: a take
-  saved before this version from the default microphone can have the tag of another one.
+  saved before this version from the default microphone can have the tag of another one. Its new tag
+  can also make **Progress** break the line and **Compare** say “Recording setup changed” between a
+  take from before this version and one from after it. If two of those microphones share a name, new
+  takes from the default have no tag, and both pages say “Recording setup unknown”.
 - Practice says before a take that the app cannot hear strain and to stop if your voice hurts.
 - If the check for unsaved recordings fails when the app opens, a notice says so and offers
   **Try again**.
