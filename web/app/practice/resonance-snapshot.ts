@@ -15,7 +15,7 @@ import { live_resonance_estimator } from '../application/catalog.json';
 import { button } from '../components/button';
 import { prefs as P } from '../prefs';
 import { dateLabel } from '../recordings-format';
-import { listSavedSessions } from '../studio/library-data';
+import { adoptActiveJobs, listSavedSessions } from '../studio/library-data';
 import { uploadQueue } from '../upload-queue';
 import { openVowelSnapshot } from '../application/bootstrap';
 import type {
@@ -249,6 +249,10 @@ async function readSetups() {
     )
   )
     return;
+  // The end of a running analysis brings its take's tag, also when the recovery notice, another tab
+  // or another device saved the take. Running analyses are read first: one that ends between the two
+  // reads is then in the second.
+  await adoptActiveJobs();
   try {
     const { items } = await listSavedSessions();
     // An analysis that could not be read is listed without its audio details, and is read again later.

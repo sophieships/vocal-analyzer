@@ -49,7 +49,8 @@ process.on('exit', () => {
 });
 
 // `blockStorage` makes every IndexedDB open throw, as a browser that blocks site storage does.
-export async function boot(t, locks, { blockStorage = false } = {}) {
+// `storage` is the IndexedDB of an earlier page, for the same browser loading the page again.
+export async function boot(t, locks, { blockStorage = false, storage = null } = {}) {
   const bodies = defaultBootBodies();
   bodies.exercises = JSON.parse(
     readFileSync(new URL('../fixtures/web/surfaces/practice_guided_ladder.json', import.meta.url))
@@ -63,6 +64,7 @@ export async function boot(t, locks, { blockStorage = false } = {}) {
     beforeParse(window) {
       installClock(window, () => clock.now);
       if (locks) Object.defineProperty(window.navigator, 'locks', { value: locks });
+      if (storage) window.indexedDB = storage;
       if (blockStorage)
         window.indexedDB = {
           open() {

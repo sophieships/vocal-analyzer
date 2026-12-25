@@ -22,13 +22,14 @@ export const tagOf = (id) =>
 
 // `inputs` are the microphones this browser lists, the first in use; `sessions` maps an analysis to
 // the input its take used, to null when the analysis has no setup tag, or to undefined when the list
-// gives it without its audio details, as for an analysis that could not be read.
+// gives it without its audio details, as for an analysis that could not be read. `storage` is the
+// IndexedDB of an earlier page.
 export async function setup(
   t,
   records = [],
-  { inputs = [], sessions = {}, permission = 'granted' } = {}
+  { inputs = [], sessions = {}, permission = 'granted', storage = null } = {}
 ) {
-  const c = await boot(t);
+  const c = await boot(t, undefined, { storage });
   const mic = {
     permission,
     amplitude: 0,

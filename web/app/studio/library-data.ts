@@ -49,15 +49,16 @@ export function practiceIds(): Promise<Record<string, boolean> | null> {
 
 /**
  * Follows the analyses the application is running, so a take saved before a reload or on another
- * device shows as its row. When they do not load, the library still loads and each take shows
- * once its analysis ends.
+ * device shows as its row. A job the page follows already keeps its entry. When they do not load,
+ * the library still loads and each take shows once its analysis ends.
  */
 export function adoptActiveJobs(): Promise<void> {
   return Promise.resolve()
     .then(() => application.listActiveJobs())
     .then(
       (data) => {
-        for (const job of data.items) uploadQueue.adopt(job.id, job.name);
+        for (const job of data.items)
+          if (!uploadQueue.jobs.has(job.id)) uploadQueue.adopt(job.id, job.name);
       },
       (error) => {
         console.warn(
