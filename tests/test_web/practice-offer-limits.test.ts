@@ -1,6 +1,7 @@
 // Where the next take's pitch target stops moving, and which measured anchors are offered.
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import type { TakeTarget } from '../../web/app/application/generated';
 import {
   nextAnchor,
   offeredAnchor,
@@ -85,7 +86,10 @@ test('a measured anchor is offered to the tenth, from 60 to 700 Hz inclusive', (
 });
 
 test('the first anchor is saved to the tenth and dropped once any part of the goal changes', () => {
-  const target = {
+  const target: TakeTarget = {
+    anchor_hz: 173.4,
+    anchor_source: 'history',
+    anchor_source_record_id: null,
     goal_fingerprint: 'goal',
     goal_low_hz: 165,
     goal_high_hz: 255,
