@@ -115,7 +115,15 @@ def replay(samples: np.ndarray, rate: int, peak_filter: core.PeakFilter | None =
     for start in range(0, len(samples) - hop + 1, hop):
         block = np.ascontiguousarray(samples[start : start + hop], dtype="<f4")
         meta = json.dumps({"timestamp_s": start / rate})
-        (packet,) = json.loads(live.accept_pcm_json(block.tobytes(), meta))
+        try:
+            (packet,) = json.loads(live.accept_pcm_json(block.tobytes(), meta))
+        except ValueError:
+            # The core gave up on this packet and showed nothing. The next one works again.
+            run = 0
+            for values in shown.values():
+                values.append(None)
+            rows.append((False, max(0, start // hop - 6), None))
+            continue
         frame = packet["frame"]
         end = round(frame["timestamp_s"] * rate)
         heard = samples[max(0, end - hop) : end] if "warming_up" not in frame["reasons"] else block

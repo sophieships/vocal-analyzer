@@ -206,3 +206,25 @@ def test_one_wild_control_or_a_louder_bright_voice_blocks_a_pass():
     assert judge(louder)[0]["gauge"].verdict == "CANNOT TELL"
     lower = [replace(p, pitch_st=-4.0) if p.kind == "pitch" else p for p in pairs]
     assert judge(lower)[0]["gauge"].verdict == "CANNOT TELL"
+
+
+def test_a_packet_the_core_refuses_costs_one_packet(monkeypatch):
+    sound = speak(PASSAGES[3], Delivery(), np.random.default_rng(4), 2.6)[: 5 * RATE]
+    whole = replay(sound.astype("<f4"), RATE)
+
+    class Refusing:
+        def __init__(self, *args, **options):
+            self.core, self.calls = analyzer(*args, **options), 0
+
+        def accept_pcm_json(self, pcm, meta):
+            self.calls += 1
+            packet = self.core.accept_pcm_json(pcm, meta)
+            if self.calls == 100:
+                raise ValueError("Eigenvalues did not converge")
+            return packet
+
+    analyzer = core.StreamingAnalyzer
+    monkeypatch.setattr(core, "StreamingAnalyzer", Refusing)
+    track = replay(sound.astype("<f4"), RATE)
+    assert len(track.voiced) == len(whole.voiced) == len(track.shown["gauge"])
+    np.testing.assert_array_equal(track.f0_hz[100:], whole.f0_hz[100:])
