@@ -10,7 +10,7 @@ Resonance reflects the size and shape of your vocal tract above the vocal folds.
 
 ## Formant dispersion
 
-**Formant dispersion** is the average spacing across your first four formants (F1 to F4) over the whole recording, in {{ formant_dispersion_unit }}. Higher values usually sound brighter, but not always: raising F1 or F2 alone, as some vowels do, lowers the number.
+**Formant dispersion** is the average spacing across your first four formants (F1 to F4) over the whole recording, in {{ formant_dispersion_unit }}. Higher values usually sound brighter, but not always: raising only F1 or F2 lowers the number, so compare recordings of the same passage.
 
 | Band | Range |
 |---|---|

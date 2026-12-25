@@ -1,19 +1,31 @@
 # References cited in the analysis code
 
 Comments and docstrings in `src/vocal_analyzer`, `rust` and `benchmarks` name their sources by
-author and year. This page gives the full record of each one, with the files that cite it. A
-source that the user guide also cites is on its [Sources](../user/en/sources.md) page only.
+author and year. This page gives the full record of each source below, with the files that cite it.
+A source that the user guide also cites is on its [Sources](../user/en/sources.md) page only. Not yet
+listed: Burg 1975, Childers 1978, Darwin 2005, Flanagan 1972, Sondhi and Schroeter 1987 and some of
+the speech corpora that `benchmarks/` names.
 
 ## Voice quality
 
+- Boersma P (1993). Accurate short-term analysis of the fundamental frequency and the harmonics-to-noise ratio of a sampled sound. *Proceedings of the Institute of Phonetic Sciences* (University of Amsterdam) 17, 97–110. [Praat manual record](https://www.fon.hum.uva.nl/praat/manual/Boersma__1993_.html)
+  Cited in `rust/crates/vocal-core/src/hnr.rs`.
 - Buckley DP, Abur D, Stepp CE (2023). Normative values of cepstral peak prominence measures in typical speakers by sex, speech stimuli, and software type across the life span. *American Journal of Speech-Language Pathology* 32(4), 1565–1577. [doi:10.1044/2023_AJSLP-22-00264](https://doi.org/10.1044/2023_AJSLP-22-00264)
   Cited in `rust/crates/vocal-core/src/cpps.rs` and `benchmarks/praat_cpps.py`.
+- Fant G (1995). The LF-model revisited. Transformations and frequency domain analysis. *STL-QPSR* 36(2–3), 119–156. [KTH publication list](https://www.speech.kth.se/gunnarfant/publications.html)
+  Cited in `benchmarks/tube/source.py`.
+- Fant G, Liljencrants J, Lin Q (1985). A four-parameter model of glottal flow. *STL-QPSR* 26(4), 1–13. [KTH publication list](https://www.speech.kth.se/gunnarfant/publications.html)
+  Cited in `benchmarks/tube/source.py`.
 - Heman-Ackah YD, Michael DD, Baroody MM, Ostrowski R, Hillenbrand J, Heuer RJ, Horman M, Sataloff RT (2003). Cepstral peak prominence: a more reliable measure of dysphonia. *Annals of Otology, Rhinology & Laryngology* 112(4), 324–333. [doi:10.1177/000348940311200406](https://doi.org/10.1177/000348940311200406)
   Cited in `rust/crates/vocal-core/src/cpps.rs` and `benchmarks/praat_cpps.py`.
 - Hillenbrand J, Houde RA (1996). Acoustic correlates of breathy vocal quality: dysphonic voices and continuous speech. *Journal of Speech and Hearing Research* 39(2), 311–321. [doi:10.1044/jshr.3902.311](https://doi.org/10.1044/jshr.3902.311)
   Cited in `rust/crates/vocal-core/src/cpps.rs` and `benchmarks/praat_cpps.py`.
+- Horii Y (1980). Vocal shimmer in sustained phonation. *Journal of Speech and Hearing Research* 23(1), 202–209. [doi:10.1044/jshr.2301.202](https://doi.org/10.1044/jshr.2301.202)
+  Cited in `rust/crates/vocal-core/src/perturbation.rs`.
 - Klatt DH, Klatt LC (1990). Analysis, synthesis, and perception of voice quality variations among female and male talkers. *Journal of the Acoustical Society of America* 87(2), 820–857. [doi:10.1121/1.398894](https://doi.org/10.1121/1.398894)
   Cited in `models/ranges.py`.
+- Teixeira JP, Oliveira C, Lopes C (2013). Vocal acoustic analysis – jitter, shimmer and HNR parameters. *Procedia Technology* 9, 1112–1122. [doi:10.1016/j.protcy.2013.12.124](https://doi.org/10.1016/j.protcy.2013.12.124)
+  Cited in `rust/crates/vocal-core/src/perturbation.rs`.
 
 ## Pitch
 
@@ -48,3 +60,12 @@ source that the user guide also cites is on its [Sources](../user/en/sources.md)
   Cited in `benchmarks/sibilants.py`.
 - Jongman A, Wayland R, Wong S (2000). Acoustic characteristics of English fricatives. *Journal of the Acoustical Society of America* 108(3), 1252–1263. [doi:10.1121/1.1288413](https://doi.org/10.1121/1.1288413)
   Cited in `benchmarks/sibilants.py`.
+
+## Recordings and alignments
+
+- Bittner R, Pasalo K, Bosch JJ, Meseguer Brocal G, Rubinstein D (2021). vocadito: a dataset of solo vocals with f0, note, and lyric annotations, version 3. *Zenodo*. [doi:10.5281/zenodo.5578807](https://doi.org/10.5281/zenodo.5578807)
+  Cited in `benchmarks/manifest_vocadito.py` and `benchmarks/validation/vocadito.py`.
+- Lugosch L (2019). LibriSpeech Alignments, version 1.0. *Zenodo*. [doi:10.5281/zenodo.2619474](https://doi.org/10.5281/zenodo.2619474)
+  Cited in `benchmarks/phone_aligner/corpus.py`.
+- Munson B, Dolquist DV (2025). The perception of (trans)masculinity in speech: effects of acoustic characteristics and rater identity. *Journal of Speech, Language, and Hearing Research* 68(8), 3798–3822. [doi:10.1044/2025_JSLHR-24-00756](https://doi.org/10.1044/2025_JSLHR-24-00756)
+  Cited in `benchmarks/manifest_munson_dolquist.py` and `benchmarks/validation/munson_dolquist.py`.

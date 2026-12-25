@@ -8,7 +8,7 @@ category: how-to
 
 Your goal is the profile you choose in Settings → **Your profile and bands**:
 
-- **Feminine reference**, **Masculine reference** and **Androgynous reference** draw published reference bands on pitch, resonance and expressiveness. All three start with the same expressiveness band (3–6 ST), because studies disagree on how pitch movement affects perceived gender.
+- **Feminine reference**, **Masculine reference** and **Androgynous reference** draw reference bands on pitch, resonance and expressiveness. All three start with the same expressiveness band (3–6 ST), which is not a gender range.
 - **Tracking only** hides all bands and shows your numbers alone.
 
 ## Your own bands

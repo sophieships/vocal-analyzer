@@ -11,11 +11,11 @@ Keep your setup consistent so changes reflect your voice rather than your equipm
 - Use a headset microphone 2.5–5 cm from your mouth if you have one ([Awan 2024](/docs/sources#awan-2024)), or hold the same built-in microphone at the same distance each time.
 - Record in a quiet room without fans or echo.
 - Keep your loudest speech below the top of the meter to avoid clipping.
-- Do not analyze video-call audio. In a small test, Zoom shifted formants while pitch stayed accurate ([Zhang 2021](/docs/sources#zhang-2021)), and the other person is measured as you. Record yourself on a separate device and listen through headphones.
+- Do not analyze video-call audio. In a small test, Zoom recordings had shifted formants but accurate pitch ([Zhang 2021](/docs/sources#zhang-2021)), and the other person is measured as you. Record yourself on a separate device and listen through headphones.
 
 ## Standard passage
 
-Read this passage aloud at your normal speaking pace:
+Read this same passage aloud each time, at your normal speaking pace:
 
 > On Saturday morning I walked to the market by the river. The air was cool and fresh, and boats were tied up near the shore. I bought some bread, a bag of green apples and a small pot of honey. Then I sat down on a bench in the sunshine and watched the shoppers pass. Should we go back next week? I think so; it was an easy, pleasant start to the day.
 

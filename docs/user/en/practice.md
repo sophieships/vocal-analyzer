@@ -8,7 +8,7 @@ category: how-to
 
 Open **Practice**, choose **Free practice** or an exercise, press **Start**, speak and press **Stop**. Each take opens a recap where you play it back and rate it by ear (or skip) before seeing its numbers, then choose **Save and analyze** or **Discard**.
 
-The app cannot hear strain. Stop if your voice hurts. See a doctor if hoarseness lasts more than three weeks, or sooner if breathing, swallowing or speaking is difficult or painful ([NIDCD 2017](/docs/sources#nidcd-2017)).
+The app cannot hear strain. Stop if your voice hurts. See a doctor if hoarseness lasts more than three weeks, sooner if you have trouble breathing or swallowing, pain when speaking, a neck lump, blood when you cough or no voice for several days ([NIDCD 2017](/docs/sources#nidcd-2017)).
 
 ## Feedback modes
 
@@ -41,7 +41,7 @@ On **Constant pitch** and **Chant**, the target starts from your recent recordin
 
 ## Live numbers versus the saved reading
 
-Live gauges measure short windows and saved readings the whole recording, so the two can differ. [Resonance (F1–F3)](/docs/resonance#resonance-f1f3) also omits F4.
+Live gauges measure short windows and saved readings the whole recording, so the two can differ ([Resonance (F1–F3)](/docs/resonance#resonance-f1f3)).
 
 **Vowel shift** under **Your mark** compares a vowel with a baseline you record by gliding in pitch on it. Pitch alone moves the number, so repeat the vowel at a similar pitch.
 

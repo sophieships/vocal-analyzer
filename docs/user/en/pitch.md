@@ -10,7 +10,7 @@ category: explanation
 
 Pitch is how high or low your voice sounds. The app measures how fast your vocal folds vibrate (F0, in {{ pitch_unit }}) and shows the middle value over voiced speech, the moments when they vibrate.
 
-Pitch depends less on your microphone and room than the other numbers do. It is one of several cues listeners use ([What the numbers can and can't tell you](/docs/limits)).
+Pitch depends less on your microphone and room than resonance does. It is one of several cues listeners use ([What the numbers can and can't tell you](/docs/limits)).
 
 | Band | Range |
 |---|---|
@@ -30,4 +30,4 @@ The androgynous band overlaps the others and comes from clinical guidance ([Davi
 
 ## When it is unreliable
 
-Creaky voice and noise can make pitch read half or double its real value; see [Pitch jumps an octave](/docs/troubleshooting#pitch-jumps-an-octave-or-looks-wrong). Whispered sounds have no pitch. Testosterone lowers pitch over months; see [Tracking voice changes on hormone therapy](/docs/troubleshooting#tracking-voice-changes-on-hormone-therapy).
+Creaky voice and noise can make pitch read half or double its real value; see [Pitch jumps an octave](/docs/troubleshooting#pitch-jumps-an-octave-or-looks-wrong). Whispered sounds have no pitch. See also [Tracking voice changes on hormone therapy](/docs/troubleshooting#tracking-voice-changes-on-hormone-therapy).

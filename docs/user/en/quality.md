@@ -18,7 +18,7 @@ These measurements describe clarity, breathiness, sibilant sharpness and similar
 
 ## Voice quality H1*
 
-**Voice quality H1\*** compares the first harmonic with a higher part of the spectrum, in dB: formant-corrected H1\*–A3\* if available, then corrected H1\*–H2\*, then uncorrected H1–H2 below 175 Hz. Higher values often go with a lighter or breathier voice; lower values with a heavier or more pressed voice. It also depends on the vowels you say: H1\*–A3\* at any pitch, H1\*–H2\* above 175 Hz ([Iseli 2007](/docs/sources#iseli-2007)).
+**Voice quality H1\*** compares the first harmonic with a higher part of the spectrum, in dB: formant-corrected H1\*–A3\* if available, then corrected H1\*–H2\*, then uncorrected H1–H2 below 175 Hz. Higher values often go with a lighter or breathier voice; lower values with a heavier or more pressed voice. It also depends on the vowels you say ([Iseli 2007](/docs/sources#iseli-2007)), and is marked less certain above a median pitch of 175 Hz.
 
 ## Voice quality, estimated
 
