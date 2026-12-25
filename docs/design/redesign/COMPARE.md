@@ -27,12 +27,15 @@ The other metrics keep their own comparison rules.
 ## Recording conditions
 
 When any [capture check](../../../benchmarks/NO_CHANGE.md#device-replay-and-direction)
-detects a mismatch, show “Recording setup changed” once under “Readings”.
-Explain each known difference in plain language. If the checks find no difference
-but either recording lacks a microphone identifier, show “Recording setup unknown”.
-Explain that the app cannot tell whether the microphones match.
+detects a mismatch, show one title under “Readings”: “Recording setup changed” when
+the setup identifier or sample rate differs, or “Recording conditions differ” when only
+the bandwidth, noise floor or signal-to-noise ratio does. Louder speech, fewer pauses or
+a lower input gain can cause the second kind in the same setup, so state what was
+measured, never a cause. If the checks find no difference but either recording lacks a
+microphone identifier, show “Recording setup unknown”. Explain that the app cannot tell
+whether the microphones match.
 
-In both cases keep playback, the overlay, both dots on each band scale and both
+In every case keep playback, the overlay, both dots on each band scale and both
 available values in the selected unit. Label the older value with its date or
 name. Keep method notes and missing-reading explanations.
 

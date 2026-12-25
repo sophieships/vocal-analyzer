@@ -495,7 +495,12 @@ function readingsSection(model: CompareModel) {
         ? el('div', {
             class: 'va-compare__method',
             children: [
-              chip({ text: 'Recording setup ' + setup.kind }),
+              chip({
+                text:
+                  setup.subject === 'conditions'
+                    ? 'Recording conditions differ'
+                    : 'Recording setup ' + setup.kind,
+              }),
               el('p', {
                 class: 'va-caption',
                 text:

@@ -489,15 +489,24 @@ const rsWithheld = doc.querySelector(
 assert.match(rsWithheld.textContent, /Withheld — Jun 24: not enough speech variety/);
 Compare.clear();
 
-for (const [change, reason, kind = 'changed'] of [
-  [{ setup_fingerprint: null }, /same microphone/, 'unknown'],
-  [null, /same microphone/, 'unknown'],
-  [{ setup_fingerprint: null, noise_floor_dbfs: -35 }, /Background noise/],
+for (const [change, reason, title = 'Recording setup changed'] of [
+  [{ setup_fingerprint: null }, /same microphone/, 'Recording setup unknown'],
+  [null, /same microphone/, 'Recording setup unknown'],
+  [
+    { setup_fingerprint: null, noise_floor_dbfs: -35 },
+    /quietest moments were louder/,
+    'Recording conditions differ',
+  ],
   [{ setup_fingerprint: 'b'.repeat(32) }, /microphone/],
   [{ sample_rate: 32000 }, /sample rates/],
-  [{ effective_bandwidth_hz: 4000 }, /high frequencies/],
-  [{ noise_floor_dbfs: -35 }, /Background noise/],
-  [{ estimated_snr_db: 15 }, /balance between voice/],
+  [{ effective_bandwidth_hz: 4000 }, /has fewer high frequencies/, 'Recording conditions differ'],
+  [{ noise_floor_dbfs: -35 }, /quietest moments were louder/, 'Recording conditions differ'],
+  [
+    { estimated_snr_db: 15 },
+    /voice was further above the quietest moments/,
+    'Recording conditions differ',
+  ],
+  [{ sample_rate: 32000, noise_floor_dbfs: -35 }, /sample rates.*quietest moments/],
   [{}, null],
 ]) {
   Compare.render({
@@ -516,7 +525,7 @@ for (const [change, reason, kind = 'changed'] of [
   });
   const moved = doc.querySelector('.va-compare__moved');
   if (reason) {
-    assert.ok(moved.textContent.includes('Recording setup ' + kind));
+    assert.ok(moved.textContent.includes(title), title);
     assert.match(moved.textContent, reason);
     assert.equal(moved.querySelectorAll('.va-delta').length, 0);
     assert.equal(moved.querySelectorAll('.bs-dot').length, 4);

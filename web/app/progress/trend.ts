@@ -124,7 +124,13 @@ export function trendSection(input: TrendInput) {
       (index > 0 && point.method !== everyRecording[index - 1].method)
     )
       boundary = Date.parse(point.t);
-    return { ...point, setup: warning?.kind, reason: warning?.reason, lowConfidence };
+    return {
+      ...point,
+      setup: warning?.kind,
+      subject: warning?.subject,
+      reason: warning?.reason,
+      lowConfidence,
+    };
   });
   const recordings = inRange(history);
   const transitions = recordings.filter((p) => p.setup === 'changed');
@@ -242,7 +248,9 @@ export function trendSection(input: TrendInput) {
   const last = transitions.at(-1);
   if (last) {
     notes.push(
-      'Recording setup changed ' +
+      'Recording ' +
+        last.subject +
+        ' changed ' +
         (transitions.length > 1 ? 'most recently ' : '') +
         'on ' +
         F.dateLabel(last.t) +

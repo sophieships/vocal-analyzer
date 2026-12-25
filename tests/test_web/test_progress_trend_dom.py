@@ -248,7 +248,7 @@ def test_changed_channel_breaks_the_scale_line_and_keeps_both_readings(
     assert 'class="va-trend-chart__setup"' in trend
     assert re.search(r'line--recordings" d="M[\d.,]+ M[\d.,]+"', trend)
     assert (
-        "Recording setup changed on Jan 4. One recording captured fewer high frequencies."
+        "Recording conditions changed on Jan 4. One recording has fewer high frequencies."
         in _text(trend)
     )
     assert "under about 4.3%" in _text(trend)

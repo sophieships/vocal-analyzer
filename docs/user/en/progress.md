@@ -22,9 +22,9 @@ For a clean comparison, select two recordings of the same kind of speech in **Re
 
 To compare many takes with the same recording, open its ••• menu in **Recordings** and choose **Set as reference**. **Compare** on any other reading then opens the two together. Each goal has its own reference.
 
-## Recording setup changed
+## Recording setup or conditions changed
 
-When the app detects a different microphone, sample rate, bandwidth or noise level, it breaks the trend line and reports **Recording setup changed** (or **Recording setup unknown** when it cannot tell which microphone was used). The numbers may differ because of the setup. Pitch is affected least; do not read a resonance or voice-quality difference as a change in your voice.
+When the microphone, browser or sample rate differs, the app breaks the trend line and reports **Recording setup changed** (**Recording setup unknown** when it cannot tell which microphone was used). **Recording conditions changed** (**differ** in **Compare**) means only sound levels or high frequencies differ, which louder speech can also cause. Either can shift the numbers. Pitch is affected least; do not read a resonance or voice-quality difference as a change in your voice.
 
 ## Method changed
 

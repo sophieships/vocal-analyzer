@@ -103,13 +103,16 @@ function valuesFromGrid(grid: OverlayGrid | null | undefined) {
 const reasons = {
   setup_fingerprint_mismatch: 'The microphone, browser or saved site data differed.',
   sample_rate_mismatch: 'The recording sample rates differed.',
-  effective_bandwidth_mismatch: 'One recording captured fewer high frequencies.',
-  noise_floor_mismatch: 'Background noise differed.',
-  snr_mismatch: 'The balance between voice and background noise differed.',
+  effective_bandwidth_mismatch: 'One recording has fewer high frequencies.',
+  noise_floor_mismatch: 'The quietest moments were louder in one recording.',
+  snr_mismatch: 'The voice was further above the quietest moments in one recording.',
 };
 
 type Reason = keyof typeof reasons;
 type Capture = CompareSide['audio_info'];
+
+// The other reasons also differ when the same setup records louder speech or fewer pauses.
+const SETUP_REASONS: Reason[] = ['setup_fingerprint_mismatch', 'sample_rate_mismatch'];
 
 // An untagged recording can still show a measurable change in recording conditions.
 export function captureMismatches(a: Capture, b: Capture): Reason[] {
@@ -143,11 +146,13 @@ export function setupWarning(a: Capture, b: Capture) {
   if (changes.length)
     return {
       kind: 'changed' as const,
+      subject: changes.some((code) => SETUP_REASONS.includes(code)) ? 'setup' : 'conditions',
       reason: changes.map((code) => reasons[code]).join(' '),
     };
   if (!a?.setup_fingerprint || !b?.setup_fingerprint)
     return {
       kind: 'unknown' as const,
+      subject: 'setup',
       reason: 'We can’t tell whether these recordings used the same microphone.',
     };
   return null;
