@@ -344,6 +344,8 @@ test('search matches the date a row shows: its month, its day beside a month, an
     assert.equal(found(march, query), true, query);
   for (const query of ['December 2001', 'dec', 'Dec 3, 2001', '2001'])
     assert.equal(found(december, query), true, query);
+  for (const query of ['Mar. 14', 'Mar 14, 7:42 pm', 'Mar 14, 7:42 pm, 4:11'])
+    assert.equal(found(march, query), true, query);
   for (const query of ['April', 'Mar 1', 'Mar 15', 'March 2001', 'march reading'])
     assert.equal(found(march, query), false, query);
   // Too short or too bare to mean a date: these search names alone.

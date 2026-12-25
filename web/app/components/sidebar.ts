@@ -9,11 +9,16 @@ import { NAV_ITEMS } from './nav-items';
 // Sidebar (640 px and up): the brand, the four destinations, and at the foot Help, the Offline
 // chip and the theme toggle. CSS collapses it to its icons under 1280 px and while a take is in
 // progress (html[data-take]); the labels stay in the DOM as the links' names.
-export function sidebar(options: { onToggleTheme: () => void; onOffline: () => void }) {
+export function sidebar(options: {
+  onNavigate: (event: MouseEvent) => void;
+  onToggleTheme: () => void;
+  onOffline: () => void;
+}) {
   const links = NAV_ITEMS.map(([route, text, name]) =>
     el('a', {
       class: 'va-sidebar__link',
       attrs: { href: '#' + route, 'data-route': route },
+      on: { click: options.onNavigate },
       children: [icon(name, 24), el('span', { class: 'va-sidebar__label', text })],
     })
   );
@@ -32,6 +37,7 @@ export function sidebar(options: { onToggleTheme: () => void; onOffline: () => v
       el('a', {
         class: 'va-sidebar__brand',
         attrs: { href: '#practice', 'aria-label': 'Vocal Analyzer' },
+        on: { click: options.onNavigate },
         children: [
           brandMark(32),
           el('span', { class: 'va-wordmark va-sidebar__label', text: 'Vocal Analyzer' }),

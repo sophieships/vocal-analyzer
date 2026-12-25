@@ -18,7 +18,11 @@ export interface HeaderBack {
 
 // Header/Phone: `data-state` picks Rest (wordmark), Scrolled (page name), Back (back button and a
 // title) or Running (the slot a running take fills). From 640 px the sidebar replaces it.
-export function header(options: { onToggleTheme: () => void; onOffline: () => void }) {
+export function header(options: {
+  onNavigate: (event: MouseEvent) => void;
+  onToggleTheme: () => void;
+  onOffline: () => void;
+}) {
   const backText = el('span', { class: 'va-header__back-text' });
   const back = el('button', {
     class: 'va-btn va-header__back',
@@ -45,6 +49,7 @@ export function header(options: { onToggleTheme: () => void; onOffline: () => vo
               el('a', {
                 class: 'va-header__brand',
                 attrs: { href: '#practice' },
+                on: { click: options.onNavigate },
                 children: [
                   brandMark(28),
                   el('span', { class: 'va-wordmark', text: 'Vocal Analyzer' }),

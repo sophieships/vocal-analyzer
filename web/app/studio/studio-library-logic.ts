@@ -101,6 +101,9 @@ export function groupByWeek<T>(
   return groups;
 }
 
+/** The time a row adds to its date when another recording shares the day ("Jul 17, 7:42 pm"). */
+const ROW_TIME = /,?\s+\d{1,2}:\d{2}\s*[ap]m\b.*$/;
+
 /**
  * True when every word is part of the date a row shows: a month from its third letter on ("mar",
  * "March"), a day beside a month ("Mar 14") or a year ("December 2025"). Fewer letters or a day
@@ -127,7 +130,14 @@ export function matchesSearch(item: Named, query: string, at: number | null = nu
     [item.label, item.filename, F.displayName(item)].some((name) =>
       name?.toLowerCase().includes(text)
     ) ||
-    (at !== null && matchesDate(at, text.split(/[\s,]+/).filter(Boolean)))
+    (at !== null &&
+      matchesDate(
+        at,
+        text
+          .replace(ROW_TIME, '')
+          .split(/[\s,.]+/)
+          .filter(Boolean)
+      ))
   );
 }
 

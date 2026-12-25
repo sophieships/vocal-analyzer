@@ -11,15 +11,18 @@ import { theme } from './theme';
 // surfaces. It reads the route, the theme and the connection; it reads no application data.
 
 const chrome = {
+  onNavigate: openAtTop,
   onToggleTheme: () => theme.toggle(),
   // The offline notice (Notice, kind Offline) listens for this and opens again.
   onOffline: () => window.dispatchEvent(new CustomEvent('va-offline-notice')),
 };
 const side = sidebar(chrome);
 const top = header(chrome);
-const tabs = tabBar();
+const tabs = tabBar(chrome);
 document.body.prepend(side.root, top.root);
 document.body.append(tabs.root);
+
+let arrival = new AbortController();
 
 // A page chosen from the shell opens at its top, and the current page's own link returns to it.
 // The scroll waits until the new page shows: the browser keeps the place in the page being left,
@@ -27,8 +30,10 @@ document.body.append(tabs.root);
 // so the focus goes back to the link.
 function openAtTop(event: MouseEvent) {
   if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return; // opens elsewhere
-  const link = (event.target as Element).closest<HTMLAnchorElement>('a[href^="#"]');
-  if (!link) return;
+  const link = event.currentTarget as HTMLAnchorElement;
+  arrival.abort(); // a press that never changed the page leaves nothing for a later Back
+  arrival = new AbortController();
+  const { signal } = arrival;
   const focused = document.activeElement;
   const toTop = () => {
     const library = document.getElementById('studio-library');
@@ -37,9 +42,8 @@ function openAtTop(event: MouseEvent) {
     if (document.activeElement !== focused) link.focus({ preventScroll: true });
   };
   if (link.hash === window.location.hash) toTop();
-  else window.addEventListener('hashchange', toTop, { once: true });
+  else window.addEventListener('hashchange', toTop, { once: true, signal });
 }
-for (const { root } of [side, top, tabs]) root.addEventListener('click', openAtTop);
 
 let back: HeaderBack | null = null;
 let running = false;
