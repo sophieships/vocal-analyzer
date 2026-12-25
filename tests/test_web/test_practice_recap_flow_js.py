@@ -152,7 +152,7 @@ def test_skip_shows_the_numbers_and_saves_the_take_unrated(flow) -> None:
         "Time in your band 100% of 0:04 voiced time",
         "Resonance \u2013 \u2013 \u2013 Hz Measured when you save and analyze.",
     ]
-    assert after["recap"]["recapDelta"] == "No earlier pitch reading with these settings."
+    assert after["recap"]["recapDelta"] == "No comparable pitch reading yet."
     assert after["lane"]["sentence"] == "Inside your band for most of the take."
     assert after["recap"]["primaryAction"] == ["Save and analyze"]
     assert case["record"]["self_rating"] is None

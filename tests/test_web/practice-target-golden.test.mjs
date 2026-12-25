@@ -97,7 +97,7 @@ test("the adaptive target offers, steps, holds and is kept across one learner's 
   // 400 scored frames are 320 at 0 and 80 at +200 cents: median 0, both quartiles 0, 8 s scored.
   await qualifyingTake(c, 'take-3');
   await reveal(c);
-  assert.deepEqual(deltas(c), ['No earlier pitch reading with these settings.']);
+  assert.deepEqual(deltas(c), ['No comparable pitch reading yet.']);
   c.library = library(185.3, 'saved');
   await c.click(c.hooks.ui.saveBtn);
   await drain();
@@ -138,7 +138,7 @@ test("the adaptive target offers, steps, holds and is kept across one learner's 
     decision(c),
     'Next take: target stays at 185.3 Hz; moving it needs 4 in 5 scored frames within ±95 cents'
   );
-  assert.deepEqual(deltas(c), ['No earlier pitch reading with these settings.']);
+  assert.deepEqual(deltas(c), ['No comparable pitch reading yet.']);
   golden(c, 'hold-spread');
   await c.click(c.hooks.ui.saveBtn);
   await drain();

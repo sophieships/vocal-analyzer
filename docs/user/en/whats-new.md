@@ -19,7 +19,7 @@ category: reference
 ## November 2026
 
 - The live resonance gauge, timeline and **Compare** lane are named **Resonance (F1–F3)** ([Resonance](/docs/resonance#resonance-f1f3)).
-- New resonance measurements are marked **Method changed** against earlier ones; **Re-analyze** older takes to compare them.
+- Recordings with the default formant ceiling search are marked **Method changed** against earlier resonance measurements; press **Re-analyze** on older takes to compare them.
 - You can edit words in a recording's transcript and press **Re-analyze with your words** to update word-gated sibilants and aligned vowels ([Read your result](/docs/first-result)).
 - **Voice quality, estimated** uses a retrained model that no longer inflates scores on multi-minute takes; press **Re-analyze** on older takes to update it ([Voice quality](/docs/quality#voice-quality-estimated)).
 - In the browser version, you can install the optional **Speaker similarity model** in Settings → **Analyzer** to plot **Similarity** in **Progress**.

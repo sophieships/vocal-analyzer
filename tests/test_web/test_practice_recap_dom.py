@@ -302,7 +302,7 @@ def test_practice_recap_first_take_copy_when_no_records_exist(
     earlier take to compare against."""
     dom = scenario_dom(rendered_scenarios, "practice_recap_first_take.json")
     assert 'data-block="summary"' in dom, "recap block missing"
-    assert _delta(dom) == ("plain", "No earlier pitch reading with these settings.")
+    assert _delta(dom) == ("plain", "No comparable pitch reading yet.")
     # No held take in this scenario, so the listen-back player stays hidden.
     assert "/jobs/" not in dom, "no audio URL should render without a held take"
 
@@ -313,7 +313,7 @@ def test_practice_recap_with_only_context_less_history_has_no_take_to_compare(
     """Records saved before take contexts existed are never comparable and carry
     no median pitch, so the comparison finds no earlier take."""
     dom = scenario_dom(rendered_scenarios, "practice_recap_history_without_context.json")
-    assert _delta(dom) == ("plain", "No earlier pitch reading with these settings.")
+    assert _delta(dom) == ("plain", "No comparable pitch reading yet.")
 
 
 def test_narrow_moving_contour_reads_its_reason_instead_of_a_percentage(

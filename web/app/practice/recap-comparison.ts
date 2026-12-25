@@ -54,7 +54,7 @@ function pitchDelta(state: PracticeState, band: L.Band | null): RecapDelta | nul
     (record) =>
       comparableContexts(record.context, state.take) && typeof record.median_pitch_hz === 'number'
   );
-  if (!last) return { kind: 'plain', text: 'No earlier pitch reading with these settings.' };
+  if (!last) return { kind: 'plain', text: 'No comparable pitch reading yet.' };
   const [now, before] = [median, last.median_pitch_hz!].map((hz) => Math.round(hz) + ' Hz');
   return { kind: 'plain', text: `${now} this time, ${before} last time.` };
 }
