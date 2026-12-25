@@ -7,6 +7,7 @@ The maintainer's decisions A5 and A6 of 5 Nov 2026 (the resonance plan after the
   For the androgynous profile with recording history, an anchor below the band selects "Higher pitch" and one above it selects "Lower pitch".
   This profile uses "Balanced" when the anchor is inside the band or there is no recording history.
   Tracking only always uses "Balanced".
+  Outside the session, Intonation arc follows the same direction: for "Lower pitch" it rises half as far and then falls to the lowest target; otherwise it ends on the highest.
   The rationale describes the glide and identifies the source of the opening hum's pitch.
   A saved practice anchor takes precedence over recent recordings.
   Without either a saved anchor or a usable recorded pitch, the hum uses the default anchor.

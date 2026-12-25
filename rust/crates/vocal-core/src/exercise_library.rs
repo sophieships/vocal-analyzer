@@ -96,25 +96,30 @@ fn exercises(
     let low = profile.pitch_low_hz;
     let high = profile.pitch_high_hz;
     let steady = |duration| vec![point(0.0, anchor), point(duration, anchor)];
-    let arc = |rise: f64, end: f64| {
+    let arc = || {
         vec![
             point(0.0, anchor),
-            point(3.0, anchor + (high - anchor) * rise),
+            point(3.0, anchor + (high - anchor) * 0.6),
             point(6.0, anchor),
-            point(9.0, end),
+            point(9.0, high),
         ]
     };
     // Training falling endings and less pitch movement made voices sound more masculine to
-    // listeners (Papeleu et al. 2026), so a goal of lower pitch halves the rise and ends low.
+    // listeners (Papeleu et al. 2026), so a goal of lower pitch halves the rise and then falls
+    // for the rest of the arc. A long fall leaves less of it near one held note than a late one.
     let (intonation, intonation_summary, intonation_cue) = if pitch == Direction::Lower {
         (
-            arc(0.3, low),
+            vec![
+                point(0.0, anchor),
+                point(3.0, anchor + (high - anchor) * 0.3),
+                point(9.0, low),
+            ],
             "Follow a small rise and a longer fall, as in a statement.",
-            "Fall toward the end, as when you agree and say 'right'.",
+            "Let your voice fall, as when you agree and say 'right'. If it takes effort, make the fall smaller.",
         )
     } else {
         (
-            arc(0.6, high),
+            arc(),
             "Follow a small rise and fall, as in a question.",
             "Rise toward the end, as when you ask 'right?'.",
         )
@@ -229,7 +234,7 @@ fn exercises(
             "Phrase, read a line",
             9.0,
             175.0,
-            arc(0.6, high),
+            arc(),
             "Read the standard passage aloud at your own pace.",
             match resonance {
                 Direction::Raise => {

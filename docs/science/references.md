@@ -27,6 +27,9 @@ source that the user guide also cites is on its [Sources](../user/en/sources.md)
   Cited in `models/ranges.py`.
 - Leyns C, Adriaansen A, Daelman J, Bostyn L, Meerschman I, T'Sjoen G, D'haeseleer E (2024). Long-term acoustic effects of gender-affirming voice training in transgender women. *Journal of Voice* 40(5), 1525.e1–1525.e15. Published online May 2024; the issue is dated 2026. [doi:10.1016/j.jvoice.2024.04.007](https://doi.org/10.1016/j.jvoice.2024.04.007)
   Cited in `engine/pitch.py`, `models/results.py` and `summaries/interpreter.py`.
+
+## Practice exercises
+
 - Papeleu T, Oates J, Tomassen P, T'Sjoen G, Leyns C, Daelman J, D'haeseleer E (2026). Effects of intensive intonation training in transgender and gender diverse people aiming for a more masculine-sounding voice: a randomized clinical trial. *American Journal of Speech-Language Pathology* 35(2), 515–545. [doi:10.1044/2025_AJSLP-25-00238](https://doi.org/10.1044/2025_AJSLP-25-00238)
   Cited in `rust/crates/vocal-core/src/exercise_library.rs`.
 
