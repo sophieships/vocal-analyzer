@@ -190,12 +190,14 @@ const spoken = liveRegion();
 let covered = false;
 const PAGE_BACK_MS = 200;
 onSheetOpen(() => (covered = true));
-onSheetClose(() =>
-  setTimeout(() => {
+let pageBack: ReturnType<typeof setTimeout>;
+onSheetClose(() => {
+  clearTimeout(pageBack);
+  pageBack = setTimeout(() => {
     covered = hasOpenSheet();
     sync();
-  }, PAGE_BACK_MS)
-);
+  }, PAGE_BACK_MS);
+});
 /** The snapshot's controls, which Take settings shows under "Your mark"; the gauge keeps the mark. */
 export const resonanceMarkPanel = el('div', {
   class: 'va-snapshot',
@@ -254,6 +256,8 @@ function compareAgain() {
     // Each Start closes one microphone and opens another. The mark keeps its note until that is compared.
     const now = microphone === undefined ? before : microphoneOf(record);
     reference = { ...reference, audio: !!record?.session_id, microphone: now };
+    // What Take settings said of the mark no longer holds; its caption and the page's note do.
+    if (now !== before) announcer.textContent = '';
   }
   sync();
 }

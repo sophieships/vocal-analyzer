@@ -63,8 +63,8 @@ const uploadInstead = () =>
     children: [icon('upload', 18), el('span', { text: 'Add a recording instead' })],
   });
 // What the Select reads with no named input: before the browser shares names, or with none found.
-const unnamed = (missing: boolean) =>
-  el('option', { text: missing ? 'No microphone' : 'Default microphone', attrs: { value: '' } });
+const unnamed = (missing: boolean, value = '') =>
+  el('option', { text: missing ? 'No microphone' : 'Default microphone', attrs: { value } });
 
 function thisBrowser(): Browser {
   const agent = navigator.userAgent;
@@ -156,7 +156,7 @@ export function createMicrophone(host: {
   }
   // One input or none leaves nothing to choose, and a take keeps the one it opened.
   function lockChoice() {
-    choice.disabled = inputs.length < 2 || !wantLevel;
+    choice.disabled = choice.options.length < 2 || !wantLevel;
   }
 
   // Names and lists the inputs; names come only once the site may use the microphone.
@@ -166,10 +166,12 @@ export function createMicrophone(host: {
     // With no input at all, or without names after one failed, the browser may have taken its
     // permission back, and opening another input would ask for it.
     if (!listed.length || (held && !named.length)) granted = false;
-    // The browser stops naming the inputs when its permission runs out. They are still there, so
-    // the choice stands until the next open brings the names back.
+    // The browser stops naming the inputs when its permission runs out. Some may be gone by now, so none
+    // is offered or named until the next open brings the names back. That open still asks for the choice.
     namesHidden = inputs.length > 0 && listed.length > 0 && !named.length;
     if (namesHidden) {
+      choice.replaceChildren(unnamed(false, choice.value));
+      setName(null);
       follow(wantLevel);
       return;
     }

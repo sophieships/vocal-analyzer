@@ -134,6 +134,19 @@ test('a sheet opened just after another closed still holds the note', async (t) 
   assert.deepEqual(said, [OTHER]);
 });
 
+test('the note waits for the page after the last of two sheets', async (t) => {
+  const at = await pinnedDesk(t);
+  const { c, list, said } = at;
+  await openTakeSettings(c.window, c.click);
+  await list([input('phone')]);
+  await closeTakeSettings(c.window, c.click);
+  await openTakeSettings(c.window, c.click);
+  await new Promise((resolve) => setTimeout(resolve, 150));
+  await closeTakeSettings(c.window, c.click);
+  await sheetGone();
+  assert.deepEqual(said, [OTHER]);
+});
+
 test('a mark pinned from another microphone is told by Take settings, not again when it closes', async (t) => {
   const at = await pinnedDesk(t);
   const { c, doc, control, use, said } = at;
@@ -154,6 +167,9 @@ test('a mark pinned from another microphone is told by Take settings, not again 
     []
   );
   await openTakeSettings(c.window, c.click);
+  await use('desk');
+  assert.equal(panel(), '', 'the microphone matches now');
+  await use('phone');
   await c.click(control('Clear'));
   assert.equal(at.note(), '');
 });

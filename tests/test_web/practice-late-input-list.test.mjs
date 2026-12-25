@@ -1,5 +1,6 @@
 // The browser can list its inputs late: while the level still opens one, or after it did. The level
 // keeps the input that opened unless that one, or the chosen one, is another one now.
+// It can also list them without names, once its permission has run out.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { deskTake, input, snapshot } from './practice-chain-fixture.mjs';
@@ -184,4 +185,35 @@ test('a microphone that is unplugged while it opens, and so fails, gives way to 
   await release(mic);
   assert.equal(mic.requests.at(-1).audio.deviceId.ideal, 'phone');
   assert.equal(mic.tracks.at(-1).stopped, false);
+});
+
+test('once the permission has run out, no input that may be gone is offered or named', async (t) => {
+  const { c, mic, doc, use, list } = await snapshot(t, [], { inputs: ['builtin', 'headset'] });
+  const microphone = doc.querySelector('.va-mic select');
+  const device = doc.querySelector('.va-transport__device');
+  const shown = () => [
+    [...microphone.options].map((option) => option.textContent),
+    microphone.disabled,
+    device.textContent,
+  ];
+  await use('headset');
+  await closeTakeSettings(c.window, c.click);
+  assert.deepEqual(shown(), [['builtin', 'headset'], false, 'headset']);
+
+  // The headset is unplugged and the permission runs out.
+  mic.permission = 'prompt';
+  mic.tracks.at(-1).onended();
+  await list([input('builtin')]);
+  assert.deepEqual(shown(), [['Default microphone'], true, '']);
+  await setHash(c.window, 'recordings');
+  await setHash(c.window, 'practice');
+  assert.deepEqual(shown(), [['Default microphone'], true, '']);
+
+  // It is plugged in again, and Start asks for the microphone the person chose.
+  await list([input('builtin'), input('headset')]);
+  await c.start();
+  assert.equal(mic.requests.at(-1).audio.deviceId.ideal, 'headset');
+  await c.stop('held');
+  await c.discard();
+  assert.deepEqual(shown(), [['builtin', 'headset'], false, 'headset']);
 });

@@ -241,25 +241,23 @@ test('after the browser takes the permission back, only Start asks for the micro
   assert.equal(c.clients.at(-1).options.deviceId, 'desk');
 });
 
-test('once the permission is back, a choice of input or a return to Practice opens the level', async (t) => {
+test('a choice of input opens a level that dropped out, and so does a return once the permission is back', async (t) => {
   const { c, mic, pinLocked, use } = await snapshot(t, [deskTake], {
     inputs: ['desk', 'phone'],
     sessions: { 'job-desk': 'desk' },
   });
-  const revoke = async () => {
-    mic.permission = 'prompt';
-    mic.tracks.at(-1).onended();
-    await drain();
-    mic.permission = 'granted';
-  };
-  await revoke();
+  mic.tracks.at(-1).onended();
+  await drain();
   assert.equal(mic.tracks.at(-1).stopped, true);
   await use('phone');
   assert.equal(mic.requests.at(-1).audio.deviceId.ideal, 'phone');
   assert.equal(mic.tracks.at(-1).stopped, false);
 
   await use('desk');
-  await revoke();
+  mic.permission = 'prompt';
+  mic.tracks.at(-1).onended();
+  await drain();
+  mic.permission = 'granted';
   assert.equal(pinLocked(), true);
   await closeTakeSettings(c.window, c.click);
   await setHash(c.window, 'recordings');
