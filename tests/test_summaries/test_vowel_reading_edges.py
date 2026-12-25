@@ -2,7 +2,8 @@
 
 A reading is compared with the first three earlier readings of the same goal,
 passage and method. A vowel is reported as moved only when its mean log shift
-over F1-F3 exceeds both 0.015 and the spread of those three readings.
+over F1-F3 exceeds both 0.015 and the spread of those three readings. The take's
+headline needs three times the largest whole-take deviation.
 """
 
 from __future__ import annotations

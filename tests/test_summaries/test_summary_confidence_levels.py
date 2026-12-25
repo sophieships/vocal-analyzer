@@ -1,4 +1,4 @@
-"""The summary names every measurement whose confidence is below high, with its reason."""
+"""The summary names resonance confidence below high, with its reason."""
 
 from __future__ import annotations
 
