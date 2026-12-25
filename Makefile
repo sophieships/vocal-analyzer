@@ -433,8 +433,8 @@ service-verify: ## Verify the running service rejects unauthenticated writes
 
 CONTRACT_TEST_PATHS ?= tests/test_web/contract_conformance
 .PHONY: test-contract test-contract-sweep
-test-contract: ## Run the reproducible OpenAPI contract regression package
+test-contract: ## Run the OpenAPI contract regression tests
 	CONTRACT_PROFILE=regression uv run pytest -q -rs -n $(PYTEST_WORKERS) --dist loadgroup $(CONTRACT_TEST_PATHS)
 
-test-contract-sweep: ## Explore the OpenAPI contract (CONTRACT_EXAMPLES defaults to 200)
-	CONTRACT_PROFILE=sweep uv run pytest -q -s -rs $(CONTRACT_TEST_PATHS)
+test-contract-sweep: ## Explore the OpenAPI contract (CONTRACT_EXAMPLES, default 200)
+	CONTRACT_PROFILE=sweep uv run pytest -q -s -rs -o faulthandler_timeout=0 $(CONTRACT_TEST_PATHS)

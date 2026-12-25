@@ -1,4 +1,4 @@
-"""A hung test fails by itself, with every thread's stack, and the rest of the run finishes."""
+"""A hung test fails, with every thread's stack, and never holds the run open."""
 
 import os
 import subprocess
@@ -30,14 +30,27 @@ def test_hangs():
 """
 
 
-def test_hung_test_fails_alone_and_prints_every_thread(tmp_path: Path) -> None:
-    (tmp_path / "test_hung_suite.py").write_text(HUNG_SUITE)
+# The limit interrupts result(), then leaving the pool joins the thread that never ends.
+HELD_SUITE = """
+import threading
+from concurrent.futures import ThreadPoolExecutor
+
+
+def test_held_by_a_thread():
+    event = threading.Event()
+    with ThreadPoolExecutor() as pool:
+        pool.submit(event.wait).result()
+"""
+
+
+def run_suite(tmp_path: Path, source: str, *limits: str) -> tuple[int, str]:
+    (tmp_path / "test_hung_suite.py").write_text(source)
     env = {key: value for key, value in os.environ.items() if not key.startswith("PYTEST_")}
     result = subprocess.run(
         [
             *(sys.executable, "-m", "pytest", "test_hung_suite.py"),
             *("-c", str(PYPROJECT), "--rootdir", str(tmp_path), "-p", "no:cacheprovider"),
-            *("--timeout=4", "-o", "faulthandler_timeout=2", "-n", "2", "--dist", "loadgroup"),
+            *("-n", "2", "--dist", "loadgroup", "--max-worker-restart=0", *limits),
         ],
         cwd=tmp_path,
         env=env,
@@ -45,15 +58,28 @@ def test_hung_test_fails_alone_and_prints_every_thread(tmp_path: Path) -> None:
         text=True,
         timeout=60,
     )
-    output = result.stdout + result.stderr
-    assert result.returncode == 1, output
+    return result.returncode, result.stdout + result.stderr
+
+
+def test_hung_test_fails_alone_and_prints_every_thread(tmp_path: Path) -> None:
+    returncode, output = run_suite(tmp_path, HUNG_SUITE, "--timeout=2")
+    assert returncode == 1, output
     assert "1 failed, 4 passed" in output
     assert "FAILED test_hung_suite.py::test_hangs" in output
     assert "in background_wait" in output
     assert "node down" not in output
 
 
-def test_stacks_are_printed_before_the_limit_fails_the_test() -> None:
+def test_hang_the_limit_cannot_interrupt_ends_the_run_and_is_named(tmp_path: Path) -> None:
+    returncode, output = run_suite(
+        tmp_path, HELD_SUITE, "--timeout=2", "-o", "faulthandler_timeout=4"
+    )
+    assert returncode == 1, output
+    assert "FAILED test_hung_suite.py::test_held_by_a_thread" in output
+
+
+def test_the_process_ends_only_after_the_limit_had_its_chance() -> None:
     options = tomllib.loads(PYPROJECT.read_text())["tool"]["pytest"]["ini_options"]
-    assert 0 < options["faulthandler_timeout"] < options["timeout"]
+    assert 0 < options["timeout"] < options["faulthandler_timeout"]
+    assert options["faulthandler_exit_on_timeout"] is True
     assert options["timeout_method"] == "signal"
