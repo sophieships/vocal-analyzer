@@ -98,6 +98,7 @@ export function createMicrophone(host: {
     onChange: () => {
       writeViewState(DEVICE_KEY, choice.value);
       setName(choice.selectedOptions[0]?.textContent ?? null);
+      chosen = choice.value;
       quiet();
       retry();
     },
@@ -116,6 +117,8 @@ export function createMicrophone(host: {
   // another one than it asked for. Null until the browser says which one opened.
   let lastNamed: MediaDeviceInfo[] | undefined;
   let opened: string | null = null;
+  // The choice when the inputs were last compared; the Select can already show another one while an input opens.
+  let chosen = '';
   // A list came while an input was opening.
   let missedList = false;
   const recovery = el('div', { class: 'va-mic-recovery' });
@@ -157,11 +160,6 @@ export function createMicrophone(host: {
 
   // Names and lists the inputs; names come only once the site may use the microphone.
   function showInputs(devices: MediaDeviceInfo[]) {
-    // Which input is opening is not known yet, so the inputs are listed again once it is.
-    if (opening) {
-      missedList = true;
-      return;
-    }
     const listed = devices.filter((device) => device.kind === 'audioinput');
     const named = listed.filter((device) => device.deviceId && device.label);
     // With no input at all, or without names after one failed, the browser may have taken its
@@ -178,11 +176,10 @@ export function createMicrophone(host: {
     granted ||= inputs.length > 0;
     // The one chosen on this page, else the one this browser remembers, else the one that opened, else
     // the system default.
-    const before = choice.value;
-    const listedAs = (id: string | null) => inputs.find((device) => device.deviceId === id);
     const used =
-      [before, readViewState(DEVICE_KEY), opened, 'default'].map(listedAs).find(Boolean) ??
-      inputs[0];
+      [chosen, readViewState(DEVICE_KEY), opened, 'default']
+        .map((id) => inputs.find((device) => device.deviceId === id))
+        .find(Boolean) ?? inputs[0];
     choice.replaceChildren(
       ...(inputs.length
         ? inputs.map((device) =>
@@ -194,15 +191,25 @@ export function createMicrophone(host: {
         : [unnamed(host.main.dataset.micProblem === 'missing')])
     );
     if (used) choice.value = used.deviceId;
-    // An input that opens or closes can fire `devicechange` too, so the level reopens only when
-    // an input it uses is another one. Reopening on every event would never end there.
-    const id = used?.deviceId ?? '';
-    const moved = id !== before && id !== opened;
-    // The system default's entry keeps its id when another device becomes the default; its group changes.
-    const replaced = lastNamed?.some(
-      (last) =>
-        [id, opened].includes(last.deviceId) && listedAs(last.deviceId)?.groupId !== last.groupId
-    );
+    // Which input is opening is not known yet, so the inputs are listed again, and compared, once it is.
+    if (opening) missedList = true;
+    else compareInputs();
+    lockChoice();
+    setName(used ? choice.selectedOptions[0].textContent : null);
+    follow(wantLevel);
+  }
+
+  // An input that opens or closes can fire `devicechange` too, so the level reopens only when an input
+  // it uses is another one. Reopening on every event would never end there.
+  function compareInputs() {
+    const now = choice.value;
+    const moved = now !== chosen && now !== opened;
+    // The system default's entry keeps its id when another device becomes the default. Its label then
+    // changes, and its group unless one sound chip has both.
+    const replaced = [now, opened].some((id) => {
+      const [last, next] = [lastNamed, inputs].map((list) => list?.find((d) => d.deviceId === id));
+      return last && (last.groupId !== next?.groupId || last.label !== next.label);
+    });
     // The first names say nothing new to a level that is off.
     if (replaced || (moved && (lastNamed || listening))) {
       const change = {};
@@ -213,10 +220,8 @@ export function createMicrophone(host: {
         follow(wantLevel);
       });
     }
-    if (used) lastNamed = inputs;
-    lockChoice();
-    setName(used ? choice.selectedOptions[0].textContent : null);
-    follow(wantLevel);
+    chosen = now;
+    if (inputs.length) lastNamed = inputs;
   }
 
   function refresh() {
@@ -301,8 +306,6 @@ export function createMicrophone(host: {
   function quiet() {
     openGeneration += 1;
     opening = false;
-    if (missedList) void refresh();
-    missedList = false;
     listening?.();
     listening = null;
     if (idleLevel !== null) showLevel(null);

@@ -104,11 +104,11 @@ export const deskTake = savedTake(DESK, 1100, '2026-10-01T10:00:00Z', {
   ...ee,
   session_id: 'job-desk',
 });
-export const input = (deviceId, groupId = '') => ({
+export const input = (deviceId, groupId = '', label = deviceId) => ({
   kind: 'audioinput',
   deviceId,
   groupId,
-  label: deviceId,
+  label,
 });
 
 // Take settings open on "ee", step 1, with the snapshot's controls.

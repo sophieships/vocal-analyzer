@@ -391,6 +391,14 @@ test('a microphone that dropped out stays off until its input changes or the per
   assert.equal(pinLocked(), false);
 
   await end();
+  for (const state of ['hidden', 'visible']) {
+    Object.defineProperty(doc, 'visibilityState', { configurable: true, get: () => state });
+    doc.dispatchEvent(new c.window.Event('visibilitychange'));
+    await drain();
+  }
+  assert.equal(pinLocked(), false);
+
+  await end();
   await closeTakeSettings(c.window, c.click);
   await c.start();
   await c.stop('held');

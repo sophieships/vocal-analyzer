@@ -29,11 +29,12 @@ export function installMicrophone(window, mic) {
         }
         if (mic.refuse) throw Object.assign(new window.Error(mic.refuse), { name: mic.refuse });
         mic.permission = 'granted';
+        const deviceId = mic.opens ?? constraints.audio.deviceId?.ideal ?? 'default';
+        const device = mic.devices.find((listed) => listed.deviceId === deviceId);
         const track = {
           request,
-          getSettings: () => ({
-            deviceId: mic.opens ?? constraints.audio.deviceId?.ideal ?? 'default',
-          }),
+          label: device?.label,
+          getSettings: () => ({ deviceId, groupId: device?.groupId }),
           stopped: false,
           stop() {
             this.stopped = true;

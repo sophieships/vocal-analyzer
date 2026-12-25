@@ -153,6 +153,24 @@ test('unplugging the chosen microphone keeps the one the browser opened in its p
   assert.equal(mic.tracks.at(-1).stopped, false);
 });
 
+// Firefox can ask before it opens another input, and its question stays up until it is answered.
+test('the Microphone list follows the inputs while one is still opening', async (t) => {
+  const { mic, doc, use, list } = await snapshot(t, [], { inputs: ['desk', 'phone'] });
+  const [desk, phone] = mic.devices;
+  const microphone = doc.querySelector('.va-mic select');
+  mic.holds = [];
+  await use('phone');
+  await list([desk, phone, input('headset')]);
+  assert.deepEqual(
+    [...microphone.options].map((option) => option.value),
+    ['desk', 'phone', 'headset']
+  );
+  assert.equal(microphone.value, 'phone');
+  await list([desk, input('headset')]);
+  assert.equal(microphone.value, 'desk');
+  assert.equal(mic.holds.length, 1);
+});
+
 test('a microphone that is unplugged while it opens, and so fails, gives way to another one', async (t) => {
   const { mic, list } = await reopening(t);
   await list([mic.devices[2]]);

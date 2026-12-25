@@ -58,9 +58,66 @@ test('Pin leaves a take from another microphone for exploration and follows a ch
   await c.click(control('Pin another take (exploration)'));
   assert.match(
     caption(),
-    /^Your mark is 1000 Hz .+, with a different microphone, browser or site data\./
+    /^Your mark is 1000 Hz from a saved take on “ee” step 1, recorded Oct 2, 2026, with a different microphone, browser or site data\./
+  );
+  assert.equal(
+    doc.querySelector('.lg-ref-label').textContent,
+    '1000 Hz from a saved take on “ee” step 1, different setup.'
   );
   await use('headset');
+  assert.equal(pinLocked(), false);
+});
+
+// Chromium on Windows can give the inputs of one sound chip a single group, so only the label names the default.
+test('Pin tells two microphones on one sound chip apart when the system default is in use', async (t) => {
+  const chip = (id) => input(id, 'chip');
+  const theDefault = (id) => input('default', 'chip', 'Default - ' + id);
+  const { c, doc, control, pinLocked, use, list } = await snapshot(t, [deskTake], {
+    inputs: ['desk'],
+    sessions: { 'job-desk': 'desk' },
+  });
+  await list([theDefault('desk'), chip('headset'), chip('desk')]);
+  await use('default');
+  assert.equal(pinLocked(), false);
+  await c.click(control('Pin matching take'));
+  assert.equal(await list([theDefault('headset'), chip('headset'), chip('desk')]), 1);
+  assert.equal(pinLocked(), true);
+  assert.match(doc.querySelector('.lg-ref-label').textContent, /, different setup\.$/);
+  assert.equal(await list([theDefault('desk'), chip('desk')]), 1);
+  assert.equal(pinLocked(), false);
+});
+
+test('a tag that comes after another microphone opened does not count', async (t) => {
+  const { c, pinLocked, use } = await snapshot(t, [deskTake], {
+    inputs: ['phone', 'desk'],
+    sessions: { 'job-desk': 'desk' },
+  });
+  const { subtle } = c.window.crypto;
+  const { digest } = subtle;
+  const waiting = [];
+  subtle.digest = (...data) =>
+    new Promise((resolve) => waiting.push(() => resolve(digest.apply(subtle, data))));
+  await use('desk');
+  await use('phone');
+  const [desk, phone] = waiting;
+  phone();
+  await drain();
+  desk();
+  await drain();
+  assert.equal(pinLocked(), true);
+});
+
+test('Pin can use a take that was saved while Practice was left', async (t) => {
+  const { c, pinLocked } = await snapshot(t, [], {
+    inputs: ['desk'],
+    sessions: { 'job-desk': 'desk' },
+  });
+  assert.equal(pinLocked(), true);
+  await closeTakeSettings(c.window, c.click);
+  await setHash(c.window, 'recordings');
+  c.M.application.listPracticeRecords = async () => ({ items: [deskTake] });
+  await setHash(c.window, 'practice');
+  await openTakeSettings(c.window, c.click);
   assert.equal(pinLocked(), false);
 });
 
