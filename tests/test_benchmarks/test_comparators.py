@@ -15,6 +15,10 @@ from tests.helpers.optional_dependencies import dependency_required, skip_or_fai
 
 _REQUIRE_COMPARATORS = "VOCAL_REQUIRE_COMPARATORS"
 
+# Importing librosa compiles functions into one cache folder that every worker shares, and
+# numba writes it without a lock. One worker does all of it.
+pytestmark = pytest.mark.xdist_group(name="librosa")
+
 
 def _import_dependency(name: str) -> ModuleType:
     if dependency_required(_REQUIRE_COMPARATORS):

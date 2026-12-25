@@ -79,6 +79,9 @@ exclude = [
 "src/vocal_analyzer/engine/artifacts/resonance_scale_templates_v1.json" = "src/vocal_analyzer/engine/artifacts/resonance_scale_templates_v1.json"
 
 [tool.pytest.ini_options]
+# A replacement for a crashed xdist worker never gets a second test under loadgroup, so it
+# waits forever. Without replacements the run ends at once and names the crashed test.
+addopts = "--max-worker-restart=0"
 testpaths = ["tests"]
 pythonpath = ["src", "."]
 strict = true
