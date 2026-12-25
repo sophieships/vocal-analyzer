@@ -22,7 +22,7 @@ def opt_float(value: object) -> float | None:
         return None
     try:
         numeric = float(value)  # type: ignore[arg-type]
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):  # an integer too large for a float
         return None
     return numeric if math.isfinite(numeric) else None
 

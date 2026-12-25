@@ -136,6 +136,27 @@ def test_garbage_optional_field_is_nulled_not_dropped(tmp_path: Path) -> None:
     assert loaded[0].median_pitch_hz is None
 
 
+def test_an_oversized_number_costs_its_field_not_the_practice_history(tmp_path: Path) -> None:
+    path = tmp_path / "practice.db"
+    record = {"timestamp": "2026-06-01T00:00:00+00:00", "duration_seconds": 5}
+    path.with_name("practice_records.json").write_text(
+        json.dumps(
+            [
+                {**record, "id": "bad", "median_pitch_hz": 10**400, "percent_in_target": 40},
+                {**record, "id": "good", "median_pitch_hz": 200},
+            ]
+        ),
+        encoding="utf-8",
+    )
+
+    loaded = {row.id: row for row in load_practice_records(path)}
+
+    assert sorted(loaded) == ["bad", "good"]
+    assert loaded["bad"].median_pitch_hz is None
+    assert loaded["bad"].percent_in_target == 40.0
+    assert loaded["good"].median_pitch_hz == 200.0
+
+
 def test_record_rejects_unpaired_target_band() -> None:
     with pytest.raises(ValueError, match="together"):
         PracticeRecord(
