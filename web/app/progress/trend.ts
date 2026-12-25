@@ -203,7 +203,7 @@ export function trendSection(input: TrendInput) {
       text:
         days === null
           ? 'No recordings with a ' + noun + ' reading yet.'
-          : 'Nothing recorded in the last ' + days + ' days.',
+          : 'No ' + noun + ' reading in the last ' + days + ' days.',
     });
   } else {
     const times = drawn.map((p) => Date.parse(p.t));

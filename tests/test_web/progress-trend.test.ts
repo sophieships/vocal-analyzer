@@ -96,7 +96,7 @@ function renderTrend(
     globalThis.document = previous;
     window.close();
   });
-  return (field: string) =>
+  return (field: string, range: TrendInput['range'] = 'all') =>
     trendSection({
       sessions,
       field,
@@ -105,7 +105,7 @@ function renderTrend(
       nearMargins: {},
       resonanceUnit: 'hz',
       similarity: null,
-      range: 'all',
+      range,
       now: Date.now(),
       onField() {},
       onRange() {},
@@ -131,6 +131,17 @@ test('an uncertain pitch stands alone between readings without breaking the reso
   assert.doesNotMatch(pitch.textContent, /Recording setup|measurement variation/);
   assert.equal(pitch.querySelector('a')?.getAttribute('href'), '#recordings/1/vs/30');
   assert.deepEqual(path(draw('formant_dispersion').chart), ['M', 'L', 'L', 'L']);
+});
+
+test('an empty range names the missing reading, not missing recordings', (t) => {
+  const draw = renderTrend(t, [
+    { id: 'a', timestamp: new Date().toISOString(), headlines: { f0: 180 } },
+  ]);
+  assert.equal(draw('f0', '30').chart.querySelectorAll('.va-trend-chart__dot').length, 1);
+  assert.equal(
+    draw('formant_dispersion', '30').chart.querySelector('.va-trend__empty')?.textContent,
+    'No resonance reading in the last 30 days.'
+  );
 });
 
 test('untagged uploads leave chart gaps but keep Blind takes since the microphone changed', (t) => {
