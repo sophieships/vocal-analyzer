@@ -5,9 +5,10 @@ import { application } from '../application/bootstrap';
 import { listSavedSessions } from '../studio/library-data';
 
 const ROUND_MS = 3000;
-// Equal requests share one answer, so an answer can be older than the end of an analysis, or than its
-// start. The next round asks after that answer came, so its own answers are newer.
-const ABSENT_ROUNDS = 2;
+// Equal requests share one answer, so an answer can be older than the question. The first round can
+// have an older list of the running analyses, and the second an older list of the saved ones; the third
+// asks after both came.
+const ABSENT_ROUNDS = 3;
 
 export interface SetupTagHost {
   /** The analyses whose tag Practice needs now. */

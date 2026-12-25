@@ -6,7 +6,6 @@ import { boot, drain } from './practice-registry-fixture.mjs';
 import { holdTimeouts } from '../web_golden/app-shell.mjs';
 import { closeTakeSettings, openTakeSettings } from '../web_golden/practice-take-settings.mjs';
 import { setHash } from '../web_golden/studio_app_harness.mjs';
-import { createRequestCache } from '../../web/app/application/request-cache.ts';
 
 const take = (name, hz, day) =>
   savedTake(name, hz, `2026-10-0${day}T10:00:00Z`, { ...ee, session_id: 'job-' + name });
@@ -51,6 +50,20 @@ async function practice(t, options = {}) {
       await c.click(control('Pin matching take'));
       return /^Your mark is (\d+) Hz from a saved take on “ee” step 1/.exec(caption())?.[1];
     },
+  };
+}
+
+// Another page asks now. Until the returned function lets the answer arrive, equal requests share it.
+async function askElsewhere({ M }, name) {
+  const { [name]: ask } = M.application;
+  const answer = await ask();
+  let arrive;
+  const shared = new Promise((resolve) => (arrive = resolve));
+  M.application[name] = () => shared;
+  return async () => {
+    M.application[name] = ask;
+    arrive(answer);
+    await drain();
   };
 }
 
@@ -190,16 +203,6 @@ test('Pin asks for running analyses only while Practice is shown', async (t) => 
 
 test('Pin reads the saved takes again when their list was asked for before the analysis ended', async (t) => {
   const { c, leave, reopen, sessions, later, pinned } = await practice(t);
-  // The installed app answers equal requests that overlap with one response.
-  const reads = createRequestCache();
-  const { listSessions } = c.M.application;
-  let arrive;
-  c.M.application.listSessions = () =>
-    reads.read('/sessions', async () => {
-      const list = await listSessions();
-      await new Promise((resolve) => (arrive = resolve));
-      return list;
-    });
   let finish;
   c.M.application.watchJob = (_id, onEvent) => {
     finish = () => onEvent({ type: 'done' });
@@ -208,17 +211,30 @@ test('Pin reads the saved takes again when their list was asked for before the a
   await leave();
   c.M.uploadQueue.adopt('job-newer', 'Resonance target');
   await reopen(take('newer', 1200, 2));
-  void c.M.application.listSessions();
-  await drain();
+  const arrive = await askElsewhere(c, 'listSessions');
   sessions['job-newer'] = 'desk';
   finish();
   await drain();
-  arrive();
-  await drain();
+  await arrive();
   assert.equal(await pinned(), '1100');
   await later();
-  arrive();
-  await drain();
+  assert.equal(await pinned(), '1200');
+});
+
+test('Pin asks again after one answer from before the analysis and one from before its end', async (t) => {
+  const { c, leave, reopen, running, sessions, later, pinned } = await practice(t);
+  await leave();
+  const jobsArrive = await askElsewhere(c, 'listActiveJobs');
+  running.add('job-newer');
+  await reopen(take('newer', 1200, 2));
+  await jobsArrive();
+  const sessionsArrive = await askElsewhere(c, 'listSessions');
+  running.delete('job-newer');
+  sessions['job-newer'] = 'desk';
+  await later();
+  await sessionsArrive();
+  assert.equal(await pinned(), '1100');
+  await later();
   assert.equal(await pinned(), '1200');
 });
 
@@ -249,15 +265,19 @@ test('an answer to an earlier visit does not end the wait of this one', async (t
   assert.equal(await pinned(), '1200');
 });
 
-test('Pin waits for an analysis that an older answer did not list as running', async (t) => {
-  const { leave, reopen, running, sessions, later, pinned } = await practice(t);
+test('Pin keeps waiting when a request fails now and then during a long analysis', async (t) => {
+  const { c, leave, reopen, running, sessions, later, pinned } = await practice(t);
+  const { listActiveJobs } = c.M.application;
   await leave();
-  await reopen(take('newer', 1200, 2));
   running.add('job-newer');
-  await later();
-  await later();
+  await reopen(take('newer', 1200, 2));
+  for (let failures = 0; failures < 3; failures += 1) {
+    c.M.application.listActiveJobs = () => Promise.reject(new Error('network'));
+    await later();
+    c.M.application.listActiveJobs = listActiveJobs;
+    await later();
+  }
   running.delete('job-newer');
-  await later();
   sessions['job-newer'] = 'desk';
   await later();
   assert.equal(await pinned(), '1200');
@@ -267,6 +287,7 @@ test('Pin stops asking for an analysis that is neither running nor saved, or tha
   const { leave, reopen, sessions, later } = await practice(t);
   await leave();
   await reopen(take('failed', 1200, 2));
+  assert.equal(await later(), 1);
   assert.equal(await later(), 1);
   assert.equal(await later(), 0);
 
