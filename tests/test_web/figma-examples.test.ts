@@ -73,6 +73,7 @@ test('the Standing example uses the recap label and display unit for Resonance',
     medianPitch: 180,
     medianDispersion: null,
     pitchBand: { low: 170, high: 200 },
+    pitchRange: 'your band',
     resonanceBand: { low: 1000, high: 1200 },
     margins: { pitch: 1, resonance: 0.5 },
     resonanceUnit: 'vtl_cm',
@@ -81,7 +82,7 @@ test('the Standing example uses the recap label and display unit for Resonance',
   const node = execute<HTMLElement>(text, scope);
   assert.equal(node.querySelector('.bs-label')?.textContent, 'Median live resonance');
   assert.equal(node.querySelector('.bs-value')?.textContent, '15.9 cm');
-  assert.equal(node.querySelector('.va-status-pill')?.textContent, 'inside your band');
+  assert.equal(node.querySelector('.va-status-pill')?.textContent, 'inside the target');
   assert.equal(execute(text, { ...scope, input: { ...input, resonanceBand: null } }), undefined);
 });
 

@@ -6,7 +6,7 @@ Panel shown in place of a reading when the user opens a Practice take whose full
 
 - Progress Notice `"Analyzing <exercise>"` (for example, `"Analyzing Free practice"`) with the step caption (`"Transcribing, step 2 of 4"`) and progress bar.
 - Practice summary values from the take's practice record, captioned `"From Practice. The full analysis replaces these when it finishes."`:
-  - **Pitch** (take median, e.g., `"198 Hz"`) and **Time in your band** (`"44%"`), or **Length** (`"0:20"`) when no band is set.
+  - **Pitch** (take median, e.g., `"198 Hz"`) and **Time in your band** (`"44%"`; after an exercise, **Time in the target**), or **Length** (`"0:20"`) when the take has no share to show.
   - **Resonance** and **Expressiveness** shown as `"– – –"`.
   - If no practice record exists, the Practice numbers block is omitted.
 - Reloading the page (including at the direct URL) reopens this panel while the take is active. When analysis completes, the full reading replaces the panel at the same URL.

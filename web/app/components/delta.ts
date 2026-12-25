@@ -1,13 +1,12 @@
 import { el } from '../shared/dom-helpers';
 
 /**
- * inside: moved into the band (sage). toward: closer to the band while still outside it (no
- * sage). away: further from it. steady: no change. plain: a raw change without a band, with
- * no status color or glyph.
+ * toward: closer to the target. away: further from it. steady: no change. plain: words with no
+ * status color or glyph, for two readings side by side or a change without a target.
  */
-type DeltaKind = 'inside' | 'toward' | 'away' | 'steady' | 'plain';
+type DeltaKind = 'toward' | 'away' | 'steady' | 'plain';
 
-// Delta: the change since the last recording as distance to the band, a glyph and words. A
+// Delta: a take or recording beside an earlier one, a glyph and words. A
 // `span` is one clause of a line that holds several.
 export function delta({
   kind,

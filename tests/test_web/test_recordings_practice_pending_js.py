@@ -80,6 +80,11 @@ def test_the_pending_row_opens_its_progress_and_practice_numbers(pending) -> Non
     assert case["analyzing"]["bar"] == 70
 
 
+def test_a_pending_exercise_take_names_the_exercise_range_it_was_measured_against(pending) -> None:
+    numbers = [["Pitch", "198 Hz"], ["Time in the target", "44%"]]
+    assert pending["exercise_take_panel"] == numbers + PLACEHOLDERS
+
+
 def test_the_panel_has_the_readings_back_and_its_row_is_marked_open(pending) -> None:
     """The phone header shows Back to Recordings, as a reading does, and the take's job
     row is the open row, also after a progress event rebuilds it."""

@@ -4,7 +4,7 @@ Part of the design system specification; [Design system](DESIGN.md) is the index
 
 ## 7. Voice and copy
 
-**Names, always.** Pitch (detail: median pitch, Hz). Resonance (detail: formant dispersion, Hz, or cm when chosen). Expressiveness (pitch variation, ST). **your band** — never "target", "goal range" or "target band". The one exception is **starting target**, the pitch an adaptive exercise starts from ("Use 120 Hz as my starting target", approved 2026-10-21; Glossary defines it); it is not the band. profile (feminine / masculine / androgynous reference, or Tracking only). reference ranges (the population masculine, androgynous and feminine ranges). recording and take as in the table below.
+**Names, always.** Pitch (detail: median pitch, Hz). Resonance (detail: formant dispersion, Hz, or cm when chosen). Expressiveness (pitch variation, ST). **your band** — never "target", "goal range" or "target band". Two exceptions: **the target** is the range an exercise is scored against, and **starting target** is the pitch an adaptive exercise starts from ("Use 120 Hz as my starting target", approved 2026-10-21; Glossary defines it); it is not the band. profile (feminine / masculine / androgynous reference, or Tracking only). reference ranges (the population masculine, androgynous and feminine ranges). recording and take as in the table below.
 
 **Headline patterns.** Past tense for a recording, present for live; second person; "under / over", never "below / above target". A headline names every metric that has a band and drops none. When the metrics' statuses differ, it says so: "Pitch and weight inside your band; resonance 46 Hz under." This rule governs the examples below and the rewrites further down.
 
@@ -14,7 +14,7 @@ Part of the design system specification; [Design system](DESIGN.md) is the index
 - Your pitch and resonance both sat inside your bands.
 - Live: inside your band · 46 Hz over your band · near your band, 9 Hz over
 - Status phrases (one shared function, Design system §4): inside your band · near your band, 15 Hz under · 46 Hz under your band · about before the number at low confidence · at the edge of your band within the band-edge tolerance
-- Delta: 11 Hz toward your band since last time · steady · 4 Hz further from your band
+- Delta: 155 Hz this time, 130 Hz last time. · 20 points more on the contour than your last take
 - No band: Your pitch was 181 Hz. (nothing more)
 
 No verdict words: pass, score, feminine-leaning, good, bad, streak, missed. No praise, no exclamation marks, no "just".

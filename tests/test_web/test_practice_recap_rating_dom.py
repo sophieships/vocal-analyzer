@@ -38,8 +38,7 @@ def test_practice_recap_is_ear_first_with_listen_back_and_no_numbers_in_the_page
     or "Skip to the numbers" shows them. Discard and Save sit in the transport.
 
     The scenario seeds a held take (heldJobId) and two prior Pitch glide records,
-    the newer at a 150 Hz median under the 165-255 Hz band; the take's median is
-    inside it, so once shown the comparison says it moved into the band."""
+    the newer at a 150 Hz median; once shown, the comparison states both medians."""
     dom = scenario_dom(rendered_scenarios, "practice_recap_earfirst.json")
     recap = re.search(r'<section[^>]*data-block="summary".*?</section>', dom, re.S)
     assert recap is not None, "recap block missing"
@@ -65,8 +64,7 @@ def test_practice_recap_is_ear_first_with_listen_back_and_no_numbers_in_the_page
     # Skip to the numbers shows them, with the comparison against the 150 Hz take.
     revealed = scenario_dom(rendered_scenarios, "practice_recap_earfirst_revealed.json")
     assert re.search(
-        r'<p class="va-delta va-delta--inside">\s*<span aria-hidden="true" '
-        r'class="va-delta__glyph"></span>\s*<span>Into your band since last time</span>',
+        r'<p class="va-delta va-delta--plain">\s*<span>192 Hz this time, 150 Hz last time\.</span>',
         revealed,
     )
     assert "Skip to the numbers" not in revealed

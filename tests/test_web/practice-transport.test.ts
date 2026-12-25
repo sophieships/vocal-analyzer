@@ -58,7 +58,7 @@ test('the transport reads its state until the voice starts, then counts from it 
   t.setRunning(true);
   t.setLead('Ready when you are', 'The clock starts when you speak.');
   t.setRight({ device: null, word: 'Listening' });
-  t.render({ elapsedS: null, inBandS: null, level: 0.3 });
+  t.render({ elapsedS: null, inBandS: null, range: 'your band', level: 0.3 });
   assert.deepEqual(parts(t.root), {
     title: 'Ready when you are',
     caption: 'The clock starts when you speak.',
@@ -68,7 +68,7 @@ test('the transport reads its state until the voice starts, then counts from it 
     word: 'Listening',
     level: '30%',
   });
-  t.render({ elapsedS: 75.4, inBandS: 42, level: 0.55 });
+  t.render({ elapsedS: 75.4, inBandS: 42, range: 'your band', level: 0.55 });
   assert.deepEqual(parts(t.root), {
     title: null,
     caption: '',
@@ -78,8 +78,10 @@ test('the transport reads its state until the voice starts, then counts from it 
     word: 'Listening',
     level: '55%',
   });
+  t.render({ elapsedS: 76, inBandS: 42, range: 'the target', level: 0.55 });
+  assert.equal(parts(t.root).band, '0:42 inside the target');
   t.setCaption('Finishing…');
-  assert.deepEqual([parts(t.root).time, parts(t.root).caption], ['1:15', 'Finishing…']);
+  assert.deepEqual([parts(t.root).time, parts(t.root).caption], ['1:16', 'Finishing…']);
   t.button.click();
   assert.deepEqual(presses, [0]);
   t.setRunning(false);
@@ -103,8 +105,8 @@ test('a message written into the caption stays while the state repeats, and goes
 test('without a time in the band (Glance, Blind or no band) the transport shows only the clock', () => {
   const t = make();
   t.setRunning(true);
-  t.render({ elapsedS: 12, inBandS: 8, level: 0.2 });
-  t.render({ elapsedS: 13, inBandS: null, level: 1.4 });
+  t.render({ elapsedS: 12, inBandS: 8, range: 'the target', level: 0.2 });
+  t.render({ elapsedS: 13, inBandS: null, range: 'the target', level: 1.4 });
   assert.deepEqual(
     [parts(t.root).time, parts(t.root).band, parts(t.root).level],
     ['0:13', null, '100%']

@@ -43,7 +43,7 @@
     transform: translate(-50%, -50%);
   }
 
-  /* — Delta: a glyph and words; sage only once the value is inside the band — */
+  /* — Delta: a glyph and words — */
   .va-delta {
     display: flex;
     align-items: baseline;
@@ -54,8 +54,6 @@
   .va-delta__glyph::before {
     content: "–";
   }
-  .va-delta--inside { color: var(--status-in-ink); }
-  .va-delta--inside .va-delta__glyph::before { content: "→●"; }
   .va-delta--toward { color: var(--status-near-ink); }
   .va-delta--toward .va-delta__glyph::before { content: "→○"; }
   .va-delta--away { color: var(--status-out-ink); }

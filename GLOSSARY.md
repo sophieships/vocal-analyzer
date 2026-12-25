@@ -81,7 +81,7 @@ The accepted deviation from an exercise target, stored in cents (`tolerance_unit
 _Avoid_: near margin
 
 **Exercise window**:
-The accepted scoring range around an exercise target: `target ± tolerance` (for example, ~170–190 Hz).
+The accepted scoring range around an exercise target: `target ± tolerance` (for example, ~170–190 Hz). Practice shows it as `"the target"`.
 _Avoid_: band
 
 **Near margin**:
