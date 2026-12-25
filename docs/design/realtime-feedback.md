@@ -141,7 +141,9 @@ picks a saved take only when it matches the current task and microphone:
   current ones (both null outside a chain) and whose saved analysis has the setup tag of the
   microphone Practice listens to between takes. Without one, Pin is disabled and says what it needs.
   A take without a saved analysis or tag is unknown, and so is a microphone that is still opening or
-  that the browser does not name.
+  that the browser does not name. Firefox and Safari name none until the page has opened one, so there
+  Pin waits for the first Start after each page load. By Chromium's source, Chrome on Android does not say which
+  input its default is, so a take from the default input has no tag there.
 - **Pin another take (exploration)** uses the newest eligible take of another task. Without a match it
   uses the newest take of the current task, whose microphone differs or is unknown, if there is one.
 - After the task and any recording date, the panel appends “, not your current task” and
