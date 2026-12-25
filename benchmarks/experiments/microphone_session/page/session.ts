@@ -1,12 +1,9 @@
 /**
  * The session page: one uninterrupted capture per block, one card at a time and no numbers.
- *
- * Sound, the browser version's live values and events leave through one queue in that order. An
- * event leaves only after the sound it points at is saved, so a reload never keeps a reading
- * whose sound is missing.
  */
 import * as L from '../../../../web/app/practice-logic';
 import { loadVocalCore, type VocalCore } from '../../../../web/vocal-core/vocal-core';
+import { Outbox, PACKET_S, post, wait } from './outbox';
 
 interface Card {
   card: string;
@@ -33,28 +30,26 @@ interface Packet {
     clipping_fraction: number;
   };
   resonance: { formant_dispersion_hz: number | null } | null;
-  resonance_scale: { scale: number | null } | null;
+  resonance_scale: { scale: number | null; confidence: string } | null;
 }
 interface Level {
   db: number;
   clipped: number;
 }
 
-const PACKET_S = 0.02;
 const QUIET_MS = 2000;
 const PREVIEW_MS = 2000;
 const HOLD_MS = 4000;
-const SEND_MS = 200;
 const SILENT_DB = -80;
 const QUIET_DB = -45;
 const MIN_ABOVE_ROOM_DB = 20;
 const MAX_CLIPPED = 0.001;
 const LATE_S = 3;
+const STALLED_S = 2;
 
 const stage = document.getElementById('stage')!;
 const warning = document.getElementById('warning')!;
 const progress = document.getElementById('progress')!;
-const wait = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
 
 function line(tag: string, text: string, className = ''): HTMLElement {
   const node = document.createElement(tag);
@@ -86,105 +81,7 @@ function warn(text: string): void {
   if (warning.textContent !== text) warning.textContent = text;
 }
 
-async function post(path: string, body: BodyInit): Promise<{ length?: number }> {
-  const response = await fetch(path, { method: 'POST', body });
-  if (!response.ok) throw new Error(`HTTP ${response.status}`);
-  return response.json();
-}
-
 const loadState = async (): Promise<State> => (await fetch('/api/state')).json();
-
-/** Everything one stream still has to send. Nothing is dropped while the server is away. */
-class Outbox {
-  private sound: Float32Array[] = [];
-  private soundAt = 0;
-  private rows: object[] = [];
-  private rowsAt = 0;
-  private events: { needs: number; body: string }[] = [];
-  private captured = 0;
-  private closed = false;
-  readonly done: Promise<void>;
-
-  constructor(
-    private readonly stream: string,
-    private readonly rate: number
-  ) {
-    this.done = this.run();
-  }
-
-  add(samples: Float32Array, live: object): void {
-    this.sound.push(samples);
-    this.captured += samples.length;
-    this.rows.push(live);
-  }
-
-  event(type: string, fields: object = {}): void {
-    const body = JSON.stringify({ type, stream: this.stream, ...fields });
-    this.events.push({ needs: this.captured, body });
-  }
-
-  get samples(): number {
-    return this.captured;
-  }
-
-  get lateS(): number {
-    return (this.captured - this.soundAt) / this.rate;
-  }
-
-  close(): Promise<void> {
-    this.closed = true;
-    return this.done;
-  }
-
-  private async run(): Promise<void> {
-    let pause = SEND_MS;
-    for (;;) {
-      await wait(pause);
-      const last = this.closed;
-      try {
-        await this.sendEvents();
-        await this.sendSound();
-        await this.sendRows();
-        await this.sendEvents();
-        pause = SEND_MS;
-        if (last && !this.sound.length && !this.rows.length && !this.events.length) return;
-      } catch {
-        pause = Math.min(pause * 2, 5000);
-      }
-    }
-  }
-
-  private async sendEvents(): Promise<void> {
-    while (this.events.length && this.events[0].needs <= this.soundAt) {
-      await post('/api/event', this.events[0].body);
-      this.events.shift();
-    }
-  }
-
-  private async sendSound(): Promise<void> {
-    if (!this.sound.length) return;
-    const joined = new Float32Array(this.sound.reduce((sum, part) => sum + part.length, 0));
-    let at = 0;
-    for (const part of this.sound) {
-      joined.set(part, at);
-      at += part.length;
-    }
-    const parts = this.sound.length;
-    const { length = 0 } = await post(`/api/audio/${this.stream}?offset=${this.soundAt}`, joined);
-    // The reply is the stored length. After a lost reply it already covers this piece.
-    const rest = joined.subarray(Math.max(0, length - this.soundAt));
-    this.sound.splice(0, parts, ...(rest.length ? [rest] : []));
-    this.soundAt = length;
-  }
-
-  private async sendRows(): Promise<void> {
-    if (!this.rows.length) return;
-    const body = JSON.stringify(this.rows);
-    const { length = 0 } = await post(`/api/live/${this.stream}?offset=${this.rowsAt}`, body);
-    this.rows.splice(0, length - this.rowsAt);
-    this.rowsAt = length;
-  }
-}
 
 /** One uninterrupted capture, measured as the browser version of the app does it. */
 class Capture {
@@ -195,6 +92,7 @@ class Capture {
   private readonly gauge = L.createRollingEstimate({ maxAgeMs: 3000, minSamples: 5 });
   private voicedS = 0;
   private packets = 0;
+  private lastPacketMs = performance.now();
 
   constructor(
     core: VocalCore,
@@ -233,7 +131,13 @@ class Capture {
     return this.track.getSettings().autoGainControl === true;
   }
 
+  /** Seconds since the last packet. A computer can stop sending sound without an error. */
+  get quietS(): number {
+    return (performance.now() - this.lastPacketMs) / 1000;
+  }
+
   private accept(samples: Float32Array): void {
+    this.lastPacketMs = performance.now();
     const pcm = new Uint8Array(samples.buffer, samples.byteOffset, samples.byteLength);
     const meta = JSON.stringify({ timestamp_s: this.packets * PACKET_S });
     const [packet]: Packet[] = JSON.parse(this.live.acceptPcmJson(pcm, meta));
@@ -252,6 +156,7 @@ class Capture {
       gauge_hz: raw,
       gauge_shown: view.stable ? view.value : null,
       scale: packet.resonance_scale?.scale ?? null,
+      scale_confidence: packet.resonance_scale?.confidence ?? null,
     });
   }
 
@@ -328,7 +233,8 @@ class Block {
   constructor(
     private readonly capture: Capture,
     private readonly state: State,
-    private readonly cards: Card[]
+    private readonly cards: Card[],
+    private readonly lost: (reason: string) => void
   ) {}
 
   /** Ends the block early, because the capture did. */
@@ -348,6 +254,8 @@ class Block {
   }
 
   private check(): void {
+    if (!this.stopped && this.capture.quietS > STALLED_S)
+      return this.lost('The microphone stopped sending sound.');
     const recent = this.capture.levels.slice(-3 / PACKET_S);
     const clipped = recent.reduce((sum, level) => sum + level.clipped, 0) / (recent.length || 1);
     if (this.capture.outbox.lateS > LATE_S)
@@ -365,6 +273,7 @@ class Block {
       show(line('h1', 'Stay quiet'), line('p', 'Two seconds, to hear the room.'));
       const roomAt = this.capture.levels.length;
       await wait(QUIET_MS);
+      if (this.stopped) return false;
       const speechAt = this.capture.levels.length;
       const start = this.capture.outbox.samples;
       await this.ask(
@@ -411,11 +320,18 @@ class Block {
       await wait(PREVIEW_MS);
       if (this.stopped) return;
       outbox.event('reading_start', { card: card.card, sample: outbox.samples });
+      const from = this.capture.levels.length;
       const step = await this.ask(
         [line('h1', card.title), line('p', card.instruction), line('p', card.passage, 'passage')],
         HOLD_MS,
         at > 0
       );
+      const silent = this.capture.levels.slice(from).every((level) => level.db < SILENT_DB);
+      if (step === 'done' && silent) {
+        outbox.event('reading_void', { card: card.card, reason: 'silent' });
+        warn('The microphone heard nothing. Check it, then read this card again.');
+        continue;
+      }
       if (step === 'done') {
         outbox.event('reading_end', { card: card.card, sample: outbox.samples });
         at += 1;
@@ -475,11 +391,12 @@ async function runBlock(core: VocalCore): Promise<void> {
   );
   let reason = '';
   let block: Block | null = null;
-  const capture = await openCapture(core, state, first.block, (why) => {
+  const lost = (why: string) => {
     reason ||= why;
     block?.halt();
-  });
-  block = new Block(capture, state, cards);
+  };
+  const capture = await openCapture(core, state, first.block, lost);
+  block = new Block(capture, state, cards, lost);
   if (reason) block.halt();
   await block.run();
   show(line('h1', 'Saving'), line('p', 'Keep this page open.'));
@@ -489,8 +406,8 @@ async function runBlock(core: VocalCore): Promise<void> {
   }, 1000);
   await capture.stop();
   clearInterval(late);
-  warn(reason && `${reason} Everything before this card is saved.`);
   await rest(core, reason ? null : cards);
+  warn(reason && `${reason} Every finished pair is saved.`);
 }
 
 function finished(): void {
@@ -499,6 +416,16 @@ function finished(): void {
     line('h1', 'All forty are saved'),
     line('p', 'You can close this page. Come back on a later day for the listening step.')
   );
+}
+
+function offline(core: VocalCore): void {
+  warn('The page cannot reach the program. Start it again, then press Try again.');
+  const retry = () =>
+    rest(core, null).then(
+      () => warn(''),
+      () => offline(core)
+    );
+  show(line('h1', 'The program is not running'), row(button('Try again', retry, true)));
 }
 
 /** The screen between blocks. The last pair can still be repeated from here. */
@@ -511,12 +438,14 @@ async function rest(core: VocalCore, just: Card[] | null): Promise<void> {
         show(line('h1', 'Starting the microphone'));
         runBlock(core).catch((error: unknown) => {
           const refused = error instanceof DOMException && error.name === 'NotAllowedError';
+          // A failed request is a TypeError: the program is gone, and the microphone is fine.
+          if (error instanceof TypeError) return void offline(core);
           warn(
             refused
               ? 'The browser may not use the microphone. Allow it, then try again.'
               : 'The microphone could not start. Check it, then try again.'
           );
-          void rest(core, null);
+          rest(core, null).catch(() => offline(core));
         });
       },
       true
@@ -525,12 +454,16 @@ async function rest(core: VocalCore, just: Card[] | null): Promise<void> {
   const again =
     last &&
     button('Redo the last two', async () => {
-      for (const card of state.cards.filter((other) => other.pair === last.pair))
-        await post(
-          '/api/event',
-          JSON.stringify({ type: 'reading_void', card: card.card, reason: 'redo' })
-        );
-      await rest(core, null);
+      try {
+        for (const card of state.cards.filter((other) => other.pair === last.pair))
+          await post(
+            '/api/event',
+            JSON.stringify({ type: 'reading_void', card: card.card, reason: 'redo' })
+          );
+        await rest(core, null);
+      } catch {
+        offline(core);
+      }
     });
   if (!state.next) {
     finished();

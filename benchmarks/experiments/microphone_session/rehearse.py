@@ -13,7 +13,6 @@ import json
 import subprocess
 import threading
 import wave
-from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
@@ -23,7 +22,6 @@ from benchmarks.experiments.microphone_session.server import ROOT, Server, build
 from benchmarks.experiments.microphone_session.store import Session
 from benchmarks.experiments.microphone_session.voices import (
     RATE,
-    Delivery,
     Speaker,
     delivery,
     speak,
@@ -99,8 +97,7 @@ def main() -> None:
     parser.add_argument("--brightness", type=float, default=0.08)
     parser.add_argument("--shots", type=Path, help="Folder for screenshots of one card")
     args = parser.parse_args()
-    base = replace(Delivery(), gain=10.0)
-    speaker = Speaker(args.seed, base, brightness=args.brightness)
+    speaker = Speaker(args.seed, brightness=args.brightness)
     sound = args.folder / "sound"
     session = Session.create(args.folder / "session", args.seed)
     through_file = Session.create(args.folder / "fake-device", args.seed)

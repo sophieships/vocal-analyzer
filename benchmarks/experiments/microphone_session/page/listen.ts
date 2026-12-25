@@ -134,7 +134,8 @@ async function main(): Promise<void> {
       'Do this on a later day than the recording, with headphones, so that you judge what you hear and not what you remember.'
     )
   );
-  if (!state.trials.length) stage.append(line('p', 'There are no finished pairs yet.'));
+  if (!state.trials.length)
+    stage.append(line('p', 'Listening opens when all forty cards are read.'));
   else if (state.recorded_today)
     stage.append(
       line('p', 'You recorded today. Come back tomorrow or later.'),

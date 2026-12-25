@@ -112,17 +112,39 @@ def test_other_hosts_and_origins_are_refused(tmp_path):
     port = server.server_address[1]
 
     def status(method, path, **headers):
+        headers.setdefault("Host", f"localhost:{port}")
         connection = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
         connection.request(method, path, body=b"{}" if method == "POST" else None, headers=headers)
         return connection.getresponse().status
 
     try:
         assert status("GET", "/api/state") == 200
+        assert status("GET", "/api/state", Host=f"127.0.0.1:{port}") == 403
         assert status("GET", "/api/state", Host="example.com") == 403
         event = "/api/event"
         assert status("POST", event, Origin="http://example.com") == 403
-        assert status("POST", event, Origin=f"http://127.0.0.1:{port}") == 400
+        assert status("POST", event, Origin=f"http://localhost:{port}") == 400
         assert status("GET", "/../store.py") == 404
     finally:
         server.shutdown()
         server.desk.close()
+
+
+def test_listening_waits_for_every_card_and_answers_lapse_with_new_sound(desk):
+    _start(desk)
+    desk.audio("block-1-1", 0, np.ones(50 * 800, dtype="<f4").tobytes())
+    names = [card.card for card in desk.session.cards()]
+    for index, card in enumerate(names[:-1]):
+        _read(desk, card, index * 800, (index + 1) * 800)
+    assert desk.trials()["trials"] == []
+    _read(desk, names[-1], 39 * 800, 40 * 800)
+    trials = desk.trials()["trials"]
+    for trial in trials:
+        desk.answer({"id": trial, "brighter": "none", "changed": ["nothing"]})
+    with (desk.session.folder / "answers.jsonl").open("a") as log:
+        log.write('{"id": "t0')
+    assert len(desk.trials()["answered"]) == 20
+    assert (desk.session.folder / "listening.json").exists()
+    _read(desk, names[-1], 40 * 800, 41 * 800)
+    assert len(desk.trials()["answered"]) == 19
+    assert not (desk.session.folder / "listening.json").exists()

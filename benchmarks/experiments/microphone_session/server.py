@@ -31,7 +31,7 @@ import vocal_analyzer_core as core
 
 from benchmarks.experiments.microphone_session.cards import CONTRAST, LEVEL_SENTENCE
 from benchmarks.experiments.microphone_session.replay import PACKETS_PER_S, live_config
-from benchmarks.experiments.microphone_session.store import Session
+from benchmarks.experiments.microphone_session.store import Reading, Session
 
 ROOT = Path(__file__).resolve().parents[3]
 PAGE = Path(__file__).with_name("page")
@@ -97,6 +97,7 @@ class InstalledLive:
             "rms_dbfs": frame["rms_dbfs"],
             "gauge_hz": packet["resonance"]["formant_dispersion_hz"],
             "scale": packet["resonance_scale"]["scale"],
+            "scale_confidence": packet["resonance_scale"]["confidence"],
         }
 
 
@@ -141,6 +142,9 @@ class Desk:
             if path.exists() and (data := path.read_bytes()) and not data.endswith(b"\n"):
                 _append(path, b"\n")
             _append(path, (json.dumps(event) + "\n").encode())
+            # Answers belong to the sound they were given for.
+            if str(event["type"]).startswith("reading_"):
+                (self.session.folder / "listening.json").unlink(missing_ok=True)
 
     def audio(self, stream: str, offset: int, data: bytes) -> int:
         """Append samples that start at ``offset`` and return the stored length."""
@@ -182,6 +186,8 @@ class Desk:
     def _trials(self) -> dict[str, tuple[str, tuple[str, str]]]:
         """Blind trials: an id with no meaning, its pair and its two cards in play order."""
         kept = self.session.readings()
+        if len(kept) < len(self.session.cards()):
+            return {}
         members: dict[str, list[str]] = {}
         for card in self.session.cards():
             members.setdefault(card.pair, []).append(card.card)
@@ -190,16 +196,27 @@ class Desk:
         trials = {}
         for number, pair in enumerate(order, 1):
             first, second = rng.sample(members[pair], 2)
-            if first in kept and second in kept:
-                trials[f"t{number:02d}"] = (pair, (first, second))
+            trials[f"t{number:02d}"] = (pair, (first, second))
         return trials
 
     def _answers(self) -> dict[str, dict[str, Any]]:
         path = self.session.folder / "answers.jsonl"
         if not path.exists():
             return {}
-        rows = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
-        return {row["id"]: row for row in rows}
+        kept, trials, answers = self.session.readings(), self._trials(), {}
+        for line in path.read_text(encoding="utf-8").splitlines():
+            try:
+                row = json.loads(line)
+            except json.JSONDecodeError:
+                continue  # A crash can cut the last line short.
+            if row["id"] in trials and row["sound"] == self._sound(trials[row["id"]][1], kept):
+                answers[row["id"]] = row
+        return answers
+
+    @staticmethod
+    def _sound(cards: tuple[str, str], kept: dict[str, Reading]) -> list[str]:
+        """Which attempts a trial plays, so an answer lapses when one is read again."""
+        return [f"{kept[card].stream}/{kept[card].start}" for card in cards]
 
     def trials(self) -> dict[str, Any]:
         with self._lock:
@@ -249,8 +266,9 @@ class Desk:
                 or not known.issuperset(changed)
             ):
                 raise RefusedError(HTTPStatus.BAD_REQUEST, "incomplete answer")
-            row = {"id": trial, "brighter": brighter, "changed": changed}
-            _append(self.session.folder / "answers.jsonl", (json.dumps(row) + "\n").encode())
+            sound = self._sound(trials[trial][1], self.session.readings())
+            row = {"id": trial, "brighter": brighter, "changed": changed, "sound": sound}
+            _append(self.session.folder / "answers.jsonl", ("\n" + json.dumps(row) + "\n").encode())
             answers = self._answers()
             if not trials.keys() <= answers.keys():
                 return
@@ -325,7 +343,8 @@ class Handler(BaseHTTPRequestHandler):
                 raise RefusedError(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, "too large")
             body = self.rfile.read(length)
             host, port = self.headers.get("Host", ""), self.server.server_address[1]
-            if host not in (f"localhost:{port}", f"127.0.0.1:{port}"):
+            # One name only: the lock against a second tab holds within one origin.
+            if host != f"localhost:{port}":
                 raise RefusedError(HTTPStatus.FORBIDDEN, "wrong host")
             origin = self.headers.get("Origin")
             if post and origin is not None and origin != f"http://{host}":
