@@ -245,6 +245,18 @@ class JobStore(JobStorage):
         where = " WHERE " + " AND ".join(clauses) if clauses else ""
         return where, params
 
+    @staticmethod
+    def _next_cursor(rows: list[sqlite3.Row], limit: int) -> str | None:
+        """The cursor after a page of ``limit`` rows, given one row more when another page exists.
+
+        It comes from the last index row read, not the last job returned: a page can end in jobs
+        that were skipped as unreadable, or hold nothing else, and older jobs still follow it.
+        """
+        page = rows[:limit]
+        if len(rows) <= limit or not page:
+            return None
+        return encode_cursor(page[-1]["created_at"], page[-1]["id"])
+
     def list(
         self,
         *,
@@ -286,11 +298,7 @@ class JobStore(JobStorage):
                 continue
             if job is not None:
                 jobs.append(job)
-        next_cursor = None
-        if len(rows) > limit and jobs:
-            last = jobs[-1]
-            next_cursor = encode_cursor(last.created_at, last.id)
-        return jobs, next_cursor
+        return jobs, self._next_cursor(rows, limit)
 
     def has_saved_session(self, session_id: str | None = None) -> bool:
         sql = "SELECT 1 FROM jobs WHERE kind = 'analyze' AND status = 'done'"
@@ -471,8 +479,4 @@ class JobStore(JobStorage):
                 continue
             if item is not None:
                 items.append(item)
-        next_cursor = None
-        if len(rows) > limit and items:
-            last = items[-1]
-            next_cursor = encode_cursor(last.created_at, last.id)
-        return items, next_cursor
+        return items, self._next_cursor(rows, limit)
