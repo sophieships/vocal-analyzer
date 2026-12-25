@@ -256,6 +256,25 @@ for (const [opened, tag, label] of [
   });
 }
 
+test('the mark says so when the recording of the pinned take was deleted', async (t) => {
+  const { c, control, caption, pinLocked } = await snapshot(t, [deskTake], {
+    inputs: ['desk'],
+    sessions: { 'job-desk': 'desk' },
+  });
+  await c.click(control('Pin matching take'));
+  await closeTakeSettings(c.window, c.click);
+  await setHash(c.window, 'recordings');
+  // The records come after the level has said which microphone it opened.
+  let load;
+  c.M.application.listPracticeRecords = () => new Promise((resolve) => (load = resolve));
+  await setHash(c.window, 'practice');
+  load({ items: [{ ...deskTake, session_id: null }] });
+  await drain();
+  await openTakeSettings(c.window, c.click);
+  assert.match(caption(), /a saved take without audio on “ee” step 1, .*, microphone not known\./);
+  assert.equal(pinLocked(), true);
+});
+
 // A re-analysis replaces a take's session in the list, but the loaded records still name the old one.
 test('Pin keeps a tag it has read when a later list lacks that analysis or its details', async (t) => {
   const sessions = { 'job-desk': 'desk' };

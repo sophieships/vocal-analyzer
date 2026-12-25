@@ -222,14 +222,16 @@ function choices() {
   return cached.choices;
 }
 
-/** Compares the pinned take and Pin's choices again, after either microphone's tag changed. */
-function microphonesChanged() {
+/** Compares the pinned take and Pin's choices again, after the records or either microphone's tag changed. */
+function compareAgain() {
   cached = null;
   if ('recordId' in reference) {
     const { recordId } = reference;
+    const record = records.find(({ id }) => id === recordId);
     reference = {
       ...reference,
-      microphone: microphoneOf(records.find((record) => record.id === recordId)),
+      audio: !!record?.session_id,
+      microphone: microphoneOf(record),
     };
   }
   sync();
@@ -258,7 +260,7 @@ async function readSetups() {
       error
     );
   }
-  microphonesChanged();
+  compareAgain();
 }
 
 function pinned(source: 'saved' | 'exploration'): Reference | null {
@@ -384,12 +386,12 @@ registerPracticeModule({
   },
   onRecordsLoaded(list) {
     records = list;
-    sync();
+    compareAgain();
     void readSetups();
   },
   onMicrophone(tag) {
     microphone = tag;
-    microphonesChanged();
+    compareAgain();
   },
   // A pin of the task the take starts on names the take's reference, and the take context freezes it.
   // It stays only if the input the take opened also made the pinned take.
