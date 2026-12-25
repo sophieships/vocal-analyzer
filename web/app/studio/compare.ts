@@ -346,7 +346,7 @@ function readingRow(model: CompareModel, key: string, mismatch: boolean) {
     model.targets || {},
     model.margins || {},
     resonanceUnit(),
-    { approx: lowNewer }
+    { tolerance: model.tolerances?.[channel.target as string], approx: lowNewer }
   );
   const changed = C.methodChanged(model.a, model.b, key);
   return el('div', {

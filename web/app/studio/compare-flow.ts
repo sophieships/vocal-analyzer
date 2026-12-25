@@ -102,6 +102,7 @@ export function compareFlow(host: CompareFlowHost) {
       reference: host.reference(),
       targets: b.result.targets || a.result.targets,
       margins: b.result.near_margins || a.result.near_margins,
+      tolerances: b.result.band_edge_tolerances,
       onClose: host.close,
       onReanalyze: events.reanalyze,
     });

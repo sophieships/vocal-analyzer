@@ -30,6 +30,7 @@ CASES = [
     # Selection
     "select-and-close",
     # A/B compare routing
+    "compare-band-edge",
     "compare-from-library-then-delete-half",
     "compare-reading-passages",
     "compare-route-away",

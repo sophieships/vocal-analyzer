@@ -46,6 +46,8 @@ export interface CompareModel {
   reference?: string | null;
   targets?: Targets;
   margins?: NearMargins;
+  /** The newer take's band-edge tolerances, the take whose reading the rows word. */
+  tolerances?: AnalysisReport['band_edge_tolerances'];
   onClose?: () => void;
   /** Re-analyzes a take with today's method, from "Method changed". */
   onReanalyze?: (sessionId: string) => void;

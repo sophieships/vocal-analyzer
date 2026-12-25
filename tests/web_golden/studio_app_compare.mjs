@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import assert from 'node:assert';
 import { readFileSync } from 'node:fs';
 import { defaultBootBodies, jsonResponse } from './boot-fetch.mjs';
-import { sessionPayload } from './studio_app_fixture.mjs';
+import { FULL_RESULT, sessionPayload } from './studio_app_fixture.mjs';
 
 import {
   FakeServer,
@@ -159,6 +159,36 @@ export async function compareFromLibraryThenDeleteHalf() {
   );
   assert.strictEqual(window.location.hash, '#recordings', 'the dangling compare link is dropped');
   assert.ok(!showsError(doc), 'the surface does not report an error');
+}
+
+// A median pitch of 166 Hz is within the 2 Hz tolerance of a band from 165 Hz: the recording's own
+// page and Compare word it the same way.
+export async function compareBandEdge() {
+  const server = new FakeServer(TWO);
+  server.handlers.push((method, path) => {
+    const id = method === 'GET' && path.match(/^\/api\/v1\/sessions\/(s[12])$/)?.[1];
+    if (!id) return;
+    const session = sessionPayload(id);
+    return jsonResponse({
+      ...session,
+      result: {
+        ...session.result,
+        metrics: FULL_RESULT.metrics.map((metric) =>
+          metric.key === 'f0' ? { ...metric, value: 166 } : metric
+        ),
+        targets: { pitch: { low: 165, high: 255 } },
+        near_margins: { pitch: 1 },
+        band_edge_tolerances: { pitch: 2 },
+      },
+    });
+  });
+  const { window, doc } = await boot(server);
+  const pitchStatus = (view) =>
+    doc.querySelector(`${view} .va-band-scale[data-metric="pitch"] .va-status-pill`)?.textContent;
+  await setHash(window, 'recordings/s1');
+  assert.strictEqual(pitchStatus('.va-reading__heroes'), 'at the edge of your band');
+  await setHash(window, compareLogic.compareArg('s2', 's1'));
+  assert.strictEqual(pitchStatus('#studio-compare'), 'at the edge of your band');
 }
 
 // Leaving the compare route tears the view down; a plain #recordings/<id> after

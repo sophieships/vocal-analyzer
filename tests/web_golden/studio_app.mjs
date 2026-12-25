@@ -33,6 +33,7 @@ import {
 } from './studio_app_harness.mjs';
 
 import {
+  compareBandEdge,
   compareFromLibraryThenDeleteHalf,
   compareReadingPassages,
   compareRouteAway,
@@ -364,6 +365,7 @@ async function liveSocketOrigin() {
 const CASES = {
   'library-reloads-on-return': libraryReloadsOnReturn,
   'select-and-close': selectAndClose,
+  'compare-band-edge': compareBandEdge,
   'compare-from-library-then-delete-half': compareFromLibraryThenDeleteHalf,
   'compare-reading-passages': compareReadingPassages,
   'compare-route-away': compareRouteAway,
