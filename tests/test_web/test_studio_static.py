@@ -268,7 +268,7 @@ def test_rating_cell_shows_its_value_and_its_sheet_says_what_it_is(studio_runs: 
     rating = cells["Explain Voice-quality perception (PVQD)"]
     assert rating["cell"] == ["Voice quality, estimated", "severity 23.4 / 100"]
     assert rating["text"] == (
-        "Voice-quality perception (PVQD) explained. Typically off by about 9 points."
+        "Voice-quality perception (PVQD) explained. Typically off by about 14 points."
     )
 
 

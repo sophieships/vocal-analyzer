@@ -9,6 +9,6 @@ export default {
   id: 'transport',
   example: figma.code`const controls = transport({ clock, onPress, settings });
 controls.setRunning(true);
-controls.render({ elapsedS, inBandS: ${inBand}, level });
+controls.render({ elapsedS, inBandS: ${inBand}, range: "your band", level });
 controls.root;`,
 };

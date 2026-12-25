@@ -9,6 +9,8 @@ export interface Range {
   low: number;
   high: number;
 }
+/** What the words call the range a value was read against: the learner's band or an exercise's own. */
+export type RangeName = 'your band' | 'the target';
 export interface BandReading {
   state: 'in' | 'near' | 'out' | 'none';
   side: 'under' | 'over' | null;

@@ -1,6 +1,7 @@
 /*
- * The recap's comparisons: the take's median pitch against the last comparable take's as distance
- * to the band, its share on the contour against the last three, and the ear's own last ratings.
+ * The recap's comparisons: the take's median pitch beside the last comparable take's, its share on
+ * the contour against the last three, and the ear's own last ratings. The pitch line names no
+ * direction: repeating one text without trying to change moves the median by several Hz.
  * Pitch and contour count only takes with a comparable context; the ratings come from earlier
  * takes of the same exercise.
  */
@@ -11,7 +12,7 @@ import type { PracticeState } from './types';
 
 type Records = PracticeState['practiceRecords'];
 export interface RecapDelta {
-  kind: 'inside' | 'toward' | 'away' | 'steady' | 'plain';
+  kind: 'toward' | 'away' | 'steady' | 'plain';
   text: string;
 }
 
@@ -43,10 +44,7 @@ function sameExercise(state: PracticeState): Records {
   );
 }
 
-/** How far `hz` sits outside `band`; 0 inside it. */
-const outside = (hz: number, band: L.Band) => Math.max(0, band.low - hz, hz - band.high);
-
-/** The take's median pitch against the newest comparable take's, as distance to `band`; null with no band or no median. */
+/** The take's median pitch beside the newest comparable take's; null with no band or no median. */
 function pitchDelta(state: PracticeState, band: L.Band | null): RecapDelta | null {
   const median = state.lastSummary!.summary.medianPitch;
   if (!band || median == null) return null;
@@ -56,18 +54,9 @@ function pitchDelta(state: PracticeState, band: L.Band | null): RecapDelta | nul
     (record) =>
       comparableContexts(record.context, state.take) && typeof record.median_pitch_hz === 'number'
   );
-  if (!last) return { kind: 'plain', text: 'Your first take with this band.' };
-  const now = outside(median, band),
-    before = outside(last.median_pitch_hz!, band);
-  if (!now)
-    return before
-      ? { kind: 'inside', text: 'Into your band since last time' }
-      : { kind: 'steady', text: 'Inside your band, like last time' };
-  if (Math.abs(now - before) <= 2) return { kind: 'steady', text: 'About where it was last time' };
-  const hz = Math.round(Math.abs(now - before));
-  return now < before
-    ? { kind: 'toward', text: hz + ' Hz toward your band since last time' }
-    : { kind: 'away', text: hz + ' Hz away from your band since last time' };
+  if (!last) return { kind: 'plain', text: 'No comparable pitch reading yet.' };
+  const [now, before] = [median, last.median_pitch_hz!].map((hz) => Math.round(hz) + ' Hz');
+  return { kind: 'plain', text: `${now} this time, ${before} last time.` };
 }
 
 /** The on-the-contour comparison against the last three comparable takes, when the take has a share. */
@@ -97,7 +86,7 @@ function contourDelta(
   );
 }
 
-/** The pitch comparison against `band`, then the on-the-contour one, each when the take has one. */
+/** The pitch comparison, then the on-the-contour one, each when the take has one. */
 export function recapDeltas(
   state: PracticeState,
   band: L.Band | null,

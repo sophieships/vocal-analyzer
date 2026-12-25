@@ -181,7 +181,7 @@ const SCENARIOS = {
         {
           ...explained('voice_quality_perception', 'Voice-quality perception (PVQD)',
             'Weight & quality'),
-          extras: { severity: 23.4, uncertainty_mae: 9.1 },
+          extras: { severity: 23.4, severity_mae: 13.73 },
         },
       ],
       ranges: {},

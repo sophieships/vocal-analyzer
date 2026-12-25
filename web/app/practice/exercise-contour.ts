@@ -88,7 +88,7 @@ export function resetExerciseContour(
     'data-metric',
     exercise.metric === 'formant_dispersion_hz' ? 'resonance' : 'pitch'
   );
-  ui.contourLabel.textContent = exercise.title + (band ? ' target band' : ' contour');
+  ui.contourLabel.textContent = exercise.title + (band ? ' target' : ' contour');
   ui.contourPct.textContent = band ? '' : '—';
   ui.contourStrip.style.display = exerciseHasContour(exercise) ? '' : 'none';
 }

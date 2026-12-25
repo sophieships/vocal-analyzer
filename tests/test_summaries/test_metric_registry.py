@@ -17,7 +17,6 @@ from vocal_analyzer.models.results import (
     PitchResult,
     SibilantResult,
     SpeakerSimilarityResult,
-    VoiceQualityPerceptionResult,
     VoiceQualityResult,
     WholeRecordingFormantAnalysis,
 )
@@ -54,7 +53,6 @@ def _make_result(
     duration_seconds: float = 5.0,
     metric_evidence: dict[str, MetricEvidence] | None = None,
     sibilants: SibilantResult | None = None,
-    voice_quality_perception: VoiceQualityPerceptionResult | None = None,
     speaker_similarity: SpeakerSimilarityResult | None = None,
 ) -> AnalysisResult:
     # Note: WholeRecordingFormantAnalysis enforces that formant_dispersion_hz
@@ -109,7 +107,6 @@ def _make_result(
         harmonicity=HarmonicityResult(mean_hnr_db=hnr_db),
         voice_quality=voice_quality,
         sibilants=sibilants,
-        voice_quality_perception=voice_quality_perception,
         speaker_similarity=speaker_similarity,
         measurement_warnings=measurement_warnings or [],
         metric_evidence=metric_evidence or {},
@@ -284,33 +281,6 @@ def test_secondary_metrics_include_voice_quality_when_present():
     assert vq_metric.value == pytest.approx(32.4)
     assert "H1*-A3*" in vq_metric.label
     assert vq_metric.formatted_value == "32.4 dB"
-
-
-def test_voice_quality_perception_display_is_externally_validated_when_present():
-    result = _make_result(
-        voice_quality_perception=VoiceQualityPerceptionResult(
-            severity=14.5,
-            roughness=9.5,
-            breathiness=4.5,
-            strain=4.5,
-            uncertainty_mae=6.2,
-            model_name="pvqd-voice-quality",
-            model_version="v1",
-        )
-    )
-
-    display = next(
-        metric
-        for metric in build_metric_displays(result)
-        if metric.key == "voice_quality_perception"
-    )
-    payload = metric_display_to_dict(display)
-
-    assert display.formatted_value == "14.5 / 100; typical held-out error (MAE) on PVQD: 6.2"
-    assert display.label == "Voice-quality perception (PVQD)"
-    assert "It is not about gender" in display.tooltip
-    assert payload["extras"]["evidence_status"]["tier"] == ("externally validated perception")
-    assert "not perceived gender" in payload["extras"]["validation_boundary"]
 
 
 def test_voice_quality_tooltip_changes_at_high_f0():

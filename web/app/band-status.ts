@@ -6,7 +6,7 @@
  * docs/design/near-margin.md; margins and tolerances come from the analyzer
  * payloads (near_margins, band_edge_tolerances).
  */
-import type { BandReading } from './components/status-pill';
+import type { BandReading, RangeName } from './components/status-pill';
 
 type BandState = 'in' | 'edge' | 'near' | 'out';
 type BandSide = 'under' | 'over';
@@ -107,6 +107,7 @@ export function bandReading(
     tolerance?: number | null;
     approx?: boolean;
     noBand?: string;
+    range?: RangeName;
   } = {}
 ): BandReading {
   if (!band) return { state: 'none', side: null, text: opts.noBand ?? 'no band', near: null };
@@ -117,7 +118,7 @@ export function bandReading(
   return {
     state: state,
     side: status.side,
-    text: bandStatusText(status, unit, opts.approx),
+    text: bandStatusText(status, unit, opts.approx, opts.range),
     near: near,
   };
 }
@@ -146,17 +147,18 @@ function distanceText(distance: number, unit: string, approx?: boolean) {
  * The status line for a classified value: "inside your band", "at the edge of
  * your band", "near your band, 15 Hz under", "46 Hz under your band". A
  * distance that rounds to zero reads "just under". Low confidence (`approx`)
- * adds "about" to the number and leaves the state alone.
+ * adds "about" to the number and leaves the state alone. `range` names an
+ * exercise's own range in the band's place.
  */
-export function bandStatusText(status: BandStatus, unit: string, approx?: boolean) {
-  if (status.state === 'in') return bandSideText(null);
-  if (status.state === 'edge') return 'at the edge of your band';
-  const amount = distanceText(status.distance, unit, approx);
-  if (status.state === 'near') return 'near your band, ' + (amount || 'just') + ' ' + status.side;
-  return (amount || 'just') + ' ' + bandSideText(status.side);
-}
-
-/** Where a value sat against the band, without a distance: "inside your band", "under your band". */
-function bandSideText(side: BandSide | null) {
-  return side ? side + ' your band' : 'inside your band';
+export function bandStatusText(
+  status: BandStatus,
+  unit: string,
+  approx?: boolean,
+  range: RangeName = 'your band'
+) {
+  if (status.state === 'in') return 'inside ' + range;
+  if (status.state === 'edge') return 'at the edge of ' + range;
+  const amount = distanceText(status.distance, unit, approx) || 'just';
+  if (status.state === 'near') return 'near ' + range + ', ' + amount + ' ' + status.side;
+  return amount + ' ' + status.side + ' ' + range;
 }

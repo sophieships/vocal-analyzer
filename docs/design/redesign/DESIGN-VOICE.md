@@ -4,7 +4,7 @@ Part of the design system specification; [Design system](DESIGN.md) is the index
 
 ## 7. Voice and copy
 
-**Names, always.** Pitch (detail: median pitch, Hz). Resonance (detail: formant dispersion, Hz, or cm when chosen). Expressiveness (pitch variation, ST). **your band** — never "target", "goal range" or "target band". The one exception is **starting target**, the pitch an adaptive exercise starts from ("Use 120 Hz as my starting target", approved 2026-10-21; Glossary defines it); it is not the band. profile (feminine / masculine / androgynous reference, or Tracking only). reference ranges (the population masculine, androgynous and feminine ranges). recording and take as in the table below.
+**Names, always.** Pitch (detail: median pitch, Hz). Resonance (detail: formant dispersion, Hz, or cm when chosen). Expressiveness (pitch variation, ST). **your band** — never "target", "goal range" or "target band". Two exceptions: **the target** is the range an exercise is scored against, and **starting target** is the pitch an adaptive exercise starts from ("Use 120 Hz as my starting target", approved 2026-10-21; Glossary defines it); it is not the band. profile (feminine / masculine / androgynous reference, or Tracking only). reference ranges (the population masculine, androgynous and feminine ranges). recording and take as in the table below.
 
 **Headline patterns.** Past tense for a recording, present for live; second person; "under / over", never "below / above target". A headline names every metric that has a band and drops none. When the metrics' statuses differ, it says so: "Pitch and weight inside your band; resonance 46 Hz under." This rule governs the examples below and the rewrites further down.
 
@@ -14,7 +14,7 @@ Part of the design system specification; [Design system](DESIGN.md) is the index
 - Your pitch and resonance both sat inside your bands.
 - Live: inside your band · 46 Hz over your band · near your band, 9 Hz over
 - Status phrases (one shared function, Design system §4): inside your band · near your band, 15 Hz under · 46 Hz under your band · about before the number at low confidence · at the edge of your band within the band-edge tolerance
-- Delta: 11 Hz toward your band since last time · steady · 4 Hz further from your band
+- Delta: 155 Hz this time, 130 Hz last time. · 20 points more on the contour than your last take
 - No band: Your pitch was 181 Hz. (nothing more)
 
 No verdict words: pass, score, feminine-leaning, good, bad, streak, missed. No praise, no exclamation marks, no "just".
@@ -44,7 +44,7 @@ No verdict words: pass, score, feminine-leaning, good, bad, streak, missed. No p
 
 1. *Studio verdict.* Before: "Feminine-leaning pitch, feminine-leaning resonance. Median 200 Hz sits inside your 165–255 Hz target band ✎. Resonance is tracking well too — both leads are in their target bands." After — headline: **Your pitch and resonance both sat inside your bands.** Subline: "Median pitch 200 Hz, resonance 1227 Hz. Bands from your reference profile — change them."
 2. *Practice gauge tooltip* (~70 words, hover only). After — the explain sheet for "Live pitch": "Your pitch right now, with the last eight seconds behind it. Gaps are moments the analyzer wasn't sure. This is a preview; the saved take gets a full reading afterward."
-3. *PVQD caption.* Before: "PVQD perception · severity 23 / 100 · CAPE-V VAS (predicted) · not a gender score · typical held-out error (MAE) on PVQD: 9.1". After — label "Voice quality, estimated", value **severity 23 / 100**, and no caption (Recordings reading revision 2). Its explain sheet says: "How a clinician might rate the overall quality of your voice from 0 to 100, estimated by a model; 0 is a voice with nothing unusual to hear. It is not about gender, and it is not a diagnosis. Typically off by about 9 points.", the last sentence from this take's typical error.
+3. *PVQD caption.* Before: "PVQD perception · severity 23 / 100 · CAPE-V VAS (predicted) · not a gender score · typical held-out error (MAE) on PVQD: 9.1". After — label "Voice quality, estimated", value **severity 23 / 100**, and no caption (Recordings reading revision 2). Its explain sheet says: "How a clinician might rate the overall quality of your voice from 0 to 100, estimated by a model; 0 is a voice with nothing unusual to hear. Longer pauses raise it. It is not about gender, and it is not a diagnosis. Typically off by about 14 points.", the last sentence from the severity rating's own held-out error for the model that rated the take.
 4. *Settings resonance help.* **Resonance** reads “How bright or dark your voice sounds, as one number for a whole recording. Higher is brighter. In Display, choose cm to show it as apparent tract length.”
 
 ### Where audio goes

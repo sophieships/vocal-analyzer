@@ -23,8 +23,13 @@ test('a later local date counts even minutes after midnight, without a self rati
   const blind = take(8, { timestamp: new Date(2026, 2, 8, 0, 1).toISOString() });
   assert.deepEqual(transferNotes([guide, take(7)]), []);
   const [line] = transferNotes([blind, guide, take(7), take(9, { timestamp: 'bad' })]);
-  assert.match(line, /Next-day Blind retention · 1 take.*Too few/);
+  assert.match(line, /Blind retention on later days · 1 take.*Too few/);
   assert.doesNotMatch(line, /%/);
+});
+
+test('a Blind take a week after the guided one counts, so the label promises no next day', () => {
+  const [line] = transferNotes([take(1, { feedback_mode: 'guide' }), take(8)]);
+  assert.match(line, /^Blind retention on later days · 1 take\./);
 });
 
 test('carryover includes the standalone exercise and guided stage, excluding mixed feedback', () => {
@@ -57,6 +62,22 @@ test('daily medians stay within the latest comparable band, task and outcome', (
   assert.deepEqual(transferNotes(rows.slice(0, -1)), []);
 });
 
+test("a trend against an exercise's own range names it, and free practice names the band", () => {
+  const days = (patch: Partial<PracticeRecord>) => [
+    take(1, { feedback_mode: 'guide' }),
+    ...[2, 3, 4].map((day) => take(day, patch)),
+  ];
+  assert.match(
+    transferNotes(days({ exercise_id: 'phrase-read' }))[0],
+    /median time in the target over the last 3/
+  );
+  assert.match(transferNotes(days({}))[0], /median time in your band over the last 3/);
+  assert.match(
+    transferNotes(days({ exercise_id: 'chant', exercise_adherence: 90 }))[0],
+    /median time on the exercise target over the last 3/
+  );
+});
+
 test('a same-day Guide or Glance before Blind resets retention each morning', () => {
   const records = [1, 2, 3, 4].flatMap((day) => [
     take(day, {
@@ -67,7 +88,10 @@ test('a same-day Guide or Glance before Blind resets retention each morning', ()
   ]);
   assert.deepEqual(transferNotes(records.reverse()), []);
   const earlier = take(4, { timestamp: new Date(2026, 2, 4, 8).toISOString() });
-  assert.match(transferNotes([...records, earlier])[0], /retention · 1 take\./);
+  assert.match(
+    transferNotes([...records, earlier])[0],
+    /^Blind retention on later days · 1 take\./
+  );
 });
 
 test('an unscored latest take counts without erasing either three-day trend', () => {
