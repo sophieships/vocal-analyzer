@@ -157,7 +157,8 @@ def render_comparison(
                     display_b = "unavailable"
             arrow = "[dim]N/A[/dim]"
         else:
-            delta = val_b - val_a
+            # Rounded as displayed, so a difference that prints as 0.0 is neither a rise nor a fall.
+            delta = round(val_b - val_a, 1)
             display_a = f"{val_a:.1f} {unit}"
             display_b = f"{val_b:.1f} {unit}"
             band = profile.target_bands.get(metric_key) if metric_key else None
@@ -165,7 +166,7 @@ def render_comparison(
             if band is not None and profile.classify_metrics:
                 distance_a = max(band.low - val_a, val_a - band.high, 0)
                 distance_b = max(band.low - val_b, val_b - band.high, 0)
-                if distance_a != distance_b:
+                if delta and distance_a != distance_b:
                     color = "green" if distance_b < distance_a else "red"
                     arrow = arrow.replace("[dim]", f"[{color}]").replace("[/dim]", f"[/{color}]")
 

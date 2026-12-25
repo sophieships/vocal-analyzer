@@ -133,6 +133,30 @@ def test_identical_recordings_show_no_rise_or_fall(monkeypatch) -> None:
     assert {change.rsplit(" ", 1)[0] for _, _, change in rows.values()} == {"- 0.0"}
 
 
+@pytest.mark.parametrize(
+    ("second", "expected"),
+    [
+        (1.96, "- 0.0 dB"),  # -0.04 rounds to zero
+        (2.04, "- 0.0 dB"),
+        (1.94, "▼ -0.1 dB"),  # -0.06 rounds to -0.1
+        (2.06, "▲ +0.1 dB"),
+    ],
+)
+def test_a_difference_that_rounds_to_zero_is_no_change(monkeypatch, second, expected) -> None:
+    rows = _rows(monkeypatch, _earlier(tilt=2.0), _later(tilt=second))
+
+    assert rows["Spectral Tilt (H1-H2)"][2] == expected
+
+
+def test_a_difference_that_rounds_to_zero_has_no_colour(monkeypatch) -> None:
+    # 164.96 Hz is 0.04 Hz below the feminine target band and 165.0 Hz is its edge.
+    changes = _change_markup(
+        monkeypatch, _make_result(164.96), _make_result(165.0), profile_for("feminine_reference")
+    )
+
+    assert changes["Pitch (F0 median)"] == "[dim]- 0.0 Hz[/dim]"
+
+
 def test_a_missing_measurement_is_never_a_number_or_a_change(monkeypatch) -> None:
     present, missing = _earlier(), _later(cpps=None, hnr=None)
     without_voice_quality = _later()
