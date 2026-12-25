@@ -21,7 +21,7 @@ from benchmarks.experiments.microphone_session.store import Reading, Session
 PACKETS_PER_S = 50
 ANALYSIS_RATE_HZ = 16_000
 # Practice's resonance readout (web/app/practice/live-feed.ts, practice-logic.ts).
-GAUGE_VOICED_PACKETS = 3 * PACKETS_PER_S
+GAUGE_VOICED_MS = 3_000
 GAUGE_MIN_SAMPLES = 5
 ONSET_PACKETS = 2
 
@@ -47,12 +47,12 @@ class Rolling:
     """Practice's resonance number: the median over the last three seconds of voiced time."""
 
     def __init__(self) -> None:
-        self._samples: deque[tuple[int, float]] = deque()
+        self._samples: deque[tuple[float, float]] = deque()
 
-    def update(self, voiced_packets: int, value: float | None) -> float | None:
+    def update(self, voiced_ms: float, value: float | None) -> float | None:
         if value is not None:
-            self._samples.append((voiced_packets, value))
-        while self._samples and self._samples[0][0] < voiced_packets - GAUGE_VOICED_PACKETS:
+            self._samples.append((voiced_ms, value))
+        while self._samples and self._samples[0][0] < voiced_ms - GAUGE_VOICED_MS:
             self._samples.popleft()
         if len(self._samples) < GAUGE_MIN_SAMPLES:
             return None
@@ -81,7 +81,7 @@ def replay(samples: np.ndarray, rate: int) -> Track:
     rolling = {"gauge": Rolling(), "narrow": Rolling()}
     rows: list[tuple[bool, float | None, float | None, float]] = []
     shown: dict[str, list[float | None]] = {name: [] for name in READINGS}
-    run = voiced_packets = 0
+    run, voiced_s = 0, 0.0
     for start in range(0, len(samples) - hop + 1, hop):
         block = np.ascontiguousarray(samples[start : start + hop], dtype="<f4")
         meta = json.dumps({"timestamp_s": start / rate})
@@ -90,13 +90,14 @@ def replay(samples: np.ndarray, rate: int) -> Track:
         frame = packet["frame"]
         run = run + 1 if frame["voiced"] else 0
         voiced = run >= ONSET_PACKETS
-        voiced_packets += voiced
+        # Added up as Practice does, rounding included, so the same samples leave the window.
+        voiced_s += frame["duration_s"] if voiced else 0.0
         raw = {
             "gauge": packet["resonance"]["formant_dispersion_hz"],
             "narrow": narrow.metrics().formant_dispersion_hz,
         }
         for name, display in rolling.items():
-            shown[name].append(display.update(voiced_packets, raw[name] if voiced else None))
+            shown[name].append(display.update(voiced_s * 1000, raw[name] if voiced else None))
         shown["scale"].append(packet["resonance_scale"]["scale"])
         clear = voiced and "pitch_ambiguous" not in frame["reasons"]
         rows.append(
