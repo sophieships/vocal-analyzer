@@ -1,5 +1,5 @@
 /*
- * The Recordings library's rules (LIBRARY.md): week groups, the filter, name search, the
+ * The Recordings library's rules (LIBRARY.md): week groups, the filter, the search, the
  * row captions, the latest recording, the Compare pair and the delete prompt's words. Pure
  * functions of the listed items and the current time.
  */
@@ -101,12 +101,33 @@ export function groupByWeek<T>(
   return groups;
 }
 
-/** True when the search text is empty or is part of the item's label, filename or shown name, ignoring case. */
-export function matchesSearch(item: Named, query: string) {
-  const words = query.trim().toLowerCase();
-  if (!words) return true;
-  return [item.label, item.filename, F.displayName(item)].some(
-    (text) => !!text && text.toLowerCase().includes(words)
+/**
+ * True when every word is part of the date a row shows: a month from its third letter on ("mar",
+ * "March"), a day beside a month ("Mar 14") or a year ("December 2025"). Fewer letters or a day
+ * alone would add rows from most months to a search for a name.
+ */
+function matchesDate(at: number, words: string[]) {
+  const date = new Date(at);
+  const month = MONTH_NAMES[date.getMonth()].toLowerCase();
+  const isMonth = (word: string) => word.length >= 3 && month.startsWith(word);
+  const hasMonth = words.some(isMonth);
+  const isYear = (word: string) => word === String(date.getFullYear());
+  const isDay = (word: string) => hasMonth && word === String(date.getDate());
+  return words.length > 0 && words.every((word) => isMonth(word) || isYear(word) || isDay(word));
+}
+
+/**
+ * True when the search text is empty, is part of the item's label, filename or shown name, or reads
+ * as the date of `at`, the item's time, ignoring case.
+ */
+export function matchesSearch(item: Named, query: string, at: number | null = null) {
+  const text = query.trim().toLowerCase();
+  if (!text) return true;
+  return (
+    [item.label, item.filename, F.displayName(item)].some((name) =>
+      name?.toLowerCase().includes(text)
+    ) ||
+    (at !== null && matchesDate(at, text.split(/[\s,]+/).filter(Boolean)))
   );
 }
 

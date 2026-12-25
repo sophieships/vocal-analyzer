@@ -12,7 +12,7 @@ Specification for the Recordings list, grouping, search, filter, Select mode, de
 
 - **Header:** Title `"Recordings"` and Primary Dense **Add recording** (accepts multiple files; desktop drag-and-drop anywhere on Recordings does the same, ignored while a sheet is open). Adding a batch keeps any open reading open and tracks the batch in one summary. In Select mode, the header becomes `"Select recordings"` with Quiet **Cancel**, hiding Add recording, search, and filter.
 - **Grouping:** Newest first by ISO week (Monday start) for recent recordings (`"This week Oct 12–18"`, `"Last week Oct 5–11"`, `"Oct 27–Nov 2"` across month boundaries), then by month (`"September"`, adding the year outside the current year such as `"December 2025"`). Uploading and analyzing rows appear at the top of `"This week"`.
-- **Search and filter:** Name/filename search (`placeholder="Search names"`) beside Secondary **Select**, plus a single filter (`All` / `Recordings` / `Practice`).
+- **Search and filter:** Search over names, file names and the dates the rows show (`placeholder="Search names or dates"`, accessible name `"Search recordings"`) beside Secondary **Select**, plus a single filter (`All` / `Recordings` / `Practice`). A name matches on any part of it. A date matches when every word is a month from its third letter on (`"mar"`, `"March"`), a day beside a month (`"Mar 14"`) or a year (`"December 2025"`, `"2025"`); fewer letters or a day alone search names only, so a short search is not flooded with dates. Rows found by name and by date show together in the usual groups.
 
 ## Rows and Select mode
 

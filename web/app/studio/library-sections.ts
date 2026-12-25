@@ -99,7 +99,9 @@ function weekSection(group: L.WeekGroup<ListItem>) {
 
 export function librarySections(state: LibraryRows, ctx: RowContext) {
   const shown = items(state, ctx).filter(
-    (item) => L.passesFilter(item.practice, state.filter) && L.matchesSearch(item.name, state.query)
+    (item) =>
+      L.passesFilter(item.practice, state.filter) &&
+      L.matchesSearch(item.name, state.query, item.at)
   );
   return shown.length ? L.groupByWeek(shown, (item) => item.at, new Date()).map(weekSection) : [];
 }

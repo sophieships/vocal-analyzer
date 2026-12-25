@@ -325,13 +325,31 @@ test('the filter splits practice takes from recordings, and All shows both', () 
   );
 });
 
-test('name search matches labels and filenames in any case, and an empty search matches all', () => {
+test('search matches labels and filenames in any case, and an empty search matches all', () => {
   const take = { label: 'Harbour reading', filename: 'phone-memo-0921.aiff' };
   assert.equal(matchesSearch(take, 'harbour'), true);
   assert.equal(matchesSearch(take, '  MEMO-09 '), true);
   assert.equal(matchesSearch(take, 'week'), false);
   assert.equal(matchesSearch(take, ''), true);
   assert.equal(matchesSearch({ filename: 'realtime-session.wav' }, 'live'), true);
+});
+
+test('search matches the date a row shows: its month, its day beside a month, and its year', () => {
+  const thisYear = new Date().getFullYear();
+  const found = (when: Date, query: string) =>
+    matchesSearch({ label: 'Harbour reading' }, query, when.getTime());
+  const march = new Date(thisYear, 2, 14, 12);
+  const december = new Date(2001, 11, 3, 12);
+  for (const query of ['March', 'mar', 'Mar 14', 'march 14', '14 March', `Mar 14, ${thisYear}`])
+    assert.equal(found(march, query), true, query);
+  for (const query of ['December 2001', 'dec', 'Dec 3, 2001', '2001'])
+    assert.equal(found(december, query), true, query);
+  for (const query of ['April', 'Mar 1', 'Mar 15', 'March 2001', 'march reading'])
+    assert.equal(found(march, query), false, query);
+  // Too short or too bare to mean a date: these search names alone.
+  for (const query of ['ma', 'm', '14', '3', ',']) assert.equal(found(march, query), false, query);
+  assert.equal(matchesSearch({ label: 'Mayor speech' }, 'may', march.getTime()), true);
+  assert.equal(matchesSearch({ filename: 'upload.wav' }, 'march', null), false);
 });
 
 test('the desktop list opens the newest recording whatever order the list came in', () => {

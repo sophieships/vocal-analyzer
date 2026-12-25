@@ -27,7 +27,7 @@ import { createSelectMode } from './studio-select';
 import { recordingReferences, referenceGoal } from './recording-reference';
 
 /*
- * The Recordings library at #recordings (LIBRARY.md): title and Add recording, name
+ * The Recordings library at #recordings (LIBRARY.md): title and Add recording, the
  * search with Select, the All / Recordings / Practice filter, and the rows under week headings
  * with every row state; Select mode and the delete prompts are studio-select.ts. It reports
  * opening, deleting, retrying, cancelling and comparing to app.ts, which owns the reading at
@@ -77,7 +77,7 @@ const state = {
 // filter keeps its pressed segment while the list re-renders below them.
 const search = searchField({
   label: 'Search recordings',
-  placeholder: 'Search names',
+  placeholder: 'Search names or dates',
   onInput(value) {
     state.query = value;
     renderList();

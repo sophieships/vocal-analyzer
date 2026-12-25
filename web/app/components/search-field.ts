@@ -3,7 +3,7 @@ import { el } from '../shared/dom-helpers';
 interface SearchFieldProps {
   /** The field's accessible name, e.g. "Search recordings". */
   label: string;
-  /** What the search covers, e.g. "Search names". */
+  /** What the search covers, e.g. "Search names or dates". */
   placeholder: string;
   value?: string;
   onInput(value: string): void;

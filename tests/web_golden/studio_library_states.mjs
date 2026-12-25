@@ -271,11 +271,13 @@ async function routing() {
   );
 }
 
-// Search matches names (labels and filenames) in any case; no match says so with Clear.
+// Search matches names (labels and filenames) and the dates the rows show, in any case; no match
+// says so with Clear.
 async function search() {
   const { window, doc } = await at(new FakeServer(FOUR));
   const input = library(doc).querySelector('.va-search__input');
-  assert.strictEqual(input.getAttribute('placeholder'), 'Search names');
+  assert.strictEqual(input.getAttribute('placeholder'), 'Search names or dates');
+  assert.strictEqual(input.getAttribute('aria-label'), 'Search recordings');
   const type = async (value) => {
     input.value = value;
     input.dispatchEvent(new window.Event('input', { bubbles: true }));
@@ -288,6 +290,8 @@ async function search() {
     ['This week Oct 12–18', 'Last week Oct 5–11'],
     'empty weeks drop out'
   );
+  await type('oct 7');
+  assert.deepStrictEqual(rowNames(doc), ['reading-week-6'], 'the date in the caption matches');
   await type('piano');
   assert.strictEqual(
     text(library(doc).querySelector('.va-library__none p')),
