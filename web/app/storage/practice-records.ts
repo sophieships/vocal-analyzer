@@ -61,7 +61,7 @@ async function analysesByRecord(
         row.job.created_at ?? ''
       );
   for (const row of sessions)
-    if (row)
+    if (row?.session)
       note(
         row.recordId,
         row.session.id,
@@ -136,8 +136,13 @@ export async function listPracticeRecords(
     const records: Contracts['PracticeRecord'][] = [];
     for (const key of keys) {
       if (typeof key === 'string' && key.startsWith('practice-record:')) {
-        const record = normalizePracticeRecord(await request(settings.get(key)));
-        records.push({ ...record, session_id: analyses.get(record.id) ?? null });
+        const row = await request(settings.get(key));
+        try {
+          const record = normalizePracticeRecord(row);
+          records.push({ ...record, session_id: analyses.get(record.id) ?? null });
+        } catch {
+          console.warn(`The saved row ${key} could not be read. It is kept but not listed.`);
+        }
       }
     }
     return records.sort(

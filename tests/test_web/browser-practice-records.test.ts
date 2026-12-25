@@ -459,3 +459,27 @@ test('deleting an unknown practice ID returns 404 and does not prevent its first
     store.close();
   }
 });
+
+test('a practice record that cannot be read is kept, named in a warning and hides no other record', async (t) => {
+  const { store } = await setup();
+  await store.createPracticeRecord(validate('PracticeRecord', practiceRecord('good')));
+  const bad = { ...practiceRecord('bad'), duration_seconds: 'private words' };
+  await store.putSetting('practice-record:bad', bad);
+  await store.putSetting('practice-record:empty', null);
+  await transaction(store.database, ['sessions'], 'readwrite', async (tx) =>
+    request(tx.objectStore('sessions').put({ recordId: 'good' }, 'damaged'))
+  );
+  const warn = t.mock.method(console, 'warn', () => {});
+  assert.deepEqual(
+    (await store.listPracticeRecords()).map((row) => row.id),
+    ['good']
+  );
+  assert.deepEqual(
+    warn.mock.calls.map((call) => call.arguments),
+    ['bad', 'empty'].map((id) => [
+      `The saved row practice-record:${id} could not be read. It is kept but not listed.`,
+    ])
+  );
+  assert.deepEqual(await store.getSetting('practice-record:bad'), bad);
+  store.close();
+});
