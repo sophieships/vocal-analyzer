@@ -128,3 +128,27 @@ test('the headline hedges a low-confidence distance as the scale below it does',
     'Your pitch sat about 46 Hz under your band; your resonance sat 46 Hz under your band.'
   );
 });
+
+test('in centimeters, a reading that rounds to the band edge keeps the centimeter side', () => {
+  const band = { low: 1100, high: 1300 };
+  const at = (hz: number, unit: string, tolerance?: number) =>
+    channelRead('formant_dispersion', hz, null, { resonance: band }, { resonance: 0.5 }, unit, {
+      tolerance,
+    });
+  // 1099.6 Hz and the 1100 Hz edge are both 15.9 cm; a lower dispersion is a longer tract.
+  const low = at(1099.6, 'vtl_cm');
+  assert.equal(low.reading.text, 'near your band, just over');
+  assert.equal(headline([low.read]), 'Your resonance sat near your band, just over.');
+  assert.equal(at(1300.4, 'vtl_cm').reading.text, 'near your band, just under');
+  // The scale draws on the Hz axis in either unit, so its side stays the Hz side.
+  assert.equal(low.reading.side, 'under');
+  assert.equal(at(1300.4, 'vtl_cm').reading.side, 'over');
+  // A reading clearly outside the centimeter band, and every reading in Hz.
+  assert.equal(at(1080, 'vtl_cm').reading.text, 'near your band, 0.3 cm over');
+  assert.equal(at(1099.6, 'dispersion_hz').reading.text, 'near your band, just under');
+  assert.equal(at(1098, 'dispersion_hz').reading.text, 'near your band, 2 Hz under');
+  // At the edge, and inside the band, no side is stated.
+  assert.equal(at(1099.6, 'vtl_cm', 3).reading.text, 'at the edge of your band');
+  assert.equal(at(1100.4, 'vtl_cm', 3).read.status?.side, null);
+  assert.equal(at(1100.4, 'vtl_cm').reading.text, 'inside your band');
+});

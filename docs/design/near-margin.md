@@ -96,7 +96,8 @@ A metric whose evidence is low confidence puts "about" before the distance ("abo
 Surfaces that display resonance as apparent tract length in cm derive the state from the Hz
 reading and band, then state the side and distance in cm. Length runs
 opposite to dispersion (`cm = 17500 / Hz`), so a reading over the Hz band is under the cm
-band.
+band. Lengths are rounded, so a reading just outside the band can equal its edge in cm; it
+keeps the cm side and reads "just under" or "just over".
 
 ## Resonance before a published tolerance
 

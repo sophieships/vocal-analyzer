@@ -103,8 +103,10 @@ function channelDisplay(
 // The tile caption's band status. The state comes from the raw reading and
 // band, because near margins are semitones of Hz; the side and distance come
 // from the values the tile shows, because apparent tract length in cm runs
-// opposite to Hz (a reading over the Hz band is under the cm band). null when
-// there is no reading or no band to measure against.
+// opposite to Hz (a reading over the Hz band is under the cm band). Lengths are
+// rounded, so a reading just outside the band can equal its edge in cm; it keeps
+// the cm side with no distance ("just over"). null when there is no reading or
+// no band to measure against.
 function channelStatus(
   channel: Channel,
   rawValue: number | null | undefined,
@@ -121,10 +123,11 @@ function channelStatus(
     margins[channel.target],
     tolerance
   );
-  if (!status || status.state === 'in') return status;
+  if (!status || status.side === null) return status;
   const shown = bandStatus(channel.target, d.value, { low: d.band[0], high: d.band[1] });
-  if (!shown || shown.side === null) return status;
-  return { state: status.state, side: shown.side, distance: shown.distance };
+  if (!shown) return status;
+  const side = shown.side ?? (status.side === 'under' ? 'over' : 'under');
+  return { state: status.state, side: side, distance: shown.distance };
 }
 
 /** One headline metric read for a band-scale and the headline: the band and reading in the canonical unit, the read in the unit shown. */
