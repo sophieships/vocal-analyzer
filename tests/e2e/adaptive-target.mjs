@@ -268,7 +268,7 @@ export async function adaptiveTargetRun(page, mode) {
   await expect(decision(page)).toContainText(
     'Next take: target steps up to 185.3 Hz when you save'
   );
-  await expect(deltas(page).first()).toHaveText('Your first take with this band.');
+  await expect(deltas(page).first()).toHaveText('No earlier take with these settings.');
   await save(page);
   await expect(aside(page)).toContainText('Saved practice anchor (185.3 Hz)');
   // 185.3 / 2^(95/1200) = 175.4 and 185.3 · 2^(95/1200) = 195.8 Hz.
@@ -315,7 +315,7 @@ export async function adaptiveTargetRun(page, mode) {
   await expect(decision(page)).toContainText(
     'Next take: target stays at 185.3 Hz; moving it needs 4 in 5 scored frames within ±95 cents'
   );
-  await expect(deltas(page).first()).toHaveText('Your first take with this band.');
+  await expect(deltas(page).first()).toHaveText('No earlier take with these settings.');
   await save(page);
   await expect.poll(async () => (await stored()).records.length).toBe(2);
   const held = await stored();
@@ -354,7 +354,7 @@ export async function adaptiveTargetRun(page, mode) {
   expect(third.percent_in_target).toBeGreaterThan(90);
   const contour = Math.round(third.exercise_adherence - second.exercise_adherence);
   expect(band).toEqual([
-    'Inside your band, like last time',
+    expect.stringMatching(/^\d+ Hz this time, \d+ Hz last time\.$/),
     `${contour} points more on the contour than your last take`,
   ]);
 

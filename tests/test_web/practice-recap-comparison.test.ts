@@ -1,5 +1,5 @@
 // The recap's pitch comparison (web/app/practice/recap-comparison.ts): the take's median pitch
-// against the newest comparable take's, as distance to the band, in each of its forms.
+// beside the newest comparable take's, and what it says when there is none.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { earHistory, recapDeltas } from '../../web/app/practice/recap-comparison';
@@ -56,7 +56,7 @@ function after(
   return state as PracticeState;
 }
 
-test('a take inside the band after one under it moved into the band', () => {
+test('the comparison states both median pitches and never says which way the voice moved', () => {
   // The newest record has another goal and the next none of a median, so the 150 Hz take is the one compared.
   const records = [
     earlier('r4', 200, 'goal-2'),
@@ -64,36 +64,24 @@ test('a take inside the band after one under it moved into the band', () => {
     earlier('r2', 150),
     earlier('r1', 200),
   ];
-  assert.deepEqual(recapDeltas(after(190, records), band, 'on the contour'), [
-    { kind: 'inside', text: 'Into your band since last time' },
-  ]);
+  const cases = [
+    // Into the band, inside it both times, closer to it, further from it, and 2 Hz apart outside it.
+    { now: 190, records, text: '190 Hz this time, 150 Hz last time.' },
+    { now: 190, records: [earlier('r1', 240)], text: '190 Hz this time, 240 Hz last time.' },
+    { now: 155, records: [earlier('r1', 130)], text: '155 Hz this time, 130 Hz last time.' },
+    { now: 277, records: [earlier('r1', 265)], text: '277 Hz this time, 265 Hz last time.' },
+    { now: 152.4, records: [earlier('r1', 149.6)], text: '152 Hz this time, 150 Hz last time.' },
+  ];
+  for (const { now, records, text } of cases)
+    assert.deepEqual(recapDeltas(after(now, records), band, 'on the contour'), [
+      { kind: 'plain', text },
+    ]);
 });
 
-test('a take inside the band after one inside it stayed there', () => {
-  assert.deepEqual(recapDeltas(after(190, [earlier('r1', 240)]), band, 'on the contour'), [
-    { kind: 'steady', text: 'Inside your band, like last time' },
-  ]);
-});
-
-test('a take outside the band says how many hertz closer to it or further from it than the last one', () => {
-  // 130 Hz is 35 Hz under the band and 155 Hz is 10 under it: 25 Hz closer.
-  assert.deepEqual(recapDeltas(after(155, [earlier('r1', 130)]), band, 'on the contour'), [
-    { kind: 'toward', text: '25 Hz toward your band since last time' },
-  ]);
-  // 265 Hz is 10 Hz over the band and 277 Hz is 22 over it: 12 Hz further.
-  assert.deepEqual(recapDeltas(after(277, [earlier('r1', 265)]), band, 'on the contour'), [
-    { kind: 'away', text: '12 Hz away from your band since last time' },
-  ]);
-  // 13 Hz under the band against 15 under it is within 2 Hz.
-  assert.deepEqual(recapDeltas(after(152, [earlier('r1', 150)]), band, 'on the contour'), [
-    { kind: 'steady', text: 'About where it was last time' },
-  ]);
-});
-
-test('with no comparable take that has a median, the take is the first with this band', () => {
+test('with no comparable take that has a median, the comparison says there is none', () => {
   const records = [earlier('r2', 200, 'goal-2'), earlier('r1', null)];
   assert.deepEqual(recapDeltas(after(190, records), band, 'on the contour'), [
-    { kind: 'plain', text: 'Your first take with this band.' },
+    { kind: 'plain', text: 'No earlier take with these settings.' },
   ]);
 });
 

@@ -6,7 +6,7 @@ import type { Contracts } from '../application/contracts';
 import * as L from '../practice-logic';
 import { pitchDrift } from './contrast';
 import { ingestExerciseScore, renderExerciseContour } from './exercise-contour';
-import { pitchReading, takeBands } from './goal-bands';
+import { pitchRangeName, pitchReading, takeBands } from './goal-bands';
 import { announceReadout, liveOpts, rollingOpts, TRACE_LEN } from './live-gauges';
 import { registry } from './registry';
 import { renderSessionHeader } from './session-ladder';
@@ -222,6 +222,7 @@ export function renderLive(surface: PracticeSurface) {
   ui.transport.render({
     elapsedS: state.voiceStartMs ? elapsedS : null,
     inBandS: guide && state.voiceStartMs ? Math.min(state.inTargetS, elapsedS) : null,
+    range: pitchRangeName(state.takeDefinition),
     level: live.level,
   });
   state.gauges.forEach(function (g) {

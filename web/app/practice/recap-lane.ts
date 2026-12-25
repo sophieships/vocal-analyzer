@@ -4,6 +4,7 @@
  * the take sat against the band. Revealed with the rest of the numbers.
  */
 import { bandLaneSvg } from '../components/band-lane';
+import type { RangeName } from '../components/status-pill';
 import * as L from '../practice-logic';
 import { el, svgEl } from '../shared/dom-helpers';
 import { resampleToGrid, timeTicks } from '../studio/timeline-math';
@@ -25,26 +26,37 @@ function bandSides(trace: ReadonlyArray<number | null>, band: L.Band) {
   return sides;
 }
 
-/** Where the take sat against its band in one sentence; null with no band or no pitch. */
+/** Where the take sat against its band, called `range`, in one sentence; null with no band or no pitch. */
 export function laneSentence(
   trace: ReadonlyArray<number | null>,
-  band: L.Band | null
+  band: L.Band | null,
+  range: RangeName
 ): string | null {
   if (!band) return null;
   const { inside, under, over } = bandSides(trace, band);
   const total = inside + under + over;
   if (!total) return null;
   const share = Math.round((inside / total) * 100);
-  const side = over > under ? 'over' : 'under';
-  if (share >= 75)
-    return (
-      'Inside your band for most of the take' +
-      (under + over ? ', ' + side + ' it now and then.' : '.')
-    );
-  if (share >= 40) return 'Inside your band about half the time, ' + side + ' it for the rest.';
+  const [side, other] = over > under ? ['over', 'under'] : ['under', 'over'];
+  const fewer = Math.min(under, over);
+  if (share >= 75) {
+    const outside = fewer ? 'under and over' : side;
+    return `Inside ${range} for most of the take${under + over ? `, ${outside} it now and then` : ''}.`;
+  }
+  // One side counts as where the take sat when the other holds under a quarter of the values outside.
+  const lopsided = fewer < (under + over) / 4;
+  if (share >= 40) {
+    const outside = !fewer ? side : lopsided ? 'mostly ' + side : 'under and over';
+    return `Inside ${range} about half the time, ${outside} it for the rest.`;
+  }
   const Side = side === 'over' ? 'Over' : 'Under';
-  if (share >= 10) return Side + ' your band for most of the take, inside it at times.';
-  return Side + ' your band throughout.';
+  if (lopsided && Math.max(under, over) > total / 2) {
+    if (!inside && !fewer) return `${Side} ${range} throughout.`;
+    return `${Side} ${range} for most of the take, ${inside ? 'inside' : other} it at times.`;
+  }
+  return inside
+    ? `Under and over ${range} for most of the take, inside it at times.`
+    : `Under and over ${range}, never inside it.`;
 }
 
 /**
@@ -111,11 +123,13 @@ const percent = (fraction: number) => Math.round(fraction * 10000) / 100 + '%';
 
 /**
  * The block for a take's `trace` (one slot per packet, null for a gap) over `audioS` seconds,
- * against `band`, for a plot `width` pixels wide; null when the take has no pitch to draw.
+ * against `band`, called `range`, for a plot `width` pixels wide; null when the take has no pitch to
+ * draw.
  */
 export function recapLane(
   trace: ReadonlyArray<number | null>,
   band: L.Band | null,
+  range: RangeName,
   audioS: number,
   width: number
 ): HTMLElement | null {
@@ -161,7 +175,7 @@ export function recapLane(
     if (tick.end) label.setAttribute('data-end', '');
     axis.append(label);
   }
-  const sentence = laneSentence(trace, band);
+  const sentence = laneSentence(trace, band, range);
   return el('div', {
     class: 'va-recap__lane',
     children: [

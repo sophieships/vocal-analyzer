@@ -5,12 +5,13 @@
  */
 import { application } from '../application/bootstrap';
 import { bandReading } from '../band-status';
+import type { RangeName } from '../components/status-pill';
 import * as L from '../practice-logic';
 import { prefs as P } from '../prefs';
 import { updateBands } from './live-gauges';
 import { registry } from './registry';
 import type { PracticeSurface } from './surface';
-import type { PracticeState, PracticeUI } from './types';
+import type { Exercise, PracticeState, PracticeUI } from './types';
 
 // The scoring bands in effect right now: the take's frozen pair while a take
 // is live or its recap pends, the live profile bands otherwise. state.take
@@ -40,6 +41,10 @@ export function takeBands(state: PracticeState): {
         : state.takeResonanceTarget,
   };
 }
+
+/** What takeBands' pitch range is called: a pitch exercise's own target, the learner's band otherwise. */
+export const pitchRangeName = (exercise: Exercise | null | undefined): RangeName =>
+  exercise?.metric === 'pitch_hz' ? 'the target' : 'your band';
 
 // The load-failure provenance for the same scope: while a take is live or
 // deciding, the recap must narrate the take's OWN story ("your target
@@ -83,6 +88,7 @@ export function pitchReading(state: PracticeState, value: number | null) {
   return bandReading('pitch', value, takeBands(state).target, 'Hz', {
     marginSt: state.targets.near_margins.pitch,
     tolerance: exercise?.metric === 'pitch_hz' ? exercise.tolerance : undefined,
+    range: pitchRangeName(exercise),
   });
 }
 

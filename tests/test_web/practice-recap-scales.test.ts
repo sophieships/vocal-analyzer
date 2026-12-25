@@ -26,6 +26,7 @@ test('the recap places resonance by canonical Hz and only then shows VTL cm', ()
     medianPitch: 182.5,
     medianDispersion: 1100,
     pitchBand: null,
+    pitchRange: 'your band' as const,
     resonanceBand: { low: 1000, high: 1200 },
     margins,
   };
@@ -34,7 +35,7 @@ test('the recap places resonance by canonical Hz and only then shows VTL cm', ()
   assert.deepEqual(read(hz), {
     value: '1100 Hz',
     cue: null,
-    pill: 'inside your band',
+    pill: 'inside the target',
     status: 'in',
     dot: '50%',
     overflow: null,
@@ -52,7 +53,7 @@ test('the recap places resonance by canonical Hz and only then shows VTL cm', ()
   assert.deepEqual(read(cm), {
     value: '15.9 cm',
     cue: null,
-    pill: 'inside your band',
+    pill: 'inside the target',
     status: 'in',
     dot: '50%',
     overflow: null,
@@ -70,6 +71,7 @@ test('a recap pitch under its scale reads one status, without "below the scale"'
     medianPitch: 120,
     medianDispersion: null,
     pitchBand: { low: 170, high: 190 },
+    pitchRange: 'the target',
     resonanceBand: null,
     margins,
     resonanceUnit: 'dispersion_hz',
@@ -77,7 +79,7 @@ test('a recap pitch under its scale reads one status, without "below the scale"'
   assert.deepEqual(read(pitch), {
     value: '120 Hz',
     cue: null,
-    pill: '50 Hz under your band',
+    pill: '50 Hz under the target',
     status: 'out',
     dot: '0%',
     overflow: 'under',

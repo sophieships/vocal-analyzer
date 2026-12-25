@@ -14,7 +14,7 @@ Part of the design system specification; [Design system](DESIGN.md) is the index
 - Your pitch and resonance both sat inside your bands.
 - Live: inside your band · 46 Hz over your band · near your band, 9 Hz over
 - Status phrases (one shared function, Design system §4): inside your band · near your band, 15 Hz under · 46 Hz under your band · about before the number at low confidence · at the edge of your band within the band-edge tolerance
-- Delta: 11 Hz toward your band since last time · steady · 4 Hz further from your band
+- Delta: 155 Hz this time, 130 Hz last time. · 20 points more on the contour than your last take
 - No band: Your pitch was 181 Hz. (nothing more)
 
 No verdict words: pass, score, feminine-leaning, good, bad, streak, missed. No praise, no exclamation marks, no "just".

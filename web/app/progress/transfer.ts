@@ -21,7 +21,9 @@ function summarize(label: string, takes: PracticeRecord[]) {
   const values = Array.from(days.values())
     .slice(-3)
     .map((rows) => Math.round(median(rows)!) + '%');
-  const where = latest.take.exercise_adherence != null ? 'on the exercise target' : 'in your band';
+  const { exercise_adherence: adherence, context, exercise_id: exercise } = latest.take;
+  const band = (context?.exercise?.id ?? exercise) ? 'in the target' : 'in your band';
+  const where = adherence != null ? 'on the exercise target' : band;
   return (
     count +
     exerciseName(latest.take.exercise) +

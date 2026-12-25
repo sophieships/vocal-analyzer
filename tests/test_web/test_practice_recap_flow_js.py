@@ -91,7 +91,7 @@ def test_a_rating_shows_the_numbers_under_the_rating_with_the_pitch_comparison(f
     """A 1:24 take with 52 s of voice, 17 of 25 scored seconds inside the
     165-255 Hz band and 8 above it, after three comparable takes rated 3, 3 and
     4, the newest at a 280 Hz median. The Rating keeps the 4 and its caption
-    turns to the ear's history; the pitch moved into the band since that take."""
+    turns to the ear's history; the comparison states both medians."""
     case = flow["rating_reveals_the_numbers"]
     before = case["before"]
     assert before["recap"]["headline"] == "Free practice take, 1:24"
@@ -112,7 +112,7 @@ def test_a_rating_shows_the_numbers_under_the_rating_with_the_pitch_comparison(f
         "Time in your band 68% of 0:52 voiced time",
         "Resonance \u2013 \u2013 \u2013 Hz Measured when you save and analyze.",
     ]
-    assert after["recap"]["recapDelta"] == "Into your band since last time"
+    assert after["recap"]["recapDelta"] == "200 Hz this time, 280 Hz last time."
     # 17 of the 25 values with a pitch are inside the band, the other 8 over it.
     assert after["lane"] == {
         "heading": "Pitch through the take",
@@ -152,7 +152,7 @@ def test_skip_shows_the_numbers_and_saves_the_take_unrated(flow) -> None:
         "Time in your band 100% of 0:04 voiced time",
         "Resonance \u2013 \u2013 \u2013 Hz Measured when you save and analyze.",
     ]
-    assert after["recap"]["recapDelta"] == "Your first take with this band."
+    assert after["recap"]["recapDelta"] == "No earlier take with these settings."
     assert after["lane"]["sentence"] == "Inside your band for most of the take."
     assert after["recap"]["primaryAction"] == ["Save and analyze"]
     assert case["record"]["self_rating"] is None

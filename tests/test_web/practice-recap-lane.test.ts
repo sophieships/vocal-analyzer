@@ -22,7 +22,7 @@ test('a trace with two gaps draws three runs, the last one sample long', () => {
   // Eight samples on a 400 px plot keep one point each, 50 px apart. The domain runs from the band's
   // 165 (under the trace's lowest, 180) to its 255 (over its highest, 220), padded by 9 Hz each
   // side: 156 to 264 Hz, so 200 Hz sits at 100 − 44 / 108 × 100 = 59.3 of the plot's 100 units.
-  const lane = recapLane([200, 210, null, null, 190, 180, null, 220], band, 4, 400)!;
+  const lane = recapLane([200, 210, null, null, 190, 180, null, 220], band, 'your band', 4, 400)!;
   assert.equal(
     lane.querySelector('.va-recap__lane-trace')!.getAttribute('d'),
     'M 0.0 59.3 L 50.0 50.0 M 200.0 68.5 L 250.0 77.8 M 350.0 40.7 L 350.0 40.7'
@@ -30,7 +30,7 @@ test('a trace with two gaps draws three runs, the last one sample long', () => {
 });
 
 test('the band strip spans the plot between the band edges, labeled in Hz', () => {
-  const lane = recapLane([200, 210, null, null, 190, 180, null, 220], band, 4, 400)!;
+  const lane = recapLane([200, 210, null, null, 190, 180, null, 220], band, 'your band', 4, 400)!;
   const fill = lane.querySelector('.va-band-lane__fill')!;
   // 255 Hz sits at 100 − 99 / 108 × 100 = 8.33 and 165 Hz at 100 − 9 / 108 × 100 = 91.67.
   assert.equal(fill.getAttribute('x'), '0');
@@ -49,7 +49,7 @@ test('the band strip spans the plot between the band edges, labeled in Hz', () =
 });
 
 test('a four-second take on 400 px marks every second, the last at the right end', () => {
-  const lane = recapLane([200, 210, 190, 180], band, 4, 400)!;
+  const lane = recapLane([200, 210, 190, 180], band, 'your band', 4, 400)!;
   assert.deepEqual(axisOf(lane), ['0:00', '0:01', '0:02', '0:03', '0:04']);
   const spans = [...lane.querySelectorAll<HTMLElement>('.va-recap__lane-axis span')];
   assert.deepEqual(
@@ -66,7 +66,7 @@ test('an 8 s take on 1000 px drops the half-second next to each end-aligned labe
   // Half-second ticks fall 62.5 px apart. "0:00.0" is left-aligned and "0:08.0" right-aligned, so the
   // ticks at 62.5 px from either end would sit half a label nearer them than 60 px; the ticks at
   // 125 px from either end are the first ones kept.
-  const lane = recapLane(repeat(200, 80), band, 8, 1000)!;
+  const lane = recapLane(repeat(200, 80), band, 'your band', 8, 1000)!;
   assert.deepEqual(axisOf(lane), [
     '0:00.0',
     '0:01.0',
@@ -95,7 +95,7 @@ test('an 8 s take on 1000 px drops the half-second next to each end-aligned labe
 test('a 5:40 take marks every 30 s on a 1034 px plot and every minute after the first on a 358 px one', () => {
   const trace = repeat(200, 3400);
   // 1034 px: 30 s ticks 91.2 px apart, so the neighbors of "0:00" and the right-aligned "5:30" stay.
-  assert.deepEqual(axisOf(recapLane(trace, band, 340, 1034)!), [
+  assert.deepEqual(axisOf(recapLane(trace, band, 'your band', 340, 1034)!), [
     '0:00',
     '0:30',
     '1:00',
@@ -110,7 +110,7 @@ test('a 5:40 take marks every 30 s on a 1034 px plot and every minute after the 
     '5:30',
   ]);
   // 358 px: minute ticks 63.2 px apart; "1:00" sits under 90 px from the left-aligned "0:00".
-  assert.deepEqual(axisOf(recapLane(trace, band, 340, 358)!), [
+  assert.deepEqual(axisOf(recapLane(trace, band, 'your band', 340, 358)!), [
     '0:00',
     '2:00',
     '3:00',
@@ -138,7 +138,7 @@ test('a trace shorter than the plot keeps every sample', () => {
 });
 
 test('with no band the lane has no strip, no edge labels and no sentence', () => {
-  const lane = recapLane([200, 210, 190], null, 3, 400)!;
+  const lane = recapLane([200, 210, 190], null, 'your band', 3, 400)!;
   assert.equal(lane.querySelector('.va-band-lane'), null);
   assert.equal(lane.querySelector('.va-recap__lane-edge'), null);
   assert.equal(lane.querySelector('.va-caption'), null);
@@ -146,42 +146,59 @@ test('with no band the lane has no strip, no edge labels and no sentence', () =>
 });
 
 test('a take with no pitch has no lane', () => {
-  assert.equal(recapLane([null, null], band, 2, 400), null);
+  assert.equal(recapLane([null, null], band, 'your band', 2, 400), null);
 });
 
-test('the sentence says how much of the take sat inside the band and on which side the rest fell', () => {
-  const take = (inside: number, under: number, over: number) => [
-    ...repeat(200, inside),
-    ...repeat(150, under),
-    ...repeat(300, over),
-    null,
-  ];
-  assert.equal(laneSentence(take(10, 0, 0), band), 'Inside your band for most of the take.');
+test('the sentence says how much of the take sat inside the band and on which sides the rest fell', () => {
+  const sentence = (inside: number, under: number, over: number) =>
+    laneSentence(
+      [...repeat(200, inside), ...repeat(150, under), ...repeat(300, over), null],
+      band,
+      'your band'
+    );
+  assert.equal(sentence(10, 0, 0), 'Inside your band for most of the take.');
+  assert.equal(sentence(8, 2, 0), 'Inside your band for most of the take, under it now and then.');
+  assert.equal(sentence(8, 0, 2), 'Inside your band for most of the take, over it now and then.');
   assert.equal(
-    laneSentence(take(8, 2, 0), band),
-    'Inside your band for most of the take, under it now and then.'
+    sentence(8, 1, 1),
+    'Inside your band for most of the take, under and over it now and then.'
   );
+  assert.equal(sentence(5, 0, 5), 'Inside your band about half the time, over it for the rest.');
   assert.equal(
-    laneSentence(take(8, 0, 2), band),
-    'Inside your band for most of the take, over it now and then.'
+    sentence(5, 2, 3),
+    'Inside your band about half the time, under and over it for the rest.'
   );
+  // One value in ten of the rest is under: the rest is mostly over.
   assert.equal(
-    laneSentence(take(5, 2, 3), band),
-    'Inside your band about half the time, over it for the rest.'
+    sentence(10, 1, 9),
+    'Inside your band about half the time, mostly over it for the rest.'
   );
+  assert.equal(sentence(2, 8, 0), 'Under your band for most of the take, inside it at times.');
+  assert.equal(sentence(2, 0, 8), 'Over your band for most of the take, inside it at times.');
   assert.equal(
-    laneSentence(take(5, 1, 1), band),
-    'Inside your band about half the time, under it for the rest.'
+    sentence(2, 4, 4),
+    'Under and over your band for most of the take, inside it at times.'
   );
+  assert.equal(laneSentence([200], null, 'your band'), null);
+});
+
+test('only a take with every value on one side is said to sit there throughout', () => {
+  const sentence = (inside: number, under: number, over: number) =>
+    laneSentence(
+      [...repeat(200, inside), ...repeat(150, under), ...repeat(300, over)],
+      band,
+      'your band'
+    );
+  assert.equal(sentence(0, 10, 0), 'Under your band throughout.');
+  assert.equal(sentence(0, 0, 10), 'Over your band throughout.');
+  assert.equal(sentence(0, 5, 5), 'Under and over your band, never inside it.');
+  assert.equal(sentence(0, 9, 1), 'Under your band for most of the take, over it at times.');
+  assert.equal(sentence(1, 19, 0), 'Under your band for most of the take, inside it at times.');
+});
+
+test("an exercise's own range is named as its target", () => {
   assert.equal(
-    laneSentence(take(2, 8, 0), band),
-    'Under your band for most of the take, inside it at times.'
+    laneSentence([200, 200, 200, 300], band, 'the target'),
+    'Inside the target for most of the take, over it now and then.'
   );
-  assert.equal(
-    laneSentence(take(2, 0, 8), band),
-    'Over your band for most of the take, inside it at times.'
-  );
-  assert.equal(laneSentence(take(0, 10, 0), band), 'Under your band throughout.');
-  assert.equal(laneSentence(take(0, 0, 10), band), 'Over your band throughout.');
-  assert.equal(laneSentence(take(10, 0, 0), null), null);
 });

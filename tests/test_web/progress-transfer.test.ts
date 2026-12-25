@@ -57,6 +57,22 @@ test('daily medians stay within the latest comparable band, task and outcome', (
   assert.deepEqual(transferNotes(rows.slice(0, -1)), []);
 });
 
+test("a trend against an exercise's own range names it, and free practice names the band", () => {
+  const days = (patch: Partial<PracticeRecord>) => [
+    take(1, { feedback_mode: 'guide' }),
+    ...[2, 3, 4].map((day) => take(day, patch)),
+  ];
+  assert.match(
+    transferNotes(days({ exercise_id: 'phrase-read' }))[0],
+    /median time in the target over the last 3/
+  );
+  assert.match(transferNotes(days({}))[0], /median time in your band over the last 3/);
+  assert.match(
+    transferNotes(days({ exercise_id: 'chant', exercise_adherence: 90 }))[0],
+    /median time on the exercise target over the last 3/
+  );
+});
+
 test('a same-day Guide or Glance before Blind resets retention each morning', () => {
   const records = [1, 2, 3, 4].flatMap((day) => [
     take(day, {

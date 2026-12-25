@@ -55,7 +55,7 @@ async function practiceNumbers(id: string, caption: string): Promise<HTMLElement
               caption: 'no band to compare with',
             })
           : statCell({
-              label: 'Time in your band',
+              label: 'Time in ' + (record.exercise_id ? 'the target' : 'your band'),
               value: Math.round(inBand) + '%',
               caption: 'of voiced time',
             }),
