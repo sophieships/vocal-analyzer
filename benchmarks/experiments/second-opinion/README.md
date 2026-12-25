@@ -35,7 +35,7 @@ by a second reviewer with separate scripts, and the text states only what surviv
 4. **Live resonance is often wrong on clear held vowels.** With realistic bandwidths it was more
    than 10% off in a third to 60% of cases. The design notes already name the cause.
 5. **A held, low-voiced "oo" in light noise can read 1.3 to 1.9 times too bright.** This did not
-   happen inside phrases.
+   happen inside phrases. "Ee" at 350 Hz read 16% too high.
 6. **Two recording warnings can be false.** Speech without quiet pauses is called noisy, and some
    vowels in white noise are said to lack high frequencies.
 

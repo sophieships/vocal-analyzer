@@ -314,7 +314,7 @@ def _pitch_numbers() -> list[Number]:
                     "Middle half (IQR)",
                     "iqr",
                     "The 75th minus the 25th percentile of pitch.",
-                    "mistake",
+                    "mistake when pauses hold hum",
                     _HUM_POINTER,
                 ),
             )
