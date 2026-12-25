@@ -249,6 +249,11 @@ function snapshotSettings(doc) {
       ])
     ),
     pitchError: textOf(pitchError),
+    pitchHelp: textOf(
+      labeled(doc, 'Pitch floor')
+        .closest('.va-setting')
+        .querySelector('.va-setting__text .va-caption')
+    ),
     ...transcription(doc),
     display: shownDisplay(doc),
     sections: Array.from(doc.querySelectorAll('.va-summary'))

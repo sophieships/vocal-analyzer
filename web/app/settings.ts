@@ -222,7 +222,8 @@ function build() {
       [
         settingRow(
           'Pitch range',
-          'Pitch outside this range can be missed.',
+          'At the default 75 to 600 Hz, the app fits the range to each recording. ' +
+            'Pitch outside the range it uses can be missed.',
           el('div', {
             class: 'va-band-fields',
             children: [floor, el('span', { class: 'va-band-fields__to', text: 'to' }), ceiling],

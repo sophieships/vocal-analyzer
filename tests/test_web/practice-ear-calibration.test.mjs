@@ -21,7 +21,7 @@ test('only the revealed Blind recap and the Pitch view show agreement with saved
   await c.activate();
   await c.pick('carryover-prompt');
   const { ui } = c.hooks;
-  const summary = /In 3 of your last 3 Blind comparisons/;
+  const summary = /In 3 of the last 3 pairs of Blind takes/;
   await c.start();
   c.voice();
   assert.doesNotMatch(ui.main.textContent, summary);

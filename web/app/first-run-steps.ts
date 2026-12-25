@@ -58,8 +58,9 @@ export function chooseStep(ctx: StepContext): Step {
       el('p', {
         class: 'va-body',
         text:
-          'A profile sets your bands, the ranges you practice toward. A reference profile uses ranges ' +
-          'from published voice research. It describes those ranges, not you, and you can change it any time.',
+          'A profile sets your bands, the ranges you practice toward. A reference profile starts from ' +
+          'approximate bands, drawn partly from published averages of adult voices. It describes those ' +
+          'averages, not you, and you can change it any time.',
       }),
       el('div', {
         class: 'va-card va-first-run__choices',
@@ -121,8 +122,8 @@ export function bandStep(ctx: StepContext): Step {
         el('p', {
           class: 'va-body',
           text:
-            'Every measurement sits on a scale. Tracking only draws no band, so each recording is a dot ' +
-            'on the rail, and Progress shows how your numbers move over time.',
+            'Pitch, resonance and expressiveness each sit on a scale. Tracking only draws no band, so each ' +
+            'recording is a dot on the rail, and Progress shows how your numbers move over time.',
         }),
         examples,
       ],
@@ -134,8 +135,8 @@ export function bandStep(ctx: StepContext): Step {
       el('p', {
         class: 'va-body',
         text:
-          'Every measurement sits on a scale with your band on it. Here are two recordings against the ' +
-          `pitch band of the ${chosenProfile(ctx)!.display_name.toLowerCase()} you chose.`,
+          'Pitch, resonance and expressiveness each sit on a scale with your band on it. Here are two ' +
+          'example recordings against your pitch band.',
       }),
       examples,
     ],

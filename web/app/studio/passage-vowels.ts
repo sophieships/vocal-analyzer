@@ -43,7 +43,8 @@ export function passageSummary(report: AnalysisReport): HTMLElement[] {
     sparse: `A baseline reading needs at least five measured vowels across three distinct vowel and stress labels. Baseline stays at ${count} of 3.`,
     incompatible: `Formant settings or measurement methods differ. Only compatible readings count (${count} of 3).`,
     set_goal: 'Choose a goal to start your vowel baseline.',
-    outside_goal: 'This reading falls outside your current goal.',
+    outside_goal:
+      'Recorded before you chose your current goal, or with another goal, so it isn’t in this baseline.',
     building: `${count} of 3 readings saved for your vowel baseline.`,
     baseline: '3 of 3 readings saved. Your next aligned reading can show a change.',
     no_match:

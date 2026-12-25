@@ -195,6 +195,16 @@ def test_settings_shows_the_saved_analysis_defaults(settings_page: dict[str, dic
     }
 
 
+def test_the_pitch_range_help_covers_the_default_and_custom_limits(
+    settings_page: dict[str, dict],
+) -> None:
+    # The default limits are fitted to each recording, so pitch inside them can be missed too.
+    assert settings_page["analysis_saved"]["pitchHelp"] == (
+        "At the default 75 to 600 Hz, the app fits the range to each recording. "
+        "Pitch outside the range it uses can be missed."
+    )
+
+
 def test_each_analysis_default_saves_on_its_own(settings_page: dict[str, dict]) -> None:
     rendered = settings_page["analysis_edited"]
     assert rendered["configUpdates"] == [

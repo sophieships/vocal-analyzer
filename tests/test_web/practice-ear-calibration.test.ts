@@ -60,12 +60,26 @@ test('fewer than three changes, ties, missing scores and mixed exposure give no 
 test('a higher rating tracks pitch more often recently, regardless of input order', () => {
   assert.match(
     earCalibration(takes.slice().reverse())!,
-    /In 3 of your last 3 .*in 0 of the previous 3/
+    /In 3 of the last 3 .*in 0 of the previous 3/
   );
   const recent = earCalibration(takes.slice(3))!;
-  assert.match(recent, /In 3 of your last 3/);
+  assert.match(recent, /In 3 of the last 3/);
   assert.doesNotMatch(recent, /previous/);
   assert.equal(earCalibration(takes.slice(4)), null);
+});
+
+test('the sentence says which pairs count when the newest takes were rated the same', () => {
+  const last = takes.at(-1)!;
+  const ties = [8, 9, 10].map((day) => ({
+    ...last,
+    timestamp: new Date(Date.UTC(2026, 0, day)).toISOString(),
+    percent_in_target: 10,
+  }));
+  assert.equal(
+    earCalibration([...takes.slice(3), ...ties]),
+    'In 3 of the last 3 pairs of Blind takes that differed in both your rating and time on pitch, ' +
+      'the take you rated higher also stayed on pitch more often.'
+  );
 });
 
 test('interleaved exercises rank comparisons by the day the newer take completed them', () => {
@@ -81,10 +95,10 @@ test('interleaved exercises rank comparisons by the day the newer take completed
     timestamp: new Date(Date.UTC(2026, 0, i + 2)).toISOString(),
     self_rating: [1, 2, 3, 4, 3, 2, 1][i],
   }));
-  assert.match(earCalibration([...chant.slice(3), ...carryover])!, /In 1 of your last 3/);
+  assert.match(earCalibration([...chant.slice(3), ...carryover])!, /In 1 of the last 3/);
   assert.match(
     earCalibration([...chant, ...carryover])!,
-    /In 1 of your last 3 .*in 2 of the previous 3/
+    /In 1 of the last 3 .*in 2 of the previous 3/
   );
 });
 
@@ -96,7 +110,7 @@ test('pitch shares within one percentage point count as ties', () => {
   rows[3].percent_in_target = 71;
   assert.equal(earCalibration(rows), null);
   rows[3].percent_in_target = 68.99;
-  assert.match(earCalibration(rows)!, /In 1 of your last 3/);
+  assert.match(earCalibration(rows)!, /In 1 of the last 3/);
 });
 
 test('a mixed result uses adherence to the contour, even with constant time in the wider range', () => {
@@ -106,7 +120,7 @@ test('a mixed result uses adherence to the contour, even with constant time in t
     exercise_adherence: [80, 60, 90, 50][i],
     percent_in_target: 100,
   }));
-  assert.match(earCalibration(rows)!, /In 2 of your last 3/);
+  assert.match(earCalibration(rows)!, /In 2 of the last 3/);
 });
 
 test('browser practice records retain Blind ratings and the corresponding pitch outcome', async () => {

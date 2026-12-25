@@ -85,7 +85,8 @@ export function earCalibration(records: readonly RecordView[]): string | null {
   return (
     'In ' +
     recent +
-    ' of your last 3 Blind comparisons, the take you rated higher also stayed on pitch more often.' +
+    ' of the last 3 pairs of Blind takes that differed in both your rating and time on pitch, ' +
+    'the take you rated higher also stayed on pitch more often.' +
     (matches.length === 6 ? ' That happened in ' + earlier + ' of the previous 3.' : '')
   );
 }

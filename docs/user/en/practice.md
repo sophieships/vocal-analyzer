@@ -6,7 +6,7 @@ category: how-to
 
 # Practice
 
-Open **Practice**, choose **Free practice** or an exercise, press **Start**, speak and press **Stop**. Each take opens a recap where you play it back and rate it by ear (or skip) before seeing its numbers, then choose **Save and analyze** or **Discard**.
+Open **Practice**, choose **Free practice** or an exercise, press **Start**, speak and press **Stop**. In the recap, play the take back and rate it by ear (or skip) before seeing its numbers, then choose **Save and analyze** or **Discard**.
 
 The app cannot hear strain. Stop if your voice hurts. See a doctor if hoarseness lasts more than three weeks, sooner if you have trouble breathing or swallowing, pain when speaking, a neck lump, blood when you cough or no voice for several days ([NIDCD 2017](/docs/sources#nidcd-2017)).
 
@@ -35,9 +35,9 @@ Press **Settings** beside **Start** to choose what appears while you speak:
 
 ## Scoring and the moving target
 
-Pitch exercises score the share of your voiced time that stays close to the target. Resonance exercises are not scored.
+Pitch exercises score the share of your voiced time that stays close to the target; **Phrase** uses only your band. Glide, stair and arc go unscored when their targets sit too close together, and resonance exercises always do.
 
-On **Constant pitch** and **Chant**, the target starts from your recent recordings, or at 180 Hz until you accept the pitch your first take offers. After a steady take (at least 2 seconds scored, four-fifths of it close to the target), **Save and analyze** moves the next target half a semitone toward your band. If four-fifths of the take misses on the side away from your band, the target moves half a semitone back. Press **Keep today's target** to stop either move. The target stays put inside your band and with **Tracking only**.
+On **Constant pitch** and **Chant**, the target starts from your recent recordings, or at 180 Hz until you accept the pitch your first take offers. **Save and analyze** moves it half a semitone toward your band after a clear take without long gaps: at least 2 seconds scored, four-fifths of them close to the target, the median within three-quarters of a semitone. It moves half a semitone back when four-fifths miss by more than that on the side away from your band, but not past its start or, if further, a semitone outside your band. **Keep today's target** stops either move. The target stays put inside your band and with **Tracking only**.
 
 ## Live numbers versus the saved reading
 

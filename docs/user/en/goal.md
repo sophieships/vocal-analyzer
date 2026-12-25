@@ -17,4 +17,4 @@ With any reference profile selected, change the low or high edge of a band. The 
 
 ## Older recordings
 
-Changing your profile or bands updates how older recordings are displayed against your current bands. It never re-measures them or alters their saved numbers.
+Changing your profile or bands shows older recordings against your current bands. It never re-measures them or alters their saved numbers.
