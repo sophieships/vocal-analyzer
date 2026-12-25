@@ -2,30 +2,34 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { deskTake, ee, savedTake, snapshot, tagOf } from './practice-chain-fixture.mjs';
-import { drain } from './practice-registry-fixture.mjs';
+import { boot, drain } from './practice-registry-fixture.mjs';
 import { holdTimeouts } from '../web_golden/app-shell.mjs';
 import { closeTakeSettings, openTakeSettings } from '../web_golden/practice-take-settings.mjs';
 import { setHash } from '../web_golden/studio_app_harness.mjs';
+import { createRequestCache } from '../../web/app/application/request-cache.ts';
 
 const take = (name, hz, day) =>
   savedTake(name, hz, `2026-10-0${day}T10:00:00Z`, { ...ee, session_id: 'job-' + name });
 
 // Practice open with the desk take. `leave` goes to Recordings; `reopen` comes back to Practice with
 // `records` saved meanwhile. `running` are the application's running jobs. `later` lets the time to the
-// next check pass and gives the number of checks that were due.
+// next round pass and gives the number of requests for the running jobs that followed.
 async function practice(t, options = {}) {
   const sessions = { 'job-desk': 'desk' };
   const at = await snapshot(t, [deskTake], { inputs: ['desk'], sessions, ...options });
   const { c, control, caption } = at;
   const running = new Set();
   const due = holdTimeouts(c.window, 3000);
-  c.M.application.listActiveJobs = async () => ({
-    items: [...running].map((id) => ({ id, name: id })),
-  });
+  let asked = 0;
+  c.M.application.listActiveJobs = async () => {
+    asked += 1;
+    return { items: [...running].map((id) => ({ id, name: id })) };
+  };
   return {
     ...at,
     sessions,
     running,
+    requests: () => asked,
     async leave() {
       await closeTakeSettings(c.window, c.click);
       await setHash(c.window, 'recordings');
@@ -36,11 +40,12 @@ async function practice(t, options = {}) {
       await openTakeSettings(c.window, c.click);
     },
     async later() {
-      const checks = [...due.values()];
+      const before = asked;
+      const rounds = [...due.values()];
       due.clear();
-      for (const check of checks) check();
+      for (const round of rounds) round();
       await drain();
-      return checks.length;
+      return asked - before;
     },
     async pinned() {
       await c.click(control('Pin matching take'));
@@ -150,27 +155,125 @@ test('waiting for an analysis opens no event stream and changes nothing in Recor
   assert.deepEqual(events, []);
 });
 
-test('Pin checks for the end of an analysis only while Practice is shown', async (t) => {
+test('Pin asks for running analyses only while Practice is shown', async (t) => {
   const { c, leave, reopen, running, sessions, later, pinned } = await practice(t);
   await leave();
   running.add('job-newer');
   await reopen(take('newer', 1200, 2));
   await leave();
-  let asked = 0;
-  const { listActiveJobs } = c.M.application;
-  c.M.application.listActiveJobs = () => {
-    asked += 1;
-    return listActiveJobs();
+  assert.equal(await later(), 0);
+
+  // Practice is left while a round waits for its answer, which says that the analysis ended.
+  await reopen(take('newer', 1200, 2));
+  const { listActiveJobs, listSessions } = c.M.application;
+  let answer;
+  let read = 0;
+  c.M.application.listActiveJobs = () => new Promise((resolve) => (answer = resolve));
+  c.M.application.listSessions = () => {
+    read += 1;
+    return listSessions();
   };
   await later();
+  await leave();
+  answer({ items: [] });
+  await drain();
+  assert.equal(read, 0);
+  c.M.application.listActiveJobs = listActiveJobs;
   assert.equal(await later(), 0);
-  assert.equal(asked, 0);
 
   await reopen(take('newer', 1200, 2));
   running.delete('job-newer');
   sessions['job-newer'] = 'desk';
   await later();
   assert.equal(await pinned(), '1200');
+});
+
+test('Pin reads the saved takes again when their list was asked for before the analysis ended', async (t) => {
+  const { c, leave, reopen, sessions, later, pinned } = await practice(t);
+  // The installed app answers equal requests that overlap with one response.
+  const reads = createRequestCache();
+  const { listSessions } = c.M.application;
+  let arrive;
+  c.M.application.listSessions = () =>
+    reads.read('/sessions', async () => {
+      const list = await listSessions();
+      await new Promise((resolve) => (arrive = resolve));
+      return list;
+    });
+  let finish;
+  c.M.application.watchJob = (_id, onEvent) => {
+    finish = () => onEvent({ type: 'done' });
+    return { close() {} };
+  };
+  await leave();
+  c.M.uploadQueue.adopt('job-newer', 'Resonance target');
+  await reopen(take('newer', 1200, 2));
+  void c.M.application.listSessions();
+  await drain();
+  sessions['job-newer'] = 'desk';
+  finish();
+  await drain();
+  arrive();
+  await drain();
+  assert.equal(await pinned(), '1100');
+  await later();
+  arrive();
+  await drain();
+  assert.equal(await pinned(), '1200');
+});
+
+test('an answer to an earlier visit does not end the wait of this one', async (t) => {
+  const { c, leave, reopen, running, sessions, later, pinned } = await practice(t);
+  const { listActiveJobs } = c.M.application;
+  await leave();
+  running.add('job-other');
+  let arrive;
+  c.M.application.listActiveJobs = async () => {
+    const jobs = await listActiveJobs();
+    await new Promise((resolve) => (arrive = resolve));
+    return jobs;
+  };
+  const other = take('other', 1300, 1);
+  await reopen(other);
+  await leave();
+  c.M.application.listActiveJobs = listActiveJobs;
+  running.add('job-newer');
+  await reopen(other, take('newer', 1200, 2));
+  arrive();
+  await drain();
+  // One visit asks, whatever the number of visits before it.
+  assert.equal(await later(), 1);
+  running.delete('job-newer');
+  sessions['job-newer'] = 'desk';
+  await later();
+  assert.equal(await pinned(), '1200');
+});
+
+test('Pin waits for an analysis that an older answer did not list as running', async (t) => {
+  const { leave, reopen, running, sessions, later, pinned } = await practice(t);
+  await leave();
+  await reopen(take('newer', 1200, 2));
+  running.add('job-newer');
+  await later();
+  await later();
+  running.delete('job-newer');
+  await later();
+  sessions['job-newer'] = 'desk';
+  await later();
+  assert.equal(await pinned(), '1200');
+});
+
+test('Pin stops asking for an analysis that is neither running nor saved, or that cannot be read', async (t) => {
+  const { leave, reopen, sessions, later } = await practice(t);
+  await leave();
+  await reopen(take('failed', 1200, 2));
+  assert.equal(await later(), 1);
+  assert.equal(await later(), 0);
+
+  await leave();
+  sessions['job-failed'] = undefined;
+  await reopen(take('failed', 1200, 2));
+  assert.equal(await later(), 0);
 });
 
 test('Pin waits again for an analysis that failed here and that another tab runs again', async (t) => {
@@ -184,8 +287,6 @@ test('Pin waits again for an analysis that failed here and that another tab runs
   c.M.uploadQueue.adopt('job-newer', 'Resonance target');
   fail();
   await reopen(take('newer', 1200, 2));
-  assert.equal(await later(), 0);
-
   await leave();
   running.add('job-newer');
   await reopen(take('newer', 1200, 2));
@@ -217,4 +318,36 @@ test('Pin reads the saved takes when the running analyses do not load', async (t
   sessions['job-newer'] = 'desk';
   await reopen(take('newer', 1200, 2));
   assert.equal(await pinned(), '1200');
+});
+
+test('Pin reads the saved takes again when they did not load', async (t) => {
+  const { c, leave, reopen, sessions, later, pinned } = await practice(t);
+  await leave();
+  const { listSessions } = c.M.application;
+  c.M.application.listSessions = () => Promise.reject(new Error('storage is busy'));
+  sessions['job-newer'] = 'desk';
+  await reopen(take('newer', 1200, 2));
+  assert.equal(await pinned(), '1100');
+  c.M.application.listSessions = listSessions;
+  await later();
+  assert.equal(await pinned(), '1200');
+});
+
+test('Practice asks for no analysis that Pin does not need', async (t) => {
+  const { requests, leave, reopen } = await practice(t);
+  const older = { ...take('older', 1200, 2), dispersion_estimator: 'an earlier estimator' };
+  await leave();
+  await reopen(older);
+  assert.equal(requests(), 0, 'the microphone of the desk take is known');
+
+  // The first gauges show pitch alone.
+  const c = await boot(t);
+  let asked = 0;
+  c.M.application.listPracticeRecords = async () => ({ items: [deskTake] });
+  c.M.application.listActiveJobs = async () => {
+    asked += 1;
+    return { items: [] };
+  };
+  await c.activate();
+  assert.equal(asked, 0);
 });
