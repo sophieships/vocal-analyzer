@@ -124,6 +124,12 @@ as follows.
 
 The screen reader announcement uses the first sentence. If a live range is available it adds
 “The reading varied over 1120–1240 Hz.” Clear announces “Your mark was cleared.”
+Screen readers cannot reach the gauge label, so the page also has its microphone note as a sentence,
+“Your mark was made with a different microphone, browser or site data.” or “The app can't confirm that
+your mark was made with this microphone.” It is announced when it appears or changes; while a
+sheet is open, that waits until the sheet closes. A mark set in Take settings is announced there and
+not again when the sheet closes. Like **Your mark** in Take settings, the sentence is absent in the
+contrast exercise and without the resonance gauge.
 
 Two readings from the same live estimator do not share one bias. The live estimate is
 (F3 - F1) / 2 from a short LPC window, and its error depends on pitch. With the formants held fixed, the reading falls from about
@@ -131,17 +137,44 @@ Two readings from the same live estimator do not share one bias. The live estima
 in `tests/test_realtime/test_resonance.py`): the shipped peak filter's 80 Hz bandwidth floor drops
 the fitted F3 pole at the higher pitch and a broader pole takes its slot
 ([resonance-estimators.md](../science/resonance-estimators.md), Live peak filter). The vowel and the
-sounds around it move the reading too. So the panel asks for the same vowel at a similar pitch, and Pin picks a saved take only when
-it matches the current task:
+sounds around it move the reading too, and so can another microphone. So the panel asks for the same vowel at a similar pitch, and Pin
+picks a saved take only when it matches the current task and has the setup tag of the current microphone:
 
 - Eligible takes have a finite `median_dispersion_hz` from the current live estimator
   (`dispersion_estimator` equal to the catalog's `live_resonance_estimator`). The check reads
   canonical Hz; the display unit (Hz or cm) does not change it.
 - **Pin matching take** uses the newest eligible take whose `chain_vowel` and `chain_step` equal the
-  current ones (both null outside a chain). Without one, Pin is disabled and says what it needs.
-- **Pin another take (exploration)** uses the newest eligible take of another task. Both labels
-  append “, not your current task” after the task and any recording date. Only a matching pin
-  is written to the take context as `snapshot_source_record_id`.
+  current ones (both null outside a chain) and whose saved analysis has the setup tag of the
+  microphone Practice listens to between takes. Without one, Pin is disabled and says what it needs.
+  A take without a saved analysis or tag is unknown, and so is a microphone that is still opening or
+  that the browser does not name. From the end of a take until Save or Discard no microphone is open, so
+  Pin waits. Firefox and Safari name none until the page has opened one, so there
+  Pin waits for the first Start after each page load. By Chromium's source, Chrome on Android does not say which
+  input its default is, so a take from the default input has no tag there.
+- On Windows, the inputs of one sound chip can share a group. A take saved from the default input by
+  v0.4.0 or earlier then has the tag of the first input of that group, so Pin can match it with the wrong
+  microphone. A new take has the tag of its own microphone, or none if another one of the group shares
+  its name.
+- **Pin another take (exploration)** uses the newest eligible take of another task. Without a match it
+  uses the newest take of the current task, whose microphone differs or is unknown, if there is one.
+- After the task and any recording date, the panel appends “, not your current task” and
+  “, with a different microphone, browser or site data” or “, microphone not known” where they apply.
+  The gauge label has room for one note on a phone: “, not your current task”, else “, different setup” or
+  “, setup not known”.
+  The tag also depends on the browser, its site data and the app's address, so a different tag does not
+  name the microphone alone. The task is compared once, when the take is pinned; the tag is compared
+  again when the input changes, the take's analysis finishes or the saved takes load again. While no
+  input is open, as at each Start, the mark keeps its last note.
+  A take can still be in analysis then, as after a save here, from the recovery notice, in another tab
+  or on another device. While Practice shows the resonance gauge, it asks every 3 seconds whether that
+  has ended.
+- The take context gets the **Pin matching take** pin as `snapshot_source_record_id`, if it is of the task
+  the take starts on. After Start, Practice first checks whether it may use the microphone, and asks for
+  it if it has to. The pin that is set when that check ends is the take's; a change after that, also
+  while the take's own input is still opening, does not count. The browser can open another input for the
+  take than the one Practice listened to. So before anything is recorded, the pin is compared with the
+  tag of the input that opened, and the take context and its take log drop it unless the two match. Pin
+  is disabled until that tag is known.
 
 Studio, history and assessment keep whole-recording formant dispersion; the snapshot never feeds
 them, the recap's progress figures or the session plan.

@@ -5,14 +5,19 @@
  * at. It is neutral: no verdict color, no goal band, no score. The live reading moves with pitch as well as resonance, so the reference
  * names its task and the panel asks for the same vowel at a similar pitch.
  *
- * Pin takes the newest saved take from the current estimator whose vowel and step match the task
- * now; another task's take can be pinned only as a labeled exploration. The reference lasts for
- * this page load and is never stored; eligibility reads canonical Hz, whatever unit the gauge shows.
+ * Pin takes the newest saved take from the current estimator whose vowel, step and microphone match
+ * the ones now; a take of another task, or from another or unknown microphone, can be pinned only as
+ * a labeled exploration. A take's microphone is the setup tag in its saved analysis. The reference
+ * lasts for this page load and is never stored; eligibility reads canonical Hz, whatever unit the
+ * gauge shows.
  */
 import { live_resonance_estimator } from '../application/catalog.json';
 import { button } from '../components/button';
+import { hasOpenSheet, onSheetClose, onSheetOpen } from '../components/sheet';
 import { prefs as P } from '../prefs';
 import { dateLabel } from '../recordings-format';
+import { parseRoute } from '../studio/routes';
+import { uploadQueue } from '../upload-queue';
 import { openVowelSnapshot } from '../application/bootstrap';
 import type {
   SnapshotCalibrationSummary,
@@ -27,9 +32,11 @@ import { currentChain } from './chain-position';
 import {
   announcement,
   caption,
+  compareMicrophones,
   mark,
   pinChoices,
   sameTask,
+  spokenNote,
   taskOf,
   taskText,
   type Reference,
@@ -37,6 +44,7 @@ import {
   type Task,
 } from './snapshot-reference';
 import { registerPracticeModule } from './registry';
+import { setupTags } from './setup-tags';
 import type { Gauge, PracticeState } from './types';
 import { takeKind, takeLive } from './take-machine';
 import {
@@ -142,6 +150,17 @@ let mainEl: HTMLElement | null = null;
 let reference: Reference = { source: 'none' };
 let records: readonly SavedTake[] = [];
 let gauge: Gauge | null = null;
+/** The setup tag of the microphone Practice listens to: null when the browser gives none, and undefined while none is open. */
+let microphone: string | null | undefined;
+const setups = setupTags({
+  wanted: () =>
+    !gauge?.root.isConnected || parseRoute().route !== 'practice'
+      ? []
+      : records.flatMap(({ session_id, dispersion_estimator }) =>
+          session_id && dispersion_estimator === live_resonance_estimator ? [session_id] : []
+        ),
+  changed: compareAgain,
+});
 let cached: {
   records: readonly SavedTake[];
   key: string;
@@ -163,7 +182,22 @@ const clearVowelBtn = control('Clear vowel', () => clearVowelBaseline());
 const liveReadoutText = el('p', { class: 'va-snapshot__live' });
 const captionText = el('p', { class: 'va-snapshot__caption' });
 const reasonText = el('p', { class: 'va-snapshot__reason' });
-const announcer = el('p', { class: 'va-visually-hidden', attrs: { 'aria-live': 'polite' } });
+const liveRegion = () => el('p', { class: 'va-visually-hidden', attrs: { 'aria-live': 'polite' } });
+const announcer = liveRegion();
+/** The mark's note on the microphone, for screen readers, which cannot reach the gauge's label. */
+const spoken = liveRegion();
+/** True while a sheet makes the page unreachable and until the page is back: a change made then is not announced. */
+let covered = false;
+const PAGE_BACK_MS = 200;
+onSheetOpen(() => (covered = true));
+let pageBack: ReturnType<typeof setTimeout>;
+onSheetClose(() => {
+  clearTimeout(pageBack);
+  pageBack = setTimeout(() => {
+    covered = hasOpenSheet();
+    sync();
+  }, PAGE_BACK_MS);
+});
 /** The snapshot's controls, which Take settings shows under "Your mark"; the gauge keeps the mark. */
 export const resonanceMarkPanel = el('div', {
   class: 'va-snapshot',
@@ -197,13 +231,35 @@ function live(): Reference | null {
   };
 }
 
-/** Pin's choices for the task now, recomputed only when the records or the task change (sync runs per frame). */
+const microphoneOf = (record: SavedTake | undefined) =>
+  compareMicrophones(record?.session_id && setups.get(record.session_id), microphone);
+
+/** Pin's choices for the task now, recomputed only when the records, the task or a microphone change (sync runs per frame). */
 function choices() {
   const now = task(),
     key = taskText(now);
   if (cached?.records !== records || cached.key !== key)
-    cached = { records, key, choices: pinChoices(records, live_resonance_estimator, now) };
+    cached = {
+      records,
+      key,
+      choices: pinChoices(records, live_resonance_estimator, now, microphoneOf),
+    };
   return cached.choices;
+}
+
+/** Compares the pinned take and Pin's choices again, after the records or either microphone's tag changed. */
+function compareAgain() {
+  cached = null;
+  if ('recordId' in reference) {
+    const { recordId, microphone: before } = reference;
+    const record = records.find(({ id }) => id === recordId);
+    // Each Start closes one microphone and opens another. The mark keeps its note until that is compared.
+    const now = microphone === undefined ? before : microphoneOf(record);
+    reference = { ...reference, audio: !!record?.session_id, microphone: now };
+    // What Take settings said of the mark no longer holds; its caption and the page's note do.
+    if (now !== before) announcer.textContent = '';
+  }
+  sync();
 }
 
 function pinned(source: 'saved' | 'exploration'): Reference | null {
@@ -217,6 +273,8 @@ function pinned(source: 'saved' | 'exploration'): Reference | null {
       takenAt: record.timestamp ? dateLabel(record.timestamp) : null,
       task: taskOf(record),
       audio: !!record.session_id,
+      otherTask: !sameTask(taskOf(record), task()),
+      microphone: microphoneOf(record),
     }
   );
 }
@@ -245,6 +303,8 @@ function setReference(next: Reference | null) {
   if (!next || !gauge) return;
   reference = next;
   announcer.textContent = announcement(reference, gauge.format);
+  // Take settings has just said the whole mark, so its note is not said again when the sheet closes.
+  setText(spoken, spokenNote(reference));
   sync();
 }
 
@@ -256,9 +316,9 @@ function sync() {
   const nowTask = task();
   const feedbackMode = mainEl?.getAttribute('data-fb');
   const hideLiveNumbers = running && (feedbackMode === 'blind' || feedbackMode === 'glance');
-  gauge.view.setReference(
-    state.exercisesById[state.exercise]?.guardrail ? { variant: 'none' } : mark(reference)
-  );
+  const markless = state.exercisesById[state.exercise]?.guardrail;
+  gauge.view.setReference(markless ? { variant: 'none' } : mark(reference));
+  if (!covered) setText(spoken, markless || !gauge.root.isConnected ? '' : spokenNote(reference));
   const collecting = vowel.kind === 'calibrating' || vowel.kind === 'locking';
   setText(calibrateBtn, collecting ? 'Lock vowel baseline' : 'Calibrate vowel');
 
@@ -312,26 +372,46 @@ registerPracticeModule({
   build(slots, practiceState) {
     state = practiceState;
     mainEl = slots.main;
+    mainEl.append(spoken);
     P.subscribe(() => sync());
+    // The page hears at once when an analysis it follows ends, before the next round asks.
+    uploadQueue.subscribe((event) => {
+      if (event.type === 'done' && records.some((record) => record.session_id === event.id))
+        void setups.read();
+    });
   },
   onGaugeBuilt(built, def) {
     if (def.key !== 'formant_dispersion') return;
     gauge = built;
     sync();
+    // The gauge is put on the page after this call.
+    queueMicrotask(() => void setups.read());
   },
+  // The list of takes may not load on this visit, and the takes from before still need their tags.
+  onActivate: () => void setups.read(),
   onRecordsLoaded(list) {
     records = list;
-    sync();
+    compareAgain();
+    void setups.read();
   },
-  // A pin of the task the take starts on names the take's reference; the take context freezes it.
-  takeContext: () => ({
-    snapshot_source_record_id:
+  onMicrophone(tag) {
+    microphone = tag;
+    compareAgain();
+  },
+  // A pin of the task the take starts on names the take's reference, and the take context freezes it.
+  // It stays only if the input the take opened also made the pinned take.
+  takeContext(_state, frozen) {
+    const pin =
       !state.takeDefinition?.guardrail &&
       reference.source === 'saved' &&
       sameTask(reference.task, task())
         ? reference.recordId
-        : null,
-  }),
+        : null;
+    if (!frozen) return { snapshot_source_record_id: pin };
+    const chosen = frozen.snapshot_source_record_id;
+    const same = microphoneOf(records.find((record) => record.id === chosen)) === 'same';
+    return { snapshot_source_record_id: same ? chosen : null };
+  },
   onPcm(samples, sampleRateHz) {
     const vowel = vowelMachine.get();
     if (takeKind(state) !== 'running') return;
@@ -343,9 +423,15 @@ registerPracticeModule({
   onRenderLive: () => sync(),
   onExerciseChange: () => sync(),
   onTransportSync: () => {
+    const kind = takeKind(state);
     // Stop empties the announcement until the take is rated or skipped (U1-03).
-    if (takeKind(state) === 'stopping') announcer.textContent = '';
-    if (takeKind(state) !== 'running') vowelMachine.dispatch({ type: 'reset_take' });
+    if (kind === 'stopping') announcer.textContent = '';
+    if (kind !== 'running') vowelMachine.dispatch({ type: 'reset_take' });
+    // The take's input is closed, or was unplugged, and the next one opens only after Save or Discard.
+    if (kind === 'stopping' || kind === 'recap') {
+      microphone = undefined;
+      cached = null;
+    }
     sync();
   },
   onReset: () => sync(),

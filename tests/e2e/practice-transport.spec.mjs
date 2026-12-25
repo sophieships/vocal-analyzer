@@ -52,6 +52,8 @@ test('on a desktop the transport reads Ready, Take settings holds the three sect
   await expect(title(page)).toHaveText('Ready');
   await expect(caption(page)).toHaveText('Press Start or Space.');
   await expect(transport(page).locator('.va-transport__label')).toHaveText('Start');
+  const safety = page.getByText('The app cannot hear strain. Stop if your voice hurts.');
+  await expect(safety).toBeInViewport({ ratio: 1 });
 
   const sheet = await openTakeSettings(page);
   for (const group of ['Feedback', 'Show'])
@@ -71,6 +73,7 @@ test('on a desktop the transport reads Ready, Take settings holds the three sect
   await expect(title(page)).toHaveText('Ready when you are');
   await expect(caption(page)).toHaveText('The clock starts when you speak.');
   await expect(transport(page).locator('.va-transport__word')).toHaveText('Listening');
+  await expect(safety).toBeHidden();
   // Armed, the gauge shows its empty plot with the band's edges and no reading.
   const pitch = page.locator('#practice-view .va-gauge[data-metric="pitch"]');
   await expect(pitch).toHaveAttribute('data-phase', 'armed');
@@ -94,7 +97,7 @@ test('on a desktop the transport reads Ready, Take settings holds the three sect
 
 // At 1920 x 1080 Idle has the running layout: the page spans the width inside the 64 px
 // inset, pitch two thirds and resonance one third, both plots drawn empty and level, running to
-// the foot of the window, with the band line at the end of pitch's name row.
+// the strain line at the foot of the window, with the band line at the end of pitch's name row.
 test('at 1920 px Idle draws both plots empty, level and to the foot of the window', async ({
   page,
   browserName,
@@ -117,7 +120,11 @@ test('at 1920 px Idle draws both plots empty, level and to the foot of the windo
   expect(resonance.y).toBeCloseTo(pitch.y, 0);
   expect(resonance.y + resonance.height).toBeCloseTo(pitch.y + pitch.height, 0);
   expect(pitch.height).toBeGreaterThan(450);
-  expect(bar.y - (pitch.y + pitch.height)).toBeLessThan(80);
+  // Only the strain line sits between the plots and the transport.
+  const safety = await page.getByText('The app cannot hear strain.').boundingBox();
+  expect(safety.y).toBeGreaterThan(pitch.y + pitch.height);
+  expect(safety.y - (pitch.y + pitch.height)).toBeLessThan(60);
+  expect(bar.y - (safety.y + safety.height)).toBeLessThan(60);
   // The transport ends at the window's foot (the browser build's license links sit under it).
   expect(bar.y + bar.height).toBeCloseTo(1080, 0);
   const [name, band] = await Promise.all([

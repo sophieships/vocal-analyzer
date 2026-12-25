@@ -8,6 +8,19 @@
 - **Voice quality, estimated** gives the typical error of its severity rating, about 14 points.
   It gave the average over four ratings, about 11. Its help text also says that longer pauses
   raise it, and the text for CPPS and HNR says what else moves them: pauses and pitch.
+- **Pin matching take** in Practice now needs a take with the same setup tag, which stands for the
+  microphone, browser and site data, as well as the same vowel and step. Without one, or while the
+  browser does not say which microphone is in use, **Pin another take** offers the newest take of
+  that vowel and step, or else of another one, and **Your mark** says what differs or is not known.
+  On Windows, record a new take to pin if your sound chip has more than one microphone: a take
+  saved before this version from the default microphone can have the tag of another one. Its new tag
+  can also make **Progress** break the line and **Compare** say “Recording setup changed” between a
+  take from before this version and one from after it. If the default microphone shares its name with
+  another one of the chip, new takes from it have no tag, and both pages say “Recording setup unknown”
+  unless they find another difference.
+- Practice says before a take that the app cannot hear strain and to stop if your voice hurts.
+- If the check for unsaved recordings fails when the app opens, a notice says so and offers
+  **Try again**.
 
 ## v0.4.0
 

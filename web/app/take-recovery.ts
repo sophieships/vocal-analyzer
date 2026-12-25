@@ -6,7 +6,7 @@
 import { application, device } from './application/bootstrap';
 import type { HeldTake } from './application/device';
 import { audioArtifact, type AudioArtifact } from './application/operations';
-import { practiceTakeLog } from './practice-take-log';
+import { storedTakeLog } from './practice-take-log';
 import { ApplicationError } from './application/contracts';
 import { createTakeRecovery, TAKE_RECORD_DELETED } from './application/take-recovery';
 import type { InterruptedTake, TakeRecovery } from './application/take-recovery';
@@ -16,6 +16,7 @@ import { button } from './components/button';
 import { notice } from './components/notice';
 import { pendingDeletes } from './pending-deletes';
 import { clock, dateLabel, timeLabel } from './recordings-format';
+import { offerRecovery } from './take-recovery-check';
 
 /** One offered take and what its row's buttons do. */
 interface RecoverableTake {
@@ -66,7 +67,7 @@ export function heldTake(take: HeldTake): RecoverableTake {
     async download() {
       return { ...(await application.jobAudio(take.id)), filename: 'unsaved-take.wav' };
     },
-    discard: () => application.deleteSession(take.id),
+    discard: async () => (await device!()).discardHeldTake(take.id),
   };
 }
 
@@ -193,29 +194,30 @@ export function renderTakeRecovery(list: RecoverableTake[]): HTMLElement | null 
   return region;
 }
 
-async function offerRecovery() {
-  const log = await practiceTakeLog();
+/** Every take that can be offered now; rejects when one of the logs cannot be read. */
+async function unsavedTakes(): Promise<RecoverableTake[]> {
+  const log = await storedTakeLog();
   const takes = createTakeRecovery(
     log,
     (...args) => application.finalizeRecording(...args),
     application
   );
+  // Another tab can save a take during these reads: its log goes and its job is no longer held. So the held
+  // jobs are read last, or a job read before that save would look held without a log.
   const records = await log.list(true);
+  let held: HeldTake[] = [];
+  const interrupted = await takes.list(async () => {
+    if (device) held = await (await device()).heldTakes();
+  });
   // A held job is the Practice log's own take when the log names its job or the job names the log.
   const linked = new Set(records.map((row) => row.record?.jobId));
   const logged = new Set(records.map((row) => row.id));
-  const recovered = (await takes.list()).map((take) => interruptedTake(take, takes));
-  if (device) {
-    const held = await (await device()).heldTakes();
-    recovered.push(
-      ...held
-        .filter((take) => !linked.has(take.id) && !(take.recordId && logged.has(take.recordId)))
-        .map(heldTake)
-    );
-  }
-  const region = renderTakeRecovery(recovered);
-  if (region) document.querySelector('body > header')!.after(region);
+  return [
+    ...interrupted.map((take) => interruptedTake(take, takes)),
+    ...held
+      .filter((take) => !linked.has(take.id) && !(take.recordId && logged.has(take.recordId)))
+      .map(heldTake),
+  ];
 }
-void offerRecovery().catch((error) =>
-  console.error('Unsaved recordings could not be checked.', error)
-);
+
+void offerRecovery(async () => renderTakeRecovery(await unsavedTakes()));

@@ -38,6 +38,12 @@ export interface PracticeModule {
   /** After the list, the picked exercise and the session plan are in place; `state.sessionMachine` is current. */
   onLibraryLoaded?(library: Contracts['ExerciseLibrary'], state: PracticeState): void;
   onRecordsLoaded?(records: PracticeState['practiceRecords'], state: PracticeState): void;
+  /**
+   * The setup tag of the microphone Practice listens to between takes, or of the one a starting take
+   * opened: null when the browser gives none, undefined while one is opening or none is open. The end of
+   * a take is not told here, although its microphone is closed then.
+   */
+  onMicrophone?(tag: string | null | undefined, state: PracticeState): void;
   /** Fires on a user change and on every library load, with the same exercise when it did not change. */
   onExerciseChange?(def: Exercise | null, state: PracticeState): void;
   onSegmentChange?(state: PracticeState): void;
@@ -50,8 +56,12 @@ export interface PracticeModule {
   onGaugeBuilt?(gauge: Gauge, def: GaugeDefinition, state: PracticeState): void;
   hidesSequenceControls?(state: PracticeState): boolean;
   transportLocked?(state: PracticeState): boolean;
-  /** Before the take context is made, so its fields are frozen with it and the take log stores them. */
-  takeContext?(state: PracticeState): ModuleTakeFields;
+  /**
+   * Read before the take context is made, so its fields are frozen with it. Read again with that context
+   * once the take's microphone is open and `onMicrophone` has its tag: only `snapshot_source_record_id` is
+   * taken from that, and it is cleared when no module gives it.
+   */
+  takeContext?(state: PracticeState, frozen?: NonNullable<Take>): ModuleTakeFields;
   onTakeStart?(ctx: Take, state: PracticeState): void;
   onPcm?(samples: Float32Array, sampleRateHz: number, state: PracticeState): void;
   onPacket?(
@@ -159,9 +169,9 @@ export const registry = {
     return modules.map((module) => isolated(module, hook, args));
   },
   /** Every module's take context fields; of two modules returning the same field the last registered wins. */
-  takeContext: (state: PracticeState): ModuleTakeFields =>
+  takeContext: (state: PracticeState, frozen?: NonNullable<Take>): ModuleTakeFields =>
     registry
-      .collect('takeContext', state)
+      .collect('takeContext', state, frozen)
       .reduce<ModuleTakeFields>((fields, next) => Object.assign(fields, next), {}),
   transportLocked: (state: PracticeState) =>
     modules.some((module) => isolated(module, 'transportLocked', [state])),

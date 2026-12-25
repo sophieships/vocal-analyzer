@@ -110,9 +110,11 @@ for (const width of [390, 1280]) {
 
     const start = transport(page).getByRole('button', { name: 'Start', exact: true });
     const gaugeArea = page.locator('#practice-view .va-practice__panel');
+    const strain = gaugeArea.getByText('The app cannot hear strain. Stop if your voice hurts.');
     const analyzing = gaugeArea.getByRole('status').filter({ hasText: 'Analyzing your take' });
     await expect(analyzing).toBeVisible();
     await expect(pitch(page)).toBeHidden();
+    await expect(strain).toBeHidden();
     await expect(start).toBeDisabled();
     await page.evaluate(() => document.activeElement?.blur());
     await page.keyboard.press('Space');
@@ -132,6 +134,7 @@ for (const width of [390, 1280]) {
     await page.evaluate(() => window.finishAnalysis('done'));
     await expect(gaugeArea.getByText('The full reading is ready')).toBeVisible();
     await expect(gaugeArea.getByText('Resonance (F1–F3)', { exact: true })).toBeVisible();
+    await expect(strain).toBeHidden();
     await expect(start).toBeEnabled();
     await start.click();
     await expect(pitch(page).locator('.lg-value')).toHaveText('200');

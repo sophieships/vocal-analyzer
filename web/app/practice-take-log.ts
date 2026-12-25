@@ -6,24 +6,31 @@ import { memoryTakeLog } from './storage/memory-takes';
 export const SITE_STORAGE_BLOCKED =
   'This browser blocks site storage. An unsaved take is lost if the page closes.';
 
-let opened: Promise<TakeLogOperations> | undefined;
+let stored: Promise<TakeLogOperations> | undefined;
 let memory: TakeLogOperations | undefined;
 
-/**
- * The page's take log. In the installed app a take also streams to the server, so when IndexedDB
- * does not open, Practice keeps its takes in memory for the page's life. The browser release keeps
- * records and recordings in IndexedDB too, so there a failed open refuses the take, and the next
- * call opens the log again.
- */
-export function practiceTakeLog(): Promise<TakeLogOperations> {
-  return (opened ??= openTakeLog().catch((error) => {
-    if (applicationMode === 'http') {
-      console.warn('The take log could not be opened; Practice keeps takes in memory.', error);
-      return (memory = memoryTakeLog());
-    }
-    opened = undefined;
+/** The take log in IndexedDB. When it does not open, the next call opens it again. */
+export function storedTakeLog(): Promise<TakeLogOperations> {
+  return (stored ??= openTakeLog().catch((error) => {
+    stored = undefined;
     throw error;
   }));
+}
+
+/**
+ * The log Practice writes its takes to. In the installed app a take also streams to the server, so
+ * when IndexedDB does not open, Practice keeps its takes in memory for the page's life. The browser
+ * release keeps records and recordings in IndexedDB too, so there a failed open refuses the take.
+ */
+export async function practiceTakeLog(): Promise<TakeLogOperations> {
+  if (memory) return memory;
+  try {
+    return await storedTakeLog();
+  } catch (error) {
+    if (applicationMode !== 'http') throw error;
+    console.warn('The take log could not be opened; Practice keeps takes in memory.', error);
+    return (memory ??= memoryTakeLog());
+  }
 }
 
 /** True once Practice keeps its takes in memory. */

@@ -52,10 +52,13 @@ test('idle, the gauge is on the first screen beside one Start button', async ({ 
   await expectGaugeOnFirstScreen(page);
   // In Take settings the Feedback label sits directly above its own control.
   const sheet = await openTakeSettings(page);
-  const label = await sheet.getByText('Feedback', { exact: true }).boundingBox();
-  const guide = await sheet.getByRole('button', { name: 'Guide', exact: true }).boundingBox();
-  expect(label.y + label.height).toBeLessThanOrEqual(guide.y);
-  expect(guide.y - (label.y + label.height)).toBeLessThan(16);
+  // The sheet grows upward when the microphone's level joins it, which can be between the two measurements.
+  await expect(async () => {
+    const label = await sheet.getByText('Feedback', { exact: true }).boundingBox();
+    const guide = await sheet.getByRole('button', { name: 'Guide', exact: true }).boundingBox();
+    expect(label.y + label.height).toBeLessThanOrEqual(guide.y);
+    expect(guide.y - (label.y + label.height)).toBeLessThan(16);
+  }).toPass({ timeout: 5000 });
   await sheet.getByRole('button', { name: 'Close', exact: true }).click();
   await expect(sheet).toBeHidden();
   const overflow = await page.evaluate(

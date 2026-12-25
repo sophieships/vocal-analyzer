@@ -18,7 +18,13 @@ import {
 import type { PracticeSurface, TakeRun } from './practice/surface';
 import { createLiveReadouts, handlePacket, renderLive } from './practice/live-feed';
 import { loadPracticeRecords } from './practice/take-finish';
-import { freezeTake, seedRecap, seedRunning, start } from './practice/take-start';
+import {
+  cancelPendingStart,
+  freezeTake,
+  seedRecap,
+  seedRunning,
+  start,
+} from './practice/take-start';
 import { takeBusy, takeState, type TakeInterruption } from './practice/take-machine';
 import {
   clearSessionPanel,
@@ -236,6 +242,8 @@ function build() {
     noticeSlot: ui.noticeSlot,
     main,
     setStartLabel: (label) => setStartLabel(surface, label),
+    focusStart: () => ui.transportBtn.focus(),
+    onSetup: (tag) => registry.call('onMicrophone', tag, state),
   });
   buildTransportControls(surface);
   buildSessionControls(surface);
@@ -392,7 +400,9 @@ window.addEventListener('hashchange', function () {
   // whichever terminal the teardown reaches ends the startup with the cancel
   // story, and a started ack racing the stop is refused (take-machine.ts).
   state.liveTake?.machine.dispatch({ type: 'leave', atMs: Date.now() });
-  if (ui.transport) syncTransport(surface); // the Running header belongs to #practice
+  if (!ui.transport) return;
+  cancelPendingStart();
+  syncTransport(surface); // the Running header belongs to #practice
 });
 // Space starts a take and Esc stops it while #practice shows; during a take Space peeks in Glance.
 takeKeys({

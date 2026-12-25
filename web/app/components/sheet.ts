@@ -35,6 +35,7 @@ interface OpenSheet {
 
 const sheets = new Map<HTMLDialogElement, OpenSheet>();
 const openListeners = new Set<() => void>();
+const closeListeners = new Set<() => void>();
 
 function topSheet(doc: Document): OpenSheet | undefined {
   return [...sheets.values()]
@@ -48,6 +49,10 @@ export function hasOpenSheet(): boolean {
 
 export function onSheetOpen(listener: () => void) {
   openListeners.add(listener);
+}
+
+export function onSheetClose(listener: () => void) {
+  closeListeners.add(listener);
 }
 
 export function captureSheetsForNavigation(): () => boolean {
@@ -207,6 +212,7 @@ export function openSheet(props: SheetProps): { panel: HTMLDialogElement; close(
     if (restore && props.opener?.isConnected && !props.opener.closest('[hidden], .hidden'))
       props.opener.focus();
     props.onClose?.();
+    for (const listener of closeListeners) listener();
   }
   panel.addEventListener('close', () => settle(true), { signal });
   panel.addEventListener(

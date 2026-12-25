@@ -1,55 +1,9 @@
 // Vowel chains and the live snapshot reference on Resonance target, in the booted Practice surface.
-import { starterLibrary } from './browser-application-fixture.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { readFileSync } from 'node:fs';
-import { boot, drain, storedTake } from './practice-registry-fixture.mjs';
+import { catalog, savedTake, setup } from './practice-chain-fixture.mjs';
+import { drain } from './practice-registry-fixture.mjs';
 import { closeTakeSettings, openTakeSettings } from '../web_golden/practice-take-settings.mjs';
-
-const catalog = JSON.parse(
-  readFileSync(new URL('../../web/app/application/catalog.json', import.meta.url))
-);
-const chains = (await starterLibrary()).items.find(
-  (item) => item.id === 'resonance-target'
-).sequences;
-
-async function setup(t, records = []) {
-  const c = await boot(t);
-  c.bodies.exercises.items.find((item) => item.id === 'resonance-target').sequences = chains;
-  c.M.application.listPracticeRecords = async () => ({ items: records });
-  await c.activate();
-  await c.pick('resonance-target');
-  // The resonance gauge alone in the ring block, as the gauge picker saves it.
-  c.bodies.preferences.layout = {
-    practice: [{ id: 'ring', type: 'ring', fields: ['formant_dispersion'] }],
-  };
-  await c.M.prefs.patch({ layout: c.bodies.preferences.layout });
-  await drain();
-  const doc = c.window.document;
-  const button = (name) =>
-    [...doc.querySelectorAll('.va-vowel-chains button')].find((node) => node.textContent === name);
-  const vowel = doc.querySelector('.va-vowel-chains select');
-  // The Vowel select, chosen the way a person does: the value changes, then the select says so.
-  const pick = async (value) => {
-    vowel.value = value;
-    vowel.dispatchEvent(new c.window.Event('change'));
-    await drain();
-  };
-  const prompt = doc.querySelector('[data-block="chain_prompt"]');
-  return {
-    c,
-    doc,
-    button,
-    vowel,
-    pick,
-    prompt,
-    text: () =>
-      [
-        prompt.querySelector('.va-chain-prompt__counter'),
-        prompt.querySelector('.va-chain-prompt__text'),
-      ].map((node) => node.textContent),
-  };
-}
 
 test('the chain setup is an h3 section that names the dialect and the target word', async (t) => {
   const { doc, vowel, pick, text } = await setup(t);
@@ -155,33 +109,26 @@ test('the chosen chain and step are still selected after another exercise and ba
 });
 
 test('Pin reads the newest take of the current vowel and step from the live estimator', async (t) => {
-  const take = (id, hz, timestamp, more = {}) => ({
-    id,
-    median_dispersion_hz: hz,
-    timestamp,
-    dispersion_estimator: catalog.live_resonance_estimator,
-    exercise_id: 'resonance-target',
-    duration_seconds: 10,
-    chain_vowel: null,
-    chain_index: null,
-    chain_step: null,
-    ...more,
-  });
-  const { c, doc, button, pick } = await setup(t, [
-    take('ee-old', 1100, '2026-10-01T10:00:00Z', {
-      chain_vowel: 'ee',
-      chain_index: 1,
-      chain_step: 1,
-      session_id: 'job-ee-old',
-    }),
-    take('ee-other-estimator', 700, '2026-10-20T10:00:00Z', {
-      chain_vowel: 'ee',
-      chain_index: 1,
-      chain_step: 1,
-      dispersion_estimator: 'lpc_v0',
-    }),
-    take('oo', 900, '2026-10-10T10:00:00Z', { chain_vowel: 'oo', chain_index: 1, chain_step: 1 }),
-  ]);
+  const take = savedTake;
+  const { c, doc, button, pick } = await setup(
+    t,
+    [
+      take('ee-old', 1100, '2026-10-01T10:00:00Z', {
+        chain_vowel: 'ee',
+        chain_index: 1,
+        chain_step: 1,
+        session_id: 'job-ee-old',
+      }),
+      take('ee-other-estimator', 700, '2026-10-20T10:00:00Z', {
+        chain_vowel: 'ee',
+        chain_index: 1,
+        chain_step: 1,
+        dispersion_estimator: 'lpc_v0',
+      }),
+      take('oo', 900, '2026-10-10T10:00:00Z', { chain_vowel: 'oo', chain_index: 1, chain_step: 1 }),
+    ],
+    { inputs: ['desk'], sessions: { 'job-ee-old': 'desk' } }
+  );
   await pick('ee');
   await openTakeSettings(c.window, c.click);
   const control = (name) =>
@@ -211,11 +158,11 @@ test('Pin reads the newest take of the current vowel and step from the live esti
   await c.click(control('Pin another take (exploration)'));
   assert.match(
     caption(),
-    /^Your mark is 900 Hz from a saved take without audio on “oo” step 1, recorded .+, not your current task\. Measured with live_lpc_f1_f3_v1\.$/
+    /^Your mark is 900 Hz from a saved take without audio on “oo” step 1, recorded .+, not your current task, microphone not known\. Measured with live_lpc_f1_f3_v1\.$/
   );
   assert.match(
     announcement(),
-    /^Your mark is 900 Hz from a saved take without audio on “oo” step 1, recorded .+, not your current task\.$/
+    /^Your mark is 900 Hz from a saved take without audio on “oo” step 1, recorded .+, not your current task, microphone not known\.$/
   );
   // The oo take was kept without its audio: the mark says so and draws apart from a playable one.
   assert.deepEqual(ref(), {
@@ -258,11 +205,16 @@ for (const [pin, expected] of [
       chain_vowel,
       chain_index: 1,
       chain_step: 1,
+      session_id: `job-${chain_vowel}`,
     });
-    const { c, doc, pick } = await setup(t, [
-      take('5c1d2e3f-0000-4000-8000-0000000000ee', 'ee'),
-      take('5c1d2e3f-0000-4000-8000-00000000000f', 'oo'),
-    ]);
+    const { c, doc, pick } = await setup(
+      t,
+      [
+        take('5c1d2e3f-0000-4000-8000-0000000000ee', 'ee'),
+        take('5c1d2e3f-0000-4000-8000-00000000000f', 'oo'),
+      ],
+      { inputs: ['desk'], sessions: { 'job-ee': 'desk', 'job-oo': 'desk' } }
+    );
     await pick('ee');
     if (pin) {
       await openTakeSettings(c.window, c.click);

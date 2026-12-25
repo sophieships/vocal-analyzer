@@ -108,7 +108,7 @@ export async function freezeTake(surface: PracticeSurface) {
 // take's notice off the page for good, so no result of its analysis shows during that question or
 // the take. A newer press replaces one still waiting on the microphone, so a take run and saved
 // meanwhile is not followed by a second take nobody asked for, with the newer Save's notice still up.
-let presses = 0;
+let pressed = new AbortController();
 export function start(surface: PracticeSurface) {
   const { state } = surface;
   if (
@@ -119,17 +119,25 @@ export function start(surface: PracticeSurface) {
     registry.transportLocked(state)
   )
     return;
-  const press = ++presses;
+  cancelPendingStart();
+  const { signal } = pressed;
   dismissSavedNotice();
+  closeInterruption();
   const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
   surface.microphone
-    .ready(opener)
+    .ready(opener, signal)
     .then(function (allowed) {
-      if (allowed && press === presses) startTake(surface);
+      if (allowed && !signal.aborted) startTake(surface);
     })
     .catch(function (err) {
       surface.setStatus(errorMessage(err));
     });
+}
+
+/** A Start still waiting for the browser's permission starts no take: the person left Practice or pressed again. */
+export function cancelPendingStart() {
+  pressed.abort();
+  pressed = new AbortController();
 }
 
 // The busy check also covers the startup window (microphone prompt and handshake), so a second
@@ -303,7 +311,6 @@ async function arm(surface: PracticeSurface, take: Take, { signal, dispatch }: E
     const s = take.machine.get();
     return s.kind === 'starting' && s.leaving;
   };
-  closeInterruption();
   syncTransport(surface);
   // On a phone Start sits at the end of the page; the take runs with the gauge on the first
   // screen, so the page goes back to the top.
@@ -327,16 +334,17 @@ async function arm(surface: PracticeSurface, take: Take, { signal, dispatch }: E
       ui.storageNotice.textContent = SITE_STORAGE_BLOCKED;
       ui.storageNotice.hidden = false;
     }
-    const passage_id = state.take?.supplied.passage_id;
+    const context = state.take!;
+    const passage_id = context.supplied.passage_id;
     const passage =
       passage_id &&
       state.takeDefinition?.sequences
-        ?.find((row) => row.id === state.take?.supplied.sequence_id)
+        ?.find((row) => row.id === context.supplied.sequence_id)
         ?.segments.map((row) => row.text)
         .join(' ');
     const reading = passage ? { passage_id, passage_text: passage } : {};
-    take.writer = await log.open(
-      state.take!,
+    const writer = await log.open(
+      context,
       {
         sampleRate: 48000,
         maxSamples: Number.MAX_SAFE_INTEGER,
@@ -345,11 +353,12 @@ async function arm(surface: PracticeSurface, take: Take, { signal, dispatch }: E
       },
       (error) => take.client.interrupt(error)
     );
+    take.writer = writer;
     if (leaving()) {
       dispatch(CANCEL);
       return;
     }
-    run.takeWriter = take.writer;
+    run.takeWriter = writer;
     setupExerciseContour(state, ui);
     registry.call('onTakeStart', state.take, state);
     showGauges(surface);
@@ -375,8 +384,15 @@ async function arm(surface: PracticeSurface, take: Take, { signal, dispatch }: E
     await take.client.start({
       config: config,
       finalize: finalize,
-      take: run.takeWriter,
+      take: writer,
       deviceId: surface.microphone.deviceId(),
+      // The browser may open another input than the one the take context was frozen with.
+      onSetup: async (tag) => {
+        registry.call('onMicrophone', tag, state);
+        context.snapshot_source_record_id =
+          registry.takeContext(state, context).snapshot_source_record_id ?? null;
+        await writer.update({ context });
+      },
     });
   } catch (err) {
     if (signal.aborted) return;
@@ -385,6 +401,7 @@ async function arm(surface: PracticeSurface, take: Take, { signal, dispatch }: E
       return;
     }
     if (err instanceof MicrophoneError) {
+      surface.microphone.refused();
       dispatch({ type: 'failed', message: 'Ready' });
       surface.microphone.showProblem(err.problem);
       return;

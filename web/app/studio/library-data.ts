@@ -15,10 +15,10 @@ export async function listAll() {
   return row ? { ...data, items: data.items.concat(row) } : data;
 }
 
-export async function listSavedSessions() {
-  let data = await application.listSessions();
+export async function listSavedSessions(unshared?: boolean) {
+  let data = await application.listSessions(undefined, unshared);
   while (data.next_cursor) {
-    const page = await application.listSessions(data.next_cursor);
+    const page = await application.listSessions(data.next_cursor, unshared);
     data = { ...data, items: data.items.concat(page.items), next_cursor: page.next_cursor };
   }
   return data;

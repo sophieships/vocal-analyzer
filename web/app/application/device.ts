@@ -72,6 +72,8 @@ export interface DeviceOperations {
   removeUnindexedFiles(ids: string[]): Promise<void>;
   /** Held takes that no open Practice recap holds, so nothing else offers them. */
   heldTakes(): Promise<HeldTake[]>;
+  /** Deletes a held take and its audio; rejects when it was saved since it was listed. */
+  discardHeldTake(id: string): Promise<void>;
 }
 
 export function createDeviceOperations(options: {
@@ -169,5 +171,6 @@ export function createDeviceOperations(options: {
         }))
       );
     },
+    discardHeldTake: (id) => store.deleteSession(id, true),
   };
 }

@@ -67,15 +67,21 @@ export async function setupFingerprint(track: MediaStreamTrack): Promise<string 
   let id = deviceId;
   if (id === 'default' || id === 'communications') {
     if (!groupId) return;
-    const device = (await navigator.mediaDevices.enumerateDevices()).find(
+    const group = (await navigator.mediaDevices.enumerateDevices()).filter(
       (d) =>
         d.kind === 'audioinput' &&
         d.groupId === groupId &&
         d.deviceId !== 'default' &&
         d.deviceId !== 'communications'
     );
-    if (!device?.deviceId) return;
-    id = device.deviceId;
+    // The inputs of one sound chip can share a group. The default's label is then “Default - ” and the name
+    // of its own, and two inputs of that name cannot be told apart.
+    const matches =
+      group.length > 1
+        ? group.filter((d) => d.label === track.label.slice(track.label.indexOf(' - ') + 3))
+        : group;
+    if (matches.length !== 1 || !matches[0].deviceId) return;
+    id = matches[0].deviceId;
   }
   if (!readViewState(SALT_KEY)) writeViewState(SALT_KEY, crypto.randomUUID());
   const salt = readViewState(SALT_KEY);
