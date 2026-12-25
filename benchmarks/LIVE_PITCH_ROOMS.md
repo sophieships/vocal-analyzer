@@ -52,9 +52,8 @@ unchanged. On `check`, before → after, in percent of frames:
 | Bluetooth narrow band and fan, 20 dB | 1.3 → 1.3 | 3.0 → 3.1 | 3.9 → 4.0 | 0.4 → 0.4 |
 
 Averaged over the five rooms of rule 1, wrong frames fell from 14.9% to 3.6% (17.5% to 4.9% on
-`tune`). Rules 1 to 4, the delays in rule 5 and rule 6 hold on both halves. Packet cost was not
-settled: the machine was shared, and the medians were 0.33 to 0.41 ms before and 0.39 to
-0.40 ms after.
+`tune`). Every rule holds on both halves. Timed in turn on one room, twice each, the median
+packet took 0.35 to 0.36 ms before and 0.38 ms after.
 
 Raising the odd-harmonic limit from 0.15 to 0.35 as well did better on noise, but was dropped:
 an existing test's 170 Hz voice with a dominant second harmonic was then shown at 340 Hz.
