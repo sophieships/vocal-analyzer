@@ -32,7 +32,7 @@ Microphones, gain settings and distance change recorded level far more than your
 
 ## Tracking voice changes on hormone therapy
 
-Testosterone lowers pitch over months, with wide variation between people: pooling 8 studies, an estimated 21% of participants had not reached 131 Hz or lower after a year ([Ziegler 2018](/docs/sources#ziegler-2018)). Estrogen has not been associated with measurable voice changes, so feminizing changes need training or surgery ([Coleman 2022](/docs/sources#coleman-2022)). Record the same passage at a steady interval ([How often](/docs/progress#how-often)) and follow the trend. Changing your bands leaves saved numbers as they are.
+Testosterone lowers pitch over months, with wide variation between people: pooling 8 studies, an estimated 21% of participants had not reached 131 Hz or lower after a year ([Ziegler 2018](/docs/sources#ziegler-2018)). In adults, estrogen has not been associated with measurable voice changes ([Coleman 2022](/docs/sources#coleman-2022)); feminizing changes usually come from training or surgery. Follow the trend in one passage ([How often](/docs/progress#how-often)).
 
 ## Browser storage is full
 

@@ -10,7 +10,7 @@ Resonance reflects the size and shape of your vocal tract above the vocal folds.
 
 ## Formant dispersion
 
-**Formant dispersion** is the average spacing across your first four formants (F1 to F4) over the whole recording, in {{ formant_dispersion_unit }}. Higher values sound brighter.
+**Formant dispersion** is the average spacing across your first four formants (F1 to F4) over the whole recording, in {{ formant_dispersion_unit }}. Higher values usually sound brighter, but not always: raising F1 or F2 alone, as some vowels do, lowers the number.
 
 | Band | Range |
 |---|---|
@@ -38,6 +38,6 @@ In the installed app with transcription, a chosen goal and the [optional phone a
 
 ## When it is unreliable
 
-Resonance is skipped below 16 kHz and is less accurate above a median pitch of 200 Hz, when F0 nears F1 or with noise, clipping or video-call compression. Compare recordings of the same passage. Other apps compute resonance differently; see [Numbers differ](/docs/troubleshooting#numbers-differ-from-voice-tools-praat-or-other-apps).
+Resonance is less accurate above a median pitch of 200 Hz, when F0 nears F1 or with noise, clipping or video-call compression.
 
 [aligner]: {{ install_page }}#optional-phone-aligner

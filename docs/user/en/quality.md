@@ -18,7 +18,7 @@ These measurements describe clarity, breathiness, sibilant sharpness and similar
 
 ## Voice quality H1*
 
-**Voice quality H1\*** compares the first harmonic with a higher part of the spectrum, in dB: formant-corrected H1\*–A3\* if available, then corrected H1\*–H2\*, then uncorrected H1–H2 below 175 Hz. Higher values often go with a lighter or breathier voice; lower values with a heavier or more pressed voice. Above a median pitch of 175 Hz, it depends more on the vowel and is less certain ([Iseli 2007](/docs/sources#iseli-2007)). It is skipped below 16 kHz.
+**Voice quality H1\*** compares the first harmonic with a higher part of the spectrum, in dB: formant-corrected H1\*–A3\* if available, then corrected H1\*–H2\*, then uncorrected H1–H2 below 175 Hz. Higher values often go with a lighter or breathier voice; lower values with a heavier or more pressed voice. It also depends on the vowels you say: H1\*–A3\* at any pitch, H1\*–H2\* above 175 Hz ([Iseli 2007](/docs/sources#iseli-2007)).
 
 ## Voice quality, estimated
 
@@ -26,7 +26,7 @@ These measurements describe clarity, breathiness, sibilant sharpness and similar
 
 ## Sibilant CoG
 
-**Sibilant CoG** (center of gravity, in Hz) is the average frequency of the hiss in /s/-like sounds; higher sounds sharper. In Settings → **Analysis defaults**, **Sibilant analysis** finds these sounds by their energy; you can switch it to **Word-gated**, which uses the transcript to find them (installed app), or to **Off** for noisy or compressed audio. It is sensitive to microphone placement and compression and is skipped below 16 kHz.
+**Sibilant CoG** (center of gravity, in Hz) is the average frequency of the hiss in /s/-like sounds; higher sounds sharper. In Settings → **Analysis defaults**, **Sibilant analysis** finds these sounds by their energy; you can switch it to **Word-gated**, which uses the transcript to find them (installed app), or to **Off** for noisy or compressed audio. It is sensitive to microphone placement and compression.
 
 ## Speaker similarity
 

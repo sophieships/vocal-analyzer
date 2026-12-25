@@ -8,11 +8,11 @@ category: how-to
 
 ## Compare like with like
 
-Changes in microphone, room noise, distance or text can shift resonance and voice quality more than a week of practice. Reading and conversation also differ: in a review of speech therapy studies, average pitch gain was 39 Hz in reading and 25 Hz in spontaneous speech ([Schwarz 2023](/docs/sources#schwarz-2023)). Compare readings of the same passage against each other, and compare conversation only against conversation.
+Changes in microphone, room noise, distance or text can shift resonance and voice quality when your voice has not changed. A gain in reading may not fully reach conversation: in one trial, 30 trans women gained 49 Hz in reading and 29 Hz in spontaneous speech ([Leyns 2023](/docs/sources#leyns-2023)). Compare readings of the same passage against each other, and compare conversation only against conversation.
 
 ## How often
 
-Day-to-day variation is normal. Record a comparison reading at a steady interval, such as once a week, using the same setup ([Record a good sample](/docs/recording)), and look at trends over weeks rather than single takes.
+An unchanged voice varies: in one session, median pitch can differ by 26 Hz between single sentences and by 8 Hz between 48-second recordings. Record a comparison reading at a steady interval, such as once a week, using the same setup ([Record a good sample](/docs/recording)), and look at trends over weeks rather than single takes.
 
 ## What Progress and Compare show
 

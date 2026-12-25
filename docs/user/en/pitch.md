@@ -10,7 +10,7 @@ category: explanation
 
 Pitch is how high or low your voice sounds. The app measures how fast your vocal folds vibrate (F0, in {{ pitch_unit }}) and shows the middle value over voiced speech, the moments when they vibrate.
 
-Pitch depends little on your microphone and room, though it accounts for less than half of how listeners judge gender ([What the numbers can and can't tell you](/docs/limits)).
+Pitch depends less on your microphone and room than the other numbers do. It is one of several cues listeners use ([What the numbers can and can't tell you](/docs/limits)).
 
 | Band | Range |
 |---|---|

@@ -8,11 +8,11 @@ category: explanation
 
 ## What the bands are
 
-The reference bands are approximations, drawn partly from published averages of adult voices, mostly cisgender English speakers. Male and female voices overlap, and none of the bands was tested with listeners. Use them to track your own direction.
+The reference bands are approximations, drawn partly from published averages of adult voices, mostly cisgender English speakers. Male and female voices overlap, and none of the bands was tested with listeners.
 
 ## What listeners respond to
 
-Listeners judge a voice from many cues together. Across 38 studies, speaking pitch accounted for 41.6% of the variance in listeners' gender judgments; resonance, loudness, articulation and intonation were also linked to them ([Leung 2018](/docs/sources#leung-2018)). When pitch and formants conflict, ratings of masculinity follow formants more ([Pisanski 2011](/docs/sources#pisanski-2011)). How you experience your own voice does not closely match acoustic numbers ([Dacakis 2017](/docs/sources#dacakis-2017)).
+Listeners judge a voice from many cues together. In one meta-analysis, speaking pitch accounted for 41.6% of the variance in listeners' gender judgments; resonance, loudness, articulation and intonation were also linked to them ([Leung 2018](/docs/sources#leung-2018)). When pitch and formants were shifted in opposite directions, ratings of masculinity followed formants more ([Pisanski 2011](/docs/sources#pisanski-2011)). Studies disagree on whether speakers' experience of their own voice tracks its pitch; one found no link in 34 trans women ([Dacakis 2017](/docs/sources#dacakis-2017)).
 
 ## What the app cannot hear
 
