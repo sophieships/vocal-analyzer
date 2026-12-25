@@ -98,12 +98,12 @@ def test_practice_owns_its_status_and_transport_once_running(flow) -> None:
 
 
 def test_a_poor_take_says_why_and_no_recap_action_is_primary_before_the_rating(flow) -> None:
-    """A mostly silent take and a clipped take each get a one-sentence reason,
+    """A mostly unvoiced take and a clipped take each get a one-sentence reason,
     with Save still offered; a good take gets none. Before the rating, Save and
     Discard are both Secondary."""
     case = flow["poor_take_recaps"]
     silent, clipped, fine = case["silent"], case["clipped"], case["fine"]
-    assert silent["takeQualityNote"] == "Most of this take was silence."
+    assert silent["takeQualityNote"] == "Less than half of this take was voiced."
     assert clipped["takeQualityNote"] == (
         "The microphone clipped often in this take; move it back or lower the gain."
     )

@@ -458,8 +458,8 @@ export function takeQuality(take: {
       kind: 'little-voice',
       reason:
         take.voicedS > 0
-          ? 'Most of this take was silence.'
-          : 'No voice was picked up in this take.',
+          ? 'Less than half of this take was voiced.'
+          : 'No voiced sound was found in this take.',
     };
   }
   return { kind: 'fine', reason: null };

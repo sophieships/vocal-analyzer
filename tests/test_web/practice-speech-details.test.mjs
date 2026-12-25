@@ -57,7 +57,7 @@ for (const [sound, level, frames] of [
   });
 }
 
-test('a sibilant does not hide the silence warning for a mostly silent voiced take', async (t) => {
+test('a sibilant does not hide the warning for a mostly unvoiced take', async (t) => {
   const c = await boot(t);
   await c.activate();
   await c.start();
@@ -68,7 +68,7 @@ test('a sibilant does not hide the silence warning for a mostly silent voiced ta
   await c.stop('speech');
   const { takeQualityNote } = c.hooks.ui;
   assert.equal(takeQualityNote.hidden, false);
-  assert.equal(takeQualityNote.textContent, 'Most of this take was silence.');
+  assert.equal(takeQualityNote.textContent, 'Less than half of this take was voiced.');
 });
 
 test('two seconds of silence preserve whole-take pitch and the best supported sibilants', async (t) => {
