@@ -140,7 +140,8 @@ picks a saved take only when it matches the current task and microphone:
 - **Pin matching take** uses the newest eligible take whose `chain_vowel` and `chain_step` equal the
   current ones (both null outside a chain) and whose saved analysis has the setup tag of the
   microphone Practice listens to between takes. Without one, Pin is disabled and says what it needs.
-  A take without a saved analysis or tag, and a microphone the browser has not named yet, are unknown.
+  A take without a saved analysis or tag is unknown, and so is a microphone that is still opening or
+  that the browser does not name.
 - **Pin another take (exploration)** uses the newest eligible take of another task. Without a match it
   uses the newest take of the current task, whose microphone differs or is unknown, if there is one.
 - After the task and any recording date, both labels append “, not your current task” and

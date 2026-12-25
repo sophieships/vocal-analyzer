@@ -1,0 +1,301 @@
+// The idle level and the browser's inputs: which one it opens, when it lets go, and when it may ask
+// for the microphone. Pin compares takes with the input the level has open.
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { deskTake, input, snapshot } from './practice-chain-fixture.mjs';
+import { drain } from './practice-registry-fixture.mjs';
+import { closeTakeSettings, openTakeSettings } from '../web_golden/practice-take-settings.mjs';
+import { setHash } from '../web_golden/studio_app_harness.mjs';
+
+// Opening an input can itself fire `devicechange`, so an event alone must not reopen it.
+test('the idle level reopens only when an input it uses is another one', async (t) => {
+  const { mic, pinLocked, list } = await snapshot(t, [deskTake], {
+    inputs: ['desk', 'phone'],
+    sessions: { 'job-desk': 'desk' },
+  });
+  const [desk, phone] = mic.devices;
+  assert.equal(await list([desk, phone]), 0);
+  assert.equal(await list([phone, desk]), 0);
+  assert.equal(await list([desk, phone, input('headset')]), 0);
+  assert.equal(mic.tracks.at(-1).stopped, false);
+  assert.equal(pinLocked(), false);
+
+  // The desk microphone is unplugged, then the system default moves to another device.
+  assert.equal(await list([phone]), 1);
+  assert.equal(mic.tracks.at(-2).stopped, true);
+  assert.equal(pinLocked(), true);
+  assert.equal(await list([input('default', 'phone'), phone]), 1);
+  assert.equal(await list([input('default', 'headset'), phone]), 1);
+});
+
+test('unplugging the only microphone locks Pin, and plugging it in again opens it anew', async (t) => {
+  const { mic, pinLocked, list } = await snapshot(t, [deskTake], {
+    inputs: ['desk'],
+    sessions: { 'job-desk': 'desk' },
+  });
+  const [desk] = mic.devices;
+  const unplugged = mic.tracks.at(-1);
+  assert.equal(pinLocked(), false);
+  mic.refuse = 'NotFoundError';
+  await list([]);
+  assert.equal(unplugged.stopped, true);
+  assert.equal(pinLocked(), true);
+
+  mic.refuse = null;
+  assert.equal(await list([desk]), 1);
+  assert.equal(mic.tracks.at(-1).stopped, false);
+  assert.equal(pinLocked(), false);
+});
+
+test('an input that opens after the page was left is let go', async (t) => {
+  const { c, mic } = await snapshot(t, [deskTake], {
+    inputs: ['desk'],
+    sessions: { 'job-desk': 'desk' },
+  });
+  await closeTakeSettings(c.window, c.click);
+  await setHash(c.window, 'recordings');
+  mic.holds = [];
+  await setHash(c.window, 'practice');
+  await setHash(c.window, 'recordings');
+  mic.holds[0].resolve();
+  await drain();
+  assert.equal(mic.tracks.at(-1).stopped, true);
+});
+
+// A browser lists inputs without their names once its permission has run out.
+test('a list without names keeps the chosen microphone', async (t) => {
+  const { mic, doc, pinLocked, use, list } = await snapshot(t, [deskTake], {
+    inputs: ['builtin', 'desk'],
+    sessions: { 'job-desk': 'desk' },
+  });
+  assert.equal(pinLocked(), true);
+  const { devices } = mic;
+  const asked = mic.requests.length;
+  mic.holds = [];
+  mic.permission = 'prompt';
+  await use('desk');
+  await list(devices);
+  mic.holds.forEach((hold) => hold.resolve());
+  await drain();
+  await list(devices);
+  assert.equal(mic.requests.length, asked + 1);
+  assert.equal(doc.querySelector('.va-mic select').value, 'desk');
+  assert.equal(mic.tracks.at(-1).stopped, false);
+  assert.equal(pinLocked(), false);
+});
+
+test('a microphone unplugged while names were hidden gives way once one opens', async (t) => {
+  const { c, mic, doc, pinLocked, list } = await snapshot(t, [deskTake], {
+    inputs: ['desk', 'builtin'],
+    sessions: { 'job-desk': 'desk' },
+  });
+  await closeTakeSettings(c.window, c.click);
+  await setHash(c.window, 'recordings');
+  mic.permission = 'prompt';
+  await list([mic.devices[1]]);
+  await setHash(c.window, 'practice');
+  await openTakeSettings(c.window, c.click);
+  assert.equal(doc.querySelector('.va-mic select').value, 'builtin');
+  assert.equal(mic.requests.at(-1).audio.deviceId.ideal, 'builtin');
+  assert.equal(pinLocked(), true);
+});
+
+test('after the browser takes the permission back, only Start asks for the microphone', async (t) => {
+  const { c, mic, doc, pinLocked, list } = await snapshot(t, [deskTake], {
+    inputs: ['desk'],
+    sessions: { 'job-desk': 'desk' },
+  });
+  const { devices } = mic;
+  const asked = mic.requests.length;
+  mic.permission = 'prompt';
+  mic.refuse = 'NotAllowedError';
+  mic.tracks.at(-1).onended();
+  await list(devices);
+  await list(devices);
+  assert.equal(mic.requests.length, asked);
+  assert.equal(doc.querySelector('.va-mic__level').hidden, true);
+  assert.equal(pinLocked(), true);
+
+  mic.refuse = null;
+  await closeTakeSettings(c.window, c.click);
+  await c.start();
+  assert.equal(mic.requests[asked].audio.deviceId.ideal, 'desk');
+  assert.equal(c.clients.at(-1).options.deviceId, 'desk');
+});
+
+test('once the permission is back, a choice of input or a return to Practice opens the level', async (t) => {
+  const { c, mic, pinLocked, use } = await snapshot(t, [deskTake], {
+    inputs: ['desk', 'phone'],
+    sessions: { 'job-desk': 'desk' },
+  });
+  const revoke = async () => {
+    mic.permission = 'prompt';
+    mic.tracks.at(-1).onended();
+    await drain();
+    mic.permission = 'granted';
+  };
+  await revoke();
+  assert.equal(pinLocked(), true);
+  await use('desk');
+  assert.equal(pinLocked(), false);
+
+  await revoke();
+  await closeTakeSettings(c.window, c.click);
+  await setHash(c.window, 'recordings');
+  await setHash(c.window, 'practice');
+  await openTakeSettings(c.window, c.click);
+  assert.equal(pinLocked(), false);
+});
+
+test('a refused prompt is not repeated by later device events', async (t) => {
+  const { c, mic, list } = await snapshot(t, [deskTake], {
+    inputs: ['desk'],
+    sessions: { 'job-desk': 'desk' },
+  });
+  const { devices } = mic;
+  await closeTakeSettings(c.window, c.click);
+  await setHash(c.window, 'recordings');
+  mic.permission = 'prompt';
+  mic.refuse = 'NotAllowedError';
+  const asked = mic.requests.length;
+  await setHash(c.window, 'practice');
+  assert.equal(mic.requests.length, asked + 1);
+  await list(devices);
+  await list(devices);
+  assert.equal(mic.requests.length, asked + 1);
+});
+
+// Every open and every close can fire `devicechange`, so an input that ends at once would reopen forever.
+test('a microphone that dropped out stays off until its input changes or the person comes back', async (t) => {
+  const { c, mic, doc, pinLocked, list, use } = await snapshot(t, [deskTake], {
+    inputs: ['desk', 'phone'],
+    sessions: { 'job-desk': 'desk' },
+  });
+  const [desk, phone] = mic.devices;
+  const end = async () => {
+    mic.tracks.at(-1).onended();
+    await drain();
+  };
+  const opened = mic.tracks.length;
+  await end();
+  assert.equal(await list([desk, phone]), 0);
+  assert.equal(await list([phone, desk]), 0);
+  assert.equal(mic.tracks.length, opened);
+  assert.equal(doc.querySelector('.va-mic__level').hidden, true);
+  assert.equal(pinLocked(), true);
+
+  assert.equal(await list([phone]), 1);
+  await end();
+  assert.equal(await list([phone, desk]), 0);
+  await use('desk');
+  assert.equal(pinLocked(), false);
+
+  await end();
+  await closeTakeSettings(c.window, c.click);
+  await setHash(c.window, 'recordings');
+  await setHash(c.window, 'practice');
+  await openTakeSettings(c.window, c.click);
+  assert.equal(pinLocked(), false);
+
+  await end();
+  await closeTakeSettings(c.window, c.click);
+  await c.start();
+  await c.stop('held');
+  await c.discard();
+  await openTakeSettings(c.window, c.click);
+  assert.equal(pinLocked(), false);
+});
+
+// Safari lists inputs without names until the page captures, whatever its Permissions API says.
+test('after an input ended while names are hidden, a take brings the level back', async (t) => {
+  const { c, mic, pinLocked } = await snapshot(t, [deskTake], {
+    inputs: ['desk'],
+    sessions: { 'job-desk': 'desk' },
+  });
+  const unnamed = mic.devices.map((device) => ({ ...device, deviceId: '', label: '' }));
+  c.window.navigator.mediaDevices.enumerateDevices = async () => unnamed;
+  mic.tracks.at(-1).onended();
+  await drain();
+  assert.equal(pinLocked(), true);
+  await closeTakeSettings(c.window, c.click);
+  await c.start();
+  await c.stop('held');
+  await c.discard();
+  await openTakeSettings(c.window, c.click);
+  assert.equal(mic.tracks.at(-1).stopped, false);
+  assert.equal(pinLocked(), false);
+});
+
+test('a microphone that will not open is tried once, and again after another input is listed', async (t) => {
+  const { c, mic, pinLocked, list } = await snapshot(t, [deskTake], {
+    inputs: ['desk'],
+    sessions: { 'job-desk': 'desk' },
+  });
+  const [desk] = mic.devices;
+  mic.refuse = 'NotFoundError';
+  await list([]);
+  mic.refuse = 'NotReadableError';
+  const asked = mic.requests.length;
+  await list([desk]);
+  assert.equal(mic.requests.length, asked + 1);
+  await list([desk]);
+  await c.pick('resonance-target');
+  assert.equal(mic.requests.length, asked + 1);
+
+  await list([]);
+  mic.refuse = null;
+  assert.equal(await list([desk]), 1);
+  assert.equal(pinLocked(), false);
+});
+
+test('a device list that comes back after a newer one does not ask for the microphone', async (t) => {
+  const { c, mic, doc } = await snapshot(t, [deskTake], {
+    inputs: ['desk'],
+    sessions: { 'job-desk': 'desk' },
+  });
+  const { mediaDevices } = c.window.navigator;
+  const named = mic.devices;
+  const answers = [];
+  mediaDevices.enumerateDevices = () => new Promise((resolve) => answers.push(resolve));
+  mic.changed();
+  mic.permission = 'prompt';
+  mic.tracks.at(-1).onended();
+  const asked = mic.requests.length;
+  const unnamed = named.map((device) => ({ ...device, deviceId: '', label: '' }));
+  const [early, ...late] = answers;
+  late.forEach((answer) => answer(unnamed));
+  await drain();
+  early(named);
+  await drain();
+  await closeTakeSettings(c.window, c.click);
+  await setHash(c.window, 'recordings');
+  await setHash(c.window, 'practice');
+  answers.at(-1)(unnamed);
+  await drain();
+  await openTakeSettings(c.window, c.click);
+  assert.equal(mic.requests.length, asked);
+  assert.equal(doc.querySelector('.va-mic__level').hidden, true);
+});
+
+test('an input that ends or fails to open after another replaced it leaves the level and Pin alone', async (t) => {
+  const { mic, doc, pinLocked, use } = await snapshot(t, [deskTake], {
+    inputs: ['desk', 'phone'],
+    sessions: { 'job-desk': 'desk' },
+  });
+  const [replaced] = mic.tracks;
+  mic.holds = [];
+  await use('phone');
+  await use('desk');
+  const [phone, desk] = mic.holds;
+  desk.resolve();
+  await drain();
+  assert.equal(pinLocked(), false);
+  replaced.onended();
+  await drain();
+  assert.equal(pinLocked(), false);
+  mic.refuse = 'NotReadableError';
+  phone.resolve();
+  await drain();
+  assert.equal(doc.querySelector('.va-mic__level').hidden, false);
+  assert.equal(pinLocked(), false);
+});

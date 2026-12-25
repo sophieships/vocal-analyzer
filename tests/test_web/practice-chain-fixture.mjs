@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { boot, drain } from './practice-registry-fixture.mjs';
 import { installMicrophone } from '../web_golden/practice_microphone_fixture.mjs';
+import { openTakeSettings } from '../web_golden/practice-take-settings.mjs';
 
 export const catalog = JSON.parse(
   readFileSync(new URL('../../web/app/application/catalog.json', import.meta.url))
@@ -92,3 +93,56 @@ export const savedTake = (id, hz, timestamp, more = {}) => ({
   chain_step: null,
   ...more,
 });
+
+export const DESK = '5c1d2e3f-0000-4000-8000-0000000000de';
+export const ee = { chain_vowel: 'ee', chain_index: 1, chain_step: 1 };
+export const deskTake = savedTake(DESK, 1100, '2026-10-01T10:00:00Z', {
+  ...ee,
+  session_id: 'job-desk',
+});
+export const input = (deviceId, groupId) => ({
+  kind: 'audioinput',
+  deviceId,
+  groupId,
+  label: deviceId,
+});
+
+// Take settings open on "ee", step 1, with the snapshot's controls.
+export async function snapshot(t, records, options) {
+  const at = await setup(t, records, options);
+  const { c, doc, mic, pick } = at;
+  await pick('ee');
+  await openTakeSettings(c.window, c.click);
+  const control = (name) =>
+    [...doc.querySelectorAll('.va-snapshot button')].find((node) => node.textContent === name);
+  return {
+    ...at,
+    control,
+    caption: () => doc.querySelector('.va-snapshot__caption').textContent,
+    pinLocked: () => control('Pin matching take').getAttribute('aria-disabled') === 'true',
+    use: async (id) => {
+      const microphone = doc.querySelector('.va-mic select');
+      microphone.value = id;
+      microphone.dispatchEvent(new c.window.Event('change'));
+      await drain();
+    },
+    // The browser lists `devices` from now on; gives the number of inputs opened by that.
+    list: async (devices) => {
+      const before = mic.tracks.length;
+      mic.devices = devices;
+      mic.changed();
+      await drain();
+      return mic.tracks.length - before;
+    },
+    finishAnalysis: async (id) => {
+      let finish;
+      c.M.application.watchJob = (_id, onEvent) => {
+        finish = () => onEvent({ type: 'done' });
+        return { close() {} };
+      };
+      c.M.uploadQueue.adopt(id, id);
+      finish();
+      await drain();
+    },
+  };
+}
