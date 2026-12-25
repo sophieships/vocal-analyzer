@@ -245,7 +245,7 @@ for (const [pin, vowel, saved, beforeStart] of [
     await expect(
       page
         .getByRole('paragraph')
-        .filter({ hasText: /^Your mark is .+, with a different microphone/ })
+        .filter({ hasText: /^Your mark was made with a different microphone/ })
     ).toHaveCount(beforeStart ? 1 : 0);
     await page.reload();
     await changeSelectionAndSave(page);

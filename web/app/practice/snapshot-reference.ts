@@ -104,14 +104,23 @@ export function pinChoices(
 
 type ActiveReference = Exclude<Reference, { source: 'none' }>;
 
-const MICROPHONE_NOTE: Record<'panel' | 'gauge', Record<Microphone, string>> = {
+const MICROPHONE_NOTE: Record<'panel' | 'gauge' | 'spoken', Record<Microphone, string>> = {
   panel: {
     same: '',
     other: ', with a different microphone, browser or site data',
     unknown: ', microphone not known',
   },
   gauge: { same: '', other: ', different setup', unknown: ', setup not known' },
+  spoken: {
+    same: '',
+    other: 'Your mark was made with a different microphone, browser or site data.',
+    unknown: "The app can't confirm that your mark was made with this microphone.",
+  },
 };
+
+/** The gauge label's note on the microphone, as a sentence for screen readers. It holds no number. */
+export const spokenNote = (reference: Reference) =>
+  'microphone' in reference ? MICROPHONE_NOTE.spoken[reference.microphone] : '';
 
 function sourceText(reference: ActiveReference, surface: 'panel' | 'gauge') {
   const { vowel, step } = reference.task;

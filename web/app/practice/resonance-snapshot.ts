@@ -13,6 +13,7 @@
  */
 import { live_resonance_estimator } from '../application/catalog.json';
 import { button } from '../components/button';
+import { hasOpenSheet, onSheetClose, onSheetOpen } from '../components/sheet';
 import { prefs as P } from '../prefs';
 import { dateLabel } from '../recordings-format';
 import { parseRoute } from '../studio/routes';
@@ -35,6 +36,7 @@ import {
   mark,
   pinChoices,
   sameTask,
+  spokenNote,
   taskOf,
   taskText,
   type Reference,
@@ -182,10 +184,18 @@ const captionText = el('p', { class: 'va-snapshot__caption' });
 const reasonText = el('p', { class: 'va-snapshot__reason' });
 const liveRegion = () => el('p', { class: 'va-visually-hidden', attrs: { 'aria-live': 'polite' } });
 const announcer = liveRegion();
-/** Says a changed note beside the gauge, whose label is hidden from screen readers, while Take settings is closed. */
-const changed = liveRegion();
-/** True from a change of the mark's note that Take settings did not say until `changed` says it. */
-let unsaid = false;
+/** The mark's note on the microphone, for screen readers, which cannot reach the gauge's label. */
+const spoken = liveRegion();
+/** True while a sheet makes the page unreachable and until the page is back: a change made then is not announced. */
+let covered = false;
+const PAGE_BACK_MS = 200;
+onSheetOpen(() => (covered = true));
+onSheetClose(() =>
+  setTimeout(() => {
+    covered = hasOpenSheet();
+    sync();
+  }, PAGE_BACK_MS)
+);
 /** The snapshot's controls, which Take settings shows under "Your mark"; the gauge keeps the mark. */
 export const resonanceMarkPanel = el('div', {
   class: 'va-snapshot',
@@ -244,10 +254,6 @@ function compareAgain() {
     // Each Start closes one microphone and opens another. The mark keeps its note until that is compared.
     const now = microphone === undefined ? before : microphoneOf(record);
     reference = { ...reference, audio: !!record?.session_id, microphone: now };
-    if (gauge && now !== before) {
-      announcer.textContent = announcement(reference, gauge.format);
-      unsaid = !announcer.isConnected || !!announcer.closest('[hidden]');
-    }
   }
   sync();
 }
@@ -293,8 +299,8 @@ function setReference(next: Reference | null) {
   if (!next || !gauge) return;
   reference = next;
   announcer.textContent = announcement(reference, gauge.format);
-  changed.textContent = '';
-  unsaid = false;
+  // Take settings has just said the whole mark, so its note is not said again when the sheet closes.
+  setText(spoken, spokenNote(reference));
   sync();
 }
 
@@ -308,15 +314,7 @@ function sync() {
   const hideLiveNumbers = running && (feedbackMode === 'blind' || feedbackMode === 'glance');
   const markless = state.exercisesById[state.exercise]?.guardrail;
   gauge.view.setReference(markless ? { variant: 'none' } : mark(reference));
-  // A changed note waits while the exercise, Blind or the gauge choice hides the mark. It also waits
-  // from Stop until Save or Discard, when no announcement holds a resonance number.
-  const deciding = ['stopping', 'recap'].includes(takeKind(state));
-  if (markless || deciding || feedbackMode === 'blind' || !gauge.root.isConnected)
-    setText(changed, '');
-  else if (unsaid) {
-    setText(changed, announcement(reference, gauge.format));
-    unsaid = false;
-  }
+  if (!covered) setText(spoken, markless || !gauge.root.isConnected ? '' : spokenNote(reference));
   const collecting = vowel.kind === 'calibrating' || vowel.kind === 'locking';
   setText(calibrateBtn, collecting ? 'Lock vowel baseline' : 'Calibrate vowel');
 
@@ -370,6 +368,7 @@ registerPracticeModule({
   build(slots, practiceState) {
     state = practiceState;
     mainEl = slots.main;
+    mainEl.append(spoken);
     P.subscribe(() => sync());
     // The page hears at once when an analysis it follows ends, before the next round asks.
     uploadQueue.subscribe((event) => {
@@ -380,7 +379,6 @@ registerPracticeModule({
   onGaugeBuilt(built, def) {
     if (def.key !== 'formant_dispersion') return;
     gauge = built;
-    gauge.root.append(changed);
     sync();
     // The gauge is put on the page after this call.
     queueMicrotask(() => void setups.read());
