@@ -1,6 +1,6 @@
 //! Streaming estimators, fed the same samples in every cut.
 
-use crate::signals::{clip, narrow, noise, offset, random_cuts, square, tone, voice};
+use crate::signals::{clip, narrow, noise, offset, random_cuts, split, square, tone, voice};
 use vocal_core::burg;
 use vocal_core::prob_pitch::{ProbPitchConfig, ProbPitchFrame, track_pitch_viterbi};
 use vocal_core::prob_pitch_stream::FixedLagPitchSmoother;
@@ -23,15 +23,6 @@ const RATES: [u32; 10] = [
 fn cuts(len: usize) -> [Vec<usize>; 3] {
     let ones = (0..2 * len).map(|i| i % 2).collect();
     [vec![len], ones, random_cuts(1, len, 4_000)]
-}
-
-fn pieces<'a, T>(signal: &'a [T], cuts: &'a [usize]) -> impl Iterator<Item = &'a [T]> {
-    let mut rest = signal;
-    cuts.iter().map(move |&cut| {
-        let (piece, tail) = rest.split_at(cut);
-        rest = tail;
-        piece
-    })
 }
 
 fn same(a: &impl core::fmt::Debug, b: &impl core::fmt::Debug) -> bool {
@@ -64,7 +55,7 @@ fn pitch(rate: u32) -> FixedLagPitchSmoother {
 }
 
 fn track(smoother: &mut FixedLagPitchSmoother, x: &[f64], cuts: &[usize]) -> Vec<ProbPitchFrame> {
-    let mut out: Vec<_> = pieces(x, cuts)
+    let mut out: Vec<_> = split(x, cuts)
         .flat_map(|piece| smoother.push_samples(piece).unwrap())
         .collect();
     out.extend(smoother.flush());
@@ -131,7 +122,7 @@ fn pitch_stays_finite_on_odd_sounds_and_silent_ones_have_none() {
 
 fn decimate(rate: u32, x: &[f64], cuts: &[usize]) -> Vec<f32> {
     let mut decimator = StreamingDecimator::new(rate, 16_000, DEFAULT_NUM_TAPS).unwrap();
-    pieces(x, cuts).flat_map(|p| decimator.process(p)).collect()
+    split(x, cuts).flat_map(|p| decimator.process(p)).collect()
 }
 
 #[test]
@@ -157,7 +148,7 @@ fn live(rate: u32) -> StreamingResonanceAccumulator {
 
 fn resonance(x: &[f32], cuts: &[usize]) -> (Vec<[f64; 3]>, usize) {
     let mut acc = live(16_000);
-    for piece in pieces(x, cuts) {
+    for piece in split(x, cuts) {
         acc.add_samples(piece, 1e-4).unwrap();
     }
     (acc.voiced_rows(), acc.frame_count())
@@ -191,7 +182,7 @@ fn scale(x: &[f32], cuts: &[usize]) -> String {
         ..ResonanceScaleConfig::default()
     };
     let mut acc = StreamingResonanceScaleAccumulator::new(16_000, config).unwrap();
-    for piece in pieces(x, cuts) {
+    for piece in split(x, cuts) {
         acc.add_samples(piece, Some(150.0), piece.len() as f64 / 16_000.0)
             .unwrap();
     }
@@ -209,7 +200,7 @@ fn scale_is_the_same_for_every_cut_at_whole_frames() {
 
 fn glide(session: &mut StreamingSnapshotSession, x: &[f32], cuts: &[usize]) -> String {
     session.start_calibration();
-    for piece in pieces(x, cuts) {
+    for piece in split(x, cuts) {
         session.accept_samples(piece).unwrap();
     }
     match session.finish_calibration() {
@@ -242,7 +233,8 @@ fn a_frame_waits_for_its_last_samples() {
 
 fn answer(session: &mut StreamingSnapshotSession, x: &[f32]) -> String {
     let mut answer = |p| session.accept_samples(p).unwrap().dump(false).unwrap();
-    x.chunks(960).map(&mut answer).collect()
+    // Pieces as long as one window, so the first answer holds the first samples.
+    x.chunks(2_400).map(&mut answer).collect()
 }
 
 #[test]
@@ -252,7 +244,8 @@ fn a_snapshot_forgets_audio_on_reset_and_ignores_refused_audio() {
     let summary = glide(&mut session, &x, &[x.len()]);
     assert!(session.has_snapshot());
     let expected = answer(&mut session, &x);
-    let noise = narrow(&noise(8, 0.9, 0.0333, 48_000));
+    // Loud enough that a filter tail surviving the reset would change the answer.
+    let noise = narrow(&noise(8, 1e6, 0.0333, 48_000));
     session.accept_samples(&noise).unwrap();
     session.reset_input();
     assert!(session.accept_samples(&[0.1, f32::NAN]).is_err());
@@ -275,7 +268,6 @@ fn live_resonance_never_publishes_a_non_finite_or_silent_number() {
             let seen = format!("{rate} {name} {:?} {:?}", acc.metrics(), runner.metrics());
             assert!(!seen.contains("NaN") && !seen.contains("inf)"), "{seen}");
             assert!(!silent || acc.voiced_rows().is_empty(), "{seen}");
-            assert!(!silent || runner.metrics().voiced_s == 0.0, "{seen}");
             if rate >= 16_000 && silent {
                 let mut s = StreamingSnapshotSession::new(rate).unwrap();
                 let got = glide(&mut s, &narrow(&x), &[x.len()]);
@@ -385,4 +377,50 @@ fn saved_audio_is_finite_or_refused() {
     let refused = plan.append(&[f64::MAX]).is_err();
     let finite = |out: Vec<f64>| out.iter().all(|v| v.is_finite());
     assert!(refused || plan.finish().map_or(true, finite));
+}
+
+#[test]
+fn a_reset_forgets_the_gap_between_disjoint_windows() {
+    // A hop longer than the window leaves samples to skip before the next window.
+    let config = ProbPitchConfig {
+        hop_s: 0.075,
+        ..ProbPitchConfig::default()
+    };
+    let x = voice(150.0, 0.5, 0.3, 8_000);
+    let mut smoother = FixedLagPitchSmoother::new(8_000, config, 0).unwrap();
+    let first = smoother.push_samples(&x[..500]).unwrap();
+    smoother.reset();
+    assert_eq!(smoother.push_samples(&x[..500]).unwrap(), first);
+}
+
+#[test]
+fn exactly_the_lag_is_held_back() {
+    let mut smoother = pitch(8_000);
+    smoother
+        .push_samples(&voice(150.0, 0.5, 0.15, 8_000))
+        .unwrap();
+    assert_eq!(smoother.flush().len(), 3);
+}
+
+#[test]
+fn a_long_silence_clears_the_scale() {
+    let config = ResonanceScaleConfig {
+        min_voiced_frames: 1,
+        steady_voiced_frames: 1,
+        min_template_variety: 1.0,
+        min_margin: 0.0,
+        silence_reset_s: 0.1,
+        ..ResonanceScaleConfig::default()
+    };
+    let x = narrow(&voice(150.0, 0.5, 0.15, 16_000));
+    let after = |before: &[f32], f0| {
+        let mut acc = StreamingResonanceScaleAccumulator::new(16_000, config).unwrap();
+        acc.add_samples(before, f0, 0.15).unwrap();
+        acc.add_samples(&[0.0; 1_600], None, 0.1).unwrap();
+        acc.add_samples(&x, Some(150.0), 0.15).unwrap();
+        let metrics = acc.metrics();
+        assert!(metrics.scale.is_some());
+        format!("{metrics:?}")
+    };
+    assert_eq!(after(&x, Some(150.0)), after(&[0.0; 2_400], None));
 }

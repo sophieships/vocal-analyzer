@@ -3,7 +3,13 @@
 //!
 //! `NUMBER_FUZZ_CASES` names the directory: `data.bin` holds every array, little-endian, and
 //! `cases.jsonl` one case per line, whose arrays are `[kind, byte offset, count]`. Numbers
-//! are written as their bits, so nothing is lost on the way.
+//! are written as their bits, so nothing is lost on the way. From `rust/`:
+//!
+//! ```text
+//! NUMBER_FUZZ_CASES=<directory> cargo test --release -p vocal-core --test number_fuzz \
+//!     wasm_cases -- --ignored
+//! node crates/vocal-core/tests/number_fuzz/wasm.mjs <directory>
+//! ```
 
 use std::path::Path;
 
@@ -17,8 +23,8 @@ use vocal_core::saved::{formants::Score, measure, preprocess_saved_audio};
 use vocal_core::session::accept_pcm_json;
 use vocal_core::{burg, cpps, hnr, intensity, ltas, perturbation, sibilant_batch};
 
-use crate::case_file::{Answer, Cases, joined, message, mp3s, or_nan, shapes, split};
-use crate::signals::{narrow, random_cuts};
+use crate::case_file::{Answer, Cases, joined, message, mp3s, or_nan, shapes};
+use crate::signals::{narrow, random_cuts, split};
 
 const RATES: [u32; 6] = [8_000, 8_001, 16_000, 44_100, 48_000, 191_999];
 
@@ -273,10 +279,9 @@ fn live(cases: &mut Cases, rate: u32) {
 }
 
 #[test]
+#[ignore = "writes the cases for wasm.mjs, and needs NUMBER_FUZZ_CASES"]
 fn native_answers_are_written_for_webassembly_to_repeat() {
-    let Some(directory) = std::env::var_os("NUMBER_FUZZ_CASES") else {
-        return;
-    };
+    let directory = std::env::var_os("NUMBER_FUZZ_CASES").expect("a directory for the cases");
     let mut cases = Cases::new(Path::new(&directory));
     for rate in RATES {
         recordings(&mut cases, rate);

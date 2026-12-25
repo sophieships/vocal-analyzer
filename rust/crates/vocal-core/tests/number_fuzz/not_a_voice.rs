@@ -198,12 +198,10 @@ fn mains_hum_below_the_floor_has_no_pitch() {
 #[test]
 fn a_hum_and_a_beep_have_no_resonance_scale() {
     for signal in [hum(100.0, 0.3, 1.8), tone(440.0, 0.3, 1.8, RATE)] {
-        assert_eq!(
-            live_with(r#""resonance_scale""#, &signal)
-                .iter()
-                .find_map(scale),
-            None
-        );
+        let packets = live_with(r#""resonance_scale""#, &signal);
+        assert_eq!(packets.iter().find_map(scale), None);
+        let last = packets.last().unwrap().resonance_scale.as_ref().unwrap();
+        assert_eq!(last.reasons, ["too_little_sound_variety"]);
     }
 }
 
@@ -331,4 +329,37 @@ fn an_offset_does_not_lift_a_faint_hum_over_the_level_gate() {
 #[ignore = "known failure: a constant offset has a cepstral peak"]
 fn a_constant_offset_has_no_cepstral_peak() {
     assert_eq!(extract_cpps(vec![0.01; samples_in(0.5, RATE)], RATE), None);
+}
+
+/// Singers and children reach these notes. No pitch or the true one is right; a confident
+/// note more than an octave too low is not.
+#[test]
+#[ignore = "known failure: a voice above the ceiling reads as a third or fifth of itself"]
+fn a_voice_above_the_ceiling_does_not_read_as_a_low_one() {
+    let sung = steady_voice(784.0, 0.5, 0.3, RATE);
+    let live = live_with(r#""pitch""#, &sung).pop().unwrap().frame.f0_hz;
+    let tracked = saved(&sung).pop().unwrap().f0_hz;
+    for f0 in [live, tracked].into_iter().flatten() {
+        assert!((f0 / 784.0 - 1.0).abs() < 0.01, "784 Hz read {f0}");
+    }
+}
+
+#[test]
+fn the_scale_hears_each_sound_once() {
+    let packets = live_with(r#""resonance_scale""#, &steady_voice(140.0, 0.4, 0.6, RATE));
+    let last = packets.last().unwrap().resonance_scale.as_ref().unwrap();
+    assert!(last.voiced_s > 0.3 && last.voiced_s <= 0.6, "{last:?}");
+}
+
+/// The level gate learns the room from the first sound, also when a microphone opens with
+/// digital silence.
+#[test]
+fn a_steady_room_hum_is_not_a_voice() {
+    for silence_s in [0.0, 0.1] {
+        let silence = vec![0.0; samples_in(silence_s, RATE)];
+        let room = [silence, tone(100.0, 0.02, 0.6, RATE)].concat();
+        for packet in live_with(r#""pitch""#, &room) {
+            assert_eq!(packet.frame.f0_hz, None, "{silence_s}");
+        }
+    }
 }

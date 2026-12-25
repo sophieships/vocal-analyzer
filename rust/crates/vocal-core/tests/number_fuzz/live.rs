@@ -253,7 +253,8 @@ fn settled_resonance(rate: u32, step: usize) -> Vec<f64> {
 #[test]
 #[ignore = "known failure: a chunk ending inside a hop repeats and skips sound in the resonance"]
 fn a_steady_vowel_keeps_its_resonance_when_chunks_split_hops() {
-    // Cuts still move the frames within the vowel, which shifts a reading by under 5%.
+    // Cuts still move the frames within the glottal period. For this vowel that shifts the
+    // reading by under 5%, while repeated and skipped sound shifts it by a fifth.
     for (rate, step) in [(48_000, 128), (16_000, 321)] {
         let expected = settled_resonance(rate, hop(rate))[0];
         let readings = settled_resonance(rate, step);
@@ -297,4 +298,20 @@ fn pitch_history_is_bounded_when_the_clock_stands_still() {
     }
     // The longest window, 30 s, holds about 3,000 pitch frames 10 ms apart.
     assert!(stats.rolling_frame_count() < 6_000);
+}
+
+#[test]
+fn a_pitch_time_lies_inside_a_chunk_when_the_clock_jumps() {
+    let signal = narrow(&voice(140.0, 0.4, 0.5, 16_000));
+    let mut live = live(16_000);
+    for (index, chunk) in signal.chunks(320).enumerate() {
+        let time = index as f64 * 1e6;
+        for packet in live
+            .accept_samples(chunk, 16_000, time, &mut || 0.0)
+            .unwrap()
+        {
+            let into_chunk_s = packet.frame.timestamp_s % 1e6;
+            assert!(into_chunk_s < 0.0201, "{}", packet.frame.timestamp_s);
+        }
+    }
 }

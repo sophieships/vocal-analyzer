@@ -317,3 +317,26 @@ fn a_constant_offset_keeps_the_formants() {
         assert!((a - b).abs() < 0.01 * a, "{a} {b}");
     }
 }
+
+#[test]
+fn a_constant_has_no_harmonics_to_noise_ratio() {
+    for constant in [0.01, 0.1, 0.3] {
+        assert_eq!(hnr::hnr_db(&vec![constant; 900], 8_000, 75.0), None);
+    }
+}
+
+#[test]
+fn an_offset_keeps_the_intensity() {
+    let x = tone(150.0, 0.1, 0.4, 8_000);
+    let db = |x: &[f64]| intensity::intensity(x, 8_000, 75.0).mean_db.unwrap();
+    // The mean is rounded to 0.01 dB.
+    assert!((db(&x) - db(&offset(&x, 0.1))).abs() < 0.021);
+}
+
+#[test]
+fn clipping_counts_both_signs() {
+    for sample in [1.0_f32, -1.0] {
+        let levels = vocal_core::levels::compute_level_metrics(&[sample; 4], 1e-4, 0.999).unwrap();
+        assert_eq!(levels.clipping_fraction, 1.0);
+    }
+}

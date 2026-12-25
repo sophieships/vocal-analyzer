@@ -118,3 +118,13 @@ pub fn random_cuts(seed: u64, len: usize, longest: usize) -> Vec<usize> {
     }
     cuts
 }
+
+/// `x` in pieces of the given lengths.
+pub fn split<'a, T>(x: &'a [T], cuts: &[usize]) -> impl Iterator<Item = &'a [T]> {
+    let mut rest = x;
+    cuts.iter().map(move |cut| {
+        let (chunk, tail) = rest.split_at(*cut);
+        rest = tail;
+        chunk
+    })
+}

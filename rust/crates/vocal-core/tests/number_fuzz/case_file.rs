@@ -187,15 +187,6 @@ pub fn message(error: vocal_core::InvalidArgument) -> Answer {
     Answer::Text(error.0.to_owned())
 }
 
-pub fn split<'a, T>(x: &'a [T], cuts: &[usize]) -> impl Iterator<Item = &'a [T]> {
-    let mut rest = x;
-    cuts.iter().map(move |cut| {
-        let (chunk, tail) = rest.split_at(*cut);
-        rest = tail;
-        chunk
-    })
-}
-
 pub fn mp3s(cases: &mut Cases) {
     for (index, bytes) in compressed().iter().enumerate() {
         let slot = cases.put("u8", bytes.len(), bytes);
