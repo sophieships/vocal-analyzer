@@ -20,7 +20,7 @@ import sys
 import time
 from collections.abc import Callable, Iterator
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -87,6 +87,7 @@ class Outcome:
     from_old: list[str]
     start_only: str = ""
     hidden: bool = False
+    smooth: list[str] = field(default_factory=list)  # What an uninterrupted upgrade changes too.
 
 
 def folder(name: str) -> Path:
@@ -146,7 +147,7 @@ def kill(point: Point, home: lab.Home) -> tuple[bool, str]:
 
 
 def old_server_killed_working(version: str) -> Callable[[lab.Home], None]:
-    """Leave what a crash of the old release leaves: a job running and its log not merged."""
+    """Leave what a crash of the old release leaves: a job not finished and its log not merged."""
 
     def prepare(home: lab.Home) -> None:
         server = lab.start(lab.install(version), home)
@@ -159,7 +160,7 @@ def old_server_killed_working(version: str) -> Callable[[lab.Home], None]:
             if answer.status >= 300:
                 raise RuntimeError(f"upload: {answer.status} {answer.body[:200]!r}")
             if take == 901:
-                time.sleep(4)  # The first finishes, so its row is new; the second is running.
+                time.sleep(4)  # The first finishes, so its row is new; the second is not done.
         server.stop(signal.SIGKILL)
 
     return prepare
@@ -192,10 +193,8 @@ def disk_full(home: lab.Home) -> tuple[bool, str]:
     log = sorted(home.path.glob("server-*.log"), key=lambda p: p.stat().st_mtime)[-1].read_text()
     filler.unlink()
     said = [line for line in log.splitlines() if "Error" in line or "full" in line]
-    return code not in (
-        None,
-        0,
-    ) or "full" in log, f"exit {code}: {(said or ['(nothing)'])[-1][:200]}"
+    full = "disk is full" in log or "No space left" in log
+    return full, f"exit {code}: {(said or ['(nothing)'])[-1][:200]}"
 
 
 def read_only(home: lab.Home) -> tuple[bool, str]:
@@ -213,10 +212,8 @@ def read_only(home: lab.Home) -> tuple[bool, str]:
     finally:
         subprocess.run(["mount", "-o", "remount,rw", str(disk)], check=True)
     said = [line for line in (done.stdout + done.stderr).splitlines() if "rror" in line]
-    return done.returncode not in (
-        0,
-        124,
-    ), f"exit {done.returncode}: {(said or ['(nothing)'])[-1][:200]}"
+    refused = "read-only" in (done.stdout + done.stderr).lower()
+    return refused, f"exit {done.returncode}: {(said or ['(nothing)'])[-1][:200]}"
 
 
 SQL = "sql"
@@ -253,11 +250,11 @@ POINTS = (
           {"kind": FILE, "match": r"^rename .*history\.json\.retired$"}, opened_once),
     Point("v0.2.0", "disk full during the migration", "start", trouble=disk_full),
     Point("v0.3.0", "read-only folder", "start", trouble=read_only),
-    Point("v0.1.0", "old server killed with a job running", "rebuild",
+    Point("v0.1.0", "old server killed with work in its queue", "rebuild",
           prepare=old_server_killed_working("v0.1.0")),
-    Point("v0.2.0", "old server killed with a job running", "start",
+    Point("v0.2.0", "old server killed with work in its queue", "start",
           prepare=old_server_killed_working("v0.2.0")),
-    Point("v0.3.0", "old server killed with a job running", "start",
+    Point("v0.3.0", "old server killed with work in its queue", "start",
           prepare=old_server_killed_working("v0.3.0")),
 )  # fmt: skip
 
@@ -298,8 +295,8 @@ def try_point(point: Point) -> Outcome:
         with lab.serving(lab.install(point.release), home.copy(folder(name + " old"))) as server:
             old = lab.read_library(server)
         smooth = home.copy(folder(name + " smooth"))
-        if point.during == "rebuild":
-            rebuild(smooth)
+        if point.during == "rebuild" and (first := rebuild(smooth)).returncode:
+            raise RuntimeError(f"the uninterrupted rebuild failed: {first.stderr[-300:]}")
         expected = rehearse.read(lab.CURRENT, smooth)
         if point.stop:
             interrupted, where = kill(point, home)
@@ -319,6 +316,7 @@ def try_point(point: Point) -> Outcome:
             repaired = rehearse.read(lab.CURRENT, alone)
             dated_by_the_upgrade(old, expected, repaired, begun)
             late = lab.differences(expected, repaired)
+            hidden = hidden or bool(late) or again.returncode != 0
             start_only += f", then rebuild (exit {again.returncode}): {len(late)} differences"
             done = rebuild(home)
             second = (
@@ -327,12 +325,12 @@ def try_point(point: Point) -> Outcome:
             )
         after = rehearse.read(lab.CURRENT, home)
         dated_by_the_upgrade(old, expected, after, begun)
-        known = set(lab.differences(old, expected))
+        known = lab.differences(old, expected)
         return Outcome(
             point, interrupted, where, second,
             lab.differences(expected, after),
             [change for change in lab.differences(old, after) if change not in known],
-            start_only, hidden,
+            start_only, hidden, known,
         )  # fmt: skip
 
 
@@ -353,7 +351,8 @@ def main() -> int:
         for outcome in pool.map(attempt, points):
             point = outcome.point
             recovered = not outcome.differences and not outcome.from_old
-            failed += not (recovered and outcome.interrupted and not outcome.hidden)
+            gone = [line for line in outcome.smooth if "lost: " in line]
+            failed += bool(gone) or not (recovered and outcome.interrupted and not outcome.hidden)
             print(
                 f"{point.release} {point.name}: "
                 f"interrupted {'yes' if outcome.interrupted else 'NO'}, "
@@ -369,6 +368,8 @@ def main() -> int:
                 )
             for line in lab.summarize(outcome.differences + outcome.from_old, 8):
                 print(f"    - {line}")
+            for line in lab.summarize(outcome.smooth, 8):
+                print(f"    also without an interruption: {line}")
     print(f"{len(points) - failed} of {len(points)} recovered; {time.monotonic() - started:.0f} s")
     return 1 if failed else 0
 

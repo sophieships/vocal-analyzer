@@ -3,8 +3,8 @@
     python3 tests/e2e/upgrade-rehearsal/rehearse.py upgrade [--from v0.3.0] [--recordings 110]
 
 Every step prints what a person would find lost, changed or unreadable, and writes the
-full list to ``report-<step>.json`` in the lab folder. Exits 1 when anything still differs
-after the last step.
+full list to ``report-<step>.json`` in the lab folder. Exits 1 when anything differs
+after any step.
 """
 
 from __future__ import annotations
@@ -22,18 +22,21 @@ import seed
 def library_of(version: str, recordings: int) -> lab.Home:
     """The seeded year for a release, made once and only ever copied afterward."""
     home = lab.Home(lab.lab_folder() / "homes" / f"{version}-{recordings}")
-    done = home.path / "seeded"
-    if not done.exists():
-        if home.path.exists():
-            raise RuntimeError(f"{home.path} holds an unfinished seed; remove it and run again")
-        seed.year(version, lab.install(version), home, recordings)
-        done.touch()
+    with lab.SEEDING[version]:
+        done = home.path / "seeded"
+        if not done.exists():
+            if home.path.exists():
+                raise RuntimeError(f"{home.path} holds an unfinished seed; remove it and run again")
+            seed.year(version, lab.install(version), home, recordings)
+            done.touch()
     return home
 
 
 def read(version: str, home: lab.Home) -> lab.Library:
     with lab.serving(lab.install(version), home) as server:
-        return lab.read_library(server)
+        library = lab.read_library(server)
+    library.stored = lab.stored(home)
+    return library
 
 
 def terminal_analyses(home: lab.Home) -> dict[str, dict[str, Any]]:
@@ -110,7 +113,8 @@ def main() -> int:
                 print(f"  {name}: {value}")
         print()
     print(f"{time.monotonic() - started:.0f} s; every difference is in {output}")
-    return int(any(report["after migrate"] for report in reports))
+    steps = ("after the upgrade", "after a second start", "after migrate")
+    return int(any(report[step] for report in reports for step in steps))
 
 
 if __name__ == "__main__":

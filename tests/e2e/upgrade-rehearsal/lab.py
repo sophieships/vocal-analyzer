@@ -18,6 +18,7 @@ import signal
 import socket
 import sqlite3
 import subprocess
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -34,6 +35,11 @@ CURRENT = "current"
 FAKETIME = Path("/usr/lib/x86_64-linux-gnu/faketime/libfaketimeMT.so.1")
 
 
+# Two threads that need the same release must not install or seed it twice.
+INSTALLING = threading.Lock()
+SEEDING = {version: threading.Lock() for version in RELEASES}
+
+
 def lab_folder() -> Path:
     """Where the releases are installed and kept between runs."""
     default = Path(os.environ.get("TMPDIR", "/tmp")) / "upgrade-rehearsal"
@@ -41,7 +47,12 @@ def lab_folder() -> Path:
 
 
 def install(version: str) -> Path:
-    """Install a release (or this checkout's HEAD) and return its ``vocal-analyzer``."""
+    """Install a release (or this checkout's last commit) and return its ``vocal-analyzer``."""
+    with INSTALLING:
+        return _install(version)
+
+
+def _install(version: str) -> Path:
     lab = lab_folder()
     program = lab / "venv" / version / "bin" / "vocal-analyzer"
     revision = _git("rev-parse", "HEAD" if version == CURRENT else f"{version}^{{commit}}")
@@ -123,6 +134,8 @@ class Home:
 
     def days_ago(self, days: float) -> None:
         """Move the clock of every process started with this home."""
+        if not FAKETIME.exists():
+            raise RuntimeError("Dates spread over a year need libfaketime (README.md)")
         self.path.mkdir(parents=True, exist_ok=True)
         staged = self.clock.with_suffix(".new")
         staged.write_text(f"-{round(days * 86400)}\n")
@@ -289,6 +302,7 @@ class Library:
     config: dict[str, Any] = field(default_factory=dict)
     preferences: dict[str, Any] = field(default_factory=dict)
     references: list[dict[str, Any]] = field(default_factory=list)
+    stored: dict[str, Any] = field(default_factory=dict)
     unreadable: dict[str, str] = field(default_factory=dict)
 
 
@@ -317,7 +331,9 @@ def read_library(server: Server) -> Library:
             else f"status {audio.status}"
         )
         if detail.status == 200:
-            result = detail.json().get("result") or {}
+            shown = detail.json()
+            result = shown.get("result") or {}
+            entry["edited_transcript"] = shown.get("edited_transcript")
             entry["analysis"] = result.get("analysis")
             entry["metrics"] = {
                 metric["key"]: metric.get("value")
@@ -350,6 +366,30 @@ def read_library(server: Server) -> Library:
     return library
 
 
+def stored(home: Home) -> dict[str, Any]:
+    """What a release keeps but no address shows: repeat links, failed jobs, deletions, voices."""
+    kept: dict[str, Any] = {
+        "voices": {
+            path.stem: json.loads(path.read_text())
+            for path in (home.data / "enrollments").glob("*.json")
+        }
+    }
+    database = home.data / "jobs.db"
+    if not database.exists():  # v0.1.0 had none.
+        return kept
+    with contextlib.closing(sqlite3.connect(f"file:{database}?mode=ro", uri=True)) as connection:
+        connection.row_factory = sqlite3.Row
+        jobs = [dict(row) for row in connection.execute("SELECT * FROM jobs")]
+        kept["jobs"] = {
+            row["id"]: {key: row.get(key) for key in ("status", "error_code", "rerun_of")}
+            for row in jobs
+        }
+        with contextlib.suppress(sqlite3.OperationalError):  # v0.2.0 kept no deletions.
+            rows = connection.execute("SELECT id, deleted_at FROM deleted_jobs")
+            kept["deleted recordings"] = {row["id"]: row["deleted_at"] for row in rows}
+    return kept
+
+
 SETTINGS = (
     "whisper_model",
     "whisper_backend",
@@ -363,6 +403,7 @@ SETTINGS = (
 def differences(before: Library, after: Library) -> list[str]:
     """Every way ``after`` shows less than, or something other than, ``before``."""
     found = [f"unreadable: {name}: {why}" for name, why in after.unreadable.items()]
+    found += [f"unreadable before: {name}: {why}" for name, why in before.unreadable.items()]
     lost = sorted(set(before.recordings) - set(after.recordings))
     if lost:
         found.append(f"recordings lost: {len(lost)} of {len(before.recordings)}: {lost[:3]}")
@@ -388,6 +429,7 @@ def differences(before: Library, after: Library) -> list[str]:
     if isinstance(settings, dict):
         found += _changes("analysis setting", settings, after.config.get("analysis_settings") or {})
     found += _changes("preference", before.preferences, after.preferences)
+    found += _changes("stored", before.stored, after.stored)
     old = {row["name"]: row for row in before.references}
     new = {row["name"]: row for row in after.references}
     for name, row in old.items():

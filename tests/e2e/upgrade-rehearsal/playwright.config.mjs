@@ -1,5 +1,5 @@
 // The upgrade rehearsal builds each published browser release from its Git tag and takes minutes,
-// so it has its own configuration and never joins the normal suite.
+// so it has its own configuration, and the spec skips itself anywhere else.
 import { existsSync } from 'node:fs';
 import { chromium, defineConfig } from '@playwright/test';
 
