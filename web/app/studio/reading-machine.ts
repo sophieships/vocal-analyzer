@@ -260,7 +260,10 @@ export interface ReadingHost {
     problem(title: string, caption: string): void;
   };
   name(id: string): string;
-  /** Sets the URL to `#<target>`; `replace` keeps the history entry. The route event follows. */
+  /**
+   * Sets the URL to `#<target>`; `replace` keeps the history entry. The route event follows. While
+   * another page shows, the URL stays and the reading closes instead.
+   */
   navigate(target: string, replace: boolean): void;
 }
 

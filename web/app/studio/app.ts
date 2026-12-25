@@ -127,7 +127,10 @@ if (studioLibrary) {
       leaveLibrary(sessionId);
       openSession(sessionId);
     },
-    onOpenLatest: (id) => navigate('recordings/' + id, true),
+    // Opening the latest would drop the upload or retry the library follows.
+    onOpenLatest: (id) => {
+      if (reading.get().kind !== 'following') navigate('recordings/' + id, true);
+    },
     onDelete: (sessionIds) => void deletes.now(sessionIds),
     onProblem: notices.problem,
     onReference: compare.markReference,
@@ -309,7 +312,12 @@ const reading = readingMachine({
     problem: (title, caption) => notices.problem(title, caption),
   },
   name: (id) => studioLibrary.labelOf(id) || shownName,
-  navigate,
+  // A job that ends while another page shows must not leave that page, where a take may be
+  // recording: the reading closes behind it, and the library lists the finished recording.
+  navigate(target, replace) {
+    if (onRecordings()) navigate(target, replace);
+    else closeReading();
+  },
 });
 
 // The page follows the state: the library or the reading page, the open row marked, Re-analyze

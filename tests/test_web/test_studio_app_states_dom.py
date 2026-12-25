@@ -21,6 +21,8 @@ CASES = [
     "reading-without-analysis",
     "rerun-url-follows-the-new-recording",
     "upload-done-races-a-row-press",
+    "job-ends-behind-practice",
+    "returning-keeps-the-upload",
     "older-entry-after-a-reading",
 ]
 

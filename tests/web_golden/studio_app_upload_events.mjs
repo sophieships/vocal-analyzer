@@ -1,7 +1,7 @@
 import assert from 'node:assert';
 
 import { defaultBootBodies, jsonResponse } from './boot-fetch.mjs';
-import { sessionPayload } from './studio_app_fixture.mjs';
+import { sessionPayload, summary } from './studio_app_fixture.mjs';
 import {
   FakeServer,
   TWO,
@@ -10,9 +10,11 @@ import {
   drain,
   hidden,
   libRow,
+  libraryPage,
   notices,
   openSessions,
   operationError,
+  setHash,
   undoBar,
 } from './studio_app_harness.mjs';
 
@@ -291,4 +293,76 @@ export async function uploadDoneRacesARowPress() {
       `${order}: and not on the upload`
     );
   }
+}
+
+// The server of one job, an upload (up1) or a re-analysis of s1 (n1), and its start from Recordings.
+async function startJob(kind, options) {
+  const server = new FakeServer({ ...TWO });
+  const jobId = kind === 'upload' ? 'up1' : 'n1';
+  server.handlers.push(async (method, path) => {
+    if (method === 'POST' && /^\/api\/v1\/(sessions\/s1\/)?jobs$/.test(path))
+      return jsonResponse({ job_id: jobId });
+    if (method === 'GET' && path === '/api/v1/sessions/s1')
+      return jsonResponse({ ...sessionPayload('s1'), has_audio: true });
+    if (method === 'HEAD' && path === '/api/v1/sessions/s1/audio')
+      return new Response(null, { status: 200 });
+    return undefined;
+  });
+  const page = await boot(server, {}, 'recordings', options);
+  if (kind === 'upload') chooseFile(page.window, page.doc.getElementById('file-input'), 'take.wav');
+  else {
+    await setHash(page.window, 'recordings/s1');
+    page.doc.getElementById('reanalyze-btn').click();
+  }
+  await drain();
+  const stream = page.sources.at(-1);
+  assert.strictEqual(stream.url, `/api/v1/jobs/${jobId}/events`, `the ${kind} runs`);
+  const end = async (outcome) => {
+    if (outcome === 'done') {
+      server.library = { items: [summary(jobId, '2026-06-03T10:00:00Z'), ...TWO.items] };
+      stream.emit('done', JSON.stringify({ job_id: jobId }));
+    } else stream.emit('error', JSON.stringify({ code: 'ANALYSIS_FAILED', message: 'No voice' }));
+    await drain();
+  };
+  return { ...page, jobId, end };
+}
+
+// A job that ends while Practice shows leaves Practice open, where a take may be recording,
+// whether it finished or failed. Recordings then lists the finished recording and follows nothing.
+export async function jobEndsBehindPractice() {
+  for (const kind of ['upload', 're-analysis']) {
+    for (const outcome of ['done', 'error']) {
+      const { window, doc, jobId, end } = await startJob(kind);
+      await setHash(window, 'practice');
+      await end(outcome);
+      const what = `${kind}, ${outcome}`;
+      assert.strictEqual(window.location.hash, '#practice', `${what}: the address stays`);
+      assert.ok(!hidden(doc.getElementById('practice-view')), `${what}: Practice stays open`);
+      await setHash(window, 'recordings');
+      assert.ok(libraryPage(doc), `${what}: Recordings opens its library`);
+      assert.strictEqual(!!libRow(doc, jobId), outcome === 'done', `${what}: the library's row`);
+      assert.ok(
+        !notices(doc).some(([, title]) => /^(Analyzing|Re-analyzing) /.test(title)),
+        `${what}: no notice follows the ended job`
+      );
+      await setHash(window, 'recordings/s2');
+      assert.deepStrictEqual(openSessions(doc), ['s2'], `${what}: a recording opens`);
+    }
+  }
+}
+
+// From 1024 px a library with nothing open opens its latest recording, but not over an upload it
+// follows: coming back while the upload runs shows its notice, and its recording when it finishes.
+export async function returningKeepsTheUpload() {
+  const { window, doc, end } = await startJob('upload', { wide: true });
+  await setHash(window, 'practice');
+  await setHash(window, 'recordings');
+  assert.deepStrictEqual(
+    notices(doc).map(([, title]) => title),
+    ['Analyzing take'],
+    'the upload is still followed'
+  );
+  assert.strictEqual(window.location.hash, '#recordings', 'no other recording opens');
+  await end('done');
+  assert.strictEqual(window.location.hash, '#recordings/up1', 'the finished upload opens');
 }

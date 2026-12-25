@@ -32,6 +32,8 @@ import {
   jobFailureStatus,
   uploadNoticesNameTheRecording,
   uploadDoneRacesARowPress,
+  jobEndsBehindPractice,
+  returningKeepsTheUpload,
 } from './studio_app_upload_events.mjs';
 
 exitOnUnhandledRejection();
@@ -279,6 +281,8 @@ const CASES = {
   'reading-without-analysis': readingWithoutAnalysis,
   'rerun-url-follows-the-new-recording': rerunUrlFollowsTheNewRecording,
   'upload-done-races-a-row-press': uploadDoneRacesARowPress,
+  'job-ends-behind-practice': jobEndsBehindPractice,
+  'returning-keeps-the-upload': returningKeepsTheUpload,
   'older-entry-after-a-reading': olderEntryAfterAReading,
 };
 
