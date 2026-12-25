@@ -66,7 +66,7 @@ export async function verifyAudio(
   for (const { session, audioId } of manifest.sessions) {
     if (!audioId || !needed.has(session.id)) continue;
     const local = await store.read<SessionRow>('sessions', session.id);
-    if (!local?.audioId || local.session.timestamp !== session.timestamp) continue;
+    if (!local?.audioId || local.session?.timestamp !== session.timestamp) continue;
     try {
       const blob = await store.blobs.get(local.audioId);
       if ((await sha256(blob)) === digests.get(audioId)) verified.set(session.id, local.audioId);
@@ -151,10 +151,14 @@ export async function plan(
         if (
           local?.audioId &&
           audioId &&
-          local.session.timestamp === timestamp &&
+          local.session?.timestamp === timestamp &&
           local.audioId === verified.get(sessionId)
         )
           available.set(sessionId, digests.get(audioId));
+        if (local && !local.session)
+          console.warn(
+            `The saved recording ${sessionId} is damaged, so the backup's copy was not restored over it.`
+          );
         skipped[kind]++;
         return false;
       }

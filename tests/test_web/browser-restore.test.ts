@@ -323,3 +323,30 @@ test('a restore skips a practice record it cannot read and restores the rest', a
   }
   source.store.close();
 });
+
+test('a damaged local session neither stops a restore nor counts as a verified copy', async (t) => {
+  const source = await setup();
+  await saved(source.store);
+  await saved(source.store, 'two');
+  await source.store.patchPreferences({ reference_recordings: { feminine_reference: 'one' } }, 0);
+  const backup = await source.store.exportArchive();
+  const target = await setup();
+  await saved(target.store);
+  await transaction(target.store.database, ['sessions'], 'readwrite', async (tx) => {
+    const { audioId } = await request(tx.objectStore('sessions').get('one'));
+    await request(tx.objectStore('sessions').put({ audioId, audioType: 'audio/wav' }, 'one'));
+  });
+  const warn = t.mock.method(console, 'warn', () => {});
+
+  const restored = await restoreArchive(target.store, backup, { duplicates: 'skip' });
+  assert.deepEqual(restored.added, { ...none, sessions: 1 });
+  assert.deepEqual(restored.skipped, { ...none, sessions: 1 });
+  assert.equal((await target.store.getSession('two')).id, 'two');
+  assert.deepEqual((await target.store.getPreferences()).value.reference_recordings ?? {}, {});
+  assert.deepEqual(
+    warn.mock.calls.map((call) => call.arguments),
+    [["The saved recording one is damaged, so the backup's copy was not restored over it."]]
+  );
+  source.store.close();
+  target.store.close();
+});
