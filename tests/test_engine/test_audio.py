@@ -108,8 +108,9 @@ def test_load_audio_reports_an_m4a_ffmpeg_cannot_read(tmp_path: Path) -> None:
     m4a = tmp_path / "broken.m4a"
     m4a.write_bytes(b"not audio")
 
-    with pytest.raises(AudioLoadError, match=r"Failed to load 'broken\.m4a': .+"):
+    with pytest.raises(AudioLoadError, match=r"Failed to load 'broken\.m4a': .+") as caught:
         load_audio(m4a)
+    assert str(tmp_path) not in str(caught.value)
 
 
 @pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="ffmpeg is not installed")

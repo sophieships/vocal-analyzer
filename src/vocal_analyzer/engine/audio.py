@@ -66,7 +66,7 @@ def load_audio(path: Path) -> parselmouth.Sound:
     path = Path(path)
 
     if not path.exists():
-        raise AudioLoadError(f"File not found: {path}")
+        raise AudioLoadError(f"File not found: {path.name}")
 
     if path.suffix.lower() not in SUPPORTED_EXTENSIONS:
         raise AudioLoadError(
@@ -95,7 +95,24 @@ def load_audio(path: Path) -> parselmouth.Sound:
             sound = sound.convert_to_mono()
         return sound
     except (OSError, parselmouth.PraatError) as e:
-        raise AudioLoadError(f"Failed to load '{path.name}': {e}") from e
+        raise _load_failed(path, str(e)) from e
+
+
+def _load_failed(path: Path, reason: str, decoded: Path | None = None) -> AudioLoadError:
+    """Build the error for ``path`` from the text Praat or ffmpeg gave.
+
+    Both name files by their full path, and the message is shown on the
+    Recordings page and in the jobs API, so each folder is left out.
+    ``decoded`` is the temporary file ffmpeg writes.
+    """
+    for file in (path.absolute(), path, decoded):
+        if file is not None:
+            reason = reason.replace(str(file), path.name)
+    for folder in (path.absolute().parent, decoded.parent if decoded else None):
+        if folder is not None:
+            # The separator keeps a longer name that starts with the folder's whole.
+            reason = reason.replace(os.path.join(folder, ""), "")
+    return AudioLoadError(f"Failed to load '{path.name}': {reason}")
 
 
 def _load_mp3(path: Path) -> parselmouth.Sound:
@@ -144,7 +161,7 @@ def _load_with_ffmpeg(path: Path) -> parselmouth.Sound:
                 timeout=FFMPEG_TIMEOUT_SECONDS,
             )
         except subprocess.CalledProcessError as e:
-            raise AudioLoadError(f"Failed to load '{path.name}': {e.stderr.strip()}") from e
+            raise _load_failed(path, e.stderr.strip(), wav) from e
         except subprocess.TimeoutExpired as e:
             raise AudioLoadError(
                 f"Failed to load '{path.name}': decoding took longer than "
@@ -152,7 +169,10 @@ def _load_with_ffmpeg(path: Path) -> parselmouth.Sound:
             ) from e
         if wav.stat().st_size >= wav_limit:
             raise _over_budget(path.stat().st_size)
-        return parselmouth.Sound(str(wav))
+        try:
+            return parselmouth.Sound(str(wav))
+        except parselmouth.PraatError as e:
+            raise _load_failed(path, str(e), wav) from e
 
 
 def _check_flac_decoded_size(path: Path) -> None:
