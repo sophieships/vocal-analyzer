@@ -46,6 +46,22 @@ assert.deepStrictEqual(
   []
 );
 
+// The core grades a metric with three or more caveats 'unavailable' but keeps its value: that
+// reading is no surer than a 'low' one. A metric without a value has no reading to doubt.
+var doubtful = { key: 'formant_dispersion', value: 1129,
+  extras: { confidence: 'unavailable',
+    confidence_reasons: ['high_f0_burg_instability', 'low_snr', 'clipping_detected'] } };
+assert.strictEqual(L.lowConfidence(doubtful), true, 'a value with three caveats is low confidence');
+assert.deepStrictEqual(
+  L.confidenceConditions(doubtful, warnings),
+  ['Background noise is high.', 'The recording clipped.']
+);
+assert.strictEqual(L.lowConfidence({ ...doubtful, value: null }), false);
+assert.strictEqual(L.lowConfidence({ ...doubtful, value: undefined }), false);
+assert.strictEqual(L.lowConfidence({ value: 1129, extras: { confidence: 'low' } }), true);
+assert.strictEqual(L.lowConfidence({ value: 1129, extras: { confidence: 'moderate' } }), false);
+assert.strictEqual(L.lowConfidence({ value: 1129, extras: {} }), false);
+
 // splitValueUnit: Hz rounds; other units peel off the formatted value
 assert.deepStrictEqual(
   L.splitValueUnit({ value: 126.4, unit: 'Hz', formatted_value: '126.4 Hz' }),

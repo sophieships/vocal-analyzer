@@ -75,9 +75,12 @@ export function splitValueUnit(metric: Metric | null | undefined) {
 }
 
 // A metric the analyzer flags as low confidence reads "about" before its
-// distance; the state itself does not change.
+// distance; the state itself does not change. With three or more caveats the
+// analyzer grades a metric 'unavailable' but can keep its value: a value shown
+// at that grade is low confidence too.
 export function lowConfidence(metric: Metric | null | undefined) {
-  return !!metric && !!metric.extras && metric.extras.confidence === 'low';
+  const confidence = metric?.extras?.confidence;
+  return confidence === 'low' || (confidence === 'unavailable' && metric?.value != null);
 }
 
 // What a row of All measurements shows as its value.
