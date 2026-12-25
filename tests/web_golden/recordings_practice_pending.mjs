@@ -141,6 +141,23 @@ const CASES = {
     };
   },
 
+  // An exercise's time inside is measured against the exercise's own range.
+  async exercise_take_panel() {
+    const ctx = await boot();
+    await ctx.takeToRecap({ jobId: 'job-9' });
+    await ctx.click(ctx.ui.saveBtn);
+    const record = {
+      ...ctx.serverRecord(lastRecord(ctx)),
+      exercise_id: 'phrase-read',
+      median_pitch_hz: 198.4,
+      percent_in_target: 43.6,
+    };
+    ctx.M.application.listPracticeRecords = () =>
+      Promise.resolve({ items: [record], deleted_ids: [] });
+    await ctx.navigate('recordings/job-9');
+    return panel(ctx.window.document).cells;
+  },
+
   // A take without a band (no time in band in its record) fails; its panel says so, offers Try
   // again, and the retry brings back the progress with the take still opening its panel.
   async failed_take_panel() {

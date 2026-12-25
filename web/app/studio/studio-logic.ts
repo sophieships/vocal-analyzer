@@ -4,10 +4,10 @@ import type { Metric } from './types';
  * unit-testable without a DOM.
  */
 
-// The explain sheet's text: the metric's tooltip, and for the voice-quality rating the model's
-// typical error, which its row does not carry (STUDIO.md, All measurements).
+// The explain sheet's text: the metric's tooltip, and for the voice-quality rating the typical
+// error of its severity, which its row does not carry (STUDIO.md, All measurements).
 export function explanationOf(m: Metric) {
-  const mae = m.extras && m.extras.uncertainty_mae;
+  const mae = m.extras?.severity_mae;
   if (m.key !== 'voice_quality_perception' || mae == null) return m.tooltip || '';
   return m.tooltip + ' Typically off by about ' + Math.round(mae) + ' points.';
 }

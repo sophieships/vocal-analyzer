@@ -12,7 +12,7 @@ type NearMargins = NonNullable<AnalysisReport['near_margins']>;
 export interface Metric extends MetricDisplay {
   extras?: MetricDisplay['extras'] & {
     severity?: number;
-    uncertainty_mae?: number;
+    severity_mae?: number;
     voiced_s?: number;
     fit_rms_db?: number;
     template_variety?: number;

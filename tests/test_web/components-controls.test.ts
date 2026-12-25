@@ -413,11 +413,11 @@ test('a skeleton is announced once as loading', () => {
   assert.equal(loading.textContent, 'Loading your progress');
 });
 
-test('a delta carries a glyph beside its words, except a plain change without a band', () => {
-  const toward = mount(delta({ kind: 'toward', text: '21 Hz toward your band since last time' }));
-  assert.equal(toward.textContent, '21 Hz toward your band since last time');
+test('a delta carries a glyph beside its words, except two readings side by side', () => {
+  const toward = mount(delta({ kind: 'toward', text: '20 points more than your last take' }));
+  assert.equal(toward.textContent, '20 points more than your last take');
   assert.equal(toward.querySelector('.va-delta__glyph')!.getAttribute('aria-hidden'), 'true');
-  const plain = mount(delta({ kind: 'plain', text: '11 Hz higher than last time' }));
+  const plain = mount(delta({ kind: 'plain', text: '155 Hz this time, 130 Hz last time.' }));
   assert.equal(plain.querySelector('.va-delta__glyph'), null);
 });
 

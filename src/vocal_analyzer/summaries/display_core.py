@@ -83,7 +83,7 @@ DISPLAY_FIELDS = {
     "speaker_similarity": """cosine_similarity reference_name embedding_model_name
         embedding_model_version reference_model_name
         reference_model_version""",
-    "voice_quality_perception": """severity roughness breathiness strain uncertainty_mae
+    "voice_quality_perception": """severity roughness breathiness strain
         model_name model_version evidence_status""",
     "voice_quality": """preferred_metric raw_h1_h2_suppressed_at_high_f0
         correction_failed raw_h1_h2_db corrected_h1_h2_db h1_a3_db

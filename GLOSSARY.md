@@ -36,7 +36,7 @@ Formant medians grouped by detected or aligned vowel nuclei and weighted by trac
 The search range of Burg maximum-formant ceilings evaluated to select the most stable formant tracks for a recording (`--corridor on` in benchmarks; enabled by default in the app).
 
 **CPPS (smoothed cepstral peak prominence)**:
-Prominence of the fundamental cepstral peak above a regression trend line, in dB (`cpps_db`), using the Rust cepstral estimator. Higher values indicate stronger periodicity and clearer voicing.
+Prominence of the fundamental cepstral peak above a regression trend line, in dB (`cpps_db`), using the Rust cepstral estimator. Higher values indicate stronger periodicity; pauses lower it.
 
 **HNR (harmonics-to-noise ratio)**:
 Ratio of periodic harmonic energy to aperiodic noise energy in voiced speech, in dB (`hnr_db`).
@@ -81,7 +81,7 @@ The accepted deviation from an exercise target, stored in cents (`tolerance_unit
 _Avoid_: near margin
 
 **Exercise window**:
-The accepted scoring range around an exercise target: `target ± tolerance` (for example, ~170–190 Hz).
+The accepted scoring range around an exercise target: `target ± tolerance` (for example, ~170–190 Hz). Practice shows it as `"the target"`.
 _Avoid_: band
 
 **Near margin**:

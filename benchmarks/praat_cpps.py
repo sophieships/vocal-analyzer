@@ -68,8 +68,8 @@ def extract_cpps(
 ) -> float | None:
     """Return smoothed cepstral peak prominence (CPPS) in dB.
 
-    CPPS measures vocal periodicity — higher values indicate clearer,
-    more periodic voicing.  Normative range for healthy voice is roughly
+    CPPS measures vocal periodicity: higher values indicate more
+    periodic voicing.  Normative range for healthy voice is roughly
     13-18 dB (Hillenbrand & Houde 1996); breathy or dysphonic voices
     score lower.
 

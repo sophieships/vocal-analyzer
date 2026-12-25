@@ -9,12 +9,15 @@
  */
 import { el, setText } from '../shared/dom-helpers';
 import { icon } from './icons';
+import type { RangeName } from './status-pill';
 
 export interface TransportFrame {
   /** Seconds since the first voiced frame; null before it, while the title and caption show. */
   elapsedS: number | null;
   /** Seconds inside the band, shown only in Guide; null hides it. */
   inBandS: number | null;
+  /** What that band is called: the learner's own or an exercise's target. */
+  range: RangeName;
   /** The input level, 0 to 1. */
   level: number;
 }
@@ -145,7 +148,10 @@ export function transport(props: {
       }
       setText(time, props.clock(frame.elapsedS));
       band.hidden = frame.inBandS === null;
-      setText(band, frame.inBandS === null ? '' : props.clock(frame.inBandS) + ' inside your band');
+      setText(
+        band,
+        frame.inBandS === null ? '' : props.clock(frame.inBandS) + ' inside ' + frame.range
+      );
     },
   };
 }

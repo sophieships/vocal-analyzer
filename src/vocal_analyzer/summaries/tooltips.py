@@ -51,12 +51,13 @@ TOOLTIPS: Final[dict[str, str]] = {
         "It is the speed of sound divided by twice the dispersion. Shorter is brighter."
     ),
     "hnr_db": (
-        "Harmonics-to-noise ratio: how much of the voiced sound is regular vibration. Higher "
-        "is clearer; breathiness, roughness and background noise lower it."
+        "Harmonics-to-noise ratio: how much of the voiced sound is regular vibration. "
+        "Breathiness, roughness and background noise lower it, and a higher pitch usually "
+        "raises it."
     ),
     "cpps_db": (
         "Smoothed cepstral peak prominence: how strongly the voice's repeating pattern stands "
-        "out. Higher is clearer; breathy voices read lower."
+        "out. It averages the whole recording, so pauses lower it, and so does breathiness."
     ),
     "alpha_ratio": (
         "The average level from 1 to 5 kHz minus the average level from 50 Hz to 1 kHz, in "
@@ -104,8 +105,8 @@ TOOLTIPS: Final[dict[str, str]] = {
     ),
     "voice_quality_perception": (
         "How a clinician might rate the overall quality of your voice from 0 to 100, "
-        "estimated by a model; 0 is a voice with nothing unusual to hear. It is not about "
-        "gender, and it is not a diagnosis."
+        "estimated by a model; 0 is a voice with nothing unusual to hear. Longer pauses raise "
+        "it. It is not about gender, and it is not a diagnosis."
     ),
     "f1_median": ("The middle value of the first formant over the voiced parts of the recording."),
     "f2_median": ("The middle value of the second formant over the voiced parts of the recording."),

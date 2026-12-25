@@ -16,6 +16,7 @@ import { recapDeltas } from './recap-comparison';
 import { recapLane } from './recap-lane';
 import { recapScales } from './recap-scales';
 import { bandText } from './band-line';
+import { pitchRangeName } from './goal-bands';
 import type { Exercise, PracticeState, PracticeUI, Recap } from './types';
 
 const percent = (value: number) => Math.round(value) + '%';
@@ -73,13 +74,14 @@ export function recapNumbers(
   const summary = recap.summary;
   const resonanceBand =
     takeExercise?.metric === 'formant_dispersion_hz' ? bands.resonanceTarget : null;
+  const pitchRange = pitchRangeName(takeExercise);
   const voiced = clock(state.voicedS) ?? '0:00';
   const { takeTrace, audioS } = state;
   return function render() {
     const cells = state.contrast?.cells(state.resonanceUnit) ?? [
       summary.percentInTarget != null
         ? statCell({
-            label: 'Time in your band',
+            label: 'Time in ' + (takeExercise ? 'the target' : 'your band'),
             value: percent(summary.percentInTarget),
             caption: 'of ' + voiced + ' voiced time',
           })
@@ -120,6 +122,7 @@ export function recapNumbers(
       ...recapScales({
         ...summary,
         pitchBand: bands.target,
+        pitchRange,
         margins: state.targets.near_margins,
         resonanceBand,
         resonanceUnit: state.resonanceUnit,
@@ -147,7 +150,8 @@ export function recapNumbers(
         el('p', { class: 'va-caption', text: [range, brightness].filter(Boolean).join(' ') })
       );
     }
-    const lane = recapLane(takeTrace, bands.target, audioS, ui.numbersBlock.clientWidth || 640);
+    const width = ui.numbersBlock.clientWidth || 640;
+    const lane = recapLane(takeTrace, bands.target, pitchRange, audioS, width);
     ui.recapLane.replaceChildren(...(lane ? [lane] : []));
   };
 }

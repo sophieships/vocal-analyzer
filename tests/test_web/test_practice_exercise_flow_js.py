@@ -28,9 +28,9 @@ def test_a_resonance_exercise_scores_against_its_dispersion_range(flow) -> None:
     assert case["nextHeadline"] == "Resonance target take, 0:10"
     assert case["stats"] == [
         "Pitch 200 Hz inside your band",
-        "Median live resonance 1110 Hz inside your band",
+        "Median live resonance 1110 Hz inside the target",
         "This exercise's target, about 1010\u20131190 Hz",
-        "Time in your band 75% of 0:04 voiced time",
+        "Time in the target 75% of 0:04 voiced time",
         "On the contour 80% within 90 Hz of the path",
     ]
 
@@ -84,9 +84,9 @@ def test_a_phrase_take_recaps_the_band_and_saves_no_adherence(flow) -> None:
     case = flow["phrase_scored_on_the_band"]
     assert case["headline"] == "Phrase, read a line take, 0:10"
     assert case["stats"] == [
-        "Pitch 164 Hz inside your band",
+        "Pitch 164 Hz inside the target",
         "This exercise's target, about 162\u2013218 Hz",
-        "Time in your band 100% of 0:03 voiced time",
+        "Time in the target 100% of 0:03 voiced time",
         "Resonance \u2013 \u2013 \u2013 Hz Measured when you save and analyze.",
     ]
     assert case["savedExercise"] == "phrase-read"
@@ -103,7 +103,7 @@ def test_a_phrase_take_draws_the_band_under_the_live_trace(flow) -> None:
     loop; the voicing-onset gate drops the frame at 0 s."""
     strip = flow["phrase_scored_on_the_band"]["strip"]
     assert strip["shown"] is True
-    assert strip["label"] == "Phrase, read a line target band"
+    assert strip["label"] == "Phrase, read a line target"
     assert strip["target"] == "M 0 19.8 L 560 19.8 L 560 37.8 L 0 37.8 Z"
     assert strip["targetFill"] != "none"
     # No edge stroke: it would draw the band wider than the scored band.
