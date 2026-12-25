@@ -203,7 +203,7 @@ export function trendSection(input: TrendInput) {
       text:
         days === null
           ? 'No recordings with a ' + noun + ' reading yet.'
-          : 'No ' + noun + ' reading in the last ' + days + ' days.',
+          : 'No ' + noun + ' reading to show for the last ' + days + ' days.',
     });
   } else {
     const times = drawn.map((p) => Date.parse(p.t));
@@ -245,20 +245,17 @@ export function trendSection(input: TrendInput) {
   }
   if (everyRecording.length === 1 && !similarity && !uncertain)
     notes.push('Your trend starts with your next recording.');
-  const last = transitions.at(-1);
-  if (last) {
+  const changes = (['setup', 'conditions'] as const).flatMap((subject) => {
+    const same = transitions.filter((p) => p.subject === subject);
+    const last = same.at(-1);
+    if (!last) return [];
+    const when = (same.length > 1 ? 'most recently ' : '') + 'on ' + F.dateLabel(last.t);
+    return ['Recording ' + subject + ' changed ' + when + '. ' + last.reason];
+  });
+  if (changes.length)
     notes.push(
-      'Recording ' +
-        last.subject +
-        ' changed ' +
-        (transitions.length > 1 ? 'most recently ' : '') +
-        'on ' +
-        F.dateLabel(last.t) +
-        '. ' +
-        last.reason +
-        ' The line breaks at each change because it can affect the readings.'
+      changes.join(' ') + ' The line breaks at each change because it can affect the readings.'
     );
-  }
   if (unknown)
     notes.push(
       'Recording setup unknown. The line breaks where we can’t verify that the microphone stayed the same.'

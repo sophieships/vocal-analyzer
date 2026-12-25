@@ -140,8 +140,25 @@ test('an empty range names the missing reading, not missing recordings', (t) => 
   assert.equal(draw('f0', '30').chart.querySelectorAll('.va-trend-chart__dot').length, 1);
   assert.equal(
     draw('formant_dispersion', '30').chart.querySelector('.va-trend__empty')?.textContent,
-    'No resonance reading in the last 30 days.'
+    'No resonance reading to show for the last 30 days.'
   );
+});
+
+test('a later change in conditions does not hide or recount an earlier microphone change', (t) => {
+  const sessions: TrendInput['sessions'] = [30, 20, 10].map((day) => ({
+    id: String(day),
+    timestamp: new Date(2026, 0, day, 12).toISOString(),
+    headlines: { f0: 150 + day },
+    audio_info: {
+      sample_rate: 16000,
+      setup_fingerprint: (day === 10 ? 'a' : 'b').repeat(32),
+      noise_floor_dbfs: day === 30 ? -40 : -70,
+    },
+  }));
+  const text = renderTrend(t, sessions)('f0').chart.textContent;
+  assert.match(text, /Recording setup changed on Jan 20\. /);
+  assert.match(text, /Recording conditions changed on Jan 30\. /);
+  assert.doesNotMatch(text, /most recently/);
 });
 
 test('untagged uploads leave chart gaps but keep Blind takes since the microphone changed', (t) => {

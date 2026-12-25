@@ -24,7 +24,7 @@ To compare many takes with the same recording, open its ••• menu in **Reco
 
 ## Recording setup or conditions changed
 
-When the microphone, browser or sample rate differs, the app breaks the trend line and reports **Recording setup changed** (**Recording setup unknown** when it cannot tell which microphone was used). **Recording conditions changed** (**differ** in **Compare**) means only sound levels or high frequencies differ, which louder speech can also cause. Either can shift the numbers. Pitch is affected least; do not read a resonance or voice-quality difference as a change in your voice.
+The trend line breaks when recordings may not compare. **Recording setup changed** means the microphone, browser or sample rate differs (**unknown** when the app cannot tell). **Recording conditions changed** means only sound levels or high frequencies differ, as louder speech can cause. Pitch shifts least; do not read a resonance or voice-quality difference as a change in your voice.
 
 ## Method changed
 
