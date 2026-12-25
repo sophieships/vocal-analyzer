@@ -269,15 +269,20 @@ function summaryPayload(s: Recap) {
 // average" delta. Best-effort — a failure never blocks the surface — but
 // tracked: the recap must render "couldn't load", not the factually wrong
 // "your first take", to a user with history behind a failed fetch.
+// Only the newest request counts: an earlier one can answer later, with older records.
+let recordsRequest = 0;
 export function loadPracticeRecords(state: PracticeState) {
+  const request = ++recordsRequest;
   return application
     .listPracticeRecords()
     .then(function (data) {
+      if (request !== recordsRequest) return;
       state.practiceRecords = (data && data.items) || [];
       state.practiceRecordsFailed = false;
       registry.call('onRecordsLoaded', state.practiceRecords, state);
     })
     .catch(function (err) {
+      if (request !== recordsRequest) return;
       state.practiceRecordsFailed = true;
       console.warn('Practice records load failed; the recap says so instead of a delta.', err);
     });

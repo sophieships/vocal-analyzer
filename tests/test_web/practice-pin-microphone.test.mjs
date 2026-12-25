@@ -354,6 +354,41 @@ test('the mark says so when the recording of the pinned take was deleted', async
   assert.equal(pinLocked(), true);
 });
 
+for (const late of ['answer', 'failure']) {
+  test(`the ${late} of an earlier visit's request for the takes leaves the pin and the records alone`, async (t) => {
+    const { c, doc, control } = await snapshot(t, [], {
+      inputs: ['desk'],
+      sessions: { 'job-desk': 'desk' },
+    });
+    const visits = [];
+    c.M.application.listPracticeRecords = () =>
+      new Promise((resolve, reject) => visits.push({ resolve, reject }));
+    await closeTakeSettings(c.window, c.click);
+    for (let visit = 0; visit < 2; visit += 1) {
+      await setHash(c.window, 'recordings');
+      await setHash(c.window, 'practice');
+    }
+    const [earlier, current] = visits;
+    current.resolve({ items: [deskTake] });
+    await drain();
+    await openTakeSettings(c.window, c.click);
+    await c.click(control('Pin matching take'));
+    const mark = doc.querySelector('.lg-ref-label').textContent;
+    assert.match(mark, /^1100 Hz from a saved take/);
+
+    if (late === 'answer') earlier.resolve({ items: [] });
+    else earlier.reject(new Error('storage is busy'));
+    await drain();
+    assert.equal(doc.querySelector('.lg-ref-label').textContent, mark);
+    assert.equal(c.hooks.state.practiceRecordsFailed, false);
+    await closeTakeSettings(c.window, c.click);
+    await c.click(c.hooks.ui.transportBtn);
+    await c.clients.at(-1).options.onSetup(tagOf('desk'));
+    const { context } = await storedTake(c.window, c.hooks.state.take.record_id);
+    assert.equal(context.snapshot_source_record_id, DESK);
+  });
+}
+
 // A re-analysis replaces a take's session in the list, but the loaded records still name the old one.
 test('Pin keeps a tag it has read when a later list lacks that analysis or its details', async (t) => {
   const sessions = { 'job-desk': 'desk' };
