@@ -8,6 +8,12 @@
 - **Voice quality, estimated** gives the typical error of its severity rating, about 14 points.
   It gave the average over four ratings, about 11. Its help text also says that longer pauses
   raise it, and the text for CPPS and HNR says what else moves them: pauses and pitch.
+- **Pin matching take** in Practice now needs a take made with the same microphone, browser and
+  site data, as well as the same vowel and step. Without one, **Pin another take** offers the
+  newest take of that vowel and step, with a label that says what differs or is not known.
+- Practice says before a take that the app cannot hear strain and to stop if your voice hurts.
+- If the check for unsaved recordings fails when the app opens, a notice says so and offers
+  **Try again**.
 
 ## v0.4.0
 
