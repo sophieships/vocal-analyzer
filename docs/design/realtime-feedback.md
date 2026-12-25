@@ -132,7 +132,7 @@ in `tests/test_realtime/test_resonance.py`): the shipped peak filter's 80 Hz ban
 the fitted F3 pole at the higher pitch and a broader pole takes its slot
 ([resonance-estimators.md](../science/resonance-estimators.md), Live peak filter). The vowel and the
 sounds around it move the reading too, and so can another microphone. So the panel asks for the same vowel at a similar pitch, and Pin
-picks a saved take only when it matches the current task and microphone:
+picks a saved take only when it matches the current task and has the setup tag of the current microphone:
 
 - Eligible takes have a finite `median_dispersion_hz` from the current live estimator
   (`dispersion_estimator` equal to the catalog's `live_resonance_estimator`). The check reads
@@ -144,6 +144,9 @@ picks a saved take only when it matches the current task and microphone:
   that the browser does not name. Firefox and Safari name none until the page has opened one, so there
   Pin waits for the first Start after each page load. By Chromium's source, Chrome on Android does not say which
   input its default is, so a take from the default input has no tag there.
+- On Windows, the inputs of one sound chip can share a group. A take saved from the default input by
+  v0.4.0 or earlier then has the tag of the first input of that group, so Pin can match it with the wrong
+  microphone. A new take has the tag of its own microphone, or none if two of them share a name.
 - **Pin another take (exploration)** uses the newest eligible take of another task. Without a match it
   uses the newest take of the current task, whose microphone differs or is unknown, if there is one.
 - After the task and any recording date, the panel appends “, not your current task” and
