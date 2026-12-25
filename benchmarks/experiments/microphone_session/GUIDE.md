@@ -34,7 +34,9 @@ Open the address it prints. Nothing leaves the computer.
   was half done, you read both of its cards again.
 - **The page says the program is not running:** start the same command again and press **Try
   again**. Sound waits in the page while it stays open.
-- **Change only what the card names.** If your pitch rises with brightness, the result weakens.
+- **Change only what the card names.** If your pitch or loudness rises with brightness, no reading
+  can pass. This is the easiest way to lose the session, so practice bright and dark at one
+  loudness first.
 
 ## Another day: listen
 
@@ -48,6 +50,9 @@ meant to change. A pair that does not sound as intended does not count.
 ```sh
 uv run python -m benchmarks.experiments.microphone_session.scorer ~/microphone-session
 ```
+
+Before the listening step every result is provisional, a FAIL too. A brightness change that you did
+not make looks the same as a reading that missed it.
 
 | Result for a reading | What it means for the app |
 | --- | --- |
