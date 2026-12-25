@@ -103,6 +103,7 @@ test('a retry that finds nothing says so', async (t) => {
     failed = true;
     throw new Error('storage is busy');
   });
+  buttons()[0].focus();
   buttons()[0].click();
   await until(() => /No unsaved recordings were found/.test(text()), 'the empty result is said');
   assert.deepEqual(buttons(), []);

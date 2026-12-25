@@ -1,0 +1,220 @@
+// Pin and takes saved outside the open Practice page: their microphone is known once their analysis ends.
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { deskTake, ee, savedTake, snapshot, tagOf } from './practice-chain-fixture.mjs';
+import { drain } from './practice-registry-fixture.mjs';
+import { holdTimeouts } from '../web_golden/app-shell.mjs';
+import { closeTakeSettings, openTakeSettings } from '../web_golden/practice-take-settings.mjs';
+import { setHash } from '../web_golden/studio_app_harness.mjs';
+
+const take = (name, hz, day) =>
+  savedTake(name, hz, `2026-10-0${day}T10:00:00Z`, { ...ee, session_id: 'job-' + name });
+
+// Practice open with the desk take. `leave` goes to Recordings; `reopen` comes back to Practice with
+// `records` saved meanwhile. `running` are the application's running jobs. `later` lets the time to the
+// next check pass and gives the number of checks that were due.
+async function practice(t, options = {}) {
+  const sessions = { 'job-desk': 'desk' };
+  const at = await snapshot(t, [deskTake], { inputs: ['desk'], sessions, ...options });
+  const { c, control, caption } = at;
+  const running = new Set();
+  const due = holdTimeouts(c.window, 3000);
+  c.M.application.listActiveJobs = async () => ({
+    items: [...running].map((id) => ({ id, name: id })),
+  });
+  return {
+    ...at,
+    sessions,
+    running,
+    async leave() {
+      await closeTakeSettings(c.window, c.click);
+      await setHash(c.window, 'recordings');
+    },
+    async reopen(...records) {
+      c.M.application.listPracticeRecords = async () => ({ items: [...records, deskTake] });
+      await setHash(c.window, 'practice');
+      await openTakeSettings(c.window, c.click);
+    },
+    async later() {
+      const checks = [...due.values()];
+      due.clear();
+      for (const check of checks) check();
+      await drain();
+      return checks.length;
+    },
+    async pinned() {
+      await c.click(control('Pin matching take'));
+      return /^Your mark is (\d+) Hz from a saved take on “ee” step 1/.exec(caption())?.[1];
+    },
+  };
+}
+
+test('Pin prefers a newer take of this microphone that was saved while Practice was left', async (t) => {
+  const { leave, reopen, sessions, pinned } = await practice(t);
+  await leave();
+  Object.assign(sessions, { 'job-newer': 'desk', 'job-newest': 'phone' });
+  await reopen(take('newest', 1000, 3), take('newer', 1200, 2));
+  assert.equal(await pinned(), '1200');
+});
+
+test('Pin prefers a recovered take once its analysis ends', async (t) => {
+  const closed = (await practice(t)).c;
+  await closeTakeSettings(closed.window, closed.click);
+  await closed.click(closed.hooks.ui.transportBtn);
+  const client = closed.clients.at(-1);
+  await client.options.onSetup(tagOf('desk'));
+  client.cb.onStarted({});
+  await drain();
+  for (let i = 0; i < 6; i += 1) {
+    closed.clock.now += 100;
+    client.cb.onPacket({
+      frame: { timestamp_s: i / 10, duration_s: 0.1, voiced: true, f0_hz: 180, rms_dbfs: -20 },
+      resonance: { formant_dispersion_hz: 1180 },
+    });
+  }
+  await closed.stop('job-recovered');
+
+  // The page closed before Save, and the browser opens it again.
+  const page = await practice(t, { storage: closed.window.indexedDB });
+  const { c, doc, running, sessions, later, pinned } = page;
+  let recovered;
+  Object.assign(c.M.application, {
+    submitHeldJob: async (id) => {
+      running.add(id);
+      return { job_id: id };
+    },
+    createPracticeRecord: async (body) => {
+      recovered = {
+        ...body,
+        id: body.record_id,
+        session_id: 'job-recovered',
+        timestamp: '2026-10-02T10:00:00Z',
+        dispersion_estimator: deskTake.dispersion_estimator,
+      };
+      return recovered;
+    },
+  });
+  await closeTakeSettings(c.window, c.click);
+  const offer = doc.querySelector('[aria-label="Unsaved recordings"]');
+  await c.click(
+    [...offer.querySelectorAll('button')].find((node) => node.textContent === 'Save and analyze')
+  );
+  assert.match(offer.textContent, /The take was saved/);
+
+  await setHash(c.window, 'recordings');
+  await page.reopen(recovered);
+  await later();
+  assert.equal(await pinned(), '1100');
+  running.delete('job-recovered');
+  sessions['job-recovered'] = 'desk';
+  await later();
+  assert.equal(await pinned(), '1180');
+});
+
+test('Pin uses a take whose analysis ends while Practice reads the saved takes', async (t) => {
+  const { c, leave, reopen, sessions, pinned } = await practice(t);
+  await leave();
+  c.M.application.listActiveJobs = async () => {
+    sessions['job-newer'] = 'desk';
+    return { items: [] };
+  };
+  await reopen(take('newest', 1000, 3), take('newer', 1200, 2));
+  assert.equal(await pinned(), '1200');
+});
+
+test('waiting for an analysis opens no event stream and changes nothing in Recordings', async (t) => {
+  const { c, leave, reopen, running, sessions, later, pinned } = await practice(t);
+  const { uploadQueue } = c.M;
+  const streams = [];
+  c.M.application.watchJob = (id) => {
+    streams.push(id);
+    return { close() {} };
+  };
+  await leave();
+  uploadQueue.adopt('job-followed', 'Resonance target');
+  const events = [];
+  uploadQueue.subscribe((event) => events.push(event));
+  for (const id of ['job-upload', 'job-newer', 'job-followed']) running.add(id);
+  await reopen(take('followed', 1000, 3), take('newer', 1200, 2));
+  await leave();
+  await reopen(take('followed', 1000, 3), take('newer', 1200, 2));
+  assert.equal(await later(), 1);
+  running.delete('job-newer');
+  sessions['job-newer'] = 'desk';
+  await later();
+  assert.equal(await pinned(), '1200');
+  // The page's own job says itself when it ends, and no take has the upload's recording.
+  assert.equal(await later(), 0);
+  assert.deepEqual(streams, ['job-followed']);
+  assert.deepEqual([...uploadQueue.jobs.keys()], ['job-followed']);
+  assert.deepEqual(events, []);
+});
+
+test('Pin checks for the end of an analysis only while Practice is shown', async (t) => {
+  const { c, leave, reopen, running, sessions, later, pinned } = await practice(t);
+  await leave();
+  running.add('job-newer');
+  await reopen(take('newer', 1200, 2));
+  await leave();
+  let asked = 0;
+  const { listActiveJobs } = c.M.application;
+  c.M.application.listActiveJobs = () => {
+    asked += 1;
+    return listActiveJobs();
+  };
+  await later();
+  assert.equal(await later(), 0);
+  assert.equal(asked, 0);
+
+  await reopen(take('newer', 1200, 2));
+  running.delete('job-newer');
+  sessions['job-newer'] = 'desk';
+  await later();
+  assert.equal(await pinned(), '1200');
+});
+
+test('Pin waits again for an analysis that failed here and that another tab runs again', async (t) => {
+  const { c, leave, reopen, running, sessions, later, pinned } = await practice(t);
+  let fail;
+  c.M.application.watchJob = (_id, onEvent) => {
+    fail = () => onEvent({ type: 'error', error: { code: 'ANALYSIS_FAILED', message: '' } });
+    return { close() {} };
+  };
+  await leave();
+  c.M.uploadQueue.adopt('job-newer', 'Resonance target');
+  fail();
+  await reopen(take('newer', 1200, 2));
+  assert.equal(await later(), 0);
+
+  await leave();
+  running.add('job-newer');
+  await reopen(take('newer', 1200, 2));
+  running.delete('job-newer');
+  sessions['job-newer'] = 'desk';
+  await later();
+  assert.equal(await pinned(), '1200');
+});
+
+test('Pin uses each of two takes when its own analysis ends', async (t) => {
+  const { leave, reopen, running, sessions, later, pinned } = await practice(t);
+  await leave();
+  for (const id of ['job-slow', 'job-newer']) running.add(id);
+  await reopen(take('slow', 1300, 3), take('newer', 1200, 2));
+  running.delete('job-newer');
+  sessions['job-newer'] = 'desk';
+  await later();
+  assert.equal(await pinned(), '1200');
+  running.delete('job-slow');
+  sessions['job-slow'] = 'desk';
+  await later();
+  assert.equal(await pinned(), '1300');
+});
+
+test('Pin reads the saved takes when the running analyses do not load', async (t) => {
+  const { c, leave, reopen, sessions, pinned } = await practice(t);
+  await leave();
+  c.M.application.listActiveJobs = () => Promise.reject(new Error('storage is busy'));
+  sessions['job-newer'] = 'desk';
+  await reopen(take('newer', 1200, 2));
+  assert.equal(await pinned(), '1200');
+});

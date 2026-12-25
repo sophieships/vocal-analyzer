@@ -128,107 +128,6 @@ test('a tag that comes after another microphone opened does not count', async (t
   assert.equal(pinLocked(), true);
 });
 
-test('Pin prefers a newer take of this microphone that was saved while Practice was left', async (t) => {
-  const saved = (id, hz, day) =>
-    savedTake(id, hz, `2026-10-0${day}T10:00:00Z`, { ...ee, session_id: 'job-' + id });
-  const { c, control, caption } = await snapshot(t, [deskTake], {
-    inputs: ['desk'],
-    sessions: { 'job-desk': 'desk', 'job-newer': 'desk', 'job-newest': 'phone' },
-  });
-  await closeTakeSettings(c.window, c.click);
-  await setHash(c.window, 'recordings');
-  c.M.application.listPracticeRecords = async () => ({
-    items: [saved('newest', 1000, 3), saved('newer', 1200, 2), deskTake],
-  });
-  await setHash(c.window, 'practice');
-  await openTakeSettings(c.window, c.click);
-  await c.click(control('Pin matching take'));
-  assert.match(caption(), /^Your mark is 1200 Hz from a saved take on “ee” step 1/);
-});
-
-test('Pin prefers a recovered take once its analysis finishes', async (t) => {
-  const sessions = { 'job-desk': 'desk' };
-  const closed = (await snapshot(t, [deskTake], { inputs: ['desk'], sessions })).c;
-  await closeTakeSettings(closed.window, closed.click);
-  await closed.click(closed.hooks.ui.transportBtn);
-  await closed.clients.at(-1).options.onSetup(tagOf('desk'));
-  closed.clients.at(-1).cb.onStarted({});
-  await closed.stop('job-recovered');
-
-  // The page closed before Save, and the browser opens it again.
-  const { c, doc, control, caption } = await snapshot(t, [deskTake], {
-    inputs: ['desk'],
-    sessions,
-    storage: closed.window.indexedDB,
-  });
-  let finish = () => {};
-  Object.assign(c.M.application, {
-    listActiveJobs: async () => ({
-      items: c.submits.map((id) => ({ id, name: 'Resonance target' })),
-    }),
-    watchJob: (id, onEvent) => {
-      finish = () => onEvent({ type: 'done' });
-      return { close() {} };
-    },
-    createPracticeRecord: async (body) => ({
-      ...body,
-      id: body.record_id,
-      session_id: 'job-recovered',
-    }),
-  });
-  await closeTakeSettings(c.window, c.click);
-  const offer = doc.querySelector('[aria-label="Unsaved recordings"]');
-  await c.click(
-    [...offer.querySelectorAll('button')].find((b) => b.textContent === 'Save and analyze')
-  );
-  assert.match(offer.textContent, /The take was saved/);
-
-  await setHash(c.window, 'recordings');
-  c.M.application.listPracticeRecords = async () => ({
-    items: [
-      savedTake('recovered', 1200, '2026-10-02T10:00:00Z', { ...ee, session_id: 'job-recovered' }),
-      deskTake,
-    ],
-  });
-  await setHash(c.window, 'practice');
-  await openTakeSettings(c.window, c.click);
-  await c.click(control('Pin matching take'));
-  assert.match(caption(), /^Your mark is 1100 Hz/);
-
-  // The analysis ends, and the saved takes now name its microphone.
-  sessions['job-recovered'] = 'desk';
-  c.submits.length = 0;
-  finish();
-  await drain();
-  await c.click(control('Pin matching take'));
-  assert.match(caption(), /^Your mark is 1200 Hz from a saved take on “ee” step 1/);
-});
-
-test('Pin can use a take whose analysis ends while Practice reads the saved takes', async (t) => {
-  const sessions = {};
-  const { c, pinLocked } = await snapshot(t, [], { inputs: ['desk'], sessions });
-  await closeTakeSettings(c.window, c.click);
-  await setHash(c.window, 'recordings');
-  c.M.application.listPracticeRecords = async () => ({ items: [deskTake] });
-  c.M.application.listActiveJobs = async () => {
-    sessions['job-desk'] = 'desk';
-    return { items: [] };
-  };
-  await setHash(c.window, 'practice');
-  await openTakeSettings(c.window, c.click);
-  assert.equal(pinLocked(), false);
-});
-
-test('a re-analysis that runs while Practice opens stays a re-analysis', async (t) => {
-  const { c } = await snapshot(t, [], { inputs: ['desk'] });
-  await setHash(c.window, 'recordings');
-  c.M.uploadQueue.adopt('job-desk', 'Warm-up', { row: false });
-  c.M.application.listPracticeRecords = async () => ({ items: [deskTake] });
-  c.M.application.listActiveJobs = async () => ({ items: [{ id: 'job-desk', name: 'Warm-up' }] });
-  await setHash(c.window, 'practice');
-  assert.equal(c.M.uploadQueue.isAdopted('job-desk'), false);
-});
-
 for (const [opened, tag, expected] of [
   ['the microphone of the pinned take', tagOf('desk'), DESK],
   ['another microphone', tagOf('phone'), null],
@@ -258,6 +157,21 @@ for (const [opened, tag, expected] of [
     assert.equal(c.creates[0].context.snapshot_source_record_id, expected);
   });
 }
+
+test('a take stores no reference to an explored take of its task, whichever microphone opens', async (t) => {
+  const { c, control } = await snapshot(t, [deskTake], {
+    inputs: ['phone', 'desk'],
+    sessions: { 'job-desk': 'desk' },
+  });
+  await c.click(control('Pin another take (exploration)'));
+  await closeTakeSettings(c.window, c.click);
+  await c.click(c.hooks.ui.transportBtn);
+  const client = c.clients.at(-1);
+  assert.equal(client.storedAtStart.context.snapshot_source_record_id, null);
+  await client.options.onSetup(tagOf('desk'));
+  const { context } = await storedTake(c.window, c.hooks.state.take.record_id);
+  assert.equal(context.snapshot_source_record_id, null);
+});
 
 test('a microphone that no longer opens locks Pin', async (t) => {
   const { c, mic, pinLocked } = await snapshot(t, [deskTake], {

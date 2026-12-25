@@ -156,6 +156,8 @@ picks a saved take only when it matches the current task and has the setup tag o
   The tag also depends on the browser, its site data and the app's address, so a different tag does not
   name the microphone alone. The task is compared once, when the take is pinned; the tag is compared
   again when the input changes, the take's analysis finishes or the saved takes load again.
+  A take saved from the recovery notice, in another tab or on another device can still be in analysis
+  then. While Practice is shown, it asks every 3 seconds whether such an analysis has ended.
 - The take context gets the **Pin matching take** pin as `snapshot_source_record_id`, if it is of the task
   the take starts on. After Start, Practice first checks whether it may use the microphone, and asks for
   it if it has to. The pin that is set when that check ends is the take's; a change after that, also
