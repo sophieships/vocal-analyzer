@@ -190,12 +190,12 @@ export async function restoreArchive(
   blob: Blob,
   options: { dryRun?: boolean; duplicates?: 'error' | 'skip' } = {}
 ): Promise<RestoreSummary> {
-  const { manifest, artifacts } = await readArchive(blob);
+  const { manifest, artifacts, unreadable } = await readArchive(blob);
   const duplicates = options.duplicates ?? 'error';
   const audio = await verifyAudio(store, manifest, duplicates);
   if (options.dryRun) {
     return transaction(store.database, [...RESTORE_STORES], 'readonly', async (tx) =>
-      summary(await plan(tx, manifest, duplicates, audio), null, manifest)
+      summary(await plan(tx, manifest, duplicates, audio, unreadable), null, manifest)
     );
   }
   const restoreId = crypto.randomUUID();
@@ -208,7 +208,7 @@ export async function restoreArchive(
       [...RESTORE_STORES],
       'readwrite',
       async (tx) => {
-        const planned = await plan(tx, manifest, duplicates, audio);
+        const planned = await plan(tx, manifest, duplicates, audio, unreadable);
         await apply(tx, store, planned, staged, restoreId);
         return summary(planned, restoreId, manifest);
       }

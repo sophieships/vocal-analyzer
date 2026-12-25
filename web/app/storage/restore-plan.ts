@@ -108,7 +108,8 @@ export async function plan(
   tx: StoreTransaction,
   manifest: Manifest,
   duplicates: 'error' | 'skip',
-  { verified, digests }: Awaited<ReturnType<typeof verifyAudio>>
+  { verified, digests }: Awaited<ReturnType<typeof verifyAudio>>,
+  unreadable: number
 ) {
   const sessions = tx.objectStore('sessions'),
     settings = tx.objectStore('settings');
@@ -120,7 +121,7 @@ export async function plan(
   const skipped: Counts = {
     sessions: 0,
     unfinished_analyses: 0,
-    practice_records: 0,
+    practice_records: unreadable,
     speaker_references: 0,
   };
   /** Whether this device can take a recording with this identity; throws unless duplicates are skipped. */

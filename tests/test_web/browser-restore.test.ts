@@ -291,3 +291,35 @@ test('a corrupt archive changes nothing, and the last restore can still be undon
   source.store.close();
   target.store.close();
 });
+
+test('a restore skips a practice record it cannot read and restores the rest', async (t) => {
+  const source = await setup();
+  await saved(source.store);
+  await source.store.createPracticeRecord(practice('good'));
+  const bad = { ...practiceRecord('bad'), duration_seconds: 'long' };
+  await source.store.putSetting('practice-record:bad', bad);
+  const one = await source.store.exportArchive();
+  await source.store.putSetting('practice-record:empty', null);
+  const two = await source.store.exportArchive();
+  t.mock.method(console, 'warn', () => {});
+
+  for (const [backup, unreadable] of [
+    [one, 1],
+    [two, 2],
+  ] as const) {
+    const target = await setup();
+    for (const dryRun of [true, false]) {
+      const restored = await restoreArchive(target.store, backup, { dryRun });
+      assert.deepEqual(restored.added, { ...none, sessions: 1, practice_records: 1 });
+      assert.deepEqual(restored.skipped, { ...none, practice_records: unreadable });
+    }
+    assert.equal((await target.store.listSessionSummaries()).length, 1);
+    assert.deepEqual(
+      (await target.store.listPracticeRecords()).map((row) => row.id),
+      ['good']
+    );
+    assert.equal(await target.store.getSetting('practice-record:bad'), undefined);
+    target.store.close();
+  }
+  source.store.close();
+});

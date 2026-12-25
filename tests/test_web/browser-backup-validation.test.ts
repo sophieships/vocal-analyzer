@@ -12,6 +12,7 @@ import {
   session,
   setup,
 } from './browser-store-fixture';
+import { practiceRecord } from './practice-record-fixture';
 import { makeEditedTranscript } from './transcript-fixture';
 import { recordingFile } from '../../web/app/application/wav';
 import { ARCHIVE_LIMITS } from '../../web/app/storage/archive-format';
@@ -182,7 +183,7 @@ test('unsupported manifest versions and invalid practice metadata fail before st
       manifest.preferences.display = { resonance_unit: 'invalid' };
     },
     (manifest) => {
-      manifest.settings.push({ key: 'practice-record:invalid', value: { id: 'other' } });
+      manifest.settings.push({ key: 'practice-record:invalid', value: practiceRecord('other') });
     },
     (manifest) => {
       manifest.sessions[0].audioId = 'missing';

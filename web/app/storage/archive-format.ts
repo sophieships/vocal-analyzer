@@ -91,9 +91,10 @@ function isManifest(value: unknown): value is Manifest {
   );
 }
 
+/** `unreadable` counts the practice records left out of `manifest` because they fail their schema. */
 export async function readArchive(
   blob: Blob
-): Promise<{ manifest: Manifest; artifacts: Map<string, Blob> }> {
+): Promise<{ manifest: Manifest; artifacts: Map<string, Blob>; unreadable: number }> {
   if (blob.size > ARCHIVE_LIMITS.bytes || blob.size < 12)
     invalid('Backup size is invalid or exceeds the 2 GiB limit.');
   const header = await blob.slice(0, 12).arrayBuffer();
@@ -262,6 +263,7 @@ export async function readArchive(
   // Import stages only recordings; the reports now sit in their session rows.
   for (const id of results) artifactBlobs.delete(id);
   const settingsKeys = new Set<string>();
+  const unreadable = new Set<Manifest['settings'][number]>();
   for (const item of manifest.settings) {
     if (
       !item ||
@@ -287,10 +289,19 @@ export async function readArchive(
     )
       invalid('Backup speaker vectors must each name a session.');
     if (item.key.startsWith(RECORD_KEY_PREFIX.PracticeRecord)) {
-      const record = normalizePracticeRecord(item.value);
+      let record;
+      try {
+        record = normalizePracticeRecord(item.value);
+      } catch {
+        // One damaged record must not keep every recording in the backup from being restored.
+        console.warn(`The backup's ${item.key} could not be read and is not restored.`);
+        unreadable.add(item);
+        continue;
+      }
       if (item.key !== RECORD_KEY_PREFIX.PracticeRecord + record.id)
         invalid('Practice record identity does not match its storage key.');
     }
   }
-  return { manifest, artifacts: artifactBlobs };
+  manifest.settings = manifest.settings.filter((item) => !unreadable.has(item));
+  return { manifest, artifacts: artifactBlobs, unreadable: unreadable.size };
 }
