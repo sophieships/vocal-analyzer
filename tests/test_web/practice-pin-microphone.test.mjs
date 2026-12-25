@@ -466,10 +466,17 @@ async function unplug({ c, list }) {
   await list([input('builtin')]);
   c.clients.at(-1).cb.onInterrupted({ message: 'It disconnected.', cause: 'failure' });
 }
-for (const [ending, steps] of [
-  ['stopped', [pressStop, held]],
-  ['stopped by the server', [held]],
-  ['interrupted because its microphone was unplugged', [unplug, held]],
+const discard = ({ c }) => c.discard();
+// An interrupted take shows its notice first, and the recap's Discard once it is reviewed.
+async function reviewAndDiscard({ c }) {
+  const notice = [...c.hooks.ui.noticeSlot.querySelectorAll('button')];
+  await c.click(notice.find((button) => button.textContent === 'Review the take'));
+  await c.discard();
+}
+for (const [ending, steps, decide] of [
+  ['stopped', [pressStop, held], discard],
+  ['stopped by the server', [held], discard],
+  ['interrupted because its microphone was unplugged', [unplug, held], reviewAndDiscard],
 ])
   test(`Pin does not go by the microphone of a take that was ${ending}`, async (t) => {
     const at = await snapshot(
@@ -497,7 +504,8 @@ for (const [ending, steps] of [
     }
     assert.equal(c.hooks.take().kind, 'recap');
     await closeTakeSettings(c.window, c.click);
-    await c.discard();
+    await decide(at);
+    assert.notEqual(c.hooks.ui.main.dataset.interrupted, 'take');
     await openTakeSettings(c.window, c.click);
     await c.click(control('Pin matching take'));
     assert.match(

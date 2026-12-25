@@ -439,6 +439,7 @@ test('a microphone that will not open is tried once, and again after another inp
   assert.equal(mic.requests.length, asked + 1);
   await list([desk]);
   await closeTakeSettings(c.window, c.click);
+  await c.pick('pitch-glide');
   await c.pick('resonance-target');
   assert.equal(mic.requests.length, asked + 1);
 
