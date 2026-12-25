@@ -26,6 +26,7 @@ import {
   persistExposure,
   segmentAction,
   setStartLabel,
+  focusOnPage,
   showGauges,
   stop,
   syncTransport,
@@ -400,7 +401,7 @@ takeKeys({
   taking: () => takeBusy(state),
   start: () => {
     // The circle holds focus from Start to Stop, also when Space started the take from the page.
-    if (document.activeElement === document.body) ui.transportBtn.focus({ preventScroll: true });
+    if (focusOnPage()) ui.transportBtn.focus({ preventScroll: true });
     start(surface);
   },
   stop: () => stop(surface),

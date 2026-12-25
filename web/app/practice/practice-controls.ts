@@ -104,6 +104,8 @@ export function takeKeys(host: {
     }
     if (event.key !== ' ') return;
     const control = target?.closest(CONTROLS);
+    // Space still held as focus moves to a button (Esc during a peek) must not press it on release.
+    if (event.repeat && target?.closest('button')) event.preventDefault();
     if (host.taking()) {
       if (control && !control.matches(PEEK_CONTROLS)) return;
       event.preventDefault();

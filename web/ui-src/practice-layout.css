@@ -18,6 +18,10 @@
   #practice-view {
     --practice-inset: 16px;
   }
+  /* The page itself takes focus when the control that held it is gone; a ring marks controls only. */
+  #practice-view:focus {
+    outline: none;
+  }
   @media (min-width: 1280px) {
     #practice-view {
       --practice-inset: 48px;

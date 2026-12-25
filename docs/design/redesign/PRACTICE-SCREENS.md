@@ -39,7 +39,7 @@ The screens of Practice as the 29 Oct 2026 frames draw them, moved out of Practi
 
 ## Recap
 
-Save and analyze and Discard keep keyboard focus while their decision is pending and report themselves as unavailable. When the recap closes, focus on one of its controls moves to the circle without scrolling.
+Save and analyze and Discard keep keyboard focus while their decision is pending and report themselves as unavailable. When the recap closes, focus on one of its controls moves to the page as a whole, without scrolling, so a second Enter does not start a take.
 
 The learner listens, rates the take or skips, then sees the numbers.
 A scored resonance exercise keeps its live resonance Standing against its target.

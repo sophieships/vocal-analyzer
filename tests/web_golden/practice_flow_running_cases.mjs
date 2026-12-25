@@ -70,7 +70,16 @@ export const RUNNING_CASES = {
     escape();
     ctx.client.cb.onStopped('job-1');
     await drain();
-    return { running, recap: text(doc.activeElement) };
+    const recap = text(doc.activeElement);
+    // Space still held from a peek repeats on the button that took focus; it must not arm it.
+    const held = new ctx.window.KeyboardEvent('keydown', {
+      key: ' ',
+      repeat: true,
+      bubbles: true,
+      cancelable: true,
+    });
+    doc.activeElement.dispatchEvent(held);
+    return { running, recap, heldSpacePresses: !held.defaultPrevented };
   },
 
   async space_peeks_in_glance_while_a_take_runs() {

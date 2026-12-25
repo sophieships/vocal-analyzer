@@ -23,12 +23,18 @@ import { syncTransportStatus } from './transport-status';
 import { syncTakeSettings } from './take-settings';
 import type { PracticeUI } from './types';
 
+/** True when focus is on no control: on nothing, or on the page as a whole. */
+export function focusOnPage() {
+  const active = document.activeElement;
+  return active === document.body || active?.id === 'practice-view';
+}
+
 // Esc ends a take from anywhere on the page. Focus on nothing, or on a control that leaves with the
 // gauges, goes to Save and analyze; focus on anything still showing stays there.
 export function showRecap(surface: PracticeSurface) {
   const { state, ui } = surface;
   const active = document.activeElement;
-  const unplaced = active === document.body || ui.gaugePanel.contains(active);
+  const unplaced = focusOnPage() || ui.gaugePanel.contains(active);
   ui.gaugePanel.style.display = 'none';
   ui.recapPanel.style.display = '';
   ui.main.setAttribute('data-recap', '');
@@ -37,7 +43,8 @@ export function showRecap(surface: PracticeSurface) {
   if (unplaced) ui.saveBtn.focus({ preventScroll: true });
 }
 
-// The recap's controls leave with it, so focus on one of them goes to the circle.
+// The recap's controls leave with it, so focus on one of them goes to the page. It does not go to
+// the circle, where a second press of Enter on Save would start a take.
 export function showGauges(surface: PracticeSurface) {
   const { state, ui } = surface;
   const active = document.activeElement;
@@ -47,7 +54,10 @@ export function showGauges(surface: PracticeSurface) {
   ui.gaugePanel.style.display = '';
   syncTransport(surface);
   renderSessionPlan(state, ui); // re-render the rail with the current lock state
-  if (leaving) ui.transportBtn.focus({ preventScroll: true });
+  if (!leaving) return;
+  const page = document.getElementById('practice-view');
+  page?.setAttribute('tabindex', '-1');
+  page?.focus({ preventScroll: true });
 }
 
 // The transport circle reads Stop while a take runs and Start otherwise. It stays focusable

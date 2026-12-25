@@ -30,7 +30,11 @@ def test_the_live_number_changes_at_most_every_200_ms_and_only_for_a_2_hz_move(f
 
 def test_a_take_started_and_stopped_by_key_from_the_page_keeps_focus_on_its_controls(flow) -> None:
     case = flow["space_and_escape_from_the_page_keep_focus_on_the_take"]
-    assert case == {"running": "Stop", "recap": "Save and analyze"}
+    assert case == {
+        "running": "Stop",
+        "recap": "Save and analyze",
+        "heldSpacePresses": False,
+    }
 
 
 def test_space_held_in_glance_peeks_and_never_stops_or_restarts_the_take(flow) -> None:

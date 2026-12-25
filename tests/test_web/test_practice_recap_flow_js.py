@@ -198,7 +198,7 @@ def test_save_submits_the_held_take_and_links_the_record(flow) -> None:
     assert saved["savedNotice"] == QUEUED
     assert case["status"] == "Saved to your practice log."
     assert case["noticeTookFocus"] is False
-    assert case["circleFocused"] is True
+    assert case["focusedAfterSave"] == "practice-view"
     assert saved["recapShown"] is False
     assert saved["gaugesShown"] is True
     assert saved["startDisabled"] is False

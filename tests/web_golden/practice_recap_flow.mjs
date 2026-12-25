@@ -272,7 +272,7 @@ const CASES = {
       sheetOpenedMidSave,
       status,
       noticeTookFocus,
-      circleFocused: focusedAfterSave === ctx.ui.transportBtn,
+      focusedAfterSave: focusedAfterSave.id,
       submitted: ctx.callsOf('submitHeldJob'),
       deletes: ctx.callsOf('deleteSession'),
       record: lastRecord(ctx),
