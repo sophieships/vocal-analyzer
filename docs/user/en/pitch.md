@@ -18,7 +18,7 @@ Pitch depends less on your microphone and room than resonance does. It is one of
 | Androgynous | {{ pitch_androgynous_low }}–{{ pitch_androgynous_high }} {{ pitch_unit }} |
 | Feminine | {{ pitch_feminine_low }}–{{ pitch_feminine_high }} {{ pitch_unit }} |
 
-The androgynous band overlaps the others and comes from clinical guidance ([Davies 2015](/docs/sources#davies-2015)).
+The androgynous band overlaps the others and is a convention: one clinical guideline gives 145–165 Hz ([Davies 2006](/docs/sources#davies-2006)).
 
 ## Expressiveness
 

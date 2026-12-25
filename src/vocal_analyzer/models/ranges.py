@@ -3,7 +3,7 @@
 These ranges are **reference overlays** used to contextualize acoustic cues,
 not clinically validated predictors of listener judgment. Acoustic measures
 are correlates of gender perception, not determinants of it; self-perception
-and listener perception are separate dimensions (Dacakis et al. 2017).
+and listener perception are separate dimensions (Diamant & Amir 2021).
 
 Range boundaries are approximate and derived from multiple studies. They
 describe general central tendencies in published corpora, not hard cutoffs.
@@ -12,7 +12,7 @@ all influence perception.
 
 Key sources:
 - Leung et al. (2018): F0 accounts for ~42% of gender perception variance
-- Gelfer & Bennett (2013), Davies et al. (2015), Holmberg et al. (2010):
+- Gelfer & Bennett (2013), Holmberg et al. (2010):
   F0 boundary calibration
 - Pisanski & Rendall (2011): Listeners prioritize formants over F0 when rating
   size, masculinity/femininity, and attractiveness in cue-conflict trials
@@ -116,11 +116,11 @@ class MetricRanges:
 # --- Fundamental Frequency (F0) ---
 # Male typical: ~90-155 Hz (avg ~120 Hz)
 # Female typical: ~165-255 Hz (avg ~210 Hz)
-# Both are adult speaking-pitch production ranges. The androgynous range
-# is the 145-175 Hz gender-neutral range clinical guidance most often gives
-# (Davies, Papp & Antoni 2015), a convention without a listener test behind
-# it; it overlaps both production ranges. Profile target bands are set
-# separately in ``vocal-core``.
+# Both are adult speaking-pitch production ranges. The androgynous range is
+# this app's convention, with no listener test behind it: clinical sources
+# disagree, from 145-165 Hz (Davies & Goldberg 2006) to 150-185 Hz (Leyns et
+# al. 2021). It overlaps both production ranges. Profile target bands are
+# set separately in ``vocal-core``.
 PITCH_RANGES = MetricRanges(
     metric_name="Fundamental Frequency (F0)",
     unit="Hz",

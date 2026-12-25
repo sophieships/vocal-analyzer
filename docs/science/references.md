@@ -35,6 +35,8 @@ the speech corpora that `benchmarks/` names.
   Cited in `models/ranges.py`.
 - Holmberg EB, Oates J, Dacakis G, Grant C (2010). Phonetograms, aerodynamic measurements, self-evaluations, and auditory perceptual ratings of male-to-female transsexual voice. *Journal of Voice* 24(5), 511–522. [doi:10.1016/j.jvoice.2009.02.002](https://doi.org/10.1016/j.jvoice.2009.02.002)
   Cited in `models/ranges.py`.
+- Leyns C, Papeleu T, Tomassen P, T'Sjoen G, D'haeseleer E (2021). Effects of speech therapy for transgender women: a systematic review. *International Journal of Transgender Health* 22(4), 360–380. [doi:10.1080/26895269.2021.1915224](https://doi.org/10.1080/26895269.2021.1915224)
+  Cited in `models/ranges.py`.
 - Leyns C, Adriaansen A, Daelman J, Bostyn L, Meerschman I, T'Sjoen G, D'haeseleer E (2024). Long-term acoustic effects of gender-affirming voice training in transgender women. *Journal of Voice* 40(5), 1525.e1–1525.e15. Published online May 2024; the issue is dated 2026. [doi:10.1016/j.jvoice.2024.04.007](https://doi.org/10.1016/j.jvoice.2024.04.007)
   Cited in `models/results.py`.
 
