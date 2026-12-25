@@ -160,4 +160,7 @@
       grid-column: 1 / -1;
     }
   }
+  .va-practice[data-take] .va-practice__safety {
+    display: none;
+  }
 }

@@ -178,8 +178,20 @@ export function buildGaugePanel(surface: PracticeSurface) {
   // The stage's panel holds the live gauges while idle or running; the recap takes its place
   // once a take ends, so the whole decision reads in the space the gauges held.
   ui.savedAnalysisSlot = el('div', { class: 'va-practice__saved-analysis' });
+  // Said before a take, where someone about to push their voice can read it; hidden while a take runs.
+  const safety = el('p', {
+    class: 'va-caption va-practice__safety',
+    text: 'The app cannot hear strain. Stop if your voice hurts.',
+  });
   ui.gaugePanel = el('div', {
     class: 'va-practice__panel',
-    children: [ui.contrast.root, ui.gaugeZone, ui.savedAnalysisSlot, ui.blindCard, ui.cueCard],
+    children: [
+      ui.contrast.root,
+      ui.gaugeZone,
+      ui.savedAnalysisSlot,
+      ui.blindCard,
+      ui.cueCard,
+      safety,
+    ],
   });
 }

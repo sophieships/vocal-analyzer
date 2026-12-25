@@ -43,7 +43,7 @@
     outline-offset: 2px;
   }
   .va-practice:not([data-saved-analysis]) .va-practice__saved-analysis,
-  .va-practice[data-saved-analysis] .va-practice__panel > :is(.gauge-zone, .va-blind, .cue-card),
+  .va-practice[data-saved-analysis] .va-practice__panel > :is(.gauge-zone, .va-blind, .cue-card, .va-practice__safety),
   .va-practice[data-saved-analysis] .va-mic-recovery {
     display: none;
   }
