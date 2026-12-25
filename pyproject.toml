@@ -82,6 +82,13 @@ exclude = [
 testpaths = ["tests"]
 pythonpath = ["src", "."]
 strict = true
+# A hung test fails after 300 s, four times the slowest test in the nightly coverage run
+# (75 s). "signal" fails that test alone; "thread" kills its xdist worker, which can hang
+# the whole run. At 280 s faulthandler prints every thread's stack, which also names the
+# frame when native code never returns to Python for the signal to act.
+timeout = 300
+timeout_method = "signal"
+faulthandler_timeout = 280
 markers = [
     "performance: sustained timing or scaling workload excluded from ordinary verification",
     "frontend: runs web/app code in node against committed fixtures, so a science-only diff cannot change it; applied by tests/test_web/conftest.py, deselected for such a diff by CI (scripts/ci_changes.py)",
@@ -157,6 +164,7 @@ dev = [
     "python-multipart>=0.0.9",
     "pytest>=9.0.2",
     "pytest-cov>=6.0",
+    "pytest-timeout>=2.4",
     "pytest-xdist>=3.6",
     "PyYAML>=6.0",
     "ruff>=0.15.8",

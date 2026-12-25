@@ -73,7 +73,8 @@ Run `make verify` before every push, and the tests that cover your change with
 `make test TEST_PATHS=...`. `make ci` reproduces a CI failure locally; run it when you
 change `.github/`, the Makefile's CI targets, the OpenAPI schema or baselines. Two realtime performance tests are
 timing-sensitive and can fail under parallel load; rerun a failure alone before treating it
-as a regression.
+as a regression. A test that runs for 300 seconds fails and prints every thread's stack;
+the limit is `timeout` in `pyproject.toml`.
 
 | Workflow | Local equivalent |
 | --- | --- |

@@ -5,6 +5,13 @@ import pytest
 from ._harness import PROFILE, SEED
 
 
+def pytest_collection_modifyitems(items):
+    # CONTRACT_EXAMPLES sets how long a sweep test runs, so no fixed limit fits it.
+    if PROFILE == "sweep":
+        for item in items:
+            item.add_marker(pytest.mark.timeout(0))
+
+
 @pytest.fixture(autouse=True)
 def contract_error_provenance(monkeypatch):
     from vocal_analyzer.web import app
