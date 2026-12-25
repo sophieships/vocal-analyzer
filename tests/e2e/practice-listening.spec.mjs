@@ -61,7 +61,7 @@ for (const width of [390, 1280]) {
       await restoreBackup(page, origin, savedPractice());
       await page.goto(origin + '#progress');
       const progress = page.locator('#progress-view');
-      await expect(progress).toContainText('Next-day Blind retention · 3 takes');
+      await expect(progress).toContainText('Blind retention on later days · 3 takes');
       await expect(progress).toContainText('spontaneous speech · 3 takes');
       await expect(progress).toContainText('30%, 45%, 60%');
       await expect(progress).toContainText('6696 Hz');

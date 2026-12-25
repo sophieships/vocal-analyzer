@@ -79,7 +79,7 @@ assert.deepStrictEqual(
 assert.strictEqual(
   L.rowValue({
     key: 'voice_quality_perception',
-    extras: { severity: 100.04, uncertainty_mae: 11.52 },
+    extras: { severity: 100.04 },
   }),
   'severity 100 / 100'
 );

@@ -10,11 +10,11 @@ These measurements describe clarity, breathiness, sibilant sharpness and similar
 
 ## HNR, clarity
 
-**HNR, clarity** (harmonics-to-noise ratio, in dB) measures how much of your voiced sound is regular vibration rather than noise. Higher values mean a clearer tone; breathiness, roughness, creak and room noise lower it.
+**HNR, clarity** (harmonics-to-noise ratio, in dB) measures how much of your voiced sound is regular vibration rather than noise. Breathiness, roughness, creak and room noise lower it; a higher pitch usually raises it.
 
 ## CPPS
 
-**CPPS** (smoothed cepstral peak prominence, in dB) measures how strongly the repeating pattern of your voice stands out across connected speech. Higher values mean clearer voicing; breathier voices read lower. CPPS searches for pitch between 60 and 330 Hz, so a median pitch above 330 Hz gives a misleading value. It also changes with microphone and room noise ([Awan 2025](/docs/sources#awan-2025)).
+**CPPS** (smoothed cepstral peak prominence, in dB) measures how strongly the repeating pattern of your voice stands out across connected speech. Breathiness and pauses lower it. CPPS searches for pitch between 60 and 330 Hz, so a median pitch above 330 Hz gives a misleading value. It also changes with microphone and room noise ([Awan 2025](/docs/sources#awan-2025)).
 
 ## Voice quality H1*
 
@@ -22,7 +22,7 @@ These measurements describe clarity, breathiness, sibilant sharpness and similar
 
 ## Voice quality, estimated
 
-**Voice quality, estimated** predicts on a 0–100 scale how clinicians might rate overall voice-quality severity, where 0 means nothing unusual to hear. It is typically off by more than 10 points, is not about gender and is not a diagnosis.
+**Voice quality, estimated** predicts on a 0–100 scale how clinicians might rate overall voice-quality severity, where 0 means nothing unusual to hear. It is typically off by about 14 points, rises with longer pauses, is not about gender and is not a diagnosis.
 
 ## Sibilant CoG
 
