@@ -132,6 +132,12 @@ export function start(surface: PracticeSurface) {
     });
 }
 
+/** The person left Practice, so a Start still waiting for the browser's permission starts no take. */
+export function cancelPendingStart(surface: PracticeSurface) {
+  presses += 1;
+  surface.microphone.stopWaiting();
+}
+
 // The busy check also covers the startup window (microphone prompt and handshake), so a second
 // click cannot start a second client feeding the same tallies. Each take has its own machine, so a
 // superseded take's late callbacks reach only its own closed machine.

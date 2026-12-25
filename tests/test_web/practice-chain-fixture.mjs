@@ -23,10 +23,14 @@ export const tagOf = (id) =>
 // `inputs` are the microphones this browser lists, the first in use; `sessions` maps an analysis to
 // the input its take used, to null when the analysis has no setup tag, or to undefined when the list
 // gives it without its audio details, as for an analysis that could not be read.
-export async function setup(t, records = [], { inputs = [], sessions = {} } = {}) {
+export async function setup(
+  t,
+  records = [],
+  { inputs = [], sessions = {}, permission = 'granted' } = {}
+) {
   const c = await boot(t);
   const mic = {
-    permission: 'granted',
+    permission,
     amplitude: 0,
     devices: inputs.map((id) => ({ kind: 'audioinput', deviceId: id, label: id })),
   };
