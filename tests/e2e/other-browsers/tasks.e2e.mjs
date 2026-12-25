@@ -94,7 +94,7 @@ test('2. practice with live pitch, stop, save and find the take in Recordings', 
 
 test('3. a blocked microphone gives steps that fit this browser', async ({ page, browserName }) => {
   await page.addInitScript(() => {
-    navigator.mediaDevices.getUserMedia = async () => {
+    MediaDevices.prototype.getUserMedia = async () => {
       throw new DOMException('Permission denied', 'NotAllowedError');
     };
   });

@@ -11,7 +11,9 @@ export const expect = baseExpect.configure({ timeout: 15_000 });
 // so a stream that Practice opens for its idle level starts at the first one. (`playTone` resumes
 // at once, which WebKit rejects, and the rejection puts the application's error notice up.)
 export function steadyVoice(hz) {
-  navigator.mediaDevices.getUserMedia = async () => {
+  // On the prototype: WebKit can collect the `navigator.mediaDevices` object and hand out a new one,
+  // and a function set on the object itself is then gone.
+  MediaDevices.prototype.getUserMedia = async () => {
     const context = new AudioContext();
     const voice = new OscillatorNode(context, { type: 'sawtooth', frequency: hz });
     const capture = context.createMediaStreamDestination();

@@ -1,7 +1,8 @@
 // What is wrong outside Chrome today. Each test states the right behavior and marks itself as
 // failing just before the check that fails, so a failure before that point still counts as one.
-import { expect, steadyVoice, test } from './engines.mjs';
+import { expect, speak, steadyVoice, test } from './engines.mjs';
 import { skipFirstRun } from '../fixtures.mjs';
+import { takeLogged } from '../releases.mjs';
 
 const CHROME_ON_IPHONE =
   'Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/150.0.0.0 Mobile/15E148 Safari/604.1';
@@ -11,7 +12,7 @@ const now = { timeout: 1000 };
 // Practice after Start was pressed and the browser refused the microphone.
 async function blockedMicrophone(page) {
   await page.addInitScript(() => {
-    navigator.mediaDevices.getUserMedia = async () => {
+    MediaDevices.prototype.getUserMedia = async () => {
       throw new DOMException('Permission denied', 'NotAllowedError');
     };
   });
@@ -82,4 +83,23 @@ test.describe('in a private window', () => {
     test.fail(true, 'It reads "Your recordings are still saved." where none can be');
     await expect(page.getByText('Your recordings are still saved.')).toBeHidden(now);
   });
+});
+
+test('the rating chosen with an arrow key keeps its focus ring', async ({
+  browserName,
+  context,
+  page,
+}) => {
+  await speak(context, browserName, 200);
+  await page.goto(`${process.env.E2E_ORIGIN}#practice`);
+  await page.getByRole('button', { name: 'Start', exact: true }).click();
+  await takeLogged(page);
+  await page.getByRole('button', { name: 'Stop', exact: true }).click();
+  const group = page.getByRole('radiogroup', { name: /^How close did that sound/ });
+  await group.getByRole('radio', { name: '1 of 5, Far from it' }).focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(group.getByRole('radio', { name: '2 of 5' })).toBeFocused();
+  // WebKit stops matching :focus-visible on a radio that an arrow key chose.
+  if (browserName === 'webkit') test.fail(true, 'No ring shows which rating has the focus');
+  await expect(page.locator('.va-rating__option').nth(1)).toHaveCSS('outline-style', 'solid', now);
 });
