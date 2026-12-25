@@ -2,6 +2,7 @@
 // ("Backup format") describes the layout; interchange.ts exports and imports with it.
 import { ApplicationError, validate } from '../application/contracts';
 import { catalogDefaults } from '../application/catalog-defaults';
+import { isRecord } from '../application/is-record';
 import { validatePreferences } from './preferences';
 import { sha256 } from './blobs';
 import { EMBEDDINGS_KEY, hasEmbeddingSession } from './import-merge';
@@ -82,6 +83,14 @@ export function validateJson(value: unknown, depth = 0): void {
   invalid('Archive metadata must contain finite JSON values.');
 }
 
+const VERSIONS: unknown[] = [1, 2, 3, 4] satisfies Array<Manifest['version']>;
+/** Whether this is a backup this build reads. `readArchive` checks each collection and row before it uses them. */
+function isManifest(value: unknown): value is Manifest {
+  return (
+    isRecord(value) && value.format === 'vocal-analyzer-backup' && VERSIONS.includes(value.version)
+  );
+}
+
 export async function readArchive(
   blob: Blob
 ): Promise<{ manifest: Manifest; artifacts: Map<string, Blob> }> {
@@ -93,32 +102,27 @@ export async function readArchive(
   const length = new DataView(header).getUint32(8, false);
   if (length < 1 || length > ARCHIVE_LIMITS.manifestBytes || 12 + length > blob.size)
     invalid('Backup manifest length is invalid.');
-  let envelope: { body?: unknown; sha256?: unknown };
+  let envelope: unknown;
   try {
-    envelope = JSON.parse(await blob.slice(12, 12 + length).text()) as typeof envelope;
+    envelope = JSON.parse(await blob.slice(12, 12 + length).text());
   } catch {
     invalid('Backup manifest is not valid JSON.');
   }
   if (
-    !envelope ||
+    !isRecord(envelope) ||
     typeof envelope.body !== 'string' ||
     typeof envelope.sha256 !== 'string' ||
     (await sha256(new Blob([envelope.body]))) !== envelope.sha256
   )
     invalid('Backup manifest checksum failed. Use an intact backup.');
-  let manifest: Manifest;
+  let manifest: unknown;
   try {
-    manifest = JSON.parse(envelope.body) as Manifest;
+    manifest = JSON.parse(envelope.body);
   } catch {
     invalid('Backup contents are not valid JSON.');
   }
   validateJson(manifest);
-  if (
-    !manifest ||
-    manifest.format !== 'vocal-analyzer-backup' ||
-    ![1, 2, 3, 4].includes(manifest.version)
-  )
-    invalid('Backup version is unsupported.');
+  if (!isManifest(manifest)) invalid('Backup version is unsupported.');
   manifest.jobs ??= [];
   if (
     !Array.isArray(manifest.sessions) ||

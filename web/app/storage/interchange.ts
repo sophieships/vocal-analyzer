@@ -107,9 +107,10 @@ export async function exportArchive(store: BrowserStore, ids?: string[]): Promis
         .filter((row) => row.job.status !== 'done')
         // A stored job can hold properties set to undefined (an error without details), which JSON omits.
         .map(({ job, audioId, audioType, provenance, sessionId }) => ({
-          job: JSON.parse(
-            JSON.stringify({ ...job, created_at: job.created_at ?? job.timestamp })
-          ) as ArchivedJob['job'],
+          job: validate(
+            'Job',
+            JSON.parse(JSON.stringify({ ...job, created_at: job.created_at ?? job.timestamp }))
+          ),
           ...(provenance.rerun_of && job.created_at ? { requested_at: job.created_at } : {}),
           audioId,
           audioType,
@@ -134,10 +135,7 @@ export async function exportArchive(store: BrowserStore, ids?: string[]): Promis
     invalid('Export contains too many recordings. Export a smaller selection.');
   const parts: Blob[] = [];
   const artifacts: Artifact[] = [];
-  for (const row of snapshot.jobs) {
-    validate('Job', row.job);
-    validateProvenance(row.provenance);
-  }
+  for (const row of snapshot.jobs) validateProvenance(row.provenance);
   for (const row of [...snapshot.sessions, ...snapshot.jobs]) {
     if (!row.audioId) {
       if ('job' in row || row.session.has_audio) missingAudio(row);

@@ -44,3 +44,21 @@ test('a trapped presentation or profile call releases the core for the next read
   const reading = presentReport(report, { goal_profile: 'feminine_reference' }, {}, await core());
   assert.deepEqual(reading.targets!.pitch, { low: 165, high: 255 });
 });
+
+test('a malformed profile or presentation from the core is a contract error', async (t) => {
+  const core = await profileCore();
+  for (const [method, answers] of [
+    ['goalProfileJson', ['null', '{"key":"feminine_reference"}']],
+    ['presentationJson', ['null', '[]', '{"metrics":[null]}']],
+  ] as const) {
+    for (const answer of answers) {
+      const broken = t.mock.method(core, method, () => answer);
+      assert.throws(
+        () => presentReport(report, { goal_profile: 'feminine_reference' }, {}, core),
+        { code: 'CONTRACT_INVALID' },
+        `${method} ${answer}`
+      );
+      broken.mock.restore();
+    }
+  }
+});

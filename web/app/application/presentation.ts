@@ -3,9 +3,10 @@ import type { VocalCore } from '../../vocal-core/vocal-core';
 import { MAX_CREDIBLE_VTL_CM, VTL_CONSISTENCY_TOLERANCE_CM } from './acoustics.generated';
 import { tractLengthCm } from './tract-length';
 import catalog from './catalog.json';
-import type { AnalysisReport, Contracts } from './contracts';
+import { ApplicationError, type AnalysisReport, type Contracts } from './contracts';
 import type { MetricDisplay, PerVowelFormantAnalysis } from './generated';
 import { profileTargets, resolveProfile } from './targets';
+import { isRecord } from './is-record';
 
 const labels: Record<string, string> = catalog.short_labels;
 const tooltips: Record<string, string> = catalog.tooltips;
@@ -101,6 +102,30 @@ function displayInput(analysis: AnalysisReport['analysis']) {
   };
 }
 
+type Presented = Required<
+  Pick<AnalysisReport, 'metrics' | 'method_versions' | 'summary' | 'resonance_f1_f3'>
+>;
+
+/** The parts of the core's presentation that this module and the report's readers use. */
+function isPresented(value: unknown): value is Presented {
+  return (
+    isRecord(value) &&
+    Array.isArray(value.metrics) &&
+    value.metrics.every(
+      (row: unknown) =>
+        isRecord(row) &&
+        typeof row.key === 'string' &&
+        typeof row.label === 'string' &&
+        (row.value == null || (Number.isFinite(row.value) && isRecord(row.extras)))
+    ) &&
+    isRecord(value.method_versions) &&
+    typeof value.summary === 'string' &&
+    isRecord(value.resonance_f1_f3) &&
+    isRecord(value.resonance_f1_f3.summary) &&
+    Array.isArray(value.resonance_f1_f3.series)
+  );
+}
+
 function decorate(rows: MetricDisplay[]) {
   const counts: Record<string, number> = Object.fromEntries(
     Object.keys(tiers).map((key) => [key, 0])
@@ -150,9 +175,9 @@ export function presentReport(
   const payload = JSON.stringify(request, (_, value: unknown) =>
     typeof value === 'string' ? value.replace(/[\ud800-\udfff]/gu, '\ufffd') : value
   );
-  const result = JSON.parse(core.presentationJson(payload)) as Required<
-    Pick<AnalysisReport, 'metrics' | 'method_versions' | 'summary' | 'resonance_f1_f3'>
-  >;
+  const result: unknown = JSON.parse(core.presentationJson(payload));
+  if (!isPresented(result))
+    throw new ApplicationError('CONTRACT_INVALID', 'Invalid report presentation.');
   return {
     ...report,
     ...result,

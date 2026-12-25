@@ -20,6 +20,12 @@ const noDoubleCast = {
   message:
     'Avoid double-casting through unknown; narrow the value or document an interop boundary.',
 };
+const noParsedJsonCast = {
+  selector:
+    ':matches(TSAsExpression, TSTypeAssertion)[typeAnnotation.type!="TSUnknownKeyword"][expression.callee.object.name="JSON"][expression.callee.property.name="parse"]',
+  message:
+    'Assign parsed JSON to an unknown variable and validate it before narrowing; a cast checks nothing at run time.',
+};
 const factorySelector =
   ':matches(FunctionDeclaration, VariableDeclarator[init.type=/FunctionExpression$/])[id.name=/^create.+Machine$/]';
 const sharedMachineModule = resolve(import.meta.dirname, 'web/app/shared/machine');
@@ -229,6 +235,7 @@ export default defineConfig(
   {
     files: ['web/**/*.{ts,tsx,mts,cts}', 'vite.config.ts'],
     languageOptions: { parser: tseslint.parser },
+    rules: { 'no-restricted-syntax': ['error', noParsedJsonCast] },
   },
   {
     files: appFiles,
@@ -257,7 +264,7 @@ export default defineConfig(
       '@typescript-eslint/no-unused-vars': ['error', { ignoreRestSiblings: true }],
       '@typescript-eslint/prefer-promise-reject-errors': ['error', { allowThrowingUnknown: true }],
       '@typescript-eslint/switch-exhaustiveness-check': 'error',
-      'no-restricted-syntax': ['error', noDoubleCast],
+      'no-restricted-syntax': ['error', noDoubleCast, noParsedJsonCast],
     },
   },
   {

@@ -5,6 +5,7 @@ import type { ContractName, Contracts, AnalysisSettings } from './contracts';
 import type { ApplicationOperations, AudioArtifact } from './operations';
 import { authorizedFetch, authErrorMessage, getKey } from '../shared/auth-fetch';
 import { combineAbortSignals } from '../shared/cancellation';
+import { isRecord } from './is-record';
 
 interface HttpEnvironment {
   fetch: typeof fetch;
@@ -456,7 +457,8 @@ export function createHttpApplication(
       };
       socket.onmessage = (event: MessageEvent<string>) => {
         try {
-          const message = JSON.parse(event.data) as Record<string, unknown>;
+          const message: unknown = JSON.parse(event.data);
+          if (!isRecord(message)) throw new SyntaxError();
           switch (message.type) {
             case 'started':
               onEvent({ type: 'started', config: validate('RealtimeConfig', message.config) });

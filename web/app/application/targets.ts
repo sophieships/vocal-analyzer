@@ -1,10 +1,28 @@
 import { sha256Hex } from './sha256';
 import catalog from './catalog.json';
 import { ApplicationError } from './contracts';
+import { isRecord } from './is-record';
 import type { VocalCore } from '../../vocal-core/vocal-core';
 import type { Contracts } from './contracts';
 
 type Band = { low: number; high: number };
+type Profile = Contracts['Profiles']['profiles'][number];
+
+/** The fields this app reads from a profile the core resolved. */
+function isProfile(value: unknown): value is Profile {
+  return (
+    isRecord(value) &&
+    typeof value.key === 'string' &&
+    typeof value.display_name === 'string' &&
+    isRecord(value.target_bands) &&
+    Object.values(value.target_bands).every(
+      (band) =>
+        band === null || (isRecord(band) && Number.isFinite(band.low) && Number.isFinite(band.high))
+    ) &&
+    isRecord(value.target_directions) &&
+    Object.values(value.target_directions).every((direction) => typeof direction === 'string')
+  );
+}
 
 /**
  * A profile band with a saved override applied: each bound the override sets replaces the profile's,
@@ -24,20 +42,22 @@ export function resolveProfile(
   config: Pick<Contracts['AppConfig'], 'goal_profile'>,
   preferences: Pick<Contracts['Preferences'], 'target_overrides'>,
   core: VocalCore
-) {
+): Profile {
   const request = {
     action: 'resolve',
     key: config.goal_profile,
     overrides: preferences.target_overrides,
   };
-  let profile: Contracts['Profiles']['profiles'][number];
+  let profile: unknown;
   try {
-    profile = JSON.parse(core.goalProfileJson(JSON.stringify(request))) as typeof profile;
+    profile = JSON.parse(core.goalProfileJson(JSON.stringify(request)));
   } catch (error) {
     if (error instanceof RangeError)
       throw new ApplicationError('PROFILE_INVALID', 'Unknown goal profile.');
     throw error;
   }
+  if (!isProfile(profile))
+    throw new ApplicationError('CONTRACT_INVALID', 'Invalid resolved goal profile.');
   return profile;
 }
 

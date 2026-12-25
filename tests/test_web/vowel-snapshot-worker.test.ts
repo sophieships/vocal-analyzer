@@ -5,6 +5,7 @@ import { createVowelSnapshotEngine } from '../../web/app/resonance-snapshot-engi
 import { MAX_PREVIEW_CHUNKS } from '../../web/app/worker/live-capture';
 import { BrowserAnalysisRuntime } from '../../web/app/worker/scheduler';
 import { attachVowelSnapshot } from '../../web/app/worker/vowel-snapshot';
+import type { SnapshotSession } from '../../web/vocal-core/vocal-core';
 import { flush, setup, task } from './browser-worker-fixture';
 import { liveWorker } from './live-worker-fixture';
 
@@ -222,4 +223,42 @@ test('only worker retirement loses the baseline, and clearing an installed basel
   assert.equal(terminated, 2);
   assert.equal(lost, 1);
   runtime.dispose();
+});
+
+test('a malformed core result makes the snapshot unavailable instead of reaching the page', async () => {
+  const progress = { mode: 'calibrating', calibration_frames: 1, match: null };
+  const cases: Array<[update: unknown, summary: unknown]> = [
+    [null, {}],
+    [{ mode: 'lost', calibration_frames: 0, match: null }, {}],
+    [{ mode: 'calibrating', match: null }, {}],
+    [{ mode: 'tracking', calibration_frames: 0, match: { shift_pct: '3' } }, {}],
+    [progress, null],
+    [progress, { frame_count: 50 }],
+  ];
+  for (const [update, summary] of cases) {
+    const { port1, port2 } = new MessageChannel();
+    let freed = 0;
+    const session: SnapshotSession = {
+      startCalibration() {},
+      clear() {},
+      resetInput() {},
+      acceptSamples: () => JSON.stringify(update),
+      finishCalibration: () => JSON.stringify(summary),
+      free: () => void freed++,
+    };
+    await attachVowelSnapshot(port2, Promise.resolve({ createSnapshotSession: () => session }));
+    const replies: SnapshotReply[] = [];
+    const ended = new Promise<void>((resolve) => {
+      port1.onmessage = ({ data }: MessageEvent<SnapshotReply>) => {
+        replies.push(data);
+        if (data.type !== 'progress') resolve();
+      };
+    });
+    port1.postMessage({ type: 'feed', samples: pcm, sampleRate: 16_000, take: 'A', segment: 0 });
+    port1.postMessage({ type: 'lock' });
+    await ended;
+    port1.close();
+    assert.deepEqual(replies.at(-1), { type: 'error', reason: 'unavailable' });
+    assert.equal(freed, 1);
+  }
 });

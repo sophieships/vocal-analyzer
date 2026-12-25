@@ -123,3 +123,29 @@ test('an interrupted frame reaches the listener as an interrupted event, and the
     { type: 'stopped', jobId: 'job-7' },
   ]);
 });
+
+test('a message that is not a JSON object ends the live session with a clear error', () => {
+  for (const data of ['null', '5', '"stopped"', '[]', '{']) {
+    const { socket } = fakeSocket();
+    const events: unknown[] = [];
+    application('http://localhost:8642', socket, {}).startLive(
+      { schema_version: 'realtime-config-v1', model: 'small' },
+      (event) => events.push(event)
+    );
+    socket.onmessage!(new MessageEvent('message', { data }));
+    assert.deepEqual(
+      events,
+      [
+        {
+          type: 'error',
+          error: {
+            code: 'CONTRACT_INVALID',
+            message: 'Realtime server sent an invalid message.',
+          },
+        },
+      ],
+      data
+    );
+    assert.equal(socket.readyState, 3, data);
+  }
+});

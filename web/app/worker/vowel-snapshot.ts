@@ -5,11 +5,45 @@ import type {
   SnapshotRequest,
   SnapshotMatchReading,
 } from '../application/vowel-snapshot';
+import { isRecord } from '../application/is-record';
 
 interface SnapshotUpdate {
   mode: 'calibrating' | 'tracking';
   calibration_frames: number;
   match: SnapshotMatchReading | null;
+}
+const finiteOrNull = (value: unknown) => value === null || Number.isFinite(value);
+
+function isSummary(value: unknown): value is SnapshotCalibrationSummary {
+  return (
+    isRecord(value) &&
+    [
+      value.frame_count,
+      value.f0_min_hz,
+      value.f0_max_hz,
+      value.glide_semitones,
+      value.coverage_below_2500_hz,
+    ].every(Number.isFinite)
+  );
+}
+function isReading(value: unknown): value is SnapshotMatchReading {
+  return (
+    isRecord(value) &&
+    finiteOrNull(value.shift_pct) &&
+    finiteOrNull(value.fit_rms_db) &&
+    Number.isFinite(value.supported_harmonics) &&
+    Number.isFinite(value.supported_low_harmonics) &&
+    typeof value.confidence === 'string' &&
+    (value.reason === null || typeof value.reason === 'string')
+  );
+}
+function isUpdate(value: unknown): value is SnapshotUpdate {
+  return (
+    isRecord(value) &&
+    (value.mode === 'calibrating' || value.mode === 'tracking') &&
+    Number.isFinite(value.calibration_frames) &&
+    (value.match === null || isReading(value.match))
+  );
 }
 
 /** The port queues the first frames until the pinned module is ready. */
@@ -39,7 +73,8 @@ export async function attachVowelSnapshot(
     try {
       if (data.type === 'lock') {
         if (!session) return fail('insufficient');
-        const summary = JSON.parse(session.finishCalibration()) as SnapshotCalibrationSummary;
+        const summary: unknown = JSON.parse(session.finishCalibration());
+        if (!isSummary(summary)) return fail('unavailable');
         reply({ type: 'locked', summary });
         return;
       }
@@ -52,7 +87,8 @@ export async function attachVowelSnapshot(
       else if (take !== previousTake || segment !== previousSegment) session.resetInput();
       previousTake = take;
       previousSegment = segment;
-      const update = JSON.parse(session.acceptSamples(samples)) as SnapshotUpdate;
+      const update: unknown = JSON.parse(session.acceptSamples(samples));
+      if (!isUpdate(update)) return fail('unavailable');
       if (update.mode === 'calibrating')
         reply({ type: 'progress', take, frames: update.calibration_frames });
       else reply({ type: 'match', take, segment, reading: update.match });
