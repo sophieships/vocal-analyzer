@@ -45,7 +45,7 @@ Practice capture still ends at five minutes. An interrupted analysis can resume 
   - *Prompting:* Progress notice `"Waiting for your browser"` explaining permission, level monitoring, recording window, and privacy.
   - *Denied / missing:* Warning + recovery instructions in place of the gauge, **Try again**, and `"Add a recording instead"`.
   - *Mid-take disconnect or hidden tab:* Error (disconnect) or warning (hidden tab) preserving captured audio, offering **Discard** / **Review the take**.
-  - *No pitch samples or [sustained audible sibilants](PRACTICE.md#speech-details-after-the-rating):* Warning `"No voice was heard in this take"` with **Back to exercises** and **Try again** circle.
+  - *No pitch samples or [sustained audible sibilants](PRACTICE.md#speech-details-after-the-rating):* Warning `"No pitch could be read in this take"`, whose caption says the voice may have been too low, breathy or quiet to read or the microphone may be the wrong one, with **Back to exercises** and **Try again** circle.
 - **Offline (browser):** Single `"You're offline"` notice listing available vs. online-only features; after `"Got it"`, a persistent `"Offline"` header/sidebar chip reopens it. Updates, external links and new model downloads need a connection.
 - **Server unreachable / refused key (installed):** Auto-retrying error notice with **Try now** (last view remains readable at reduced opacity; server-dependent actions disable with `"needs the server"`). Refused access key shows `"Your access key wasn't accepted"` with **Open Remote access**.
 

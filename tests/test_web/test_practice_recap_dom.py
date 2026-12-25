@@ -102,7 +102,7 @@ def test_a_take_that_heard_no_voice_ends_in_a_notice_not_a_recap(
     rendered_scenarios: dict[str, str],
 ) -> None:
     """finishSession discards a take with no voiced samples: the recap stays
-    hidden, a warning notice says no voice was heard, and the transport reads
+    hidden, a warning notice says no pitch could be read, and the transport reads
     Try again."""
     dom = scenario_dom(rendered_scenarios, "practice_no_voice.json")
     assert re.search(r'<section[^>]*data-block="summary"[^>]*style="display: ?none', dom), (
@@ -110,7 +110,7 @@ def test_a_take_that_heard_no_voice_ends_in_a_notice_not_a_recap(
     )
     assert re.search(
         r'<section class="va-notice va-notice--warning"[^>]*>.*?'
-        r'<p class="va-notice__title">No voice was heard in this take</p>',
+        r'<p class="va-notice__title">No pitch could be read in this take</p>',
         dom,
         re.S,
     ), "no-voice notice missing"

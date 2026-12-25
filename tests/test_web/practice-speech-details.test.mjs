@@ -49,7 +49,7 @@ for (const [sound, level, frames] of [
     await c.start();
     fricative(c, level, frames);
     await stopUnvoiced(c);
-    assert.match(c.window.document.body.textContent, /No voice was heard/);
+    assert.match(c.window.document.body.textContent, /No pitch could be read/);
     assert.equal(c.hooks.state.lastSummary, null);
     assert.equal(c.hooks.ui.recapPanel.style.display, 'none');
     assert.deepEqual(c.deletes, ['sibilants']);

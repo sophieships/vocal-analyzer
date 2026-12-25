@@ -88,7 +88,7 @@ export function showInterruption(surface: PracticeSurface, interruption: TakeInt
   );
 }
 
-/** The take heard no voice: nothing is kept, the circle reads Try again, and Back to exercises returns to Idle. */
+/** No pitch was read in the take: nothing is kept, the circle reads Try again, and Back to exercises returns to Idle. */
 export async function endWithoutVoice(surface: PracticeSurface) {
   const { ui } = surface;
   if ((await surface.decision.discard(ui.discardBtn, false)) !== 'discarded') {
@@ -100,9 +100,9 @@ export async function endWithoutVoice(surface: PracticeSurface) {
     surface,
     notice({
       kind: 'warning',
-      title: 'No voice was heard in this take',
+      title: 'No pitch could be read in this take',
       caption:
-        'Nothing was kept. Check which microphone Take settings names, then press Try again.',
+        'Nothing was kept. The voice may have been too low, breathy or quiet to read, or Take settings may name the wrong microphone. Press Try again for another take.',
       actions: [
         {
           label: 'Back to exercises',

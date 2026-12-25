@@ -116,7 +116,7 @@ detected duration. Omit missing estimates. Neither detail has a band or live cue
 Without pitch samples, a recap requires at least 100 ms of detected sibilants
 in one window and at least 100 ms of unvoiced frames at or above −50 dBFS
 while the detector reports sibilants. This recap has no pitch percentage or
-low-voice warning. Takes with pitch samples retain the usual silence warning.
+low-voice warning. Takes with pitch samples retain the usual warning below 40% voiced time.
 
 ## Contour exercises
 
@@ -131,7 +131,7 @@ Exercise contours render as a neutral ribbon (`text.1` at ~9%, as wide as the ex
 | Armed or running | Stop circle |
 | Recap (before rating) | Play |
 | Recap (after rating or Skip) | Save and analyze |
-| No voice detected | Try again |
+| No pitch read | Try again |
 | Microphone lost mid-take | Review the take |
 | Server refused (installed) | Open Settings (in notice); Start disabled |
 | Between guided stages | Start stage N circle |

@@ -126,7 +126,7 @@ def test_the_voicing_onset_frame_never_reaches_the_take(flow) -> None:
         recap = flow[name]["recap"]
         assert recap["recapShown"] is False, name
         titles = [notice["title"] for notice in flow[name]["notices"]]
-        assert titles == ["No voice was heard in this take"], name
+        assert titles == ["No pitch could be read in this take"], name
         assert flow[name]["deleted"][-1] == [job], name
 
 

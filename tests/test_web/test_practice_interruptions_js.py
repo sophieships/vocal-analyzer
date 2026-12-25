@@ -235,9 +235,10 @@ def test_a_take_that_heard_no_voice_is_discarded_and_ends_in_a_notice(flow) -> N
     assert empty["notices"] == [
         {
             "kind": "warning",
-            "title": "No voice was heard in this take",
-            "caption": "Nothing was kept. Check which microphone Take settings names,"
-            " then press Try again.",
+            "title": "No pitch could be read in this take",
+            "caption": "Nothing was kept. The voice may have been too low, breathy or quiet to"
+            " read, or Take settings may name the wrong microphone. Press Try again for another"
+            " take.",
             "actions": [["Back to exercises", "quiet"]],
             "focused": True,
         }
