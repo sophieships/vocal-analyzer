@@ -47,7 +47,8 @@ export function laneSentence(
   const lopsided = fewer < (under + over) / 4;
   if (share >= 40) {
     const outside = !fewer ? side : lopsided ? 'mostly ' + side : 'under and over';
-    return `Inside ${range} about half the time, ${outside} it for the rest.`;
+    const half = share > 60 ? 'more than half' : 'about half';
+    return `Inside ${range} ${half} the time, ${outside} it for the rest.`;
   }
   const Side = side === 'over' ? 'Over' : 'Under';
   if (lopsided && Math.max(under, over) > total / 2) {

@@ -168,6 +168,15 @@ test('the sentence says how much of the take sat inside the band and on which si
     sentence(5, 2, 3),
     'Inside your band about half the time, under and over it for the rest.'
   );
+  // Half reaches from 40 to 60 of 100; 61 to 74 is more than half, and 75 is most.
+  assert.equal(sentence(40, 0, 60), 'Inside your band about half the time, over it for the rest.');
+  assert.equal(sentence(60, 0, 40), 'Inside your band about half the time, over it for the rest.');
+  for (const inside of [61, 74])
+    assert.equal(
+      sentence(inside, 0, 100 - inside),
+      'Inside your band more than half the time, over it for the rest.'
+    );
+  assert.equal(sentence(75, 0, 25), 'Inside your band for most of the take, over it now and then.');
   // One value in ten of the rest is under: the rest is mostly over.
   assert.equal(
     sentence(10, 1, 9),

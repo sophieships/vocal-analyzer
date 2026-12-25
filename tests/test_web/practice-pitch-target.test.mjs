@@ -379,6 +379,6 @@ test('the recap compares the median pitch with comparable takes only', async (t)
   await reveal(c);
   assert.equal(
     c.hooks.ui.recapDelta.firstChild.textContent,
-    'No earlier take with these settings.'
+    'No earlier pitch reading with these settings.'
   );
 });

@@ -4,7 +4,7 @@ Part of the design system specification; [Design system](DESIGN.md) is the index
 
 ## 7. Voice and copy
 
-**Names, always.** Pitch (detail: median pitch, Hz). Resonance (detail: formant dispersion, Hz, or cm when chosen). Expressiveness (pitch variation, ST). **your band** — never "target", "goal range" or "target band". The one exception is **starting target**, the pitch an adaptive exercise starts from ("Use 120 Hz as my starting target", approved 2026-10-21; Glossary defines it); it is not the band. profile (feminine / masculine / androgynous reference, or Tracking only). reference ranges (the population masculine, androgynous and feminine ranges). recording and take as in the table below.
+**Names, always.** Pitch (detail: median pitch, Hz). Resonance (detail: formant dispersion, Hz, or cm when chosen). Expressiveness (pitch variation, ST). **your band** — never "target", "goal range" or "target band". Two exceptions: **the target** is the range an exercise is scored against, and **starting target** is the pitch an adaptive exercise starts from ("Use 120 Hz as my starting target", approved 2026-10-21; Glossary defines it); it is not the band. profile (feminine / masculine / androgynous reference, or Tracking only). reference ranges (the population masculine, androgynous and feminine ranges). recording and take as in the table below.
 
 **Headline patterns.** Past tense for a recording, present for live; second person; "under / over", never "below / above target". A headline names every metric that has a band and drops none. When the metrics' statuses differ, it says so: "Pitch and weight inside your band; resonance 46 Hz under." This rule governs the examples below and the rewrites further down.
 

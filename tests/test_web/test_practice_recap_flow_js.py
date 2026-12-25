@@ -116,7 +116,7 @@ def test_a_rating_shows_the_numbers_under_the_rating_with_the_pitch_comparison(f
     # 17 of the 25 values with a pitch are inside the band, the other 8 over it.
     assert after["lane"] == {
         "heading": "Pitch through the take",
-        "sentence": "Inside your band about half the time, over it for the rest.",
+        "sentence": "Inside your band more than half the time, over it for the rest.",
         "edges": ["255 Hz", "165 Hz"],
     }
     assert after["recap"]["primaryAction"] == ["Save and analyze"]
@@ -152,7 +152,7 @@ def test_skip_shows_the_numbers_and_saves_the_take_unrated(flow) -> None:
         "Time in your band 100% of 0:04 voiced time",
         "Resonance \u2013 \u2013 \u2013 Hz Measured when you save and analyze.",
     ]
-    assert after["recap"]["recapDelta"] == "No earlier take with these settings."
+    assert after["recap"]["recapDelta"] == "No earlier pitch reading with these settings."
     assert after["lane"]["sentence"] == "Inside your band for most of the take."
     assert after["recap"]["primaryAction"] == ["Save and analyze"]
     assert case["record"]["self_rating"] is None

@@ -78,10 +78,10 @@ test('the comparison states both median pitches and never says which way the voi
     ]);
 });
 
-test('with no comparable take that has a median, the comparison says there is none', () => {
+test('with earlier takes but no comparable median, the comparison says no pitch reading is there', () => {
   const records = [earlier('r2', 200, 'goal-2'), earlier('r1', null)];
   assert.deepEqual(recapDeltas(after(190, records), band, 'on the contour'), [
-    { kind: 'plain', text: 'No earlier take with these settings.' },
+    { kind: 'plain', text: 'No earlier pitch reading with these settings.' },
   ]);
 });
 

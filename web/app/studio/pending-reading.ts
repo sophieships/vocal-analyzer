@@ -32,7 +32,8 @@ interface Failure {
 const STILL_RUNNING = 'From Practice. The full analysis replaces these when it finishes.';
 
 // The take's pitch and time in band, worked out live in Practice and kept in its practice record.
-// Without a band the record has no time in band; the take's length stands in its place.
+// With no band, or an exercise that scores no share, the record has no time inside; the take's length
+// stands in its place.
 async function practiceNumbers(id: string, caption: string): Promise<HTMLElement[]> {
   const records = await application.listPracticeRecords();
   const record = records.items.find((item) => item.session_id === id);
@@ -52,7 +53,7 @@ async function practiceNumbers(id: string, caption: string): Promise<HTMLElement
           ? statCell({
               label: 'Length',
               value: clock(record.duration_seconds) ?? '0:00',
-              caption: 'no band to compare with',
+              caption: 'the whole take',
             })
           : statCell({
               label: 'Time in ' + (record.exercise_id ? 'the target' : 'your band'),
