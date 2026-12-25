@@ -1,7 +1,20 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { provenance, session, setup } from './browser-store-fixture';
+import { provenance, restoredRecordings, saved, session, setup } from './browser-store-fixture';
 import { openBrowserStore } from '../../web/app/storage/store';
+import { request, transaction } from '../../web/app/storage/database';
+
+type Store = Awaited<ReturnType<typeof setup>>['store'];
+
+/** Replaces the stored row of job `id` with what `damage` returns, as another version or a fault could leave it. */
+async function damageJob(store: Store, id: string, damage: (row: object) => unknown) {
+  await transaction(store.database, ['jobs'], 'readwrite', async (tx) => {
+    const jobs = tx.objectStore('jobs');
+    await request(jobs.put(damage((await request(jobs.get(id)))!), id));
+  });
+}
+const storedJob = (store: Store, id: string) => store.read<Record<string, unknown>>('jobs', id);
+const withoutJob = (row: object) => ({ ...row, job: undefined });
 
 // A tab that sees a job another tab is analyzing moves it on when that tab dies.
 
@@ -64,4 +77,44 @@ test('without Web Locks, another open tab interrupts a job once its lease lapses
   store.close();
   owner.close();
   other.close();
+});
+
+test('a job row that lost its job does not stop the store from opening, saving, rerunning, restoring or deleting', async () => {
+  const { store, options } = await setup();
+  await saved(store, 'one');
+  await store.createJob({ id: 'bad', status: 'held' }, new Blob(['kept recording']), provenance);
+  await damageJob(store, 'bad', withoutJob);
+  await transaction(store.database, ['analysis_journal'], 'readwrite', async (tx) =>
+    request(tx.objectStore('analysis_journal').put({ stage: 'stage1' }, 'bad'))
+  );
+  const row = await storedJob(store, 'bad');
+  store.close();
+  const reopened = await openBrowserStore(options);
+  await reopened.createJob({ id: 'two', status: 'queued' }, new Blob(['rerun']), {
+    ...provenance,
+    rerun_of: 'one',
+  });
+  const claim = await reopened.claimJob('two', 'tab-a');
+  assert.ok(claim);
+  await reopened.completeJob('two', claim.generation, 'tab-a', session('two'));
+  await claim.release();
+  assert.deepEqual(await reopened.listSessionIds(), ['two']);
+  const source = await setup();
+  await saved(source.store, 'three');
+  assert.deepEqual(await restoredRecordings(reopened, await source.store.exportArchive()), {
+    added: 1,
+    skipped: 0,
+  });
+  await reopened.deleteSession('three');
+  assert.deepEqual(await storedJob(reopened, 'bad'), row);
+  assert.equal(
+    await reopened.read<{ stage: string }>('analysis_journal', 'bad').then((r) => r?.stage),
+    'stage1'
+  );
+  assert.equal(options.blobs.files.size, 2);
+  await reopened.deleteSession('bad');
+  assert.equal(await storedJob(reopened, 'bad'), undefined);
+  assert.equal(options.blobs.files.size, 1);
+  source.store.close();
+  reopened.close();
 });

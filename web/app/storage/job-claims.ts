@@ -7,13 +7,13 @@ import { ApplicationError, validate } from '../application/contracts';
 import type { Contracts, ErrorInfo } from '../application/contracts';
 import { APP_CANCELED } from '../shared/cancellation';
 import { validateProvenance } from './types';
-import { jobRows, request, transaction } from './database';
+import { rowEntries, request, transaction } from './database';
 import { checkRerunSource } from './session-delete';
 import { holdLock } from '../shared/web-locks';
 import type { AnalysisProvenance, BrowserStore, StoredJob } from './types';
 
-/** A job a claimant is analyzing or transcribing. */
-export const claimed = (row: StoredJob) => ['analyzing', 'transcribing'].includes(row.job.status);
+/** A job a claimant is analyzing or transcribing. A damaged row without a job is not claimed. */
+export const claimed = (row: StoredJob) => ['analyzing', 'transcribing'].includes(row.job?.status);
 
 const jobLock = (database: IDBDatabase, id: string) => `${database.name}:job:${id}`;
 
@@ -59,7 +59,7 @@ export async function claimJob(
         const current = await request(jobs.get(id));
         if (
           !current ||
-          !['queued', 'analyzing', 'transcribing'].includes(current.job.status) ||
+          !['queued', 'analyzing', 'transcribing'].includes(current.job?.status) ||
           (current.owner && current.leaseUntil > store.now()) ||
           (await request(tx.objectStore('tombstones').get(current.sessionId)))
         )
@@ -149,11 +149,12 @@ export async function recoverClaims(store: BrowserStore, locks: LockManager | nu
   const interrupted = await transaction(store.database, ['jobs'], 'readwrite', async (tx) => {
     const jobs = tx.objectStore('jobs');
     const ids: string[] = [];
-    for (const row of await jobRows(jobs)) {
+    for (const [id, row] of await rowEntries(jobs)) {
+      // A row that lost its lease counts as lapsed.
       if (
         claimed(row) &&
-        row.leaseUntil <= store.now() &&
-        !held.has(jobLock(store.database, row.job.id))
+        !(row.leaseUntil > store.now()) &&
+        !held.has(jobLock(store.database, id))
       ) {
         row.generation += 1;
         row.owner = null;
@@ -166,8 +167,8 @@ export async function recoverClaims(store: BrowserStore, locks: LockManager | nu
             message: 'Analysis was interrupted. The recording is saved and can be analyzed again.',
           },
         };
-        await request(jobs.put(row, row.job.id));
-        ids.push(row.job.id);
+        await request(jobs.put(row, id));
+        ids.push(id);
       }
     }
     return ids;

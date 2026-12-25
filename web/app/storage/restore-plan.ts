@@ -1,7 +1,7 @@
 import { ApplicationError } from '../application/contracts';
 import type { Contracts } from '../application/contracts';
 import { catalogDefaults } from '../application/catalog-defaults';
-import { jobRows, request, type StoreTransaction } from './database';
+import { rowEntries, request, type StoreTransaction } from './database';
 import { EMBEDDINGS_KEY, REFERENCES_KEY, addedEmbeddings, addedReferences } from './import-merge';
 import { validatePreferences } from './preferences';
 import type { LegacySessionRow } from './session-provenance';
@@ -112,9 +112,9 @@ export async function plan(
 ) {
   const sessions = tx.objectStore('sessions'),
     settings = tx.objectStore('settings');
-  const jobs = await jobRows(tx.objectStore('jobs'));
-  const reserved = new Set(jobs.map((row) => row.sessionId));
-  const jobIds = new Set(jobs.map((row) => row.job.id));
+  const jobs = await rowEntries(tx.objectStore('jobs'));
+  const reserved = new Set(jobs.map(([key, row]) => row.sessionId ?? key));
+  const jobIds = new Set(jobs.map(([key]) => key));
   // Only an imported take or a verified duplicate can be pinned or replaced by a retry.
   const available = new Map<string, string | undefined>();
   const skipped: Counts = {

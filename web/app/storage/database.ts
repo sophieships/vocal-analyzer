@@ -57,6 +57,14 @@ export function request<T>(req: IDBRequest<T>): Promise<T> {
 export async function jobRows(jobs: ReadStore<StoredJob | null>): Promise<StoredJob[]> {
   return (await request(jobs.getAll())).filter((row) => row !== null);
 }
+/** A store's rows except `null` ones, with their keys, which stay usable when a damaged row has lost its own id. */
+export async function rowEntries<Row>(store: ReadStore<Row | null>): Promise<Array<[string, Row]>> {
+  const [keys, rows] = await Promise.all([request(store.getAllKeys()), request(store.getAll())]);
+  return keys.map(String).flatMap((key, index) => {
+    const row = rows[index];
+    return row ? [[key, row] satisfies [string, Row]] : [];
+  });
+}
 /**
  * Version 6 indexes each analysis by the practice record it was made for: a job by its input's
  * `record_id`, a session by `recordId`. This pass fills those fields: a session takes its job's record
@@ -83,7 +91,7 @@ async function indexAnalysesByRecord(tx: StoreTransaction): Promise<void> {
   }
   for (const [jobId, recordId] of named) {
     const row = await request(jobs.get(jobId));
-    if (row && typeof row.job.input?.record_id !== 'string')
+    if (row?.job && typeof row.job.input?.record_id !== 'string')
       await request(
         jobs.put(
           { ...row, job: { ...row.job, input: { ...row.job.input, record_id: recordId } } },
@@ -94,7 +102,7 @@ async function indexAnalysesByRecord(tx: StoreTransaction): Promise<void> {
   const sessionKeys = (await request(sessions.getAllKeys())) as string[];
   for (const key of sessionKeys) {
     const job = await request(jobs.get(key));
-    const recordId = job?.job.input?.record_id ?? named.get(String(key));
+    const recordId = job?.job?.input?.record_id ?? named.get(String(key));
     if (typeof recordId !== 'string') continue;
     const row = await request(sessions.get(key));
     if (row) await request(sessions.put({ ...row, recordId }, key));

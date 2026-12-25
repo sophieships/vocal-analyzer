@@ -85,8 +85,8 @@ export async function collectCheckpoints(store: BrowserStore): Promise<void> {
       const row = await request(tx.objectStore('jobs').get(id));
       if (
         !row ||
-        row.job.status === 'done' ||
-        (row.job.status === 'error' && (!row.job.error || !keepsCheckpoint(row.job.error)))
+        row.job?.status === 'done' ||
+        (row.job?.status === 'error' && (!row.job.error || !keepsCheckpoint(row.job.error)))
       )
         await request(journal.delete(id));
     }

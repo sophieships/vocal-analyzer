@@ -1,5 +1,5 @@
 import type { Contracts } from '../application/contracts';
-import { jobRows, request, type StoreTransaction } from './database';
+import { rowEntries, jobRows, request, type StoreTransaction } from './database';
 import { protectReplacement } from './restore-journal';
 import type { Staging, StoredJob, SessionRow } from './types';
 
@@ -45,13 +45,15 @@ export async function deleteSessionRows(
       )
     );
   const jobs = tx.objectStore('jobs');
-  const related = (await jobRows(jobs)).filter((job) => job.sessionId === id);
-  for (const job of related) {
-    await request(tx.objectStore('analysis_journal').delete(job.job.id));
-    await request(jobs.delete(job.job.id));
+  const related = (await rowEntries(jobs)).filter(([key, job]) => (job.sessionId ?? key) === id);
+  for (const [key] of related) {
+    await request(tx.objectStore('analysis_journal').delete(key));
+    await request(jobs.delete(key));
   }
   const ids = new Set(
-    [row?.audioId, ...related.map((job) => job.audioId)].filter((value): value is string => !!value)
+    [row?.audioId, ...related.map(([, job]) => job.audioId)].filter(
+      (value): value is string => !!value
+    )
   );
   for (const blobId of ids)
     await request(
@@ -84,9 +86,9 @@ export async function checkRerunSource(tx: StoreTransaction, row: StoredJob) {
   const siblings = (await jobRows(tx.objectStore('jobs')))
     .filter(
       (other) =>
-        other.job.id !== row.job.id &&
-        other.job.status === 'done' &&
-        other.provenance.rerun_of === sourceId
+        other.job?.id !== row.job.id &&
+        other.job?.status === 'done' &&
+        other.provenance?.rerun_of === sourceId
     )
     .sort((a, b) => {
       const left = requestOrder(a),
