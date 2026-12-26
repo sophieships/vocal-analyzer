@@ -120,15 +120,18 @@ test('capture waits until the take has stored the tag of the microphone it opene
   const tags = [];
   let stored;
   const client = h.api.create({});
-  const starting = client.start({
-    onSetup(tag) {
-      tags.push(tag);
-      return new Promise((resolve) => {
-        stored = resolve;
-      });
-    },
+  let starting;
+  await new Promise((setupStarted) => {
+    starting = client.start({
+      onSetup(tag) {
+        tags.push(tag);
+        setupStarted();
+        return new Promise((resolve) => {
+          stored = resolve;
+        });
+      },
+    });
   });
-  for (let i = 0; i < 100 && !tags.length; i++) await tick();
   await tick();
   assert.match(tags[0], /^[0-9a-f]{32}$/);
   assert.deepEqual(configs, []);

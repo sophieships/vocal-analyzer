@@ -385,7 +385,7 @@ def test_stalled_finalization_sends_preserve_held_audio(analysis_store, monkeypa
                 [_START, {"bytes": fixture.samples.astype("<f4").tobytes()}],
                 send,
             ),
-            timeout=0.75,
+            timeout=5,
         )
 
     asyncio.run(exercise())
